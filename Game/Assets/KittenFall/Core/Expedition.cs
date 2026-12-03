@@ -247,7 +247,8 @@ namespace MeowDeep
             State.watchers = Array.Empty<WatcherState>();
             State.finalArtifactTaken = false;
             State.mimicChestIndex = -1;
-            State.openedChests = 0;
+            State.openedChests = State.keyChests = State.openDoors = State.reversedDoors = 0;
+            State.gateOpen = false;
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
             State.props = Array.Empty<PropState>();

@@ -64,7 +64,7 @@ namespace MeowDeep
                 Body.isKinematic = kinematic;
                 Body.interpolation = host ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
             }
-            if (host && Body.position.y < spawnPosition.y - 60f) Respawn();
+            if (host && (Body.position.y < spawnPosition.y - 60f || WorldMap.Current && WorldMap.Current.InPit(Body.position))) Respawn();
         }
 
         void LateUpdate()

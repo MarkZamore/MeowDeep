@@ -30,7 +30,8 @@ namespace MeowDeep.Acceptance
             public CrewMember[] crew;
             public Relic[] relics;
             public WatcherState[] enemies;
-            public int openedChests, mimicChestIndex;
+            public int openedChests, mimicChestIndex, keyChests, openDoors;
+            public bool gateOpen;
             public bool finalArtifactTaken;
             public ChatLine[] chat;
             public Voice[] voices;
@@ -259,7 +260,7 @@ namespace MeowDeep.Acceptance
         {
             var result=FindObjectsByType<Station>(FindObjectsSortMode.None)
                 .FirstOrDefault(s=>s.kind==kind && (kind!=StationKind.Part && kind!=StationKind.Socket &&
-                    kind!=StationKind.Chest || s.index==index));
+                    kind!=StationKind.Chest && kind!=StationKind.KeyChest && kind!=StationKind.Door || s.index==index));
             return result ? result : throw new InvalidOperationException("Станция отсутствует: "+kind+" "+index);
         }
         static void UseStation(StationKind kind,int index,string id,bool use)
@@ -316,7 +317,7 @@ namespace MeowDeep.Acceptance
                 rooms=RadioLink.Rooms.ToArray(),nameConfirmed=GameSettings.Data.nameConfirmed,
                 protocol=RadioLink.Protocol,avatars=FindObjectsByType<ActorView>(FindObjectsSortMode.None).Select(v=>v.Id).ToArray(),
                 crew=state.crew,relics=state.items,chat=RadioLink.Chat.ToArray(),voices=voice.ToArray(),floor=state.floor,
-                enemies=state.watchers, openedChests=state.openedChests, mimicChestIndex=state.mimicChestIndex,
+                enemies=state.watchers, keyChests=state.keyChests, openDoors=state.openDoors, gateOpen=state.gateOpen, openedChests=state.openedChests, mimicChestIndex=state.mimicChestIndex,
                 finalArtifactTaken=state.finalArtifactTaken,
                 slot=state.slot,difficulty=state.difficulty,sockets=state.sockets,delivered=state.delivered,
                 exitOpen=state.exitOpen,victory=state.victory,microphone=Array.Exists(devices,Microphone.IsRecording),

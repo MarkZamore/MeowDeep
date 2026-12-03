@@ -1,0 +1,113 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace MeowDeep.Tests
+{
+    public sealed class AuthorFloorPlayTests
+    {
+        [UnityTest]
+        public IEnumerator BothKeyChestsUnlockTheGateAndPitDeathOverridesSoloRebirth()
+        {
+            while (!Expedition.I) yield return null;
+            var game = Expedition.I;
+            game.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor1");
+            yield return null;
+            var map = WorldMap.Current;
+            var actor = game.State.Find(game.LocalId);
+            Assert.NotNull(actor);
+            var fixtures = map.GetComponentsInChildren<Station>();
+            var gate = fixtures.Single(s => s.kind == StationKind.Gate);
+            var chests = fixtures.Where(s => s.kind == StationKind.KeyChest).OrderBy(s=>s.index).ToArray();
+
+            void Use(Station target)
+            {
+                var bounds = target.GetComponentInChildren<Collider>().bounds;
+                for (int i=0; i<24; i++)
+                {
+                    var radial = Quaternion.Euler(0,i*15,0) * Vector3.forward;
+                    var feet = bounds.center + radial * 1.65f;
+                    feet.y = bounds.min.y;
+                    actor.position = feet;
+                    var look = Quaternion.LookRotation(bounds.center - CrewMotion.Eyes(actor)).eulerAngles;
+                    actor.yaw = look.y;
+                    actor.pitch = Mathf.DeltaAngle(0,look.x);
+                    if (CrewMotion.Aim(actor) != target) continue;
+                    game.Interact(actor.id);
+                    return;
+                }
+                Assert.Fail("No interaction ray reached " + target.name);
+            }
+            Use(gate);
+            Assert.False(game.State.gateOpen);
+            Use(chests[0]);
+            Use(chests[0]);
+            Use(gate);
+            Assert.AreEqual(1,game.State.keyChests);
+            Assert.False(game.State.gateOpen);
+            Use(chests[1]);
+            Use(gate);
+            Assert.True(game.State.gateOpen);
+            var carried = game.State.items[0];
+            Assert.True(RelicRules.Take(actor, carried));
+            var view = ActorStage.Body(actor);
+            actor.position = map.spawns[0];
+            actor.grounded = true;
+            view.NoteFooting(actor);
+            actor.rebirthPaid = true;
+            actor.position = map.pits[0].bounds.center;
+            actor.grounded = false;
+            view.NoteFooting(actor);
+            Assert.Zero(actor.hp);
+            Assert.Zero(actor.rebirthIn);
+            Assert.False(actor.rebirthPaid);
+            Assert.GreaterOrEqual(game.State.defeatRemaining, 0);
+            Assert.That(carried.owner, Is.Empty);
+            Assert.False(map.InPit(carried.position));
+        }
+
+        [UnityTest]
+        public IEnumerator AssistedCatsCrossTheTwoMandatoryUpperPassages()
+        {
+            while (!Expedition.I) yield return null;
+            var game = Expedition.I;
+            foreach (int floor in new[]{3,4})
+            {
+                game.Leave();
+                yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+                yield return SceneManager.LoadSceneAsync("Floor"+floor);
+                yield return null;
+                var map = WorldMap.Current;
+                var actor = game.State.Find(game.LocalId);
+                var across = floor == 3 ? Vector3.left : Vector3.forward;
+                var sill = floor == 3 ? "F03_floor_0342" : "F04_static_0052";
+                var bounds = map.GetComponentsInChildren<Collider>().Single(c=>c.name == sill).bounds;
+                var centre = new Vector3(bounds.center.x,map.spawns[0].y,bounds.center.z);
+                actor.position = centre - across * 1.2f;
+                actor.velocity = Vector3.zero;
+                var helper = new CrewMember {id="assistant",index=1,position=actor.position + Vector3.Cross(across,Vector3.up)*.8f,
+                    crouched=true,grounded=true};
+                game.State.crew = new[]{actor,helper};
+                for(int i=0;i<10;i++) CrewMotion.Step(actor,default,.02f);
+                float yaw = Quaternion.LookRotation(across).eulerAngles.y;
+                for(int i=0;i<95;i++)
+                    CrewMotion.Step(actor,new PilotInput{yaw=yaw,move=Vector2.up,jump=i==0,crouch=true},.02f);
+                Assert.Greater(Vector3.Dot(actor.position-centre,across),.7f, "Landing beyond "+sill+" at "+actor.position);
+            }
+        }
+
+        [UnityTearDown]
+        public IEnumerator ReturnToMenu()
+        {
+            if (Expedition.I) Expedition.I.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+        }
+    }
+}
+#endif

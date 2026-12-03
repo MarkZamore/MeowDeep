@@ -98,26 +98,30 @@ namespace MeowDeep.EditorTools
             else
             {
                 var layout = Place($"Assets/Rooms/Floor{n}/Layout.prefab",Vector3.zero,root.transform);
-                StageLayouts.Configure(map,layout.transform);
+                ArtistFloors.Configure(map,layout);
                 root.AddComponent<FloorAtmosphere>();
             }
-            var fixtureRoot = new GameObject("Fixtures").transform;
-            fixtureRoot.SetParent(root.transform,false);
-            foreach (var p in map.parts.Distinct())
-                Place(Fixtures+"/Cradle.prefab",Ground(p),fixtureRoot);
-            Place(Fixtures+"/Receiver.prefab",Ground(map.handIn),fixtureRoot);
-            var lift=Place(Fixtures+"/Lift.prefab",Ground(map.exit),fixtureRoot);
-            visuals.exitLamp=lift.transform.Find("Indicator").GetComponent<Renderer>();
-            visuals.openMaterial=Mat("Glass"); visuals.closedMaterial=Mat("Brass");
-            visuals.socketLamps=new Renderer[map.sockets.Length];
-            for(int i=0;i<map.sockets.Length;i++)
+            if (lab)
             {
-                var socket = Place(Fixtures+"/Socket.prefab",Ground(map.sockets[i]),fixtureRoot);
-                socket.GetComponent<Station>().index=i;
-                visuals.socketLamps[i]=socket.transform.Find("Indicator").GetComponent<Renderer>();
+                var fixtureRoot = new GameObject("Fixtures").transform;
+                fixtureRoot.SetParent(root.transform,false);
+                foreach (var p in map.parts.Distinct())
+                    Place(Fixtures+"/Cradle.prefab",Ground(p),fixtureRoot);
+                Place(Fixtures+"/Receiver.prefab",Ground(map.handIn),fixtureRoot);
+                var lift=Place(Fixtures+"/Lift.prefab",Ground(map.exit),fixtureRoot);
+                visuals.exitLamp=lift.transform.Find("Indicator").GetComponent<Renderer>();
+                visuals.openMaterial=Mat("Glass"); visuals.closedMaterial=Mat("Brass");
+                visuals.socketLamps=new Renderer[map.sockets.Length];
+                for(int i=0;i<map.sockets.Length;i++)
+                {
+                    var socket = Place(Fixtures+"/Socket.prefab",Ground(map.sockets[i]),fixtureRoot);
+                    socket.GetComponent<Station>().index=i;
+                    visuals.socketLamps[i]=socket.transform.Find("Indicator").GetComponent<Renderer>();
+                }
+                if (n>=5) Place(Fixtures+"/Cradle.prefab",Ground(map.key),fixtureRoot);
             }
-            if (n>=5) Place(Fixtures+"/Cradle.prefab",Ground(map.key),fixtureRoot);
-            Bake(root,name);
+            else visuals.socketLamps = Array.Empty<Renderer>();
+            if (lab) Bake(root,name);
             visuals.items = new GameObject[6];
             for(int id=1;id<=6;id++)
             {
@@ -136,13 +140,16 @@ namespace MeowDeep.EditorTools
             Physics.SyncTransforms();
             var shapes=new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(root.transform,Physics.AllLayers,NavMeshCollectGeometry.PhysicsColliders,0,new List<NavMeshBuildMarkup>(),shapes);
-            shapes.RemoveAll(s=>s.component is Collider hit && hit.isTrigger);
+            shapes.RemoveAll(s=>s.component is Collider hit && (hit.isTrigger || hit.GetComponentInParent<FloorDoor>() || hit.GetComponentInParent<PhysicsProp>()));
             int water=LayerMask.NameToLayer("Water");
             for(int i=0;i<shapes.Count;i++)
             {
                 var s=shapes[i];
-                if (!s.component || s.component.gameObject.layer!=water) continue;
-                s.area=NavMesh.GetAreaFromName("Not Walkable"); shapes[i]=s;
+                if (!s.component) continue;
+                var modifier = s.component.GetComponent<NavMeshModifier>();
+                if (modifier && modifier.overrideArea) s.area = modifier.area;
+                if (s.component.gameObject.layer == water) s.area = NavMesh.GetAreaFromName("Not Walkable");
+                shapes[i] = s;
             }
             var bounds=new Bounds(root.transform.position,Vector3.zero);
             foreach (var collider in root.GetComponentsInChildren<Collider>())
