@@ -1,0 +1,6 @@
+{
+  "name": "MeowDeep.Interface.Edit",
+  "references": [ "MeowDeep", "Unity.InputSystem" ],
+  "includePlatforms": [ "Editor" ],
+  "optionalUnityReferences": [ "TestAssemblies" ]
+}

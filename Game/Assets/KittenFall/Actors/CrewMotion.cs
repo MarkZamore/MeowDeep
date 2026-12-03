@@ -1,0 +1,146 @@
+using System;
+using UnityEngine;
+
+namespace MeowDeep
+{
+    public static class CrewMotion
+    {
+        public static event Action<Vector3, float> NoiseMade;
+        internal static int SelectedEmote;
+        static readonly RaycastHit[] hits = new RaycastHit[48];
+
+        public static void Emote(int index)
+        {
+            if (index >= 0 && index < 4) SelectedEmote = index + 1;
+        }
+
+        public static void Noise(Vector3 position, float radius)
+        {
+            if (radius > 0 && Expedition.I && Expedition.I.IsHost) NoiseMade?.Invoke(position, radius);
+        }
+
+        public static Vector3 Eyes(CrewMember actor) => actor.position + Vector3.up * ActorTuning.EyeHeight(actor.height);
+        public static Quaternion Look(CrewMember actor) => Quaternion.Euler(actor.pitch, actor.yaw, 0);
+
+        // All eye queries ignore the querying cat and stop on the first opaque object.
+        public static Station Aim(CrewMember actor)
+        {
+            if (actor == null || actor.hp <= 0) return null;
+            var direction = Look(actor) * Vector3.forward;
+            int count = Physics.RaycastNonAlloc(Eyes(actor), direction, hits, 2.3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            Station candidate = null;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = hits[i];
+                if (hit.distance >= nearest || IsActor(hit.collider, actor.id)) continue;
+                var marker = hit.collider.GetComponentInParent<Station>();
+                if (marker == null && hit.collider.isTrigger) continue;
+                nearest = hit.distance;
+                candidate = marker;
+            }
+            if (!candidate) return null;
+            bool collectible = candidate.kind == StationKind.Part || candidate.kind == StationKind.Key;
+            float reach = candidate.kind == StationKind.HandIn && actor.held == 6 ? 2f : collectible ? 2.3f : 2.2f;
+            return nearest <= reach ? candidate : null;
+        }
+
+        public static CrewMember AimedPartner(CrewMember actor)
+        {
+            var state = Expedition.I.State;
+            if (actor == null || actor.hp == 0 || state.scene != "Lab") return null;
+            int count = Physics.RaycastNonAlloc(Eyes(actor), Look(actor) * Vector3.forward, hits, 2.3f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float nearest = float.PositiveInfinity;
+            ActorView target = null;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = hits[i];
+                if (hit.distance >= nearest || IsActor(hit.collider, actor.id)) continue;
+                nearest = hit.distance;
+                target = hit.collider.GetComponentInParent<ActorView>();
+            }
+            return target ? state.Find(target.Id) : null;
+        }
+
+        internal static bool IsActor(Collider collider, string id)
+        {
+            return collider.TryGetComponent<ActorView>(out var view) && view.Id == id;
+        }
+
+        public static void Step(CrewMember actor, PilotInput input, float dt)
+        {
+            if (actor == null || actor.hp <= 0 || !WorldMap.Current || dt <= 0 || Expedition.I.State.transitioning) return;
+            ActorView view = ActorStage.Body(actor);
+            if (!view) return;
+            // Split a long render frame so a late host frame cannot skip a small obstacle.
+            int ticks = Mathf.Max(1, Mathf.CeilToInt(Mathf.Min(dt, .15f) / .03334f));
+            for (int i = 0; i < ticks; i++)
+            {
+                Integrate(actor, input, Mathf.Min(dt, .15f) / ticks, view);
+                input.jump = false;
+            }
+        }
+
+        internal static void Integrate(CrewMember actor, PilotInput input, float dt, ActorView view)
+        {
+            var controller = view.Controller;
+            view.Place(actor.position);
+            if (!controller.enabled) controller.enabled = true;
+            actor.yaw = Mathf.Repeat(input.yaw, 360f);
+            actor.pitch = Mathf.Clamp(input.pitch, -ActorTuning.MaxPitch, ActorTuning.MaxPitch);
+            if (input.crouch && !actor.crouched) actor.crouchHold = ActorTuning.CrouchHold;
+            actor.crouchHold = Mathf.Max(0, actor.crouchHold - dt);
+            bool crouch = input.crouch || actor.crouchHold > 0;
+            if (!crouch && actor.height < ActorTuning.StandingHeight && !Headroom(actor, controller)) crouch = true;
+            actor.crouched = crouch;
+            var targetHeight = crouch ? ActorTuning.CrouchHeight : ActorTuning.StandingHeight;
+            var postureDuration = crouch ? ActorTuning.CrouchDownTime : ActorTuning.CrouchUpTime;
+            actor.height = Mathf.MoveTowards(actor.height, targetHeight,
+                dt * (ActorTuning.StandingHeight - ActorTuning.CrouchHeight) / postureDuration);
+            view.Resize(actor.height);
+            Vector3 direction = ActorTuning.Wish(input.move, actor.yaw);
+            actor.sprinting = ActorTuning.Sprint(input.sprint, direction.sqrMagnitude > .0001f, crouch, dt,
+                ref actor.stamina, ref actor.exhausted);
+            float speed = ActorTuning.WalkSpeed * (crouch ? ActorTuning.CrouchMultiplier : actor.sprinting ? ActorTuning.SprintMultiplier : 1f);
+            if (actor.held == 4) speed *= ActorTuning.HeavyMultiplier;
+            Vector3 horizontal = ActorTuning.Horizontal(actor.velocity);
+            var velocity = Vector3.MoveTowards(horizontal, direction * speed, dt * (direction.sqrMagnitude > .0001f
+                ? ActorTuning.Acceleration : ActorTuning.Deceleration));
+            float vertical = actor.grounded && actor.velocity.y < 0 ? -1f : actor.velocity.y;
+            if (input.jump && actor.grounded) vertical = ActorTuning.JumpSpeed(HasBoost(actor));
+            float nextVertical = vertical - ActorTuning.Gravity * dt;
+            Vector3 displacement = (velocity + Vector3.up * ((vertical + nextVertical) * .5f)) * dt;
+            Vector3 previous = controller.transform.position;
+            var result = controller.Move(displacement);
+            bool grounded = (result & CollisionFlags.Below) != 0;
+            if (grounded && !actor.grounded && nextVertical < -1f) Noise(controller.transform.position, ActorTuning.LandingNoise);
+            actor.grounded = grounded;
+            actor.position = controller.transform.position;
+            actor.velocity = ActorTuning.Horizontal(actor.position - previous) / dt;
+            actor.velocity.y = grounded ? -1f : (result & CollisionFlags.Above) != 0 && nextVertical > 0f ? 0f : nextVertical;
+            if (grounded && !crouch)
+                view.TrackNoise(ActorTuning.Horizontal(actor.position - previous).magnitude, actor.sprinting);
+        }
+
+        static bool Headroom(CrewMember actor, CharacterController controller)
+        {
+            float radius = controller.radius - controller.skinWidth;
+            float height = actor.height - radius;
+            var start = actor.position + Vector3.up * height;
+            int count = Physics.SphereCastNonAlloc(start, radius, Vector3.up, hits,
+                ActorTuning.StandingHeight - actor.height + .005f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (hits[i].collider != controller) return false;
+            return true;
+        }
+
+        static bool HasBoost(CrewMember actor)
+        {
+            foreach (var helper in Expedition.I.State.crew)
+                if (helper.id != actor.id && ActorTuning.BoostPossible(actor.position, helper.position, helper.hp > 0,
+                    helper.crouched, helper.grounded)) return true;
+            return false;
+        }
+    }
+}

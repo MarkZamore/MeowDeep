@@ -1,0 +1,405 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+
+namespace MeowDeep
+{
+    [DefaultExecutionOrder(-400)]
+    public sealed partial class GameScreen : MonoBehaviour
+    {
+        enum ScreenPage { Play, Main, Transport, Lan, Steam, Connecting, Settings, Pause, Peers, Addresses, Slots, Run, Overwrite, Colors, Quit, Leave, Chat, Emotes }
+        struct Control
+        {
+            public string id;
+            public Rect rect;
+            public Action click;
+            public Action<int> change;
+            public bool isField;
+        }
+
+        static GameScreen instance;
+        static int consumed = -1;
+        static readonly Color Ink = new Color(.065f,.077f,.083f), Paper = new Color(.91f,.90f,.86f);
+        static readonly Color Brass = new Color(.95f,.72f,.39f), Muted = new Color(.69f,.71f,.70f);
+        static readonly string[] Homes = {"Создать игру","Присоединиться к игре","Играть одному","Настройки","Выход"};
+        readonly List<Control> controls = new List<Control>();
+        ScreenPage page, settingsFrom, quitFrom, connectionFrom;
+        string scene, focused, pendingField, capture, notice = "", chatDraft = "";
+        bool guest, connectionBusy;
+        int selectedSlot=1, difficulty=1, unlocked=1, tab, captureFrame, emote;
+        string[] addresses = Array.Empty<string>();
+        Rect canvas, panel;
+        float pen, scale, fps, notifyUntil;
+        GUIStyle plain, bold, input;
+        Texture2D charcoal, signalGrain;
+        MenuPerformers performers;
+        Vector2 lastMouse, pointer;
+        int mouseFrame = -1;
+        readonly Dictionary<string,int> carried = new Dictionary<string,int>();
+        public static bool OverlayOpen => instance && instance.page != ScreenPage.Play;
+        public static bool ChatOpen => instance && instance.page == ScreenPage.Chat;
+        public static bool BlocksInput => ScreenCinema.BlocksInput || OverlayOpen || Time.frameCount == consumed || DirectorConsole.BlocksInput;
+        public static string CurrentPage => instance ? instance.page.ToString() : "";
+        public static string CurrentFocus => instance ? instance.focused : "";
+        static bool ConsoleBlocksInput() => DirectorConsole.IsOpen || DirectorConsole.ConsumedFrame;
+
+
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Boot()
+        {
+            if (!instance) new GameObject("Интерфейс экспедиции").AddComponent<GameScreen>();
+        }
+        void Awake()
+        {
+            instance=this; DontDestroyOnLoad(gameObject);
+            SceneManager.sceneLoaded+=Entered;
+            Expedition.PanelRequested+=RequestPanel;
+            RadioLink.SteamFormRequested+=SteamRequested;
+            charcoal = MakePaper();
+        }
+        void Start() { GameSettings.Apply(); }
+        void OnDestroy()
+        {
+            SceneManager.sceneLoaded-=Entered;
+            Expedition.PanelRequested-=RequestPanel;
+            RadioLink.SteamFormRequested-=SteamRequested;
+            if (charcoal) Destroy(charcoal);
+            if (signalGrain) Destroy(signalGrain);
+            if (instance==this) instance=null;
+        }
+        void Entered(Scene loaded, LoadSceneMode _)
+        {
+            scene = loaded.name; carried.Clear();
+            Show(scene == "Menu" ? ScreenPage.Main : ScreenPage.Play);
+            performers = scene == "Menu" ? MenuPerformers.Locate() : null;
+            if (page==ScreenPage.Main && !string.IsNullOrWhiteSpace(RadioLink.Status)) Notify(RadioLink.Status);
+        }
+        void RequestPanel(string which)
+        {
+            if (!WorldMap.Current || ScreenCinema.BlocksInput) return;
+            if (which=="Slots") { difficulty=1; unlocked=Mathf.Max(1,Expedition.I.Unlocked); Show(ScreenPage.Slots); }
+            else if (which=="Colors") Show(ScreenPage.Colors);
+        }
+        void SteamRequested(bool join,string id)
+        {
+            guest=join;
+            if (!string.IsNullOrEmpty(id)) GameSettings.Data.steamId=id;
+            Show(ScreenPage.Steam);
+        }
+        void Show(ScreenPage next)
+        {
+            page=next; controls.Clear();
+            focused = next == ScreenPage.Main ? "home0" : null;
+            pendingField = null; capture = null;
+            consumed = Time.frameCount;
+            if (next!=ScreenPage.Main) performers?.React(-1);
+            CursorState();
+        }
+        void Notify(string line)
+        {
+            notice=RadioLink.Clean(line??"");
+            notifyUntil=Time.unscaledTime+8;
+        }
+        void CursorState()
+        {
+            bool show = OverlayOpen && !ScreenCinema.BlocksInput || DirectorConsole.IsOpen;
+            var state = show ? CursorLockMode.None : CursorLockMode.Locked;
+            if (Cursor.lockState!=state) Cursor.lockState=state;
+            if (Cursor.visible!=show) Cursor.visible=show;
+        }
+
+        void Update()
+        {
+            CursorState();
+            fps=Mathf.Lerp(fps,1f/Mathf.Max(.001f,Time.unscaledDeltaTime),.045f);
+            if (Mouse.current!=null)
+            {
+                var now=Mouse.current.position.ReadValue();
+                if ((now-lastMouse).sqrMagnitude>.03f) {lastMouse=now; mouseFrame=Time.frameCount;}
+                pointer = new Vector2(now.x,Screen.height-now.y)/Mathf.Max(.01f,scale);
+            }
+            performers?.Tick(page==ScreenPage.Main);
+            TrackItems();
+            if (ScreenCinema.BlocksInput || DirectorConsole.BlocksInput || consumed==Time.frameCount) return;
+            var kb=Keyboard.current;
+            bool escape=kb?.escapeKey.wasPressedThisFrame==true;
+            bool enter=kb?.enterKey.wasPressedThisFrame==true || kb?.numpadEnterKey.wasPressedThisFrame==true;
+            if (capture!=null)
+            {
+                if (escape) { capture=null; consumed=Time.frameCount; }
+                else if (Time.frameCount>captureFrame)
+                {
+                    string value=CrewControls.Capture();
+                    if (value!=null) { CrewControls.Bind(capture,value); capture=null; Soundscape.Click(); consumed=Time.frameCount; }
+                }
+                return;
+            }
+            if (page==ScreenPage.Settings && tab==2 && (Mouse.current?.backButton.wasPressedThisFrame==true || Mouse.current?.forwardButton.wasPressedThisFrame==true))
+            {
+                var row=controls.Find(c=>c.rect.Contains(pointer)&&c.id.StartsWith("bind/"));
+                if (row.id!=null)
+                {
+                    CrewControls.Bind(row.id.Substring(5),CrewControls.Capture());
+                    Focus(row.id,false); Soundscape.Click(); return;
+                }
+            }
+            if (escape) { Back(); return; }
+            if (page==ScreenPage.Chat)
+            {
+                if (enter) { if (!string.IsNullOrWhiteSpace(chatDraft)) RadioLink.SendChat(chatDraft); Show(ScreenPage.Play); }
+                return;
+            }
+            if (page==ScreenPage.Emotes)
+            {
+                Vector2 cursor=pointer-canvas.center;
+                if (cursor.sqrMagnitude>100) emote=Sector(cursor);
+                if (!CrewControls.Held("emote")) { if (emote>=0) CrewMotion.Emote(emote); Show(ScreenPage.Play); }
+                return;
+            }
+            if (page==ScreenPage.Play)
+            {
+                if (!WorldMap.Current) return;
+                if (enter) { chatDraft=""; Show(ScreenPage.Chat); pendingField="draft"; }
+                else if (CrewControls.Pressed("emote") && Local?.hp>0)
+                {
+                    Show(ScreenPage.Emotes); emote=-1;
+                    Mouse.current?.WarpCursorPosition(new Vector2(Screen.width*.5f,Screen.height*.5f));
+                }
+                return;
+            }
+            if (page==ScreenPage.Steam && RadioLink.Busy)
+            {
+                connectionFrom=ScreenPage.Steam; connectionBusy=true; Show(ScreenPage.Connecting);
+            }
+            if (page==ScreenPage.Connecting)
+            {
+                if (RadioLink.Busy) connectionBusy=true;
+                else if (!RadioLink.IsConnected && (connectionBusy || !string.IsNullOrWhiteSpace(RadioLink.Status)))
+                { Show(connectionFrom); Notify(RadioLink.Status); }
+            }
+            if (kb==null) return;
+            bool prev=kb.upArrowKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame && kb.shiftKey.isPressed;
+            bool next=kb.downArrowKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame && !kb.shiftKey.isPressed;
+            if (page==ScreenPage.Main)
+            {
+                int current=focused!=null && focused.StartsWith("home") ? Mathf.Clamp(focused[focused.Length-1]-'0',0,Homes.Length-1):0;
+                if(prev || next) Focus("home"+((current+(next?1:-1)+Homes.Length)%Homes.Length),false);
+                else if(enter) Click(()=>Home(current));
+                return;
+            }
+            if (controls.Count==0) return;
+            int index=controls.FindIndex(c=>c.id==focused);
+            if (prev || next)
+            {
+                var target=controls[(Mathf.Max(0,index)+(next?1:-1)+controls.Count)%controls.Count];
+                Focus(target.id,target.isField); return;
+            }
+            if (index<0) return;
+            var item=controls[index];
+            if (kb.leftArrowKey.wasPressedThisFrame) item.change?.Invoke(-1);
+            if (kb.rightArrowKey.wasPressedThisFrame) item.change?.Invoke(1);
+            if (enter)
+            {
+                if (item.isField) { var n=controls[(index+1)%controls.Count]; Focus(n.id,n.isField); }
+                else if (item.click!=null) Click(item.click);
+            }
+        }
+        void TrackItems()
+        {
+            if (Expedition.I==null || Expedition.I.IsHost) return;
+            var crew=Expedition.I.State?.crew;
+            if (crew==null) return;
+            foreach (var player in crew)
+            {
+                if (carried.TryGetValue(player.id,out int old) && old!=player.held && player.held>0)
+                    Soundscape.Pickup(player.position);
+                carried[player.id]=player.held;
+            }
+        }
+        CrewMember Local => Expedition.I?.State?.Find(Expedition.I.LocalId);
+        void Click(Action call) { Soundscape.Click(); call?.Invoke(); }
+        void Focus(string id,bool field)
+        {
+            if (focused==id) return;
+            focused=id; pendingField=field?id:"";
+            Soundscape.Hover();
+            if (page==ScreenPage.Main && id.StartsWith("home")) performers?.React(id[id.Length-1]-'0');
+        }
+        void Back()
+        {
+            switch(page)
+            {
+                case ScreenPage.Main: quitFrom=page; Show(ScreenPage.Quit); break;
+                case ScreenPage.Play: if (WorldMap.Current) Show(ScreenPage.Pause); break;
+                case ScreenPage.Transport: Show(ScreenPage.Main); break;
+                case ScreenPage.Lan: Show(ScreenPage.Transport); break;
+                case ScreenPage.Steam: RadioLink.Cancel(); Show(ScreenPage.Transport); break;
+                case ScreenPage.Connecting: RadioLink.Cancel(); Show(connectionFrom); break;
+                case ScreenPage.Settings: GameSettings.Save(); Show(settingsFrom); break;
+                case ScreenPage.Run: Show(ScreenPage.Slots); break;
+                case ScreenPage.Overwrite: Show(ScreenPage.Run); break;
+                case ScreenPage.Leave: case ScreenPage.Peers: case ScreenPage.Addresses: Show(ScreenPage.Pause); break;
+                case ScreenPage.Quit: Show(quitFrom); break;
+                default: Show(ScreenPage.Play); break;
+            }
+        }
+
+        static Texture2D MakePaper()
+        {
+            var sheet=new Texture2D(128,128,TextureFormat.RGB24,false){wrapMode=TextureWrapMode.Repeat,filterMode=FilterMode.Bilinear};
+            var pixels=new Color32[128*128];
+            for(int y=0;y<128;y++) for(int x=0;x<128;x++)
+            {
+                int d=Mathf.RoundToInt(10*Mathf.PerlinNoise(x*.028f,y*.032f)+4*Mathf.PerlinNoise(x*.74f,y*.68f));
+                pixels[y*128+x]=new Color32((byte)(27+d),(byte)(30+d),(byte)(32+d),255);
+            }
+            sheet.SetPixels32(pixels); sheet.Apply(false,true); return sheet;
+        }
+
+        static Texture2D MakeSignalGrain()
+        {
+            const int side = 64;
+            var grain = new Texture2D(side, side, TextureFormat.RGBA32, false)
+            {
+                name = "Зерно помех",
+                wrapMode = TextureWrapMode.Repeat,
+                filterMode = FilterMode.Point
+            };
+            var random = new System.Random(65413);
+            var pixels = new Color32[side * side];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                byte value = (byte)random.Next(256);
+                pixels[i] = new Color32(value, value, value, (byte)random.Next(4, 17));
+            }
+            grain.SetPixels32(pixels);
+            grain.Apply(false, true);
+            return grain;
+        }
+        void OnGUI()
+        {
+            if (ScreenCinema.BlocksInput || ConsoleBlocksInput()) return;
+            if (plain==null)
+            {
+                var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                plain=new GUIStyle(GUI.skin.label){font=font,padding=new RectOffset(),richText=false,clipping=TextClipping.Clip};
+                bold=new GUIStyle(plain){fontStyle=FontStyle.Bold};
+                input=new GUIStyle(GUI.skin.textField){font=font,fontSize=22,padding=new RectOffset(10,8,4,2),alignment=TextAnchor.MiddleLeft};
+            }
+            Matrix4x4 previous=GUI.matrix;
+            int depth=GUI.depth;
+            GUI.depth=-120;
+            scale=Mathf.Max(.05f,Mathf.Min(Screen.width/1080f,Screen.height/800f));
+            canvas=new Rect(0,0,Screen.width/scale,Screen.height/scale);
+            GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+            try
+            {
+                if (Event.current.type==EventType.Repaint) controls.Clear();
+                if (page==ScreenPage.Main) MainMenu();
+                else if (page==ScreenPage.Play || page==ScreenPage.Chat || page==ScreenPage.Emotes)
+                {
+                    if (WorldMap.Current && !DirectorConsole.HideHud) Hud();
+                    if (page==ScreenPage.Chat) Chat();
+                    if (page==ScreenPage.Emotes) Wheel();
+                }
+                else Dialog();
+                if (pendingField!=null && Event.current.type==EventType.Repaint)
+                {
+                    GUI.FocusControl(pendingField); pendingField=null;
+                }
+                var brightness=GameSettings.Data.brightness;
+                if (brightness<1) Box(canvas,new Color(0,0,0,(1-brightness)*.7f));
+                if (brightness>1) Box(canvas,new Color(1,1,1,(brightness-1)*.27f));
+            }
+            finally { GUI.matrix=previous; GUI.depth=depth; }
+        }
+        static void Box(Rect rect,Color color)
+        {
+            Color old=GUI.color; GUI.color=color; GUI.DrawTexture(rect,Texture2D.whiteTexture); GUI.color=old;
+        }
+        void Text(Rect rect,string value,int size,Color color,TextAnchor align=TextAnchor.MiddleLeft,bool heavy=false,bool wrap=false)
+        {
+            var style=heavy?bold:plain;
+            style.fontSize=size; style.alignment=align; style.normal.textColor=color; style.wordWrap=wrap;
+            GUI.Label(rect,value??"",style);
+        }
+        void Register(string id,Rect rect,Action click,Action<int> change=null,bool isField=false)
+        {
+            var current=Event.current;
+            if (current.type==EventType.Repaint)
+            {
+                controls.Add(new Control{id=id,rect=rect,click=click,change=change,isField=isField});
+                if (focused==null) { focused=id; if(isField) pendingField=id; }
+                if (capture==null && mouseFrame==Time.frameCount && rect.Contains(pointer)) Focus(id,isField);
+            }
+            if (capture==null && rect.Contains(current.mousePosition) && (current.type==EventType.MouseDown || current.type==EventType.MouseMove))
+                Focus(id,isField);
+        }
+        void Button(Rect rect,string id,string value,Action action,bool home=false)
+        {
+            Register(id,rect,action);
+            bool active=focused==id;
+            Box(rect,home?Ink:active?Brass:new Color(.34f,.37f,.39f));
+            var inside=new Rect(rect.x+2,rect.y+2,rect.width-4,rect.height-4);
+            Box(inside,home?(active?Paper:new Color(.74f,.75f,.74f)):(active?new Color(.21f,.22f,.22f):new Color(.15f,.17f,.18f)));
+            if (active) Box(new Rect(inside.x,inside.y,4,inside.height),Brass);
+            Text(inside,value,home?Mathf.RoundToInt(rect.height*.48f):20,home?Ink:Paper,TextAnchor.MiddleCenter);
+            if (GUI.Button(rect,GUIContent.none,GUIStyle.none) && capture==null) Click(action);
+        }
+        void MainMenu()
+        {
+            float w=canvas.width,h=canvas.height;
+            var column=new Rect(0,0,.382f*w,h);
+            GUI.DrawTextureWithTexCoords(column,charcoal,new Rect(0,0,2,4));
+            float x=.043f*w, width=.329f*w;
+            int size=Mathf.RoundToInt(h*.111f);
+            bold.fontSize=size;
+            float measured=bold.CalcSize(new GUIContent(GameIdentity.Name)).x;
+            if(measured>width) size=Mathf.FloorToInt(size*width/measured);
+            Text(new Rect(x-2,.106f*h,width+4,.16f*h),GameIdentity.Name,size,Color.white,TextAnchor.MiddleLeft,true);
+            for(int i=0;i<Homes.Length;i++)
+            {
+                int index=i;
+                Button(new Rect(x,h*(.304f+i*.106f),width,h*.088f),"home"+i,Homes[i],()=>Home(index),true);
+            }
+            if (Time.unscaledTime<notifyUntil)
+                Text(new Rect(x,.85f*h,width,.13f*h),notice,16,Paper,TextAnchor.UpperLeft,false,true);
+        }
+        void Home(int index)
+        {
+            switch(index)
+            {
+                case 0: case 1: guest=index==1; Show(ScreenPage.Transport); break;
+                case 2: Expedition.I.Solo(); break;
+                case 3: OpenSettings(); break;
+                case 4: quitFrom=page; Show(ScreenPage.Quit); break;
+            }
+        }
+        void OpenSettings() { settingsFrom=page; tab=0; Show(ScreenPage.Settings); }
+        void Panel(string caption,float height)
+        {
+            Box(canvas,new Color(.018f,.025f,.028f,.68f));
+            panel=new Rect(canvas.center.x-340,canvas.center.y-height/2,680,height);
+            Box(panel,Ink); Box(new Rect(panel.x,panel.y,panel.width,3),Brass);
+            Text(new Rect(panel.x+28,panel.y+12,panel.width-56,50),caption,34,Paper,TextAnchor.MiddleLeft,true);
+            pen=panel.y+71;
+        }
+        Rect Row(float h=42)
+        {
+            var rect=new Rect(panel.x+28,pen,panel.width-56,h); pen+=h+6; return rect;
+        }
+        void ActionRow(string id,string caption,Action act) => Button(Row(),id,caption,act);
+        void Note(string line,float height=36) => Text(Row(height),line,19,Muted,TextAnchor.MiddleLeft,false,true);
+        void Field(string id,string caption,ref string value,int length=64)
+        {
+            var line=Row(); Text(new Rect(line.x,line.y,178,line.height),caption,19,Paper);
+            var rect=new Rect(line.x+180,line.y,line.width-180,line.height);
+            Register(id,rect,null,null,true);
+            if (focused==id) Box(new Rect(rect.x-2,rect.y-2,rect.width+4,rect.height+4),Brass);
+            GUI.SetNextControlName(id); value=GUI.TextField(rect,value??"",length,input);
+        }
+    }
+}

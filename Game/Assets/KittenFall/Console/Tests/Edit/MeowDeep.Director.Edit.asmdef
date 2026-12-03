@@ -1,0 +1,6 @@
+{
+  "name": "MeowDeep.Director.Edit",
+  "references": ["MeowDeep"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

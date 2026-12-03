@@ -1,0 +1,110 @@
+{
+  "Mica": [
+    "#475368",
+    "stone"
+  ],
+  "Chalk": [
+    "#c9bea5",
+    "stone"
+  ],
+  "Slate": [
+    "#283544",
+    "stone"
+  ],
+  "Ink": [
+    "#141d29",
+    "metal"
+  ],
+  "Rivet": [
+    "#82868a",
+    "metal"
+  ],
+  "Brass": [
+    "#d59c4b",
+    "metal"
+  ],
+  "Copper": [
+    "#a55e3c",
+    "metal"
+  ],
+  "Oxide": [
+    "#497477",
+    "metal"
+  ],
+  "Pine": [
+    "#805343",
+    "wood"
+  ],
+  "Binding": [
+    "#506b72",
+    "cloth"
+  ],
+  "Burgundy": [
+    "#783d49",
+    "cloth"
+  ],
+  "Paper": [
+    "#e7d9b9",
+    "cloth"
+  ],
+  "Violet": [
+    "#705782",
+    "stone"
+  ],
+  "Viridian": [
+    "#3b7167",
+    "stone"
+  ],
+  "Glass": [
+    "#75cabe",
+    "glow"
+  ],
+  "Ember": [
+    "#ffb65c",
+    "glow"
+  ],
+  "RedEye": [
+    "#f2584f",
+    "glow"
+  ],
+  "Fur": [
+    "#8d95a3",
+    "fur"
+  ],
+  "Tabby": [
+    "#4c5366",
+    "fur"
+  ],
+  "Cream": [
+    "#efe1ca",
+    "fur"
+  ],
+  "Rose": [
+    "#e6a49b",
+    "fur"
+  ],
+  "Coat": [
+    "#36565b",
+    "cloth"
+  ],
+  "Scarf": [
+    "#ce6844",
+    "cloth"
+  ],
+  "Night": [
+    "#292b3e",
+    "fur"
+  ],
+  "Ghost": [
+    "#c1aebf",
+    "fur"
+  ],
+  "Moss": [
+    "#707552",
+    "stone"
+  ],
+  "Leather": [
+    "#593c32",
+    "cloth"
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "name": "MeowDeep.RunPlayTests",
+  "references": [ "MeowDeep" ],
+  "optionalUnityReferences": [ "TestAssemblies" ]
+}

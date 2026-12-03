@@ -1,0 +1,414 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
+using UnityEngine.SceneManagement;
+
+namespace MeowDeep
+{
+    [DefaultExecutionOrder(-900)]
+    public sealed class DirectorConsole : MonoBehaviour
+    {
+        public const string CameraHelp = "cam free|stop|exit|list|replay\ncam mark|unmark|go|save|load <имя>\ncam fly A B <сек> | path A,B,C <сек>\ncam follow <id> <behind|side|front> | orbit <id> <угол> <сек>\ncam fov <10-140> | hud on|off | record <имя|status|save|stop>";
+        const string ArtifactHelp = "artifact spawn <all|hot|noisy|voice|heavy|flash> | take <вид> | pass <id>\nartifact drop|fuse|exit|status|clear|mobs";
+        const string AiHelp = "ai vision|proximity|noise|all <on|off>\nai status | signal";
+        const string DeveloperOnly = "Нужна роль dev.";
+        const string HostOnly = "Действие доступно хосту.";
+
+        static DirectorConsole instance;
+        static int swallowed = -1;
+        bool open, hostDev, wasDev, focusField;
+        enum Hotkey { Toggle, Escape, Submit }
+        readonly bool[] deviceHeld = new bool[3], guiHeld = new bool[3];
+        readonly int[] lastPress = { -1, -1, -1 };
+        readonly Queue<string> history = new Queue<string>(64);
+        string draft = "";
+        Vector2 scroll;
+        GUIStyle panel, logStyle, header;
+        ShotDirector shots;
+        SenseDisplay senses;
+
+        public static bool IsOpen => instance && instance.open;
+        public static bool ConsumedFrame => Time.frameCount == swallowed;
+        public static bool BlocksInput => IsOpen || ConsumedFrame || instance && instance.shots && instance.shots.Active;
+        public static bool HideHud => instance && instance.shots && instance.shots.HideHud;
+        public static bool TestRequested => Expedition.I && Expedition.I.TestMode;
+        Expedition Game => Expedition.I;
+        bool Dev => Game && (Game.IsHost || Game.State.phase == "Menu" ? hostDev : Game.State.Find(Game.LocalId)?.dev == true);
+        bool InWorld => WorldMap.Current && !Game.State.transitioning;
+        bool Hunt => Game.State.phase == "Lab" || Game.State.phase == "Dungeon";
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Boot()
+        {
+            if (!instance) new GameObject("MeowDeep Director").AddComponent<DirectorConsole>();
+        }
+
+        void Awake()
+        {
+            if (instance) { Destroy(gameObject); return; }
+            instance = this;
+            DontDestroyOnLoad(gameObject);
+            shots = gameObject.AddComponent<ShotDirector>();
+            senses = gameObject.AddComponent<SenseDisplay>();
+            SceneManager.sceneLoaded += SceneChanged;
+        }
+
+        void OnDestroy()
+        {
+            SceneManager.sceneLoaded -= SceneChanged;
+            if (instance == this) instance = null;
+        }
+
+        void SceneChanged(Scene scene, LoadSceneMode mode)
+        {
+            Close();
+            shots.ResetForScene();
+            senses.Clear();
+            if (scene.name == "Menu" || scene.name == "Intro") hostDev = false;
+        }
+
+        void Update()
+        {
+            if (!Game) return;
+            if (Game.IsHost && hostDev && Game.State.Find(Game.LocalId) is CrewMember local) local.dev = true;
+            if (!Dev && wasDev) { shots.ResetForScene(); senses.Clear(); }
+            wasDev = Dev;
+            if (!KeyboardAvailable) { Close(); return; }
+            var keyboard = Keyboard.current;
+            if (keyboard == null) return;
+            ReadDevice(Hotkey.Toggle, keyboard.f10Key);
+            ReadDevice(Hotkey.Escape, keyboard.escapeKey);
+            ReadDevice(Hotkey.Submit, keyboard.enterKey, keyboard.numpadEnterKey);
+        }
+
+        bool KeyboardAvailable => Game && !Game.State.transitioning && !ScreenCinema.BlocksInput &&
+            !GameScreen.ChatOpen && Game.State.phase != "Intro";
+
+        void ReadDevice(Hotkey key, ButtonControl first, ButtonControl second = null)
+        {
+            if (first.wasPressedThisFrame || second?.wasPressedThisFrame == true)
+                ProcessKey(key, true, deviceHeld);
+            if (!first.isPressed && second?.isPressed != true) deviceHeld[(int)key] = false;
+        }
+
+        bool ProcessKey(Hotkey key, bool down, bool[] source)
+        {
+            int i = (int)key;
+            if (!down) { source[i] = false; return open || ConsumedFrame; }
+            if (!KeyboardAvailable || key != Hotkey.Toggle && !open) return false;
+            // A physical key can reach both the Input System and IMGUI. Share the press until both release.
+            bool newPress = !deviceHeld[i] && !guiHeld[i] && lastPress[i] != Time.frameCount;
+            source[i] = true;
+            if (!newPress) return true;
+            lastPress[i] = Time.frameCount;
+            switch (key)
+            {
+                case Hotkey.Toggle:
+                    if (open) Close();
+                    else { open = true; focusField = true; swallowed = Time.frameCount; }
+                    break;
+                case Hotkey.Escape: Close(); break;
+                case Hotkey.Submit:
+                    if (!string.IsNullOrWhiteSpace(draft))
+                    {
+                        string command = draft;
+                        draft = "";
+                        Print("> " + command);
+                        Print(Execute(command));
+                    }
+                    focusField = true;
+                    break;
+            }
+            return true;
+        }
+
+        internal bool HandleGuiKey(Event current)
+        {
+            if (current.type != EventType.KeyDown && current.type != EventType.KeyUp) return false;
+            bool down = current.type == EventType.KeyDown;
+            switch (current.keyCode)
+            {
+                case KeyCode.F10: return ProcessKey(Hotkey.Toggle, down, guiHeld);
+                case KeyCode.Escape: return ProcessKey(Hotkey.Escape, down, guiHeld);
+                case KeyCode.Return: case KeyCode.KeypadEnter: return ProcessKey(Hotkey.Submit, down, guiHeld);
+                default: return false;
+            }
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (focused) return;
+            Array.Clear(deviceHeld, 0, deviceHeld.Length);
+            Array.Clear(guiHeld, 0, guiHeld.Length);
+        }
+
+        void Close()
+        {
+            if (!open) return;
+            open = false; draft = ""; swallowed = Time.frameCount;
+        }
+
+        void OnGUI()
+        {
+            if (HandleGuiKey(Event.current)) Event.current.Use();
+            if (!open) return;
+            int oldDepth = GUI.depth;
+            GUI.depth = -20000;
+            if (panel == null)
+            {
+                panel = new GUIStyle(GUI.skin.box) { padding = new RectOffset(16, 16, 10, 12) };
+                logStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = false };
+                header = new GUIStyle(logStyle) { fontStyle = FontStyle.Bold };
+                header.normal.textColor = new Color(.9f, .78f, .58f);
+            }
+            try
+            {
+                var rect = new Rect(8, 8, Mathf.Min(760, Screen.width - 16), Mathf.Min(360, Screen.height - 16));
+                GUI.Box(rect, GUIContent.none, panel);
+                GUILayout.BeginArea(rect, panel);
+                GUILayout.Label("MeowDeep / Консоль     " + Role(), header);
+                scroll = GUILayout.BeginScrollView(scroll, GUILayout.ExpandHeight(true));
+                foreach (var line in history) GUILayout.Label(line, logStyle);
+                GUILayout.EndScrollView();
+                GUI.SetNextControlName("MeowDeep.Command");
+                draft = GUILayout.TextField(draft, 256);
+                if (focusField && Event.current.type == EventType.Repaint)
+                { GUI.FocusControl("MeowDeep.Command"); focusField = false; }
+                GUILayout.EndArea();
+            }
+            finally { GUI.depth = oldDepth; }
+        }
+
+        public static void Print(string message)
+        {
+            if (!instance || string.IsNullOrEmpty(message)) return;
+            foreach (string raw in message.Split('\n'))
+            {
+                string line = RadioLink.Clean(raw);
+                if (instance.history.Count == 64) instance.history.Dequeue();
+                instance.history.Enqueue(line.Length <= 1024 ? line : line.Substring(0, 1024));
+            }
+            instance.scroll.y = float.MaxValue;
+        }
+
+        public static bool Switch(string s)
+        {
+            if (string.Equals(s, "on", StringComparison.OrdinalIgnoreCase)) return true;
+            if (string.Equals(s, "off", StringComparison.OrdinalIgnoreCase)) return false;
+            throw new ArgumentException("Укажите on или off.");
+        }
+
+        string Role() => (Dev ? "dev" : "user") + " / " +
+            (Game && Game.State.test ? "тестовая сессия" : "обычная сессия");
+
+        public static string Execute(string command) => instance ? instance.Dispatch(command) : "Консоль ещё не готова.";
+
+        static string[] Words(string command)
+        {
+            if (string.IsNullOrWhiteSpace(command) || command.Length > 256) return Array.Empty<string>();
+            return command.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        string Dispatch(string command)
+        {
+            if (!Game || Game.State.transitioning || ScreenCinema.BlocksInput || GameScreen.ChatOpen)
+                return "Дождитесь окончания перехода или закройте чат.";
+            string[] a = Words(command);
+            if (a.Length == 0) return "help";
+            string group = a[0].ToLowerInvariant();
+            string op = a.Length > 1 ? a[1].ToLowerInvariant() : "";
+            try
+            {
+                switch (group)
+                {
+                    case "help": return Help(a, op);
+                    case "status" when a.Length == 1:
+                        return $"Фаза {Game.State.phase}, сцена {Game.State.scene}, сложность {Game.State.difficulty}.";
+                    case "players" when a.Length == 1:
+                        if (Game.State.crew.Length == 0) return "Состав пуст.";
+                        return string.Join("\n", Game.State.crew.OrderBy(p => p.index).Select(p =>
+                            $"{p.index + 1}/6  {p.id}  {p.name}  {Mathf.Clamp(p.hp, 0, 100)} HP  {(p.hp <= 0 ? "наблюдает" : "в игре")}"));
+                    case "net" when a.Length == 1 || a.Length == 2 && op == "stats":
+                        string transport = !RadioLink.IsConnected ? "нет соединения" : RadioLink.IsSteam ? "Steam + Photon Realtime" : "FishNet Tugboat IPv4";
+                        string side = Game.IsSolo ? "соло" : Game.IsHost ? "хост" : RadioLink.IsConnected ? "гость" : "меню";
+                        return $"{side} / {transport} / {RadioLink.Protocol} / {1f / Mathf.Max(Time.unscaledDeltaTime, .001f):0} FPS / {RadioLink.Ping} мс";
+                    case "role": return ChangeRole(a, op);
+                    case "connect": return Connect(a, op);
+                    case "cam":
+                        if (!Dev) return DeveloperOnly;
+                        if (!InWorld) return "Камера доступна в 3D-сцене.";
+                        return shots.Command(a);
+                    case "ai":
+                        if (!Dev || !Game.IsHost) return "Слои ИИ доступны хосту с ролью dev.";
+                        if (!InWorld || !Hunt) return "Слои ИИ доступны на этаже и полигоне.";
+                        return Ai(a, op);
+                    case "lab":
+                    case "damage":
+                    case "artifact":
+                        if (!Dev) return DeveloperOnly;
+                        if (Game.State.phase == "Menu" || Game.IsHost) return WorldCommand(Game.LocalId, a, false);
+                        RadioLink.SendConsoleCommand(command);
+                        return "Запрос отправлен хосту.";
+                    default: return "Неизвестная команда. Введите help.";
+                }
+            }
+            catch (Exception e) { return "Команда отклонена: " + e.Message; }
+        }
+
+        string Help(string[] a, string op)
+        {
+            if (a.Length == 1)
+            {
+                var text = "help [ai|cam|artifact|planned] / status / players / net [stats] / role";
+                if (Game.State.phase == "Menu") text += " / connect";
+                if (Dev)
+                {
+                    if (Game.State.phase == "Menu" || Game.State.phase == "Lab" || Game.TestMode && Game.State.phase == "Lobby") text += " / lab";
+                    if (InWorld) text += " / cam";
+                    if (Hunt) text += " / damage / artifact" + (Game.IsHost ? " / ai" : "");
+                }
+                return text;
+            }
+            if (a.Length == 2)
+            {
+                if (op == "ai") return "Хост dev на этаже или полигоне.\n" + AiHelp;
+                if (op == "cam") return "Локальный dev в 3D-сцене.\n" + CameraHelp;
+                if (op == "artifact") return "Dev на этаже или полигоне.\n" + ArtifactHelp;
+                if (op == "planned") return "cam focus - в разработке.";
+            }
+            return "help [ai|cam|artifact|planned]";
+        }
+
+        string ChangeRole(string[] a, string op)
+        {
+            if (a.Length == 1) return Role();
+            bool menu = Game.State.phase == "Menu";
+            var local = Game.State.Find(Game.LocalId);
+            if (a.Length == 2 && (op == "dev" || op == "user"))
+            {
+                if (!menu && !Game.IsHost)
+                {
+                    if (op == "dev") return "Права выдаёт хост.";
+                    RadioLink.SendConsoleCommand("role user");
+                    return "Запрос отправлен хосту.";
+                }
+                hostDev = op == "dev";
+                if (menu) Game.TestMode = hostDev;
+                if (local != null) local.dev = hostDev;
+                if (!hostDev)
+                {
+                    foreach (var p in Game.State.crew) p.dev = false;
+                    shots.ResetForScene(); senses.Clear();
+                }
+                return Role();
+            }
+            if (a.Length == 3 && (op == "grant" || op == "revoke"))
+            {
+                if (!Dev || !Game.IsHost || Game.IsSolo) return "Выдать или отозвать права может сетевой хост с ролью dev.";
+                var target = Game.State.Find(a[2]);
+                if (target == null || target == local) return "Укажите ID подключённого гостя.";
+                target.dev = op == "grant";
+                return target.id + " / " + (target.dev ? "dev" : "user");
+            }
+            return "role [dev|user|grant <id>|revoke <id>]";
+        }
+
+        string Connect(string[] a, string op)
+        {
+            if (Game.State.phase != "Menu") return "Подключение доступно из меню.";
+            if (a.Length == 3 && op == "steam" && ulong.TryParse(a[2], out var id) && id != 0)
+            { RadioLink.JoinSteam(a[2]); Close(); return "Подключение к Steam."; }
+            if (a.Length == 2 && IPAddress.TryParse(a[1], out var ip) && ip.AddressFamily == AddressFamily.InterNetwork &&
+                a[1].Split('.').Length == 4)
+            { RadioLink.JoinLan(GameSettings.Data.playerName, ip.ToString()); Close(); return "Подключение к LAN."; }
+            return "connect <IPv4> | connect steam <ID>";
+        }
+
+        // The caller supplies the ID bound to the accepted FishNet connection.
+        public static string OnRemoteCommand(string authenticatedCrewId, string command)
+        {
+            var c = instance;
+            if (!c || !c.Game || !c.Game.IsHost || c.Game.IsSolo || c.Game.State.transitioning ||
+                authenticatedCrewId == c.Game.LocalId) return "Запрос недоступен.";
+            var actor = c.Game.State.Find(authenticatedCrewId);
+            if (actor == null) return "Участник не допущен.";
+            string[] a = Words(command);
+            if (a.Length == 2 && a[0].Equals("role", StringComparison.OrdinalIgnoreCase) && a[1].Equals("user", StringComparison.OrdinalIgnoreCase))
+            { actor.dev = false; return "user"; }
+            if (!actor.dev || !c.Dev) return DeveloperOnly;
+            try { return c.WorldCommand(authenticatedCrewId, a, true); }
+            catch (Exception e) { return "Команда отклонена: " + e.Message; }
+        }
+
+        string WorldCommand(string id, string[] a, bool remote)
+        {
+            if (a.Length < 2) return "Укажите действие или цель.";
+            string op = a[1].ToLowerInvariant();
+            switch (a[0].ToLowerInvariant())
+            {
+                case "damage" when a.Length == 2:
+                    if (!Hunt || Game.State.Find(a[1]) == null) return "Ожидается ID участника на этаже или полигоне.";
+                    Game.Damage(a[1], 25);
+                    return "Урон применён.";
+                case "lab" when a.Length == 2:
+                    if (op == "enter" && Game.TestMode && (Game.State.phase == "Menu" && !remote || Game.State.phase == "Lobby"))
+                    {
+                        Game.EnterLab();
+                        if (hostDev && Game.State.Find(Game.LocalId) is CrewMember host) host.dev = true;
+                        return "Переход на полигон.";
+                    }
+                    if (Game.State.phase == "Lab" && op == "exit") { Game.ExitLab(); return "Выход с полигона."; }
+                    if (Game.State.phase == "Lab" && op == "reset") { Game.ResetLab(); return "Полигон сброшен."; }
+                    return "lab enter из меню или тестового лобби. lab reset|exit на полигоне.";
+                case "artifact":
+                    if (!InWorld || !Hunt) return "Эта команда доступна на этаже и полигоне.";
+                    if (op == "status" && a.Length == 2)
+                    {
+                        var s = Game.State;
+                        string Mask(int value) => Convert.ToString(value, 2).PadLeft(5, '0');
+                        return $"F {Mask(s.floor == 5 || s.phase == "Lab" ? s.delivered & 15 : 0)}, G {Mask(s.sockets)}, " +
+                            $"ключ H {(s.items.Any(p => p.id == 6 && p.active) || s.exitOpen ? "создан" : "ожидает")}, C/D {(s.exitOpen ? "принято/открыто" : "ожидает/закрыто")}";
+                    }
+                    if (op == "mobs" && a.Length == 2)
+                    {
+                        if (Game.State.phase != "Lab") return "Вызов врага доступен на полигоне.";
+                        return WatcherBrain.Current && WatcherBrain.Current.DeployInLab() ? "Враг вышел на маршрут." : "Свободной скрытой точки нет.";
+                    }
+                    if (a.Length == 3 && (op == "spawn" || op == "take" || op == "pass") ||
+                        a.Length == 2 && (op == "drop" || op == "clear" || op == "fuse" || op == "exit"))
+                        return Game.CheatArtifact(id, op, a.Length == 3 ? a[2] : "");
+                    return ArtifactHelp;
+                default: return HostOnly;
+            }
+        }
+
+        string Ai(string[] a, string op)
+        {
+            if (a.Length == 2 && op == "status")
+                return $"vision={senses.vision} proximity={senses.proximity} noise={senses.noise} / {Game.State.enemyMode}";
+            if (a.Length == 2 && op == "signal")
+            {
+                var actor = Game.State.Find(Game.LocalId);
+                if (Game.State.phase != "Lab" || actor == null) return "Тестовый сигнал доступен на полигоне.";
+                senses.Signal(actor.position);
+                return "Шум создан.";
+            }
+            if (a.Length != 3) return AiHelp;
+            bool enabled = Switch(a[2]);
+            switch (op)
+            {
+                case "vision": senses.vision = enabled; break;
+                case "proximity": senses.proximity = enabled; break;
+                case "noise": senses.noise = enabled; break;
+                case "all": senses.vision = senses.proximity = senses.noise = enabled; break;
+                default: return AiHelp;
+            }
+            return op + " " + a[2];
+        }
+    }
+}

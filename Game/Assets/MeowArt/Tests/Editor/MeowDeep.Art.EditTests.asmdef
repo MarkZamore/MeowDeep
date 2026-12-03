@@ -1,0 +1,10 @@
+{
+  "name": "MeowDeep.Art.EditTests",
+  "rootNamespace": "MeowDeep.Tests",
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ]
+}

@@ -1,0 +1,416 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MeowDeep.RunTests")]
+
+namespace MeowDeep
+{
+    [DefaultExecutionOrder(100)]
+    public sealed partial class Expedition : MonoBehaviour
+    {
+        public static Expedition I { get; private set; }
+        public static event Action<string> PanelRequested;
+        public WorldState State { get; private set; } = new WorldState();
+        public string LocalId { get; private set; } = "";
+        public bool IsHost { get; private set; }
+        public bool IsSolo { get; private set; }
+        public string Message { get; private set; } = "";
+        public bool TestMode
+        {
+            get => State.test;
+            set { if (State.phase == "Intro" || State.phase == "Menu") State.test = value; }
+        }
+
+        internal sealed class Controls
+        {
+            readonly Queue<PilotInput> actions = new Queue<PilotInput>();
+            PilotInput motion;
+            int lastAction;
+            double received;
+            public int Sequence => motion.sequence;
+
+            public void Receive(PilotInput input, double now)
+            {
+                if (input.sequence > motion.sequence)
+                {
+                    motion = input;
+                    received = now;
+                }
+                if (input.sequence <= lastAction ||
+                    !(input.jump || input.drop || input.interact || input.emote != 0 || input.colorSelection != 0))
+                    return;
+                // Actions arrive in order on a reliable channel. Motion can overtake them.
+                lastAction = input.sequence;
+                if (actions.Count < 50) actions.Enqueue(input);
+            }
+
+            public PilotInput Read(double now, CrewMember actor, out PilotInput action)
+            {
+                var input = now - received <= .35 ? motion : new PilotInput { yaw = actor.yaw, pitch = actor.pitch };
+                action = actions.Count > 0 ? actions.Dequeue() : default;
+                input.jump = action.jump;
+                input.drop = action.drop;
+                input.interact = action.interact;
+                input.emote = action.emote;
+                input.colorSelection = action.colorSelection;
+                return input;
+            }
+        }
+
+        readonly Dictionary<string, Controls> controls = new Dictionary<string, Controls>();
+        bool active, directPreview, waitingForMap, returningToMenu, colorContact;
+        string requestedScene;
+        int lastSnapshot = -1, localColor, localSequence;
+        double nextBroadcast;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Install()
+        {
+            if (I == null) new GameObject("MeowDeep Session").AddComponent<Expedition>();
+        }
+
+        void Awake()
+        {
+            if (I != null && I != this) { Destroy(gameObject); return; }
+            I = this;
+            DontDestroyOnLoad(gameObject);
+            SceneManager.sceneLoaded += SceneLoaded;
+        }
+
+        void OnDestroy()
+        {
+            if (I != this) return;
+            SceneManager.sceneLoaded -= SceneLoaded;
+            I = null;
+            PanelRequested = null;
+        }
+
+        void StartHost(string id, string name, bool solo)
+        {
+            ResetSession(State.test);
+            IsHost = true;
+            IsSolo = solo;
+            active = true;
+            LocalId = id;
+            State.crew = new[] { Person(id, name, 0) };
+        }
+
+        static CrewMember Person(string id, string name, int index)
+        {
+            if (string.IsNullOrWhiteSpace(name)) name = "Кот";
+            name = name.Trim();
+            return new CrewMember { id = id, name = name.Length > 32 ? name.Substring(0, 32) : name, index = index };
+        }
+
+        public void Solo()
+        {
+            RadioLink.Stop();
+            StartHost(GameSettings.Data.installationId, GameSettings.Data.playerName, true);
+            MoveTo("Lobby");
+        }
+
+        public void HostReady(string id, string name)
+        {
+            StartHost(id, name, false);
+            MoveTo("Lobby");
+        }
+
+        public void ClientReady(string id)
+        {
+            ResetSession(State.test);
+            active = true;
+            LocalId = id;
+        }
+
+        public bool Admit(string id, string name, out string reason)
+        {
+            if (!active || !IsHost || IsSolo || State.phase != "Lobby")
+                reason = "Забег уже начался.";
+            else if (string.IsNullOrWhiteSpace(id) || id.Length > 128 || State.Find(id) != null)
+                reason = "Идентификатор участника занят или недействителен.";
+            else if (State.crew.Length >= 6)
+                reason = "Все шесть мест заняты.";
+            else
+            {
+                int index = 0;
+                while (Array.Exists(State.crew, member => member.index == index)) index++;
+                var newcomer = Person(id, name, index);
+                if (WorldMap.Current != null && WorldMap.Current.floor == 0) Place(newcomer, WorldMap.Current);
+                var crew = new List<CrewMember>(State.crew) { newcomer };
+                State.crew = crew.ToArray();
+                reason = "";
+                BroadcastSoon();
+                return true;
+            }
+            return false;
+        }
+
+        public void Depart(string id)
+        {
+            if (!IsHost || id == LocalId || State.Find(id) == null) return;
+            Drop(id);
+            var crew = new List<CrewMember>(State.crew);
+            crew.RemoveAll(actor => actor.id == id);
+            State.crew = crew.ToArray();
+            controls.Remove(id);
+            carryTimers.Remove(id);
+            protection.Remove(id);
+            if (State.phase == "Dungeon" && !State.transitioning)
+            {
+                if (NoSurvivors()) BackToLobby();
+                else CheckExit();
+            }
+            BroadcastSoon();
+        }
+
+        public void Leave()
+        {
+            RadioLink.Stop();
+            Disconnected("");
+        }
+
+        public void Disconnected(string reason)
+        {
+            bool hadQueuedLoad = waitingForMap;
+            ScreenCinema.Cancel();
+            ResetSession(false);
+            State.phase = State.scene = "Menu";
+            Message = reason ?? "";
+            returningToMenu = hadQueuedLoad || SceneManager.GetActiveScene().name != "Menu";
+            if (returningToMenu) SceneManager.LoadScene("Menu");
+        }
+
+        void ResetSession(bool test)
+        {
+            State = new WorldState { test = test };
+            active = IsHost = IsSolo = directPreview = waitingForMap = returningToMenu = colorContact = false;
+            requestedScene = null;
+            LocalId = Message = "";
+            controls.Clear();
+            carryTimers.Clear();
+            protection.Clear();
+            ForgetRun();
+            lastSnapshot = -1;
+            localColor = localSequence = 0;
+        }
+
+        static int FloorNumber(string scene)
+        {
+            if (scene == "Lab") return 6;
+            if (scene.Length == 6 && scene.StartsWith("Floor", StringComparison.Ordinal) &&
+                scene[5] >= '1' && scene[5] <= '5') return scene[5] - '0';
+            return 0;
+        }
+
+        void MoveTo(string scene, bool finale = false)
+        {
+            State.scene = scene;
+            State.floor = FloorNumber(scene);
+            State.phase = State.floor >= 1 && State.floor <= 5 ? "Dungeon" : scene;
+            State.sceneEpoch++;
+            State.transitioning = true;
+            State.countdown = -1;
+            State.items = Array.Empty<Relic>();
+            State.sockets = 0;
+            State.exitOpen = false;
+            State.enemyMode = "";
+            controls.Clear();
+            carryTimers.Clear();
+            protection.Clear();
+            foreach (var actor in State.crew) actor.held = 0;
+            colorContact = false;
+            BroadcastSoon();
+            LoadMap(scene, finale);
+        }
+
+        void LoadMap(string scene, bool finale)
+        {
+            requestedScene = scene;
+            waitingForMap = true;
+            if (finale) ScreenCinema.Finale();
+            else if (FloorNumber(scene) is >= 1 and <= 5) ScreenCinema.Travel(scene);
+            else SceneManager.LoadScene(scene);
+        }
+
+        void SceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (mode != LoadSceneMode.Single) return;
+            string name = scene.name;
+            if (!active)
+            {
+                // A Unity async load already in progress can finish while Leave is opening the menu.
+                if (returningToMenu)
+                {
+                    if (name == "Menu") returningToMenu = false;
+                    return;
+                }
+                if (name == "Intro" || name == "Menu")
+                {
+                    State.phase = State.scene = name;
+                    return;
+                }
+                if (WorldMap.Current == null) return;
+                StartHost(GameSettings.Data.installationId, GameSettings.Data.playerName, true);
+                directPreview = true;
+                State.test = true;
+                State.floor = FloorNumber(name);
+                State.phase = State.floor is >= 1 and <= 5 ? "Dungeon" : name;
+                State.scene = name;
+                State.delivered = State.floor is >= 1 and <= 5 ? (1 << (State.floor - 1)) - 1 : 0;
+            }
+            if (name != State.scene) return;
+            requestedScene = null;
+            waitingForMap = false;
+            if (!IsHost || WorldMap.Current == null) return;
+            FillMap(WorldMap.Current);
+        }
+
+        void FillMap(WorldMap map)
+        {
+            foreach (var actor in State.crew) Place(actor, map);
+            State.enemyPosition = map.enemy;
+            State.enemyYaw = 90;
+            State.enemyMode = State.floor == 0 ? "" : "Patrol";
+            CreateItems(map);
+            State.transitioning = false;
+            BroadcastSoon();
+        }
+
+        static void Place(CrewMember actor, WorldMap map)
+        {
+            if (map.spawns.Length > 0) actor.position = map.spawns[Mathf.Min(actor.index, map.spawns.Length - 1)];
+            actor.yaw = map.floor == 6 ? 0 : 90;
+            actor.pitch = actor.flash = actor.hurt = actor.crouchHold = actor.emoteTime = 0;
+            actor.velocity = Vector3.zero;
+            actor.stamina = 4;
+            actor.height = 1.55f;
+            actor.emote = -1;
+            actor.grounded = true;
+            actor.crouched = actor.sprinting = actor.exhausted = actor.directionalHit = false;
+        }
+
+        public void ApplySnapshot(WorldState incoming)
+        {
+            if (!active || IsHost || incoming == null || incoming.snapshot <= lastSnapshot) return;
+            bool finale = incoming.victory > State.victory && incoming.scene == "Lobby";
+            if (!waitingForMap && incoming.sceneEpoch == State.sceneEpoch)
+            {
+                foreach (var pickup in incoming.items)
+                {
+                    if (string.IsNullOrEmpty(pickup.owner)) continue;
+                    var previous = Item(pickup.id);
+                    if (previous != null && previous.owner != pickup.owner)
+                        Soundscape.Pickup(pickup.position);
+                }
+            }
+            lastSnapshot = incoming.snapshot;
+            State = incoming;
+            if (requestedScene == incoming.scene && waitingForMap) return;
+            if (SceneManager.GetActiveScene().name != incoming.scene || finale)
+                LoadMap(incoming.scene, finale);
+        }
+
+        public void Submit(PilotInput input)
+        {
+            if (!active || LocalId == "" || waitingForMap || State.transitioning) return;
+            if (input.sequence <= 0) input.sequence = ++localSequence;
+            else localSequence = input.sequence;
+            input.sceneEpoch = State.sceneEpoch;
+            if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
+            if (IsHost) HostInput(LocalId, input);
+            else RadioLink.Send(input);
+        }
+
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+        public void HostInput(string id, PilotInput input)
+        {
+            if (!IsHost || State.transitioning || input.sceneEpoch != State.sceneEpoch ||
+                !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch)) return;
+            var actor = State.Find(id);
+            if (actor == null || actor.hp <= 0) return;
+            if (!controls.TryGetValue(id, out var control)) controls[id] = control = new Controls();
+            input.move = Vector2.ClampMagnitude(input.move, 1);
+            input.pitch = Mathf.Clamp(input.pitch, -78, 78);
+            input.yaw = Mathf.Repeat(input.yaw, 360);
+            control.Receive(input, Time.realtimeSinceStartupAsDouble);
+        }
+
+        void FixedUpdate()
+        {
+            var map = WorldMap.Current;
+            if (!active || waitingForMap || State.transitioning || map == null || map.floor != State.floor) return;
+            var local = State.Find(LocalId);
+            bool inColors = State.phase == "Lobby" && local != null && NearColor(local, map);
+            if (inColors && !colorContact) PanelRequested?.Invoke("Colors");
+            colorContact = inColors;
+            if (!IsHost) return;
+            float dt = Time.fixedDeltaTime;
+            var crew = State.crew;
+            foreach (var actor in crew)
+            {
+                actor.flash = Mathf.Max(0, actor.flash - dt);
+                actor.hurt = Mathf.Max(0, actor.hurt - dt);
+                actor.emoteTime = Mathf.Max(0, actor.emoteTime - dt);
+                if (actor.hp <= 0) continue;
+                var input = new PilotInput { yaw = actor.yaw, pitch = actor.pitch };
+                PilotInput action = default;
+                if (controls.TryGetValue(actor.id, out var control))
+                {
+                    input = control.Read(Time.realtimeSinceStartupAsDouble, actor, out action);
+                    actor.lastInput = control.Sequence;
+                }
+                CrewMotion.Step(actor, input, dt);
+                if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
+                if (input.colorSelection is 1 or 2 && State.phase == "Lobby" && NearColor(actor, map))
+                    actor.color = input.colorSelection - 1;
+                if (action.drop || action.interact)
+                {
+                    float yaw = actor.yaw, pitch = actor.pitch;
+                    actor.yaw = action.yaw;
+                    actor.pitch = action.pitch;
+                    if (action.drop) Drop(actor.id);
+                    if (action.interact) Interact(actor.id);
+                    actor.yaw = yaw;
+                    actor.pitch = pitch;
+                }
+                if (State.transitioning) return;
+                ApplyRelicEffect(actor, dt);
+                if (State.transitioning) return;
+            }
+            if (State.phase == "Lobby" && State.countdown >= 0)
+            {
+                State.countdown -= dt;
+                if (State.countdown <= 0) BeginRun();
+            }
+            else if (State.phase == "Dungeon") CheckExit();
+        }
+
+        void LateUpdate()
+        {
+            if (!IsHost || IsSolo || Time.unscaledTimeAsDouble < nextBroadcast) return;
+            State.snapshot++;
+            RadioLink.Broadcast(State);
+            nextBroadcast = Time.unscaledTimeAsDouble + 1d / 15;
+        }
+
+        void BroadcastSoon() => nextBroadcast = 0;
+
+        static bool NearColor(CrewMember actor, WorldMap map)
+        {
+            Vector3 delta = actor.position - map.color;
+            return Mathf.Abs(delta.y) < 2 && delta.x * delta.x + delta.z * delta.z < 2.25f;
+        }
+
+        public void ChooseColor(int color)
+        {
+            if (color < 0 || color > 1 || State.phase != "Lobby") return;
+            var actor = State.Find(LocalId);
+            if (actor == null || WorldMap.Current == null || !NearColor(actor, WorldMap.Current)) return;
+            if (IsHost) actor.color = color;
+            else localColor = color + 1;
+        }
+    }
+}

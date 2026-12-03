@@ -1,0 +1,5 @@
+{
+  "name": "MeowDeep.Director.Play",
+  "references": ["MeowDeep", "Unity.InputSystem"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

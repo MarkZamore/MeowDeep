@@ -1,0 +1,6 @@
+{
+  "name": "MeowDeep.Radio.Tests",
+  "references": ["MeowDeep", "FishNet.Runtime"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

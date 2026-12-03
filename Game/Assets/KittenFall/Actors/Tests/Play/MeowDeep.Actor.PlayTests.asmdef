@@ -1,0 +1,12 @@
+{
+  "name": "MeowDeep.Actor.PlayTests",
+  "rootNamespace": "MeowDeep.Tests",
+  "references": [
+    "MeowDeep",
+    "Unity.InputSystem"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

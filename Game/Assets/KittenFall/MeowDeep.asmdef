@@ -1,0 +1,13 @@
+{
+  "name": "MeowDeep",
+  "rootNamespace": "MeowDeep",
+  "references": [
+    "FishNet.Runtime",
+    "com.rlabrecque.steamworks.net",
+    "Unity.InputSystem",
+    "Unity.AI.Navigation",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "UnityEngine.UI"
+  ]
+}

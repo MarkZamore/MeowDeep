@@ -1,0 +1,207 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using FishNet.Managing;
+using MeowDeep;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+
+namespace MeowDeep.Acceptance
+{
+    // This source is compiled only in the QA project copy. Commands come from a per-process local directory.
+    [DefaultExecutionOrder(600)]
+    public sealed class LanAcceptanceDriver : MonoBehaviour
+    {
+        [Serializable] sealed class Command { public int seq, index, mode; public string op, text, target; public float value; }
+        [Serializable] sealed class Voice { public string id; public float spatial, volume, minDistance, maxDistance; public bool muted; public Vector3 position; }
+        [Serializable] sealed class Reading
+        {
+            public int command, slot, difficulty, floor, sockets, delivered, victory, microphoneDevices;
+            public bool connected, busy, host, solo, test, movingMap, cinema, microphone, speaking, exitOpen;
+            public string scene, phase, id, status, message, error, transport, protocol, panel, enemyMode, captureDevice;
+            public string[] avatars;
+            public CrewMember[] crew;
+            public Relic[] relics;
+            public ChatLine[] chat;
+            public Voice[] voices;
+            public Vector3 enemy;
+            public float countdown;
+        }
+
+        static string channel;
+        string peerName, error="";
+        int done;
+        float next, stopKeys;
+        Key? down;
+        Keyboard keyboard;
+        Mouse mouse;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Boot()
+        {
+            var args=Environment.GetCommandLineArgs();
+            int index=Array.IndexOf(args,"-meowLanProbe");
+            if(index<0 || index+2>=args.Length || !Path.IsPathRooted(args[index+1])) return;
+            channel=args[index+1];
+            Directory.CreateDirectory(channel);
+            var root=new GameObject("LAN acceptance observer");
+            DontDestroyOnLoad(root);
+            var driver=root.AddComponent<LanAcceptanceDriver>();
+            driver.peerName=args[index+2];
+            Application.runInBackground=true;
+            Application.targetFrameRate=24;
+            QualitySettings.vSyncCount=0;
+        }
+
+        void Start()
+        {
+            keyboard=InputSystem.AddDevice<Keyboard>();
+            mouse=InputSystem.AddDevice<Mouse>();
+        }
+
+        void Update()
+        {
+            if (down.HasValue && Time.realtimeSinceStartup>=stopKeys)
+            {
+                InputSystem.QueueStateEvent(keyboard,new KeyboardState()); down=null;
+            }
+            if(Time.realtimeSinceStartup<next || !Expedition.I) return;
+            next=Time.realtimeSinceStartup+.17f;
+            var commandPath=Path.Combine(channel,"command.json");
+            if(File.Exists(commandPath))
+            {
+                Command c=null;
+                try { c=JsonUtility.FromJson<Command>(File.ReadAllText(commandPath)); } catch(IOException){}
+                if(c!=null && c.seq>done)
+                {
+                    done=c.seq; error="";
+                    try { Execute(c); }
+                    catch(Exception e) { error=e.GetType().Name+": "+e.Message; Debug.LogError("LAN QA: "+error); }
+                }
+            }
+            Publish();
+        }
+        void Tap(Key key,float duration=.15f)
+        {
+            InputSystem.QueueStateEvent(keyboard,new KeyboardState(key)); down=key;
+            stopKeys=Time.realtimeSinceStartup+duration;
+        }
+        void Execute(Command c)
+        {
+            var session=Expedition.I;
+            switch(c.op)
+            {
+                case "solo": session.Solo(); break;
+                case "host": session.TestMode=false; RadioLink.HostLan(peerName); break;
+                case "join": session.TestMode=false; RadioLink.JoinLan(peerName,"127.0.0.1"); break;
+                case "wrong-protocol": session.TestMode=true; RadioLink.JoinLan(peerName,"127.0.0.1"); break;
+                case "leave": session.Leave(); break;
+                case "say": RadioLink.SendChat(c.text); break;
+                case "move": Tap(Key.W,Mathf.Clamp(c.value,.15f,1.2f)); break;
+                case "interact": Tap(Key.E); break;
+                case "drop": Tap(Key.Q); break;
+                case "radio":
+                    GameSettings.Data.radioMode=c.mode;
+                    CrewControls.Bind("radio","Mouse4");
+                    InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Back,c.value>0));
+                    break;
+                case "volume": RadioLink.SetVolume(c.target,c.value); break;
+                case "damage": RequireHost(); session.Damage(c.target,100); break;
+                case "choose-run": RequireHost();
+                    if(!session.SelectSlot(1,1,false,true)) throw new InvalidOperationException(session.Message);
+                    UseStation(StationKind.Cube,0,session.LocalId,true); break;
+                case "stance": RequireHost();
+                    UseStation((StationKind)Enum.Parse(typeof(StationKind),c.text),c.index,c.target,false); break;
+                case "use-station": RequireHost();
+                    UseStation((StationKind)Enum.Parse(typeof(StationKind),c.text),c.index,session.LocalId,true); break;
+                case "align":
+                    var station=FindStation((StationKind)Enum.Parse(typeof(StationKind),c.text),c.index);
+                    var state=session.State.Find(session.LocalId);
+                    var rotation=Quaternion.LookRotation(station.GetComponentInChildren<Collider>().bounds.center-CrewMotion.Eyes(state)).eulerAngles;
+                    var delta=new Vector2(Mathf.DeltaAngle(state.yaw,rotation.y),-Mathf.DeltaAngle(state.pitch,rotation.x)) /
+                        (.10f*GameSettings.Data.sensitivity);
+                    InputSystem.QueueDeltaStateEvent(mouse.delta,delta);
+                    break;
+                case "exit-fixture":
+                    RequireHost();
+                    if(!session.State.exitOpen) throw new InvalidOperationException("Площадка закрыта");
+                    foreach(var member in session.State.crew) if(member.hp>0) member.position=WorldMap.Current.exit;
+                    break;
+                case "quit": Application.Quit(); break;
+                default: throw new ArgumentException("Неизвестная команда "+c.op);
+            }
+        }
+
+        static void RequireHost()
+        {
+            if(!Expedition.I.IsHost || !RadioLink.IsConnected) throw new InvalidOperationException("Требуется хост LAN");
+        }
+        static Station FindStation(StationKind kind,int index)
+        {
+            var result=FindObjectsByType<Station>(FindObjectsSortMode.None)
+                .FirstOrDefault(s=>s.kind==kind && (kind!=StationKind.Part && kind!=StationKind.Socket || s.index==index));
+            return result ? result : throw new InvalidOperationException("Станция отсутствует: "+kind+" "+index);
+        }
+        static void UseStation(StationKind kind,int index,string id,bool use)
+        {
+            var game=Expedition.I;
+            var actor=game.State.Find(id);
+            if(actor==null) throw new InvalidOperationException("Нет участника "+id);
+            var station=FindStation(kind,index);
+            var collider=station.GetComponentInChildren<Collider>();
+            Physics.SyncTransforms();
+            var center=collider.bounds.center;
+            var original=actor.position;
+            foreach(var side in new[]{Vector3.left,Vector3.back,Vector3.right,Vector3.forward})
+            {
+                var p=center+side*1.25f;
+                if(Physics.Raycast(p+Vector3.up*1.3f,Vector3.down,out var floor,3,~0,QueryTriggerInteraction.Ignore))
+                    p.y=floor.point.y+.025f;
+                else p.y=original.y;
+                actor.position=p; actor.velocity=Vector3.zero;
+                var rotation=Quaternion.LookRotation(center-CrewMotion.Eyes(actor)).eulerAngles;
+                actor.yaw=rotation.y; actor.pitch=Mathf.DeltaAngle(0,rotation.x);
+                if(CrewMotion.Aim(actor)!=station) continue;
+                if(use) game.Interact(id);
+                return;
+            }
+            actor.position=original;
+            throw new InvalidOperationException("Не удалось навести прицел на "+kind+" "+index);
+        }
+
+        void Publish()
+        {
+            var game=Expedition.I;
+            var state=game.State;
+            var net=FindFirstObjectByType<NetworkManager>();
+            var voice=new List<Voice>();
+            foreach(var tone in FindObjectsByType<RadioTone>(FindObjectsSortMode.None))
+            {
+                var src=tone.GetComponent<AudioSource>();
+                if(src) voice.Add(new Voice{id=tone.Owner,spatial=src.spatialBlend,volume=src.volume,muted=src.mute,
+                    minDistance=src.minDistance,maxDistance=src.maxDistance,position=src.transform.position});
+            }
+            var devices=Microphone.devices;
+            var reading=new Reading{command=done,scene=SceneManager.GetActiveScene().name,phase=state.phase,id=game.LocalId,
+                host=game.IsHost,solo=game.IsSolo,connected=RadioLink.IsConnected,busy=RadioLink.Busy,test=state.test,
+                status=RadioLink.Status,message=game.Message,error=error,movingMap=state.transitioning,cinema=ScreenCinema.BlocksInput,
+                transport=net && net.TransportManager.Transport ? net.TransportManager.Transport.GetType().Name : "",
+                protocol=RadioLink.Protocol,avatars=FindObjectsByType<ActorView>(FindObjectsSortMode.None).Select(v=>v.Id).ToArray(),
+                crew=state.crew,relics=state.items,chat=RadioLink.Chat.ToArray(),voices=voice.ToArray(),floor=state.floor,
+                countdown=state.countdown,slot=state.slot,difficulty=state.difficulty,sockets=state.sockets,delivered=state.delivered,
+                exitOpen=state.exitOpen,victory=state.victory,microphone=Array.Exists(devices,Microphone.IsRecording),
+                microphoneDevices=devices.Length,captureDevice=devices.Length>0?devices[0]:"",speaking=RadioLink.SendingVoice,panel=GameScreen.CurrentPage,
+                enemy=state.enemyPosition,enemyMode=state.enemyMode};
+            string path=Path.Combine(channel,"state.json"), temp=path+".writing";
+            try
+            {
+                File.WriteAllText(temp,JsonUtility.ToJson(reading));
+                if(File.Exists(path)) File.Replace(temp,path,null); else File.Move(temp,path);
+            }
+            catch(IOException){} // The runner will consume the next complete snapshot.
+        }
+    }
+}
