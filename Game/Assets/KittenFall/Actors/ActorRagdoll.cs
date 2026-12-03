@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace MeowDeep
 {
@@ -30,8 +31,9 @@ namespace MeowDeep
         readonly RaycastHit[] groundHits = new RaycastHit[24];
         readonly RagdollJointPose[] snapshot;
         readonly GameObject physics;
-        bool receivedPose;
+        bool receivedPose, tracked;
         RagdollJointPose[] lastPose;
+        Vector3 lastHips, lastChest;
         float poseArrived;
 
         public bool Active { get; private set; }
@@ -182,6 +184,7 @@ namespace MeowDeep
         {
             if (Active) return;
             Active = true;
+            tracked = false;
             bool resume = pose != null && pose.Length == parts.Count;
             physics.SetActive(true);
             for (int i = 0; i < parts.Count; i++)
@@ -283,6 +286,7 @@ namespace MeowDeep
         {
             Active = false;
             receivedPose = false;
+            tracked = false;
             lastPose = null;
             foreach (var part in parts)
             {
@@ -329,9 +333,29 @@ namespace MeowDeep
             if (stillTime < ActorTuning.RagdollStabilityTime ||
                 !GroundBelow(hips.shape, .40f, controller.slopeLimit, out var floor)) return false;
 
-            if (!FindStandingRoom(controller, floor, out feet)) return false;
+            // Under a table or wedged behind furniture the cat crawls out to the nearest free spot.
+            if (!FindStandingRoom(controller, floor, out feet) && !FindRoom(controller, floor.point, out feet)) return false;
+            Orient(yaw, floor.normal, out heading, out pose);
+            return true;
+        }
 
-            float orientation = Vector3.Dot(chest.body.rotation * chestForward, floor.normal);
+        // The last resort when the body never settles or finds no room by itself: it stands up anyway, in the
+        // nearest free spot, at the last safe footing, or where it lies, and the controller pushes itself free.
+        public void ForceStand(CharacterController controller, float yaw, Vector3? safe, out Vector3 feet, out float heading,
+            out RagdollBodyPose pose)
+        {
+            bool grounded = GroundBelow(hips.shape, .6f, controller.slopeLimit, out var floor);
+            var near = grounded ? floor.point : hips.body.position;
+            if (!FindRoom(controller, near, out feet))
+                feet = safe is { } footing && HasStandingRoom(controller, footing) ? footing
+                    : grounded ? StandOn(controller, floor) : near;
+            Orient(yaw, grounded ? floor.normal : Vector3.up, out heading, out pose);
+        }
+
+        void Orient(float yaw, Vector3 normal, out float heading, out RagdollBodyPose pose)
+        {
+            heading = yaw;
+            float orientation = Vector3.Dot(chest.body.rotation * chestForward, normal);
             var forward = ActorTuning.Horizontal(chest.body.rotation * chestUp);
             bool side = Mathf.Abs(orientation) <= ActorTuning.RagdollOrientationThreshold;
             bool faceUp = side ? Vector3.Dot(forward, Quaternion.Euler(0, yaw, 0) * Vector3.forward) < 0 : orientation > 0;
@@ -339,7 +363,106 @@ namespace MeowDeep
                 : (faceUp ? RagdollBodyPose.FaceUp : RagdollBodyPose.FaceDown);
             if (faceUp) forward = -forward;
             if (forward.sqrMagnitude > .025f) heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
-            return true;
+        }
+
+        static int World => Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew");
+
+        // A spot where an upright cat fits: first on the same floor around the body, without passing through
+        // walls, closely spaced near the body and wider apart beyond a large table; then along the navigation mesh.
+        public static bool FindRoom(CharacterController controller, Vector3 near, out Vector3 feet)
+        {
+            int world = World;
+            float minimumNormal = Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad);
+            var reach = near + Vector3.up * .3f;
+            int ring = 0;
+            for (float distance = 0f; distance <= ActorTuning.StandSearchRadius; ring++,
+                distance += distance < ActorTuning.StandSearchNear ? ActorTuning.StandSearchStep : ActorTuning.StandSearchFarStep)
+            {
+                int steps = ring == 0 ? 1 : 12;
+                for (int i = 0; i < steps; i++)
+                {
+                    float angle = (i + ring * .5f) * Mathf.PI * 2f / steps;
+                    var origin = reach + new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * distance;
+                    if (ring > 0 && Physics.Linecast(reach, origin, world, QueryTriggerInteraction.Ignore)) continue;
+                    if (!Physics.Raycast(origin, Vector3.down, out var floor, .9f, world, QueryTriggerInteraction.Ignore) ||
+                        floor.normal.y < minimumNormal) continue;
+                    var candidate = StandOn(controller, floor);
+                    if (!HasStandingRoom(controller, candidate)) continue;
+                    feet = candidate;
+                    return true;
+                }
+            }
+            if (NavMesh.SamplePosition(near, out var start, 2.5f, NavMesh.AllAreas))
+            {
+                var from = start.position;
+                foreach (float distance in navRings)
+                for (int i = 0; i < 12; i++)
+                {
+                    if (distance == 0f && i > 0) break;
+                    float angle = (i + distance) * Mathf.PI * 2f / 12f;
+                    var target = from + new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * distance;
+                    // Stays on the connected mesh: a blocked ray ends at the edge it reached.
+                    var spot = NavMesh.Raycast(from, target, out var edge, NavMesh.AllAreas) ? edge.position : target;
+                    if (!NavMesh.SamplePosition(spot, out var nav, .5f, NavMesh.AllAreas)) continue;
+                    var candidate = nav.position + Vector3.up * controller.skinWidth;
+                    if (!HasStandingRoom(controller, candidate)) continue;
+                    feet = candidate;
+                    return true;
+                }
+            }
+            feet = near;
+            return false;
+        }
+
+        static readonly float[] navRings = { 0f, 1f, 2f, 3f, 4.5f, 6f, 8f };
+
+        // Host, once per step: a body part that crossed a wall or floor since the last step goes back to the
+        // near side and stops moving into it, so a hard throw never carries the cat through the level.
+        public bool Contain()
+        {
+            if (!Active) return false;
+            bool corrected = Sweep(hips, ref lastHips);
+            corrected |= Sweep(chest, ref lastChest);
+            tracked = true;
+            return corrected;
+        }
+
+        bool Sweep(Part part, ref Vector3 last)
+        {
+            var now = part.body.position;
+            // Loose props move on their own and the joints already push against them, so only fixed geometry counts.
+            RaycastHit wall = default;
+            bool crossed = tracked && Physics.Linecast(last, now, out wall, World, QueryTriggerInteraction.Ignore) &&
+                (wall.rigidbody == null || wall.rigidbody.isKinematic);
+            if (crossed)
+            {
+                // Shift also carries the other part's previous point, so its own sweep stays consistent.
+                float radius = part.shape is CapsuleCollider capsule ? capsule.radius : .1f;
+                Shift(wall.point + wall.normal * (radius + .03f) - now);
+                foreach (var each in parts)
+                {
+                    float into = Vector3.Dot(each.body.linearVelocity, wall.normal);
+                    if (into < 0f) each.body.linearVelocity -= wall.normal * (into * 1.2f);
+                }
+                now = part.body.position;
+            }
+            last = now;
+            return crossed;
+        }
+
+        // Moves the whole body, for example back into the level.
+        public void Shift(Vector3 offset)
+        {
+            foreach (var part in parts) part.body.position += offset;
+            lastHips += offset;
+            lastChest += offset;
+        }
+
+        public float Speed => hips.body.linearVelocity.magnitude;
+
+        public void Stop()
+        {
+            foreach (var part in parts) part.body.linearVelocity = part.body.angularVelocity = Vector3.zero;
         }
 
         bool FindStandingRoom(CharacterController controller, RaycastHit support, out Vector3 feet)

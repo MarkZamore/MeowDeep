@@ -178,6 +178,76 @@ namespace MeowDeep.Tests
             Assert.That(actor.position.y, Is.EqualTo(Start.y).Within(.08f));
         }
 
+        [UnityTest]
+        public IEnumerator CatThrownUnderALowTableCrawlsOutAndStands()
+        {
+            session.Damage(actor.id, 11, Vector3.back, 1.45f);
+            yield return new WaitForSeconds(.3f);
+            for (int frame = 0; frame < 150 && actor.position.y > Start.y + .35f; frame++) yield return new WaitForFixedUpdate();
+            // A table too low for an upright cat and too wide for the short shuffle beside the body.
+            var under = actor.position;
+            obstacle = Table(under, 2.4f, .45f);
+            Physics.SyncTransforms();
+            yield return WaitFor(CrewReaction.GetUp);
+            yield return WaitFor(CrewReaction.Normal);
+            Assert.True(actor.CanAct);
+            Assert.True(View().Controller.enabled);
+            var offset = actor.position - under;
+            Assert.That(Mathf.Max(Mathf.Abs(offset.x), Mathf.Abs(offset.z)), Is.GreaterThan(1.2f), "The cat stands up beside the table.");
+            Assert.That(actor.position.y, Is.EqualTo(Start.y).Within(.08f));
+        }
+
+        [UnityTest]
+        public IEnumerator ThrowIntoAThinWallStaysOnTheNearSide()
+        {
+            const float wall = 1.2f;
+            obstacle = Box(Start + new Vector3(0, 1.5f, wall), new Vector3(6f, 3f, .04f));
+            Physics.SyncTransforms();
+            session.Damage(actor.id, 11, Vector3.forward, 1.45f);
+            float farthest = float.MinValue;
+            for (int frame = 0; frame < 120; frame++)
+            {
+                yield return new WaitForFixedUpdate();
+                if (actor.ragdollPose == null) continue;
+                foreach (var joint in actor.ragdollPose) farthest = Mathf.Max(farthest, joint.position.z);
+            }
+            Assert.That(farthest, Is.LessThan(Start.z + wall), "No part of the body passes through the wall.");
+            Assert.That(actor.position.z, Is.LessThan(Start.z + wall));
+        }
+
+        [UnityTest]
+        public IEnumerator ThrowOffTheEdgeOfTheLevelReturnsTheCatToSafeFooting()
+        {
+            // High above the Lab, with nothing below the floor.
+            var high = Start + Vector3.up * 400f;
+            floor.transform.position = high + Vector3.down * .1f;
+            actor.position = high + new Vector3(11.2f, .03f, 0f);
+            actor.velocity = Vector3.zero;
+            Physics.SyncTransforms();
+            for (int i = 0; i < 6; i++) yield return new WaitForFixedUpdate();
+            Assert.True(actor.grounded);
+            var safe = actor.position;
+
+            session.Damage(actor.id, 11, Vector3.right, 1.45f);
+            Assert.AreEqual(CrewReaction.Ragdoll, actor.reaction);
+            yield return WaitFor(CrewReaction.Normal);
+            Assert.True(actor.CanAct);
+            Assert.That(Vector3.Distance(actor.position, safe), Is.LessThan(.3f), $"Returned to {actor.position}, stood at {safe}.");
+            Assert.AreEqual(89, actor.hp);
+        }
+
+        static GameObject Table(Vector3 center, float size, float clearance)
+        {
+            var table = new GameObject("Table");
+            var top = Box(center + Vector3.up * (clearance + .04f), new Vector3(size, .08f, size));
+            top.transform.SetParent(table.transform, true);
+            float corner = size * .5f - .1f;
+            foreach (var x in new[] { -corner, corner })
+            foreach (var z in new[] { -corner, corner })
+                Box(center + new Vector3(x, clearance * .5f, z), new Vector3(.08f, clearance, .08f)).transform.SetParent(table.transform, true);
+            return table;
+        }
+
         void AssertFirstPerson()
         {
             var skin = View().GetComponentInChildren<SkinnedMeshRenderer>();
