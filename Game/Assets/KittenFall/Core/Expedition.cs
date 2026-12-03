@@ -211,7 +211,6 @@ namespace MeowDeep
             State.phase = State.floor >= 1 && State.floor <= 5 ? "Dungeon" : scene;
             State.sceneEpoch++;
             State.transitioning = true;
-            State.countdown = -1;
             State.items = Array.Empty<Relic>();
             State.sockets = 0;
             State.exitOpen = false;
@@ -319,8 +318,23 @@ namespace MeowDeep
             else localSequence = input.sequence;
             input.sceneEpoch = State.sceneEpoch;
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
+            if (input.interact && State.phase == "Lobby") OpenShopIfAimed(input);
             if (IsHost) HostInput(LocalId, input);
             else RadioLink.Send(input);
+        }
+
+        // Every player browses the shop on their own screen, so the panel opens locally and not on the host.
+        void OpenShopIfAimed(PilotInput input)
+        {
+            var actor = State.Find(LocalId);
+            if (actor == null || actor.hp <= 0) return;
+            float yaw = actor.yaw, pitch = actor.pitch;
+            actor.yaw = input.yaw;
+            actor.pitch = input.pitch;
+            var target = CrewMotion.Aim(actor);
+            actor.yaw = yaw;
+            actor.pitch = pitch;
+            if (target && target.kind == StationKind.Shop) PanelRequested?.Invoke("Shop");
         }
 
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -380,12 +394,7 @@ namespace MeowDeep
                 ApplyRelicEffect(actor, dt);
                 if (State.transitioning) return;
             }
-            if (State.phase == "Lobby" && State.countdown >= 0)
-            {
-                State.countdown -= dt;
-                if (State.countdown <= 0) BeginRun();
-            }
-            else if (State.phase == "Dungeon") CheckExit();
+            if (State.phase == "Dungeon") CheckExit();
         }
 
         void LateUpdate()

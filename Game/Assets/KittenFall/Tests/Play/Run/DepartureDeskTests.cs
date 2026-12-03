@@ -45,11 +45,11 @@ namespace MeowDeep.Tests
         }
 
         // These targeted cases prepare the actor just in front of the actual station collider.
-        // Interaction, the raycast, countdown, and revision checks all use the live game handlers.
-        void UseCube()
+        // The raycast, the panel request, and the revision checks all use the live game handlers.
+        bool AimAt(StationKind kind)
         {
             var all = UnityEngine.Object.FindObjectsByType<Station>(FindObjectsSortMode.None);
-            var target = Array.Find(all, station => station.kind == StationKind.Cube);
+            var target = Array.Find(all, station => station.kind == kind);
             Assert.NotNull(target);
             var collider = target.GetComponentInChildren<Collider>();
             Assert.NotNull(collider);
@@ -60,31 +60,46 @@ namespace MeowDeep.Tests
                 Local.position = center + side * 1.6f - Vector3.up * 1.10f;
                 Local.yaw = Quaternion.LookRotation(-side).eulerAngles.y;
                 Local.pitch = 0;
-                if (CrewMotion.Aim(Local) != target) continue;
-                Session.Interact(Local.id);
-                return;
+                if (CrewMotion.Aim(Local) == target) return true;
             }
-            Assert.Fail("The cube cannot be activated by aiming at its collider.");
+            return false;
         }
 
-        [UnityTest] public IEnumerator CancelAndStaleReplacementPreserveSavedSlot()
+        [UnityTest] public IEnumerator ShopStandOpensTheShopPanel()
+        {
+            Assert.True(AimAt(StationKind.Shop), "The shop cannot be reached by aiming at its collider.");
+            Session.Submit(new PilotInput { interact = true, yaw = Local.yaw, pitch = Local.pitch });
+            yield return Until(() => GameScreen.CurrentPage == "Shop");
+            Assert.AreEqual("Lobby", Session.State.scene);
+            Assert.That(ShopCatalog.Items, Is.Not.Empty);
+        }
+
+        [UnityTest] public IEnumerator StaleReplacementPreservesSavedSlot()
         {
             var old = disk.Save(disk.Read(1), RunCheckpoint.AtEntry(2, 1, 1, Session.State.crew));
             Assert.AreEqual(SlotCondition.Active, Session.Slot(1).status);
             Assert.False(Session.SelectSlot(1, 1, false, false));
-            Assert.True(Session.SelectSlot(1, 1, false, true));
-            UseCube();
-            Assert.AreEqual(20f, Session.State.countdown);
-            UseCube();
-            Assert.Less(Session.State.countdown, 0);
-            Assert.True(disk.Read(1).SameVersion(old));
-            UseCube();
-            var replacement = disk.Save(old, RunCheckpoint.AtEntry(3, 1, 3, Session.State.crew));
-            Session.State.countdown = .005f;
-            yield return Until(() => Session.State.countdown < 0);
             Assert.AreEqual("Lobby", Session.State.scene);
+            Assert.True(disk.Read(1).SameVersion(old));
+            // Another process replaces the save after the desk showed it. The launch must be refused.
+            var replacement = disk.Save(old, RunCheckpoint.AtEntry(3, 1, 3, Session.State.crew));
+            Assert.False(Session.SelectSlot(1, 1, false, true));
+            yield return null;
+            Assert.AreEqual("Lobby", Session.State.scene);
+            Assert.False(Session.State.transitioning);
             Assert.AreEqual(0, Session.State.slot);
             Assert.True(disk.Read(1).SameVersion(replacement));
+        }
+
+        [UnityTest] public IEnumerator NewRunStartsAtOnceWithTheWholeLobby()
+        {
+            Assert.True(Session.Admit("test-guest", "Уголёк", out var reason), reason);
+            Assert.True(Session.SelectSlot(1, 1, false, false));
+            Assert.True(Session.State.transitioning);
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
+            Assert.AreEqual(2, Session.State.crew.Length);
+            Assert.AreEqual(100, Session.State.Find("test-guest").hp);
+            Assert.AreEqual(1, disk.Read(1).floor);
         }
 
         [UnityTest] public IEnumerator ResumePreservesCasualtyAndNextEntryRevivesIt()
@@ -95,8 +110,6 @@ namespace MeowDeep.Tests
             };
             disk.Save(disk.Read(1), RunCheckpoint.AtEntry(4, 1, 7, health));
             Assert.True(Session.SelectSlot(1, 1, true, false));
-            UseCube();
-            Session.State.countdown = .005f;
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor4" && !Session.State.transitioning);
             Assert.AreEqual(65, Local.hp);
             Assert.AreEqual(0, Session.State.Find("test-guest").hp);

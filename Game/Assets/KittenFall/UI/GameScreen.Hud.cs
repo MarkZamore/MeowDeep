@@ -15,7 +15,7 @@ namespace MeowDeep
             switch(target.kind)
             {
                 case StationKind.Slots: return host?"Выбрать забег":"Забег выбирает хост";
-                case StationKind.Cube: return host?(Expedition.I.State.countdown>=0?"Отменить отсчёт":"Запустить отсчёт"):"Куб запуска";
+                case StationKind.Shop: return "Открыть магазин";
                 case StationKind.Color: return "Цвет шерсти";
                 case StationKind.Socket: return local.held is >=1 and <=5?"Вставить артефакт":"Гнездо сборки";
                 case StationKind.Key: return local.held==0?"Подобрать ключ":"Руки заняты";
@@ -93,13 +93,7 @@ namespace MeowDeep
                 Box(item,Glass);
                 Text(item,Relics[local.held]+"    ["+CrewControls.Label("drop")+"]",20,Paper,TextAnchor.MiddleCenter);
             }
-            if (state.countdown>=0)
-            {
-                var rect=new Rect(canvas.center.x-140,24,280,54);
-                Box(rect,Glass);
-                Text(rect,"Спуск через  "+Mathf.CeilToInt(state.countdown)+" с",23,Brass,TextAnchor.MiddleCenter,true);
-            }
-            else if (!string.IsNullOrEmpty(game.Message))
+            if (!string.IsNullOrEmpty(game.Message))
                 Text(new Rect(pad,22,w-2*pad,45),RadioLink.Clean(game.Message),18,Paper,TextAnchor.UpperLeft);
             string metrics=(GameSettings.Data.showFps?Mathf.RoundToInt(fps)+" FPS   ":"")+
                            (GameSettings.Data.showPing?RadioLink.Ping+" мс":"");

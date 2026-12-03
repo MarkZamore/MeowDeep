@@ -39,7 +39,6 @@ namespace MeowDeep
     {
         public string scene = "Intro", phase = "Intro";
         public int snapshot, sceneEpoch, floor, slot, difficulty = 1, delivered, sockets, victory;
-        public float countdown = -1f;
         public bool exitOpen, transitioning, test;
         public CrewMember[] crew = Array.Empty<CrewMember>();
         public Relic[] items = Array.Empty<Relic>();
@@ -49,7 +48,7 @@ namespace MeowDeep
         public CrewMember Find(string id) => Array.Find(crew, person => person.id == id);
     }
 
-    public enum StationKind { Slots, Cube, Color, Part, Socket, HandIn, Exit, Key }
+    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key }
 
     public static class GameIdentity
     {
