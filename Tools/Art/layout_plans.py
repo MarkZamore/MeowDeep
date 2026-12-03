@@ -1,4 +1,4 @@
-"""Draw the three MeowDeep plans from the coordinates authored in the Unity editor scripts."""
+"""Draw the lobby plan from the coordinates authored in the Unity editor scripts."""
 from pathlib import Path
 import math
 import os
@@ -12,7 +12,6 @@ EDITOR = ROOT / "Game/Assets/KittenFall/Editor"
 OUT = artist_root(ROOT) / "Design"
 OUT.mkdir(parents=True, exist_ok=True)
 LOBBY = (EDITOR / "WorldAuthor.cs").read_text(encoding="utf8")
-STAGE = (EDITOR / "StageKits.cs").read_text(encoding="utf8")
 NUMBER = r"-?(?:\d+(?:\.\d*)?|\.\d+)f?"
 VECTOR = rf"new Vector3\(\s*({NUMBER}),\s*({NUMBER}),\s*({NUMBER})\s*\)"
 
@@ -25,13 +24,6 @@ def match(text, pattern):
         raise ValueError("Could not locate authored geometry: " + pattern)
     return found
 
-def stage_point(name):
-    return values(match(STAGE, rf"Vector3 {name}\s*=\s*"+VECTOR).groups())
-
-def stage_array(name):
-    body = match(STAGE, rf"Vector3\[\] {name}\s*=\s*\{{(.*?)\}};")[1]
-    return [values(row) for row in re.findall(VECTOR, body)]
-
 def lobby_point(name):
     return values(match(LOBBY, rf"map\.{name}\s*=\s*"+VECTOR).groups())
 
@@ -40,9 +32,6 @@ def lobby_shape(name):
     vectors = [values(x) for x in re.findall(VECTOR, call)]
     if len(vectors) != 2: raise ValueError(call)
     return vectors
-
-def floor_furniture(pattern):
-    return values(match(STAGE, pattern).groups())
 
 def xz(p):
     return p[0], p[2]
@@ -180,71 +169,5 @@ def lobby():
     g.footer([("Граница лобби",INK),("Площадки",MUTED),("Магазин",BRASS)])
     g.save("lobby.png")
 
-def dungeon(fifth):
-    edges=match(STAGE,r"float\[\]\[\] TileEdges\s*=\s*\{(.*?)\n\s*\};")[1]
-    spanrows=[values(re.findall(NUMBER,txt)) for txt in re.findall(r"new float\[\]\s*\{([^}]+)\}",edges)]
-    xl,xr=spanrows[0][0],spanrows[-1][-1]
-    g=Drawing("Казармы" if fifth else "Первые четыре этажа",
-              "Этаж 5  /  Узлы сборки в третьем зале" if fifth else "Служебный ход  /  Библиотека  /  Алхимические залы  /  Затопленные стоки",
-              965 if fifth else 925,(xl,xr,-6,6))
-    g.grid()
-    walls=(spanrows[0][-1],spanrows[1][-1])
-    if not fifth:
-        edges=values(re.findall(NUMBER,match(STAGE,r"float\[\] edges = \{([^}]+)\}")[1]))
-        for a,b in ((edges[1],edges[2]),(edges[3],edges[4])):
-            g.box((a+b)/2,0,b-a,12,"#bedad2")
-            for z in range(-5,6):
-                if abs(z)>1:g.line([g.p(a+.15,z-.13),g.p(b-.15,z+.13)],"#90bbb3",2)
-            g.box((a+b)/2,0,b-a+.36,2.4,"#d4d6c6",MUTED,2)
-            for z in [-.84,-.42,0,.42,.84]:
-                g.line([g.p(a-.17,z),g.p(b+.17,z)],"#96a79a",1)
-    g.draw.rectangle([g.p(xl,6),g.p(xr,-6)],outline=INK,width=7)
-    for x in walls:
-        g.line([g.p(x,-6),g.p(x,-2)],INK,8)
-        g.line([g.p(x,2),g.p(x,6)],INK,8)
-    tables=floor_furniture(rf"float tableX = index == 0 \? ({NUMBER}) : index == 1 \? ({NUMBER}) : ({NUMBER})")
-    props=floor_furniture(rf"float propX = index == 0 \? ({NUMBER}) : index == 1 \? ({NUMBER}) : ({NUMBER})")
-    for x in tables:
-        g.box(x,4.55,2.15,1.2,"#b4b7a6",MUTED,2)
-        for s in (-.84,.84):g.line([g.p(x+s,4.12),g.p(x+s,4.98)],MUTED,2)
-    for x,z in [(v,-4.78) for v in props]+[(-12.4,4.47)]:
-        g.draw.polygon([g.p(x-.25,z),g.p(x,z+.23),g.p(x+.25,z),g.p(x,z-.23)],fill="#ac9d80")
-    starts=stage_array("Spawns")
-    for i,p in enumerate(starts):
-        g.badge(*xz(p),str(i+1),TEAL,10)
-    g.badge(sum(p[0] for p in starts)/len(starts),0,"A",TEAL)
-    points={k:stage_point(v) for k,v in zip("BCDEH",("LocalPart","HandIn","Exit","Enemy","Key"))}
-    g.box(*xz(points["D"]),2.7,2.7,"#c5c9bd",SLATE,2)
-    for name in "BCDE":
-        g.badge(*xz(points[name]),name,VERMILION if name=="E" else BRASS if name=="B" else GREEN)
-    rows=[("A","Вход","Шесть точек появления",TEAL),
-          ("B","Местный артефакт",coords(points["B"]),BRASS),
-          ("C","Приёмный узел",coords(points["C"]),GREEN),
-          ("D","Подъёмник",coords(points["D"]),GREEN),
-          ("E","Пост одержимого",coords(points["E"]),VERMILION)]
-    if fifth:
-        for letter,key in (("F","ReturnedParts"),("G","Sockets")):
-            places=stage_array(key)
-            for i,p in enumerate(places):
-                g.badge(*xz(p),str(i+1),TEAL if letter=="F" else BRASS,10)
-            top=max(places,key=lambda p:p[2])
-            g.badge(top[0],top[2]+.92,letter,TEAL if letter=="F" else BRASS,12)
-        g.badge(*xz(points["H"]),"H",BRASS)
-        rows += [("F","Вернувшиеся части","Четыре подставки",TEAL),
-                 ("G","Гнёзда сборки","Пять вкладов",BRASS),
-                 ("H","Итоговый ключ",coords(points["H"]),BRASS)]
-    g.legend(rows)
-    y=693
-    g.text((96,y),"Переходы",22,INK,True)
-    g.text((96,y+40),"Проёмы на X -4 и X 4 соединяют залы вдоль центральной оси Z 0.",21,MUTED)
-    if fifth:
-        g.text((96,y+89),"Доставьте пять частей в G, заберите ключ в H и передайте его в C.",21,MUTED)
-    else:
-        g.text((96,y+80),"Бирюзовым показаны каналы этажа 4. Мостки пересекают их при Z 0.",19,MUTED)
-    g.footer([("Стены",INK),("Столы",MUTED),("Обстановка","#ac9d80")])
-    g.save("dungeon5.png" if fifth else "dungeon1-4.png")
-
 if __name__ == "__main__":
     lobby()
-    dungeon(False)
-    dungeon(True)

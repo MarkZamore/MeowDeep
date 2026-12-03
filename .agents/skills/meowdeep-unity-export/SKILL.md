@@ -9,7 +9,7 @@ description: Используй при переносе изменённых м�
 
 Открой `Game/` в Unity 6000.3.29f1. Сохраняй `.meta` FBX, текстур и материалов. Сборщики префабов ссылаются на их GUID. URP Lit-материалы находятся в `Assets/MeowArt/Materials`, соответствие слотов FBX задаёт `Tools/Art/unity_art.py`.
 
-- У каждого `Meowdeep_StageNN.fbx` шесть сеток с именами `Tile`, `Wall`, `Ceiling`, `Prop`, `Lamp`, `Table`. При сборке этажа `StageKits.Build` сохраняет библиотеку модулей в `Assets/Environment/FloorN`, а расстановку комнат - в `Assets/Rooms/FloorN/Layout.prefab`. В Prefab Mode проверь вложенные экземпляры, стыки у проёмов и столешницу с отдельными коллайдерами ножек. На четвёртом этаже пройди по мостку и проверь возврат из канала на настил.
+- Пять моделей этажей лежат в `Assets/MeowdeepLocations/Models/FloorNN.fbx`. Проверь их материалы из `Assets/MeowdeepLocations/Materials`, вложенные префабы и коллизии в `Assets/Rooms/FloorN/Layout.prefab`. После изменения Layout пересобери игровые сцены через `MeowDeep/Rebuild floors from room layouts` и проверь подходы к сундукам и лифтам.
 - Для `Watcher.fbx` проверь клипы Idle, Walk, Run, Crouch, Hold, Joy и Sorrow. Импортёр `TravelClipImport` зацикливает позы и движение. Две эмоциональные реакции проигрываются однократно. Для игрока проверь шесть окрасов из `Assets/MeowdeepCats` в гардеробе, а в игровой сцене — движение, присед, прыжок и вытягивание лап.
 - У `Assets/MeowArt/Models/Relics.fbx` шесть сеток с именами от `Relic1` до `Relic6`. Их центры используются при креплении к рукам. Проверь форму и цвет предмета на подставке и после подбора.
 

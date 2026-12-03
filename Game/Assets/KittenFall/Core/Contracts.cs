@@ -250,6 +250,6 @@ namespace MeowDeep
     public static class GameIdentity
     {
         public const string Name = "MeowDeep";
-        public static readonly string[] Floors = { "Лобби", "Служебный ход", "Библиотека", "Алхимические залы", "Затопленные стоки", "Казармы", "Полигон" };
+        public static readonly string[] Floors = { "Лобби", "Служебный ход", "Библиотека", "Алхимические залы", "Затопленные стоки", "Казармы" };
     }
 }

@@ -10,9 +10,9 @@ using Object = UnityEngine.Object;
 
 namespace MeowDeep.Tests
 {
-    // The player's path in the lab: the left mouse button stretches the left paw, which grips a crate
+    // The player's path in the lobby: the left mouse button stretches the left paw, which grips a crate
     // through the session input, lifts it, and lets go on release.
-    public sealed class ReachLabTests
+    public sealed class ReachCrateTests
     {
         Mouse mouse, priorMouse;
         Keyboard keyboard, priorKeyboard;
@@ -77,20 +77,20 @@ namespace MeowDeep.Tests
         void ReleaseButtons() => InputSystem.QueueStateEvent(mouse, new MouseState());
 
         [UnityTest]
-        public IEnumerator LeftButtonStretchesTheLeftPawToLiftALabCrateAndReleaseDropsIt()
+        public IEnumerator LeftButtonStretchesTheLeftPawToLiftALobbyCrateAndReleaseDropsIt()
         {
             StringAssert.Contains("dev", DirectorConsole.Execute("role dev"));
-            DirectorConsole.Execute("lab enter");
+            Expedition.I.Solo();
             var session = Expedition.I;
-            yield return Until(() => SceneManager.GetActiveScene().name == "Lab" && !session.State.transitioning &&
-                session.State.Find(session.LocalId) != null && ActorStage.PlayerCamera, 20, "The lab did not open.");
+            yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" && !session.State.transitioning &&
+                session.State.Find(session.LocalId) != null && ActorStage.PlayerCamera, 20, "The lobby did not open.");
             foreach (var watcher in Object.FindObjectsByType<WatcherBrain>(FindObjectsSortMode.None)) watcher.enabled = false;
-            Assert.That(session.State.props.Length, Is.GreaterThanOrEqualTo(5), "The lab crates are not in the session state.");
+            Assert.That(session.State.props.Length, Is.GreaterThanOrEqualTo(5), "The lobby crates are not in the session state.");
 
             PhysicsProp crate = null;
             foreach (var prop in Object.FindObjectsByType<PhysicsProp>(FindObjectsSortMode.None))
                 if (prop.Weight < 10 && (!crate || prop.transform.position.x < crate.transform.position.x)) crate = prop;
-            Assert.NotNull(crate, "No light crate in the lab.");
+            Assert.NotNull(crate, "No light crate in the lobby.");
             var cat = session.State.Find(session.LocalId);
             var bottom = crate.GetComponent<Collider>();
             float floor = bottom.bounds.min.y;
@@ -99,7 +99,7 @@ namespace MeowDeep.Tests
             var eye = cat.position + Vector3.up * ActorTuning.StandingEye;
             float pitch = Mathf.Atan2(eye.y - crate.transform.position.y, .95f) * Mathf.Rad2Deg;
             yield return Until(() => cat.lastInput > 0 && !GameScreen.BlocksInput, 10,
-                "The local controller did not start submitting lab input.");
+                "The local controller did not start submitting lobby input.");
             ActorStage.Face(0, pitch);
             yield return Wait(.2f);
             Assert.False(ActorStage.Body(cat).Arms.Visible(true), "The paws are hidden before a button is pressed.");

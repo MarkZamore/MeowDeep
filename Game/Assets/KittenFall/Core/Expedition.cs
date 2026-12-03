@@ -130,7 +130,7 @@ namespace MeowDeep
 
         public bool Admit(string id, string name, out string reason)
         {
-            if (!active || !IsHost || !RadioLink.CanAdvance || IsSolo || (State.phase != "Lobby" && State.phase != "Dungeon" && State.phase != "Lab"))
+            if (!active || !IsHost || !RadioLink.CanAdvance || IsSolo || (State.phase != "Lobby" && State.phase != "Dungeon"))
                 reason = "Сессия недоступна.";
             else if (string.IsNullOrWhiteSpace(id) || id.Length > 128 || State.Find(id) != null)
                 reason = "Идентификатор участника занят или недействителен.";
@@ -177,7 +177,7 @@ namespace MeowDeep
             var member = State.Find(id);
             if (id == LocalId || member == null) return;
             DropHeldItem(member, Vector3.zero);
-            if (State.phase == "Dungeon" || State.phase == "Lab" || State.phase == "Lobby") SpillLoot(member, Vector3.zero);
+            if (State.phase == "Dungeon" || State.phase == "Lobby") SpillLoot(member, Vector3.zero);
             if (State.phase == "Dungeon" && member.participated)
             {
                 Array.Resize(ref State.absent, State.absent.Length + 1);
@@ -228,7 +228,6 @@ namespace MeowDeep
 
         static int FloorNumber(string scene)
         {
-            if (scene == "Lab") return 6;
             if (scene.Length == 6 && scene.StartsWith("Floor", StringComparison.Ordinal) &&
                 scene[5] >= '1' && scene[5] <= '5') return scene[5] - '0';
             return 0;
@@ -323,7 +322,7 @@ namespace MeowDeep
         static void Place(CrewMember actor, WorldMap map)
         {
             if (map.spawns.Length > 0) actor.position = map.spawns[Mathf.Min(actor.index, map.spawns.Length - 1)];
-            actor.yaw = map.floor == 6 ? 0 : 90;
+            actor.yaw = 90;
             actor.pitch = actor.flash = actor.hurt = actor.crouchHold = actor.emoteTime = 0;
             actor.carryElapsed = actor.biteProtection = actor.noiseTravel = 0;
             actor.velocity = Vector3.zero;

@@ -82,7 +82,7 @@ namespace MeowDeep
 
         void Change(Scene scene, LoadSceneMode mode)
         {
-            bool dungeon = scene.name.StartsWith("Floor") || scene.name == "Lab";
+            bool dungeon = scene.name.StartsWith("Floor");
             menuTarget = scene.name == "Menu" || scene.name == "Lobby" ? .84f : 0;
             depthsTarget = dungeon ? .76f : 0;
             room.Stop();
@@ -94,7 +94,6 @@ namespace MeowDeep
                 "Floor3" => .34f,
                 "Floor4" => .46f,
                 "Floor5" => .26f,
-                "Lab" => .22f,
                 _ => 0
             };
             if (room.volume > 0 && room.clip) room.Play();

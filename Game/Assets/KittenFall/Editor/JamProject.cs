@@ -17,12 +17,12 @@ namespace MeowDeep.EditorTools
     public static class JamProject
     {
         const string ProfilePath = Root + "/Windows x64.asset";
-        static readonly string[] Scenes = { "Intro", "Menu", "Lobby", "Floor1", "Floor2", "Floor3", "Floor4", "Floor5", "Lab" };
+        static readonly string[] Scenes = { "Intro", "Menu", "Lobby", "Floor1", "Floor2", "Floor3", "Floor4", "Floor5" };
 
         [MenuItem("MeowDeep/Rebuild authored scenes and prefabs")]
         public static void Generate()
         {
-            if (!Application.isBatchMode && (!EditorUtility.DisplayDialog("MeowDeep", "Перестроить девять сцен и игровые префабы из исходников?", "Перестроить","Отмена")
+            if (!Application.isBatchMode && (!EditorUtility.DisplayDialog("MeowDeep", "Перестроить восемь сцен и игровые префабы из исходников?", "Перестроить","Отмена")
                 || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())) return;
             Directory.CreateDirectory(Root+"/Scenes");
             Directory.CreateDirectory(Root+"/Navigation");
@@ -33,7 +33,7 @@ namespace MeowDeep.EditorTools
             if (!EditorApplication.ExecuteMenuItem("MeowDeep/Build network prefab"))
                 throw new InvalidOperationException("Could not create the LAN network prefab.");
             for (int floor=1; floor<=5; floor++)
-                StageKits.Build(floor);
+                ArtistFloors.BuildLayout(floor);
             foreach (var name in Scenes)
             {
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
@@ -42,7 +42,6 @@ namespace MeowDeep.EditorTools
                     case "Intro": CameraAt(new Vector3(0,1,-5),Vector3.up); break;
                     case "Menu": MenuStudio(); break;
                     case "Lobby": WorldAuthor.Lobby(); break;
-                    case "Lab": WorldAuthor.Floor(6); break;
                     default: WorldAuthor.Floor(name[5]-'0'); break;
                 }
                 if (!EditorSceneManager.SaveScene(scene,ScenePath(name)))

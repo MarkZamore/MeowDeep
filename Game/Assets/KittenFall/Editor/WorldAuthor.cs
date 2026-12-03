@@ -81,65 +81,30 @@ namespace MeowDeep.EditorTools
 
         internal static void Floor(int n)
         {
-            bool lab = n==6;
-            string name = lab ? "Lab" : "Floor"+n;
+            string name = "Floor"+n;
             var root = new GameObject(name+" interior");
             var map = root.AddComponent<WorldMap>();
             var visuals = root.AddComponent<WorldDisplay>();
             map.floor = n;
-            if (lab)
+            var layout = Place($"Assets/Rooms/Floor{n}/Layout.prefab",Vector3.zero,root.transform);
+            ArtistFloors.Configure(map,layout);
+            var atmosphere = root.AddComponent<FloorAtmosphere>();
+            if (n == 1)
             {
-                Place(StageLayouts.LabPath,Vector3.zero,root.transform);
-                map.spawns = StageKits.Spawns;
-                map.parts = Enumerable.Repeat(StageKits.LocalPart,5).ToArray();
-                map.handIn = StageKits.HandIn; map.exit = StageKits.Exit; map.key = StageKits.Key;
-                map.enemy = StageKits.Enemy; map.patrol = StageKits.Patrol;
-                map.sockets = StageKits.Sockets;
-                Array.Copy(StageKits.ReturnedParts,map.parts,4);
-                JamProject.Daylight();
+                var fogProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Floor1Fog.asset");
+                if (!fogProfile) throw new System.IO.FileNotFoundException("Missing the Floor1 fog profile.");
+                atmosphere.useLegacyFog = false;
+                atmosphere.useProceduralSky = false;
+                atmosphere.fogDensity = .122f;
+                var atmosphereSettings = new SerializedObject(atmosphere);
+                atmosphereSettings.FindProperty("mistHeight").floatValue = 1.1f;
+                atmosphereSettings.ApplyModifiedPropertiesWithoutUndo();
+                var fog = new GameObject("Floor1 Fog").AddComponent<Volume>();
+                fog.transform.SetParent(root.transform, false);
+                fog.isGlobal = true;
+                fog.sharedProfile = fogProfile;
             }
-            else
-            {
-                var layout = Place($"Assets/Rooms/Floor{n}/Layout.prefab",Vector3.zero,root.transform);
-                ArtistFloors.Configure(map,layout);
-                var atmosphere = root.AddComponent<FloorAtmosphere>();
-                if (n == 1)
-                {
-                    var fogProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Floor1Fog.asset");
-                    if (!fogProfile) throw new System.IO.FileNotFoundException("Missing the Floor1 fog profile.");
-                    atmosphere.useLegacyFog = false;
-                    atmosphere.useProceduralSky = false;
-                    atmosphere.fogDensity = .122f;
-                    var atmosphereSettings = new SerializedObject(atmosphere);
-                    atmosphereSettings.FindProperty("mistHeight").floatValue = 1.1f;
-                    atmosphereSettings.ApplyModifiedPropertiesWithoutUndo();
-                    var fog = new GameObject("Floor1 Fog").AddComponent<Volume>();
-                    fog.transform.SetParent(root.transform, false);
-                    fog.isGlobal = true;
-                    fog.sharedProfile = fogProfile;
-                }
-            }
-            if (lab)
-            {
-                var fixtureRoot = new GameObject("Fixtures").transform;
-                fixtureRoot.SetParent(root.transform,false);
-                foreach (var p in map.parts.Distinct())
-                    Place(Fixtures+"/Cradle.prefab",Ground(p),fixtureRoot);
-                Place(Fixtures+"/Receiver.prefab",Ground(map.handIn),fixtureRoot);
-                var lift=Place(Fixtures+"/Lift.prefab",Ground(map.exit),fixtureRoot);
-                visuals.exitLamp=lift.transform.Find("Indicator").GetComponent<Renderer>();
-                visuals.openMaterial=Mat("Glass"); visuals.closedMaterial=Mat("Brass");
-                visuals.socketLamps=new Renderer[map.sockets.Length];
-                for(int i=0;i<map.sockets.Length;i++)
-                {
-                    var socket = Place(Fixtures+"/Socket.prefab",Ground(map.sockets[i]),fixtureRoot);
-                    socket.GetComponent<Station>().index=i;
-                    visuals.socketLamps[i]=socket.transform.Find("Indicator").GetComponent<Renderer>();
-                }
-                if (n>=5) Place(Fixtures+"/Cradle.prefab",Ground(map.key),fixtureRoot);
-            }
-            else visuals.socketLamps = Array.Empty<Renderer>();
-            if (lab) Bake(root,name);
+            visuals.socketLamps = Array.Empty<Renderer>();
             visuals.items = new GameObject[6];
             for(int id=1;id<=6;id++)
             {
@@ -147,7 +112,6 @@ namespace MeowDeep.EditorTools
                 visuals.items[id-1]=view;
                 view.SetActive(false);
             }
-            if (lab) ReachAssets.Stock("Lab");
             var camera = JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
             if (n == 1)
             {
@@ -180,8 +144,6 @@ namespace MeowDeep.EditorTools
             var scattering = light.gameObject.AddComponent<VolumetricAdditionalLight>();
             scattering.Scattering = 2f;
         }
-
-        static Vector3 Ground(Vector3 p) => new Vector3(p.x,0,p.z);
 
         internal static void Bake(GameObject root,string name)
         {

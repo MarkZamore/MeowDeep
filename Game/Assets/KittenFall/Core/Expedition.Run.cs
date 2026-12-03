@@ -10,7 +10,7 @@ namespace MeowDeep
         RunStore disk, runDisk;
         string creditedVictory;
         double nextAwardRetry;
-        bool storeTest, labFromMenu, transferred;
+        bool storeTest, transferred;
         SlotInfo entryOnDisk;
         readonly Dictionary<int, SlotInfo> shown = new Dictionary<int, SlotInfo>();
 
@@ -83,7 +83,6 @@ namespace MeowDeep
             nextAwardRetry = 0;
             entryOnDisk = null;
             shown.Clear();
-            labFromMenu = false;
         }
 
         public SlotInfo Slot(int number)
@@ -289,7 +288,7 @@ namespace MeowDeep
         {
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning || amount <= 0 || !Finite(force) ||
                 !Finite(hitDirection.x) || !Finite(hitDirection.y) || !Finite(hitDirection.z) ||
-                (State.phase != "Dungeon" && State.phase != "Lab")) return;
+                State.phase != "Dungeon") return;
             var actor = State.Find(id);
             if (actor == null || actor.hp == 0) return;
             if (amount == 25)
@@ -350,7 +349,6 @@ namespace MeowDeep
 
         void FinishDefeat()
         {
-            if (State.phase == "Lab") { ResetLab(); return; }
             try { if (entryOnDisk != null) runDisk.LoseAtFloor(entryOnDisk, State.floor); }
             catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); }
             BackToLobby();
@@ -369,37 +367,5 @@ namespace MeowDeep
             MoveTo("Lobby", finale);
         }
 
-        public void EnterLab()
-        {
-            if (State.phase == "Menu")
-            {
-                if (!TestMode) return;
-                RadioLink.Stop();
-                StartHost(RadioLink.InstallationId, GameSettings.Data.playerName, true);
-                labFromMenu = true;
-            }
-            else if (!(IsHost && RadioLink.CanAdvance && State.phase == "Lobby" && TestMode && !State.transitioning)) return;
-            State.delivered = 15;
-            foreach (var member in State.crew) member.hp = 100;
-            MoveTo("Lab");
-        }
-
-        public void ResetLab()
-        {
-            if (!IsHost || !RadioLink.CanAdvance || State.phase != "Lab" || State.transitioning || WorldMap.Current == null) return;
-            State.delivered = 15;
-            State.sockets = 0;
-            State.exitOpen = false;
-            foreach (var member in State.crew) { member.hp = 100; member.held = 0; }
-            controls.Clear();
-            MoveTo("Lab");
-        }
-
-        public void ExitLab()
-        {
-            if (!IsHost || !RadioLink.CanAdvance || State.phase != "Lab") return;
-            if (labFromMenu || directPreview) Leave();
-            else BackToLobby();
-        }
     }
 }

@@ -28,7 +28,7 @@ namespace MeowDeep
 
         public static bool Fuse(WorldState world, CrewMember actor, Relic item, int socket, ref int fusedParts)
         {
-            if ((world.floor != 5 && world.floor != 6) || socket < 0 || socket >= 5 ||
+            if (world.floor != 5 || socket < 0 || socket >= 5 ||
                 !Held(actor, item) || item.id < 1 || item.id > 5) return false;
             int place = 1 << socket;
             int part = 1 << (item.id - 1);
@@ -43,7 +43,7 @@ namespace MeowDeep
         public static bool Offer(WorldState world, CrewMember actor, Relic item)
         {
             if (world.exitOpen || !Held(actor, item)) return false;
-            bool assembling = world.floor == 5 || world.floor == 6;
+            bool assembling = world.floor == 5;
             if (world.floor == 0 || item.id != (assembling ? 6 : world.floor)) return false;
             if (assembling && world.sockets != 31) return false;
             Consume(actor, item);
@@ -298,35 +298,13 @@ namespace MeowDeep
             CrewMotion.Noise(at, Mathf.Clamp(speed * 1.6f, 3f, ActorTuning.DropNoise));
         }
 
-        bool Pass(CrewMember from, CrewMember to)
-        {
-            if (State.phase != "Lab" || to == null || !from.CanAct || !to.CanAct ||
-                to.held != 0 || from.held == 0 || CrewMotion.AimedPartner(from) != to) return false;
-            var item = Item(from.held);
-            if (item == null || !item.active || item.owner != from.id) return false;
-            from.held = 0;
-            to.held = item.id;
-            to.selectedSlot = Hotbar.Hands;
-            item.owner = to.id;
-            item.position = InHands(to);
-            from.carryElapsed = 0;
-            to.carryElapsed = 0;
-            if (item.id == 2) Ring(item, to);
-            BroadcastSoon();
-            return true;
-        }
-
         public void Interact(string id)
         {
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning) return;
             var actor = State.Find(id);
             if (actor == null || !actor.CanAct) return;
             var target = CrewMotion.Aim(actor);
-            if (!target)
-            {
-                if (actor.held != 0 && State.phase == "Lab") Pass(actor, CrewMotion.AimedPartner(actor));
-                return;
-            }
+            if (!target) return;
             if (State.phase == "Lobby")
             {
                 if (target.kind == StationKind.Loot) PickLoot(actor, target.index);
@@ -338,7 +316,7 @@ namespace MeowDeep
                 else if (id == LocalId && target.kind == StationKind.Color) PanelRequested?.Invoke("Colors");
                 return;
             }
-            if (State.phase != "Dungeon" && State.phase != "Lab") return;
+            if (State.phase != "Dungeon") return;
             switch (target.kind)
             {
                 case StationKind.KeyChest:
@@ -402,7 +380,7 @@ namespace MeowDeep
         {
             var actor = State.Find(playerId);
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning || actor == null || !actor.dev ||
-                (State.phase != "Lab" && State.phase != "Dungeon")) return "Требуются права разработчика в активной локации.";
+                State.phase != "Dungeon") return "Требуются права разработчика в активной локации.";
             action = (action ?? "").Trim().ToLowerInvariant();
             argument = (argument ?? "").Trim();
             int id = Array.IndexOf(relicNames, argument.ToLowerInvariant());
@@ -433,9 +411,6 @@ namespace MeowDeep
                         sample.loose = false;
                         sample.active = true;
                     }
-                    break;
-                case "pass":
-                    if (!Pass(actor, State.Find(argument))) return "Напарник должен быть в прицеле со свободными руками.";
                     break;
                 case "drop":
                     if (actor.held == 0) return "В руках ничего нет.";

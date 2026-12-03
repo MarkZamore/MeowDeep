@@ -154,7 +154,7 @@ namespace MeowDeep
         {
             actor = State.Find(playerId);
             return IsHost && RadioLink.CanAdvance && !State.transitioning && actor != null && actor.dev &&
-                (State.phase == "Lab" || State.phase == "Dungeon");
+                State.phase == "Dungeon";
         }
 
         public string CheatCoins(string playerId, int coins)

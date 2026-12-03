@@ -46,24 +46,6 @@ namespace MeowDeep
             return nearest <= reach ? candidate : null;
         }
 
-        public static CrewMember AimedPartner(CrewMember actor)
-        {
-            var state = Expedition.I.State;
-            if (actor == null || !actor.CanAct || state.scene != "Lab") return null;
-            int count = Physics.RaycastNonAlloc(Eyes(actor), Look(actor) * Vector3.forward, hits, 2.3f,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            float nearest = float.PositiveInfinity;
-            ActorView target = null;
-            for (int i = 0; i < count; i++)
-            {
-                var hit = hits[i];
-                if (hit.distance >= nearest || IsActor(hit.collider, actor.id)) continue;
-                nearest = hit.distance;
-                target = hit.collider.GetComponentInParent<ActorView>();
-            }
-            return target ? state.Find(target.Id) : null;
-        }
-
         internal static bool IsActor(Collider collider, string id)
         {
             return collider.TryGetComponent<ActorView>(out var view) && view.Id == id;
