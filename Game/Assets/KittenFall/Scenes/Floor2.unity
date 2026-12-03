@@ -5,11 +5,11 @@ OcclusionCullingSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_OcclusionBakeSettings:
-    smallestOccluder: 5
-    smallestHole: 0.25
+    smallestOccluder: 1
+    smallestHole: 0.15
     backfaceThreshold: 100
-  m_SceneGUID: 00000000000000000000000000000000
-  m_OcclusionCullingData: {fileID: 0}
+  m_SceneGUID: 8a6be6ed14db8384fb5d036c63b138b3
+  m_OcclusionCullingData: {fileID: 36300000, guid: 64f798e81fd1d4b44999a6857372eb52, type: 2}
 --- !u!104 &2
 RenderSettings:
   m_ObjectHideFlags: 0

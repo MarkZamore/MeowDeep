@@ -12,10 +12,12 @@ namespace MeowDeep.EditorTools
     {
         const string Reassemble = "MeowDeep/Rebuild floors from room layouts";
         const string Bake = "MeowDeep/Bake navigation for active floor";
+        const string Visibility = "MeowDeep/Bake visibility for active floor";
         static readonly int[] Floors = { 1, 2, 3, 4, 5 };
         static string SceneName(int floor) => "Floor" + floor;
         static string ScenePath(int floor) => JamProject.ScenePath(SceneName(floor));
         static string NavPath(int floor) => JamAssets.Root + "/Navigation/" + SceneName(floor) + ".asset";
+        static string VisibilityPath(int floor) => JamAssets.Root + "/Scenes/" + SceneName(floor) + "/OcclusionCullingData.asset";
 
         // Selective authoring entry point for -executeMethod. Preserve the saved room
         // templates, imported modular art, network prefabs and unrelated scenes.
@@ -49,6 +51,43 @@ namespace MeowDeep.EditorTools
         [MenuItem(Reassemble)]
         public static void RebuildFromLayouts() => Rebuild(Floors);
 
+        [MenuItem(Visibility, true)]
+        static bool CanBakeVisibility() => CanBake() && SceneManager.loadedSceneCount == 1;
+
+        [MenuItem(Visibility)]
+        public static void BakeActiveVisibility()
+        {
+            if (!CanBakeVisibility())
+                throw new InvalidOperationException("Откройте одну игровую сцену этажа для запекания видимости.");
+            var scene = SceneManager.GetActiveScene();
+            StaticOcclusionCulling.smallestOccluder = 1f;
+            StaticOcclusionCulling.smallestHole = .15f;
+            StaticOcclusionCulling.backfaceThreshold = 100f;
+            if (!StaticOcclusionCulling.Compute() || !EditorSceneManager.SaveScene(scene))
+                throw new IOException("Не удалось запечь видимость в " + scene.path);
+        }
+
+        // Unity bakes all loaded scenes together. Each floor needs its own visibility data.
+        static void BakeSavedFloors(int[] targets)
+        {
+            var setup = EditorSceneManager.GetSceneManagerSetup();
+            if (setup.Any(s => s.isLoaded && (string.IsNullOrEmpty(s.path) || SceneManager.GetSceneByPath(s.path).isDirty)))
+            {
+                Debug.LogWarning("Сцены этажей собраны. Чтобы сохранить правки в других открытых сценах, " +
+                    "запеките видимость отдельно: откройте каждый этаж и выберите " + Visibility + ".");
+                return;
+            }
+            try
+            {
+                foreach (int floor in targets)
+                {
+                    EditorSceneManager.OpenScene(ScenePath(floor));
+                    BakeActiveVisibility();
+                }
+            }
+            finally { EditorSceneManager.RestoreSceneManagerSetup(setup); }
+        }
+
         static void Rebuild(int[] targets)
         {
             if (!CanReassemble()) throw new InvalidOperationException("Завершите Play Mode перед сборкой сцен.");
@@ -81,9 +120,11 @@ namespace MeowDeep.EditorTools
             string backup = Path.Combine(project, "Build", "SceneBackups",
                 DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(backup);
-            var files = targets.SelectMany(n => new[] {ScenePath(n), NavPath(n)}).ToArray();
+            var files = targets.SelectMany(n => new[] {ScenePath(n), NavPath(n), VisibilityPath(n)}).ToArray();
+            string BackupPath(string path) => Path.Combine(backup, path.EndsWith("/OcclusionCullingData.asset", StringComparison.Ordinal)
+                ? Path.GetFileName(Path.GetDirectoryName(path)) + "-Visibility.asset" : Path.GetFileName(path));
             foreach (string path in files)
-                if (File.Exists(path)) File.Copy(path, Path.Combine(backup, Path.GetFileName(path)));
+                if (File.Exists(path)) File.Copy(path, BackupPath(path));
             Debug.Log("MeowDeep: резервная копия этажей и навигации: " + backup);
 
             string activePath = active.path;
@@ -93,6 +134,7 @@ namespace MeowDeep.EditorTools
                 .Where(setup => setup.isLoaded).All(setup => targets.Any(floor => setup.path == ScenePath(floor)));
             var anchor = needsAnchor ? EditorSceneManager.OpenScene(JamProject.ScenePath("Intro"),
                 emptyWorkspace ? OpenSceneMode.Single : OpenSceneMode.Additive) : default;
+            string anchorPath = needsAnchor ? anchor.path : null;
             try
             {
                 foreach (var setup in openFloors)
@@ -109,12 +151,13 @@ namespace MeowDeep.EditorTools
                     }
                     finally { EditorSceneManager.CloseScene(fresh, true); }
                 }
+                BakeSavedFloors(targets);
             }
             catch
             {
                 foreach (string path in files)
                 {
-                    string previous = Path.Combine(backup, Path.GetFileName(path));
+                    string previous = BackupPath(path);
                     if (File.Exists(previous))
                     {
                         File.Copy(previous, path, true);
@@ -134,8 +177,8 @@ namespace MeowDeep.EditorTools
                 if (restore.IsValid() && restore.isLoaded) SceneManager.SetActiveScene(restore);
                 if (emptyWorkspace)
                     EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                else if (anchor.IsValid())
-                    EditorSceneManager.CloseScene(anchor, true);
+                else if (needsAnchor && SceneManager.GetSceneByPath(anchorPath).IsValid())
+                    EditorSceneManager.CloseScene(SceneManager.GetSceneByPath(anchorPath), true);
             }
         }
     }

@@ -50,6 +50,8 @@ namespace MeowDeep.EditorTools
                 }
                 if (!EditorSceneManager.SaveScene(scene,ScenePath(name)))
                     throw new IOException("Could not save " + name);
+                if (name.StartsWith("Floor", StringComparison.Ordinal))
+                    FloorCommands.BakeActiveVisibility();
             }
             Configure();
             EditorSceneManager.OpenScene(ScenePath("Intro"));

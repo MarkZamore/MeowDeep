@@ -14,6 +14,30 @@ namespace MeowDeep.Tests
         static readonly Vector3 Offset = new Vector3(1000, 0, 1000);
 
         [TestCase(1), TestCase(2), TestCase(3), TestCase(4), TestCase(5)]
+        public void FloorUsesItsOwnVisibilityBakeAndOnlyFixedOpaqueOccluders(int floor)
+        {
+            string path = $"Assets/KittenFall/Scenes/Floor{floor}";
+            CollectionAssert.Contains(AssetDatabase.GetDependencies(path + ".unity", false),
+                path + "/OcclusionCullingData.asset");
+            var scene = EditorSceneManager.OpenPreviewScene(path + ".unity");
+            try
+            {
+                var blockers = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MeshRenderer>(true))
+                    .Where(r => GameObjectUtility.AreStaticEditorFlagsSet(r.gameObject, StaticEditorFlags.OccluderStatic)).ToArray();
+                Assert.IsNotEmpty(blockers);
+                foreach (var r in blockers)
+                {
+                    Assert.IsNull(r.GetComponentInParent<Rigidbody>(true), r.name);
+                    Assert.IsNull(r.GetComponentInParent<Meowdeep.LevelAssets.LocationMotion>(true), r.name);
+                    Assert.IsNull(r.GetComponentInParent<Station>(true), r.name);
+                    Assert.IsTrue(r.sharedMaterials.All(m => m && m.renderQueue < (int)UnityEngine.Rendering.RenderQueue.AlphaTest),
+                        r.name + " must be opaque to block visibility.");
+                }
+            }
+            finally { EditorSceneManager.ClosePreviewScene(scene); }
+        }
+
+        [TestCase(1), TestCase(2), TestCase(3), TestCase(4), TestCase(5)]
         public void BakedPathsConnectRoomsStationsAndEncounterSites(int floor)
         {
             string name = "Floor" + floor;
