@@ -35,7 +35,7 @@ MonoBehaviour:
     m_Value: 0.73
   color:
     m_OverrideState: 1
-    m_Value: {r: 0.20950516, g: 0.3028422, b: 0.4037736, a: 1}
+    m_Value: {r: 0, g: 0, b: 0, a: 1}
   densityMode:
     m_OverrideState: 1
     m_Value: 0
@@ -44,7 +44,7 @@ MonoBehaviour:
     m_Value: 8
   endLine:
     m_OverrideState: 1
-    m_Value: 20
+    m_Value: 15
   startHeight:
     m_OverrideState: 0
     m_Value: 5
