@@ -276,7 +276,7 @@ namespace MeowDeep
             if(tab==0)
             {
                 Slider("bright","Яркость",p.brightness,.5f,1.5f,v=>p.brightness=v);
-                Toggle("full","Полный экран",p.fullscreen,v=>{p.fullscreen=v;GameSettings.Apply();});
+                Toggle("full","Полный экран",GameSettings.Fullscreen,GameSettings.SetFullscreen);
                 Toggle("vsync","Вертикальная синхронизация",p.vSync,v=>{p.vSync=v;GameSettings.Apply();});
                 Note("Частота монитора    "+Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value)+" Гц");
                 Toggle("fps","Частота кадров",p.showFps,v=>p.showFps=v);

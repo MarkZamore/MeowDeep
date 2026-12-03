@@ -119,7 +119,7 @@ namespace MeowDeep.EditorTools
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone,"com.markzamore.meowdeep");
             PlayerSettings.runInBackground = true;
             PlayerSettings.resizableWindow = true;
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;
             var icon = Asset<Texture2D>("Assets/MeowArt/Interface/MeowDeepIcon.png");
