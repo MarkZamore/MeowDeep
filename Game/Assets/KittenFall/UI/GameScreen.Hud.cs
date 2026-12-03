@@ -68,13 +68,10 @@ namespace MeowDeep
             if (state.floor is >=1 and <=5 && GameSettings.Data.signalNoise)
             {
                 if (!signalGrain) signalGrain = MakeSignalGrain();
-                int tick = Mathf.FloorToInt(Time.unscaledTime * 18);
+                const float pixelsPerTexel = 2f;
                 GUI.DrawTextureWithTexCoords(canvas, signalGrain,
-                    new Rect((tick * 17 & 63) / 64f, (tick * 29 & 63) / 64f, w / 96f, h / 96f));
-                float shift=Mathf.Floor(Time.unscaledTime*9)%6;
-                for (float y=shift;y<h;y+=6) Box(new Rect(0,y,w,1),new Color(0,0,0,.025f));
-                float sweep=Mathf.Repeat(Time.unscaledTime*23,h+90)-90;
-                Box(new Rect(0,sweep,w,12),new Color(.68f,.78f,.83f,.014f));
+                    new Rect(0f, 0f, Screen.width / (pixelsPerTexel * signalGrain.width),
+                        Screen.height / (pixelsPerTexel * signalGrain.height)));
             }
             if (local.hurt>0)
             {

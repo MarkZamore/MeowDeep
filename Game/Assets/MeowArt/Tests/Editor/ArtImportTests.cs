@@ -35,6 +35,34 @@ namespace MeowDeep.Tests
             }
         }
 
+        [TestCase("Original"), TestCase("Smoke"), TestCase("Chocolate")]
+        [TestCase("Calico"), TestCase("Tabby"), TestCase("Siamese")]
+        public void ArtistCatRetainsRigMaterialsAndPlayableClips(string coat)
+        {
+            string path = $"Assets/MeowdeepCats/Prefabs/Cat_{coat}.prefab";
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            var animator = prefab.GetComponent<Animator>();
+            Assert.True(animator.avatar.isValid && !animator.isHuman && !animator.applyRootMotion);
+            var clips = animator.runtimeAnimatorController.animationClips;
+            CollectionAssert.AreEquivalent(new[] { "Idle", "Walk", "Run", "Crouch", "CrouchWalk", "Jump" },
+                clips.Select(c => c.name));
+            foreach (var clip in clips)
+            {
+                Assert.AreEqual(clip.name != "Jump" && clip.name != "Crouch", clip.isLooping, clip.name);
+                foreach (var binding in AnimationUtility.GetCurveBindings(clip))
+                    if (binding.path.Length > 0) Assert.NotNull(prefab.transform.Find(binding.path), binding.path);
+            }
+            var renderers = prefab.GetComponentsInChildren<SkinnedMeshRenderer>();
+            Assert.AreEqual(5, renderers.Length);
+            foreach (var skin in renderers)
+            {
+                var material = skin.sharedMaterial;
+                Assert.AreEqual("Universal Render Pipeline/Lit", material.shader.name);
+                Assert.AreEqual(skin.name.StartsWith("Pupil") ? "M_Cat_Pupils" : "M_Cat_" + coat, material.name);
+                Assert.True(skin.bones.All(bone => bone));
+            }
+        }
+
         [TestCase("Wayfarer")]
         [TestCase("Watcher")]
         public void IdleAndLocomotionLoopWhileReactionsCanEnd(string name)

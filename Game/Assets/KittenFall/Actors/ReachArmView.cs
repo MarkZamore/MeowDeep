@@ -3,7 +3,6 @@ using UnityEngine;
 namespace MeowDeep
 {
     // The look of one stretching paw. The object sits at the shoulder with +Z pointing to the hand.
-    // The placeholder is a fur tube and a ball. For the final art, replace the children and keep the rules:
     // the sleeve grows along +Z from the shoulder (its length at scale 1 is restLength);
     // the paw is moved to the hand and keeps its own scale.
     public sealed class ReachArmView : MonoBehaviour

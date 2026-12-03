@@ -39,6 +39,11 @@ Shader "MeowDeep/Low mist"
             {
                 float3 eye=GetCameraPositionWS();
                 float3 ray=normalize(i.position-eye);
+                if (unity_OrthoParams.w > .5)
+                {
+                    ray=-UNITY_MATRIX_V[2].xyz;
+                    eye=i.position-ray*dot(i.position-eye,ray);
+                }
                 float3 inverse=(step(0,ray)*2-1)/max(abs(ray),.00001);
                 float3 a=(_BoundsLow.xyz-eye)*inverse, b=(_BoundsHigh.xyz-eye)*inverse;
                 float3 enter=min(a,b), leave=max(a,b);

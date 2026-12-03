@@ -116,6 +116,11 @@ namespace MeowDeep
             playerCamera.nearClipPlane = .035f;
             playerCamera.fieldOfView = 72;
             EncounterDirector.For(map);
+            if (map.floor is >= 1 and <= 5)
+            {
+                var dust = Resources.Load<GameObject>("Dungeon Dust");
+                Instantiate(dust, playerCamera.transform, false);
+            }
             // Every map has loose items: artifacts and souls on the floors, the test cube in the lobby.
             var items = new GameObject("Свободные предметы");
             items.transform.SetParent(map.transform, false);

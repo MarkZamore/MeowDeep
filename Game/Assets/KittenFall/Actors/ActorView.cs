@@ -11,6 +11,7 @@ namespace MeowDeep
         public CharacterController Controller { get; private set; }
         internal ReachArms Arms { get; private set; }
 
+        static readonly int JumpState = Animator.StringToHash("Jump");
         Transform visual;
         Animator animator;
         ActorRagdoll ragdoll;
@@ -20,7 +21,7 @@ namespace MeowDeep
         Vector3 restPosition;
         Quaternion restRotation, headRest, leftRest, rightRest;
         Renderer[] surfaces;
-        MaterialPropertyBlock ink;
+        CatAppearance appearance;
         float stepTravel;
         int foot, lastColor = -1, lastAnimation;
         Vector3 previousVisual;
@@ -55,8 +56,8 @@ namespace MeowDeep
             restRotation = visual.localRotation;
             if (head) headRest = head.localRotation;
             surfaces = visual.GetComponentsInChildren<Renderer>();
-            Arms = ReachArms.Attach(transform);
-            ink = new MaterialPropertyBlock();
+            Arms = ReachArms.Attach(transform, leftArm, rightArm);
+            appearance = visual.GetComponent<CatAppearance>();
             previousVisual = member.position;
             initialized = true;
         }
@@ -328,7 +329,7 @@ namespace MeowDeep
             if (actor.color != lastColor)
             {
                 lastColor = actor.color;
-                ApplyFur(actor.color);
+                if (appearance) appearance.SetCoat(actor.color, surfaces, Arms);
             }
             if (actor.reaction == CrewReaction.Ragdoll || actor.hp <= 0)
             {
@@ -370,10 +371,17 @@ namespace MeowDeep
             if (animator && animator.runtimeAnimatorController)
             {
                 animator.enabled = true;
-                string state = actor.crouched ? "Crouch" : actor.sprinting ? "Run" :
-                    ActorTuning.Horizontal(actor.velocity).sqrMagnitude > .12f ? "Walk" : actor.held != 0 ? "Hold" : "Idle";
+                bool moving = ActorTuning.Horizontal(actor.velocity).sqrMagnitude > .12f;
+                bool jumping = !actor.grounded && (actor.velocity.y > .1f || lastAnimation == JumpState);
+                string state = jumping ? "Jump" : actor.crouched ? moving ? "CrouchWalk" : "Crouch" :
+                    actor.sprinting ? "Run" : moving ? "Walk" : "Idle";
                 int hash = Animator.StringToHash(state);
-                if (hash != lastAnimation && animator.HasState(0, hash)) animator.CrossFadeInFixedTime(hash, .10f);
+                animator.speed = state == "Crouch" ? 0f : 1f;
+                if (hash != lastAnimation && animator.HasState(0, hash))
+                {
+                    if (state == "Crouch") animator.Play(hash, 0, .5f);
+                    else animator.CrossFadeInFixedTime(hash, .10f);
+                }
                 lastAnimation = hash;
             }
             if (head && animator) head.localRotation = headRest * Quaternion.AngleAxis(actor.pitch * .37f, Vector3.right);
@@ -459,31 +467,12 @@ namespace MeowDeep
         // The paws are drawn apart from the body, which hides from its own first-person camera.
         internal void PresentArms(CrewMember actor, bool local, float yaw, float pitch)
         {
-            if (initialized && Arms) Arms.Present(actor, local, yaw, pitch, Time.deltaTime);
-        }
-
-        void ApplyFur(int color)
-        {
-            Tint(surfaces, color);
-            if (Arms) Tint(Arms.Surfaces(), color);
-        }
-
-        void Tint(System.Collections.Generic.IEnumerable<Renderer> renderers, int color)
-        {
-            foreach (var surface in renderers)
+            if (!initialized || !Arms) return;
+            Arms.Present(actor, local, yaw, pitch, Time.deltaTime);
+            if (appearance)
             {
-                var slots = surface.sharedMaterials;
-                for (int i = 0; i < slots.Length; i++)
-                {
-                    var material = slots[i];
-                    if (!material || material.name.IndexOf("fur", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    var tint = color == 0 ? Color.white : new Color(.22f, .23f, .26f);
-                    var prop = material.HasProperty("_BaseColor") ? "_BaseColor" : "_Color";
-                    if (!material.HasProperty(prop)) continue;
-                    surface.GetPropertyBlock(ink, i);
-                    ink.SetColor(prop, material.GetColor(prop) * tint);
-                    surface.SetPropertyBlock(ink, i);
-                }
+                appearance.leftArm.enabled = !Arms.Shown(true);
+                appearance.rightArm.enabled = !Arms.Shown(false);
             }
         }
 

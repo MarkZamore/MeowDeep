@@ -15,12 +15,13 @@ namespace MeowDeep
     public sealed class EntryHealth
     {
         public string id;
-        public int hp, selectedSlot, coins;
+        public int hp, selectedSlot, coins, coatSelection;
         public string[] quickSlots;
 
         public void Restore(CrewMember member)
         {
             member.hp = hp;
+            if (coatSelection > 0) member.color = coatSelection - 1;
             member.quickSlots = quickSlots != null && quickSlots.Length == Hotbar.Size
                 ? (string[])quickSlots.Clone() : new string[Hotbar.Size];
             member.selectedSlot = selectedSlot;
@@ -58,7 +59,7 @@ namespace MeowDeep
                 savedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
                 health = Array.ConvertAll(crew, member => new EntryHealth
                 {
-                    id = member.id, hp = member.hp, selectedSlot = member.selectedSlot, coins = member.coins,
+                    id = member.id, hp = member.hp, coatSelection = member.color + 1, selectedSlot = member.selectedSlot, coins = member.coins,
                     quickSlots = (string[])member.quickSlots.Clone()
                 })
             };
@@ -76,7 +77,7 @@ namespace MeowDeep
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var member in health)
                 if (member == null || string.IsNullOrWhiteSpace(member.id) || !ids.Add(member.id) ||
-                    member.hp < 0 || member.hp > 100 ||
+                    member.coatSelection is < 0 or > CrewMember.CoatCount || member.hp < 0 || member.hp > 100 ||
                     (version == 2 || member.quickSlots?.Length > 0 || member.selectedSlot != 0 || member.coins != 0) &&
                     !Hotbar.Valid(member.quickSlots, member.selectedSlot, member.coins))
                     return false;

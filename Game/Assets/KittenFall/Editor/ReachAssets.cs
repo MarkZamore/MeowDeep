@@ -7,8 +7,7 @@ using static MeowDeep.EditorTools.JamAssets;
 
 namespace MeowDeep.EditorTools
 {
-    // Placeholder prefabs for the stretching paws and the physics crate. They are created only when missing,
-    // so final art saved over them survives a full regeneration.
+    // Restore missing resources used by the reach mechanic and stock the test crates.
     public static class ReachAssets
     {
         internal const string ArmsPrefab = Cast + "/ReachArms.prefab";
@@ -25,7 +24,7 @@ namespace MeowDeep.EditorTools
         [MenuItem("MeowDeep/Create missing paw and crate prefabs")]
         public static void EnsurePrefabs()
         {
-            if (!AssetDatabase.LoadAssetAtPath<GameObject>(ArmsPrefab)) BuildArms();
+            if (!AssetDatabase.LoadAssetAtPath<GameObject>(ArmsPrefab)) CatAssets.Build();
             if (!AssetDatabase.LoadAssetAtPath<GameObject>(CratePrefab)) BuildCrate();
         }
 
@@ -76,35 +75,6 @@ namespace MeowDeep.EditorTools
                 Debug.Log($"MeowDeep crates: {crate.name} {weight} kg at {center} in {sceneName}.");
             }
             if (placed == 0) Object.DestroyImmediate(group.gameObject);
-        }
-
-        static void BuildArms()
-        {
-            var root = new GameObject("ReachArms");
-            var arms = root.AddComponent<ReachArms>();
-            var settings = new SerializedObject(arms);
-            settings.FindProperty("left").objectReferenceValue = Arm(root.transform, "Left paw");
-            settings.FindProperty("right").objectReferenceValue = Arm(root.transform, "Right paw");
-            settings.ApplyModifiedPropertiesWithoutUndo();
-            SavePrefab(root, ArmsPrefab);
-        }
-
-        // The sleeve's tube spans 0..1 along +Z so that scaling the sleeve stretches it from the shoulder.
-        static ReachArmView Arm(Transform parent, string name)
-        {
-            var arm = new GameObject(name);
-            arm.transform.SetParent(parent, false);
-            var view = arm.AddComponent<ReachArmView>();
-            var sleeve = new GameObject("Sleeve").transform;
-            sleeve.SetParent(arm.transform, false);
-            var tube = Shape("Tube", PrimitiveType.Cylinder, sleeve, new Vector3(0, 0, .5f), new Vector3(.075f, .5f, .075f), "Fur", false);
-            tube.transform.localRotation = Quaternion.Euler(90, 0, 0);
-            var paw = Shape("Paw", PrimitiveType.Sphere, arm.transform, Vector3.forward, new Vector3(.13f, .11f, .15f), "Cream", false);
-            var settings = new SerializedObject(view);
-            settings.FindProperty("sleeve").objectReferenceValue = sleeve;
-            settings.FindProperty("paw").objectReferenceValue = paw.transform;
-            settings.ApplyModifiedPropertiesWithoutUndo();
-            return view;
         }
 
         static void BuildCrate()
