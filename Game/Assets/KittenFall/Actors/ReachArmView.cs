@@ -70,6 +70,8 @@ namespace MeowDeep
                 rotation = Quaternion.LookRotation(direction, up);
             }
             transform.SetPositionAndRotation(shoulder, rotation);
+            // The arms grow with the cat: the world length becomes local units of the scaled arm.
+            length /= Mathf.Max(.0001f, transform.lossyScale.z);
             if (sleeve) sleeve.localScale = new Vector3(sleeveScale.x, sleeveScale.y, sleeveScale.z * length / restLength);
             if (paw)
             {

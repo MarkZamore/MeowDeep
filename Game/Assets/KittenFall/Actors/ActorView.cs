@@ -40,6 +40,7 @@ namespace MeowDeep
             Controller.minMoveDistance = 0;
             Resize(member.height);
             visual = AttachVisual(transform, "Cat");
+            visual.localScale *= ActorTuning.CatScale;
             animator = visual.GetComponentInChildren<Animator>();
             Place(member.position);
             transform.rotation = Quaternion.Euler(0, member.yaw, 0);
@@ -47,7 +48,8 @@ namespace MeowDeep
             ragdoll = new ActorRagdoll(transform, visual, animator);
             head = ragdoll.Head;
             eyeAnchor = head ? head : visual;
-            eyeOffset = eyeAnchor.InverseTransformPoint(transform.position + Vector3.up * ActorTuning.StandingEye);
+            eyeOffset = eyeAnchor.InverseTransformPoint(transform.position + Vector3.up * ActorTuning.StandingEye +
+                transform.forward * ActorTuning.FaceAhead);
             leftArm = ragdoll.LeftArm;
             rightArm = ragdoll.RightArm;
             if (leftArm) leftRest = leftArm.localRotation;
@@ -99,7 +101,7 @@ namespace MeowDeep
 
         internal Vector3 FirstPersonEye(CrewMember actor, float recovery)
         {
-            var normalEye = CrewMotion.Eyes(actor);
+            var normalEye = FaceEye(actor);
             if (actor.reaction is CrewReaction.Normal or CrewReaction.Hit) return normalEye;
 
             Vector3 anchor = eyeAnchor.position;
@@ -113,6 +115,19 @@ namespace MeowDeep
             if (actor.reaction == CrewReaction.Fall)
                 return Vector3.Lerp(normalEye, poseEye, Mathf.SmoothStep(0f, 1f, actor.reactionTime / ActorTuning.FallTime));
             return Vector3.Lerp(poseEye, normalEye, recovery);
+        }
+
+        // The camera on the cat's face. A face pressed to a wall stops short of it, so the view never
+        // passes into the wall.
+        static Vector3 FaceEye(CrewMember actor)
+        {
+            Vector3 axis = CrewMotion.Eyes(actor), face = CrewMotion.Face(actor);
+            Vector3 ahead = face - axis;
+            float length = ahead.magnitude;
+            if (length > .001f && Physics.SphereCast(axis, .08f, ahead / length, out var wall, length,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                return axis + ahead / length * Mathf.Max(0f, wall.distance - .02f);
+            return face;
         }
 
         // `launch` is the velocity of the blow that killed the cat: zero for a quiet death.

@@ -350,7 +350,7 @@ namespace MeowDeep
                 if (actor.id == game.LocalId && camera && !ActorStage.DirectorActive)
                     view.transform.SetPositionAndRotation(camera.transform.TransformPoint(.2f, -.21f, .52f), camera.transform.rotation);
                 else
-                    view.transform.SetPositionAndRotation(CrewMotion.Eyes(actor) + CrewMotion.Look(actor) * new Vector3(.21f, -.24f, .52f),
+                    view.transform.SetPositionAndRotation(CrewMotion.Face(actor) + CrewMotion.Look(actor) * new Vector3(.21f, -.24f, .52f),
                         Quaternion.Euler(0, actor.yaw, 0));
             }
             staleNames.Clear();

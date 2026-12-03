@@ -103,11 +103,14 @@ namespace MeowDeep
         readonly float[] shownExtend = new float[2];
         readonly bool[] placed = new bool[2];
 
+        // The fields describe a cat at its authored size; its sizes grow with ActorTuning.CatScale. The aim spread
+        // does not: it must stay inside a partner's capsule, which keeps its size.
         public ArmSettings Settings => new ArmSettings
         {
-            length = armLength, extendTime = extendTime, retractTime = retractTime, handRadius = handRadius,
-            strength = pullStrength, stiffness = stiffness, damping = damping, stretchLimit = stretchLimit,
-            minHold = minHoldDistance, shoulder = shoulderOffset, spread = aimSpread, steady = swingDamping
+            length = armLength * ActorTuning.CatScale, extendTime = extendTime, retractTime = retractTime,
+            handRadius = handRadius * ActorTuning.CatScale, strength = pullStrength, stiffness = stiffness, damping = damping,
+            stretchLimit = stretchLimit, minHold = minHoldDistance * ActorTuning.CatScale,
+            shoulder = shoulderOffset * ActorTuning.CatScale, spread = aimSpread, steady = swingDamping
         };
 
         public float ArmLength
@@ -133,6 +136,7 @@ namespace MeowDeep
             arms.leftShoulder = leftShoulder;
             arms.rightShoulder = rightShoulder;
             arms.name = "Reach arms";
+            arms.transform.localScale = Vector3.one * ActorTuning.CatScale;
             arms.Hide();
             return arms;
         }
@@ -228,7 +232,8 @@ namespace MeowDeep
                 var hand = grip.kind == ArmGrip.None || !grip.frame ? state.hand
                     : grip.body ? grip.body.position + grip.body.rotation * grip.local : ArmRules.FromFrame(grip.frame, grip.local);
                 var path = hand - shoulder;
-                float span = path.magnitude - hitboxRadius - hitboxGap;
+                float radius = hitboxRadius * ActorTuning.CatScale;
+                float span = path.magnitude - radius - hitboxGap * ActorTuning.CatScale;
                 var box = hitboxes[side];
                 if (hitboxRadius <= 0f || !actor.CanAct || state.extend < .05f || span < .1f)
                 {
@@ -239,8 +244,8 @@ namespace MeowDeep
                 var direction = path / path.magnitude;
                 var centre = shoulder + direction * (span * .5f);
                 var turn = Quaternion.LookRotation(direction, Mathf.Abs(direction.y) > .99f ? Vector3.forward : Vector3.up);
-                box.shape.radius = hitboxRadius;
-                box.shape.height = span + 2f * hitboxRadius;
+                box.shape.radius = radius;
+                box.shape.height = span + 2f * radius;
                 if (!box.shape.enabled)
                 {
                     box.body.position = centre;

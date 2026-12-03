@@ -354,7 +354,7 @@ namespace MeowDeep
             {
                 if (session.IsSolo && session.State.defeatRemaining == 0) return;
                 Vector3 center = (bodyView ? bodyView.BodyCenter : CrewMotion.Eyes(watching)) + Vector3.up * .12f;
-                var offset = Quaternion.Euler(0, watching.yaw, 0) * new Vector3(0, .80f, -1.55f);
+                var offset = Quaternion.Euler(0, watching.yaw, 0) * new Vector3(0, .80f, -1.55f) * ActorTuning.CatScale;
                 float distance = offset.magnitude;
                 if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,
                     Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
@@ -394,7 +394,7 @@ namespace MeowDeep
             var facing = map && map.floor == 0 && map.color.sqrMagnitude > .01f
                 ? Quaternion.LookRotation(Vector3.ProjectOnPlane(-map.color, Vector3.up).normalized)
                 : Quaternion.Euler(0, local.yaw, 0);
-            Vector3 offset = facing * new Vector3(0, .35f, 2.1f);
+            Vector3 offset = facing * new Vector3(0, .35f, 2.1f) * ActorTuning.CatScale;
             float distance = offset.magnitude;
             if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,
                 Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))

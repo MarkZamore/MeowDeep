@@ -99,13 +99,31 @@ namespace MeowDeep.Tests
                         count++;
                         var mesh = new Mesh();
                         skin.BakeMesh(mesh);
-                        float eyeHeight = skin.transform.TransformPoint(mesh.bounds.center).y;
+                        // The reference prefab is at its authored size; the player's cat is drawn CatScale times larger.
+                        var pupil = skin.transform.TransformPoint(mesh.bounds.center) * ActorTuning.CatScale;
                         Object.Destroy(mesh);
-                        Assert.That(camera.transform.position.y - actor.position.y, Is.EqualTo(eyeHeight).Within(.025f));
+                        Assert.That(camera.transform.position.y - actor.position.y, Is.EqualTo(pupil.y).Within(.025f * ActorTuning.CatScale));
                     }
                     Assert.AreEqual(2, count);
                 }
                 finally { Object.Destroy(reference); }
+
+                // The camera sits on the face of the player's own cat, as far ahead of its body as its pupils.
+                var forward = Quaternion.Euler(0, actor.yaw, 0) * Vector3.forward;
+                float cameraAhead = Vector3.Dot(camera.transform.position - actor.position, forward);
+                int pupils = 0;
+                foreach (var skin in ActorStage.Body(actor).GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    if (!skin.name.StartsWith("Pupil")) continue;
+                    pupils++;
+                    var mesh = new Mesh();
+                    skin.BakeMesh(mesh, true);
+                    var centre = skin.transform.position + skin.transform.rotation * mesh.bounds.center;
+                    Object.Destroy(mesh);
+                    Assert.That(cameraAhead, Is.EqualTo(Vector3.Dot(centre - actor.position, forward)).Within(.06f),
+                        pose + ": the camera sits on the cat's face, at its eyes.");
+                }
+                Assert.AreEqual(2, pupils);
             }
         }
 
