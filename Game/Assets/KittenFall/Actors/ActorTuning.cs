@@ -34,7 +34,9 @@ namespace MeowDeep
         public const float StandingEye = 1.36f;
         public const float CrouchEye = .76f;
         // The first-person camera sits on the face: the eyes are this far ahead of the body's axis.
+        // A crouching cat stretches its head forward.
         public const float FaceAhead = .43f;
+        public const float CrouchFaceAhead = .68f;
         public const float RagdollEye = .34f * CatScale;
         public const float PlayerFieldOfView = 62f;
         public const float JumpHeight = .42f;
@@ -199,6 +201,9 @@ namespace MeowDeep
 
         public static float EyeHeight(float height)
             => Mathf.Lerp(CrouchEye, StandingEye, Mathf.InverseLerp(CrouchHeight, StandingHeight, height));
+
+        public static float FaceDistance(float height)
+            => Mathf.Lerp(CrouchFaceAhead, FaceAhead, Mathf.InverseLerp(CrouchHeight, StandingHeight, height));
 
         public static Vector3 Horizontal(Vector3 value) => new Vector3(value.x, 0, value.z);
 

@@ -25,7 +25,7 @@ namespace MeowDeep
 
         // The eyes on the cat's face, ahead of the axis: where the first-person camera looks from.
         public static Vector3 Face(CrewMember actor) => Eyes(actor) +
-            Quaternion.Euler(0, actor.yaw, 0) * Vector3.forward * ActorTuning.FaceAhead;
+            Quaternion.Euler(0, actor.yaw, 0) * Vector3.forward * ActorTuning.FaceDistance(actor.height);
         public static Quaternion Look(CrewMember actor) => Quaternion.Euler(actor.pitch, actor.yaw, 0);
 
         // All eye queries ignore the querying cat and stop on the first opaque object.
