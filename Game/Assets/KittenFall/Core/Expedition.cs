@@ -449,9 +449,10 @@ namespace MeowDeep
                     actor.lastInput = control.Sequence;
                 }
                 if (input.quickSlot != 0) Hotbar.Toggle(actor, input.quickSlot);
+                var feet = actor.position;
                 CrewMotion.Step(actor, input, dt);
+                ActorStage.Body(actor)?.Arms?.Simulate(actor, input, dt, feet);
                 ActorStage.Body(actor)?.NoteFooting(actor);
-                ActorStage.Body(actor)?.Arms?.Simulate(actor, input, dt);
                 if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
                 if (input.colorSelection is 1 or 2 && State.phase == "Lobby" && NearColor(actor, map))
                     actor.color = input.colorSelection - 1;

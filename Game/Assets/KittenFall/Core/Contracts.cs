@@ -26,6 +26,8 @@ namespace MeowDeep
         public int target;
         // World point of the paw, or a point in the target's frame (position and rotation, no scale).
         public Vector3 hand;
+        // Outward normal of the gripped surface, in the same frame as hand. Zero for an open paw.
+        public Vector3 normal;
     }
 
     [Serializable]
