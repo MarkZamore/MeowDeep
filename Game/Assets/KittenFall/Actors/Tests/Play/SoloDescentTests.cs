@@ -255,7 +255,7 @@ namespace MeowDeep.Tests
             switch (kind)
             {
                 case StationKind.Slots: return GameScreen.CurrentPage == "Slots";
-                case StationKind.Cube: return Session.State.countdown >= 0;
+                case StationKind.Shop: return GameScreen.CurrentPage == "Shop";
                 case StationKind.Part:
                 case StationKind.Key: return Cat.held == index;
                 case StationKind.Socket: return Cat.held == 0 && (Session.State.sockets & (1 << index)) != 0;
@@ -307,17 +307,16 @@ namespace MeowDeep.Tests
             yield return Ready("Lobby");
             Assert.True(Session.IsSolo);
             Assert.AreEqual(1, Session.Unlocked);
+            yield return Use(StationKind.Shop);
+            yield return Choose("Shop", "back");
+            Assert.That(GameScreen.CurrentPage, Is.EqualTo("Play"));
             yield return Use(StationKind.Slots);
             yield return Choose("Slots", "slot1");
             yield return Choose("Run", "new");
+            // Choosing the run at the desk starts the descent at once, without a countdown.
             Assert.AreEqual(1, Session.State.slot);
-            yield return Use(StationKind.Cube);
-            Assert.That(Session.State.countdown, Is.InRange(18f, 20f));
-            float remaining = Session.State.countdown, start = Time.time;
-            Time.timeScale = 3;
+            Assert.True(Session.State.transitioning || Scene == "Floor1");
             yield return Ready("Floor1", 45);
-            Assert.GreaterOrEqual(Time.time - start + .12f, remaining);
-            Time.timeScale = 1;
             for (int floor = 1; floor <= 5; floor++)
             {
                 yield return Ready("Floor" + floor);

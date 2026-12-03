@@ -445,11 +445,7 @@ class Session:
         self.choose("Слот 1",0)
         self.until("choose-run", ("Новый забег",))
         self.choose("Новый забег",2)
-        self.until("run-chosen", ("Здоровье",))
-        self.key("s",.3); self.key("a",2.8)
-        self.until("aim-at-cube", ("Запустить отсчёт",),3)
-        self.key("e")
-        self.until("countdown", ("Спуск через",),5)
+        # The run starts at once with everyone in the lobby. There is no launch cube or countdown.
         save_dir = self.exe.parent/"UserData/runs"
         end = time.monotonic()+40
         while time.monotonic()<end:

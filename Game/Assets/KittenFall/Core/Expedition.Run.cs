@@ -84,7 +84,6 @@ namespace MeowDeep
         public bool SelectSlot(int slot, int difficulty, bool resume, bool replace)
         {
             if (!IsHost || State.phase != "Lobby" || State.transitioning || slot is < 1 or > 3) return false;
-            if (State.countdown >= 0) { Message = "Сначала отмените отсчёт у куба."; return false; }
             try
             {
                 var viewed = Slot(slot);
@@ -116,26 +115,16 @@ namespace MeowDeep
                 chosen = new LaunchChoice { viewed = current, resume = resume, difficulty = selected };
                 State.slot = slot;
                 State.difficulty = selected;
-                Message = "Слот " + slot + " выбран. Активируйте куб запуска.";
-                return true;
             }
             catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); return false; }
+            // The run starts at once with everyone who is in the lobby at this moment.
+            return BeginRun();
         }
 
-        void ToggleCountdown()
+        bool BeginRun()
         {
-            if (State.countdown >= 0) { State.countdown = -1; Message = "Отсчёт отменён."; return; }
-            if (chosen == null) { Message = "Сначала выберите забег у стойки."; return; }
-            State.countdown = 20;
-            Message = "";
-            BroadcastSoon();
-        }
-
-        void BeginRun()
-        {
-            State.countdown = -1;
             var launch = chosen;
-            if (launch == null) return;
+            if (launch == null) return false;
             try
             {
                 SlotInfo current = Disk.Read(launch.viewed.number);
@@ -148,7 +137,7 @@ namespace MeowDeep
                     Message = "У подключённых участников нет живого персонажа в этой контрольной точке.";
                     chosen = null;
                     State.slot = 0;
-                    return;
+                    return false;
                 }
                 entryOnDisk = launch.resume ? current : Disk.Save(current, entry);
                 State.slot = current.number;
@@ -158,6 +147,7 @@ namespace MeowDeep
                 chosen = null;
                 Message = "";
                 MoveTo("Floor" + entry.floor);
+                return true;
             }
             catch (Exception error) when (StorageFailure(error))
             {
@@ -166,6 +156,7 @@ namespace MeowDeep
                 entryOnDisk = null;
                 chosen = null;
                 State.slot = 0;
+                return false;
             }
         }
 

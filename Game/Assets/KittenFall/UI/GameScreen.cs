@@ -9,7 +9,7 @@ namespace MeowDeep
     [DefaultExecutionOrder(-400)]
     public sealed partial class GameScreen : MonoBehaviour
     {
-        enum ScreenPage { Play, Main, Transport, Lan, Steam, Connecting, Settings, Pause, Peers, Addresses, Slots, Run, Overwrite, Colors, Quit, Leave, Chat, Emotes }
+        enum ScreenPage { Play, Main, Transport, Lan, Steam, Connecting, Settings, Pause, Peers, Addresses, Slots, Run, Overwrite, Colors, Shop, Quit, Leave, Chat, Emotes }
         struct Control
         {
             public string id;
@@ -82,6 +82,7 @@ namespace MeowDeep
             if (!WorldMap.Current || ScreenCinema.BlocksInput) return;
             if (which=="Slots") { difficulty=1; unlocked=Mathf.Max(1,Expedition.I.Unlocked); Show(ScreenPage.Slots); }
             else if (which=="Colors") Show(ScreenPage.Colors);
+            else if (which=="Shop") Show(ScreenPage.Shop);
         }
         void SteamRequested(bool join,string id)
         {

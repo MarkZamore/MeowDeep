@@ -63,7 +63,7 @@ namespace MeowDeep
                 data.Append('/');
                 foreach (var p in list) Vector(p);
             }
-            Vector(world.cube); Vector(world.enemy); Vector(world.key); Vector(world.exit); Vector(world.handIn);
+            Vector(world.shop); Vector(world.enemy); Vector(world.key); Vector(world.exit); Vector(world.handIn);
             using var hash = SHA256.Create();
             return world.gameObject.scene.name + "/" + BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(data.ToString())));
         }

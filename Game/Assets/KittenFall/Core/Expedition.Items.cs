@@ -161,7 +161,6 @@ namespace MeowDeep
                     shown.Clear();
                     PanelRequested?.Invoke("Slots");
                 }
-                else if (id == LocalId && target.kind == StationKind.Cube) ToggleCountdown();
                 else if (id == LocalId && target.kind == StationKind.Color) PanelRequested?.Invoke("Colors");
                 return;
             }

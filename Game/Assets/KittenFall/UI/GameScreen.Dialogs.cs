@@ -31,7 +31,7 @@ namespace MeowDeep
                 case ScreenPage.Run: RunOptions(); break;
                 case ScreenPage.Overwrite:
                     Panel("Заменить сохранение?",267);
-                    Note("Прежний забег в слоте "+selectedSlot+" будет заменён по окончании отсчёта.",60);
+                    Note("Прежний забег в слоте "+selectedSlot+" будет заменён, и спуск начнётся сразу.",60);
                     ActionRow("replace","Начать новый забег",()=>Pick(false,true));
                     ActionRow("back","Назад",Back); break;
                 case ScreenPage.Colors:
@@ -39,6 +39,7 @@ namespace MeowDeep
                     ActionRow("gray","Серый",()=>ColorChoice(0));
                     ActionRow("black","Чёрный",()=>ColorChoice(1));
                     ActionRow("back","Закрыть",Back); break;
+                case ScreenPage.Shop: Shop(); break;
                 case ScreenPage.Settings: SettingsPanel(); break;
                 case ScreenPage.Quit:
                     Panel("Выйти из игры?",207);
@@ -49,6 +50,20 @@ namespace MeowDeep
                     ActionRow("stay","Продолжить игру",Back);
                     ActionRow("leave","Выйти в главное меню",()=>{ Expedition.I.Leave(); }); break;
             }
+        }
+        void Shop()
+        {
+            var goods=ShopCatalog.Items;
+            Panel(ShopCatalog.Title,71+48+goods.Length*48+52+48+22);
+            Note("Монеты:  "+ShopCatalog.Coins,42);
+            for(int i=0;i<goods.Length;i++)
+            {
+                var item=goods[i];
+                ActionRow("item"+i,item.name+"     "+item.price+" "+ShopCatalog.Currency,
+                    ()=>Notify(ShopCatalog.Coins>=item.price?"Покупки пока не подключены.":"Не хватает монет."));
+            }
+            Note(Time.unscaledTime<notifyUntil?notice:"Выберите товар.",46);
+            ActionRow("back","Закрыть",Back);
         }
         void ColorChoice(int color)
         {
