@@ -10,6 +10,7 @@ namespace MeowDeep
     {
         public bool useLegacyFog = true;
         public bool useGroundMist = true;
+        public bool useProceduralSky = true;
         [Tooltip("Extinction per metre in the low mist layer."), Range(.025f, .22f)] public float fogDensity = .11f;
         [SerializeField, Range(.35f, 1.1f)] float mistHeight = .68f;
         Material night, mist;
@@ -29,7 +30,7 @@ namespace MeowDeep
             int floor = FloorIndex(map);
             var palette = Air[floor];
             previousSky = RenderSettings.skybox;
-            var skyShader = Resources.Load<Shader>("MeowAtmosphere/Night");
+            var skyShader = useProceduralSky ? Resources.Load<Shader>("MeowAtmosphere/Night") : null;
             if (skyShader)
             {
                 night=new Material(skyShader){name="Небо над шахтой",hideFlags=HideFlags.DontSave};

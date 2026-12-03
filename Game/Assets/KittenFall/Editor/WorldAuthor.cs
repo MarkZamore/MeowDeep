@@ -107,7 +107,11 @@ namespace MeowDeep.EditorTools
                     var fogProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Floor1Fog.asset");
                     if (!fogProfile) throw new FileNotFoundException("Missing the Floor1 fog profile.");
                     atmosphere.useLegacyFog = false;
-                    atmosphere.fogDensity = .16f;
+                    atmosphere.useProceduralSky = false;
+                    atmosphere.fogDensity = .122f;
+                    var atmosphereSettings = new SerializedObject(atmosphere);
+                    atmosphereSettings.FindProperty("mistHeight").floatValue = 1.1f;
+                    atmosphereSettings.ApplyModifiedPropertiesWithoutUndo();
                     var fog = new GameObject("Floor1 Fog").AddComponent<Volume>();
                     fog.transform.SetParent(root.transform, false);
                     fog.isGlobal = true;
@@ -141,7 +145,20 @@ namespace MeowDeep.EditorTools
             }
             if (lab) ReachAssets.Stock("Lab");
             var camera = JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
-            if (n == 1) camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+            if (n == 1)
+            {
+                camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+                ConfigureFloor1Sky(camera);
+            }
+        }
+
+        static void ConfigureFloor1Sky(Camera camera)
+        {
+            const string folder = "Assets/MeowArt/Skyboxes/";
+            RenderSettings.skybox = Asset<Material>(folder + "Moonless Golf.mat");
+            RenderSettings.customReflectionTexture = Asset<Cubemap>(folder + "moonless_golf_1k.hdr");
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            camera.clearFlags = CameraClearFlags.Skybox;
         }
 
         static void AddFloor1Spotlight(Transform parent)
