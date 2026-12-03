@@ -54,15 +54,13 @@ namespace MeowDeep.Tests
             var collider = target.GetComponentInChildren<Collider>();
             Assert.NotNull(collider);
             Physics.SyncTransforms();
-            foreach (var side in new[] { Vector3.back, Vector3.left, Vector3.right, Vector3.forward })
-            {
-                var center = collider.bounds.center;
-                Local.position = center + side * 1.6f - Vector3.up * 1.10f;
-                Local.yaw = Quaternion.LookRotation(-side).eulerAngles.y;
-                Local.pitch = 0;
-                if (CrewMotion.Aim(Local) == target) return true;
-            }
-            return false;
+            var map = WorldMap.Current;
+            Local.position = kind == StationKind.Shop ? map.shop :
+                kind == StationKind.Departure ? map.exit : map.slots;
+            var look = Quaternion.LookRotation(collider.bounds.center - CrewMotion.Eyes(Local)).eulerAngles;
+            Local.yaw = look.y;
+            Local.pitch = Mathf.DeltaAngle(0, look.x);
+            return CrewMotion.Aim(Local) == target;
         }
 
         [UnityTest] public IEnumerator ShopStandOpensTheShopPanel()
@@ -160,6 +158,23 @@ namespace MeowDeep.Tests
             Assert.AreEqual(2, guest.color);
         }
 
+        [UnityTest] public IEnumerator PreparedRunStaysInLobbyAndRechecksTheSlotAtTheDoor()
+        {
+            Assert.False(Session.Depart());
+            var empty = disk.Read(1);
+            Assert.True(Session.SelectSlot(1, 1, false, false));
+            Assert.True(empty.SameVersion(disk.Read(1)));
+            Assert.AreEqual("Lobby", Session.State.scene);
+            Assert.True(Session.HasPreparedRun);
+            var changed = disk.Save(empty, RunCheckpoint.AtEntry(3, 1, 3, Session.State.crew));
+            Assert.True(AimAt(StationKind.Departure));
+            Session.Interact(Session.LocalId);
+            yield return null;
+            Assert.AreEqual("Lobby", Session.State.scene);
+            Assert.True(changed.SameVersion(disk.Read(1)));
+            Assert.False(Session.HasPreparedRun);
+        }
+
         [UnityTest] public IEnumerator StaleReplacementPreservesSavedSlot()
         {
             var old = disk.Save(disk.Read(1), RunCheckpoint.AtEntry(2, 1, 1, Session.State.crew));
@@ -181,8 +196,9 @@ namespace MeowDeep.Tests
         {
             Station Cube() => Array.Find(UnityEngine.Object.FindObjectsByType<Station>(FindObjectsSortMode.None),
                 station => station.kind == StationKind.Loot);
-            Assert.AreEqual(1, Array.FindAll(Session.State.loot, entry => entry.kind == LootKinds.TestCube).Length,
-                "The lobby has exactly one test cube.");
+            Assert.IsEmpty(Session.State.loot);
+            Session.State.loot = new[] { new Loot { id = 1, kind = LootKinds.TestCube,
+                position = new Vector3(0, .14f, 0), rotation = Quaternion.identity, loose = true } };
             yield return Until(() => Cube() != null);
             yield return new WaitForSeconds(.6f);
             // Stand on the floor beside the resting cube and look down at it.
@@ -208,6 +224,7 @@ namespace MeowDeep.Tests
             // A cube still in the inventory when the run starts stays behind.
             Local.quickSlots[0] = LootKinds.Slot(LootKinds.TestCube, "");
             Assert.True(Session.SelectSlot(1, 1, false, false));
+            Assert.True(Session.Depart(), Session.Message);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
             Assert.False(Array.Exists(Local.quickSlots, LootKinds.LobbyOnly), "The test cube left the lobby.");
             Assert.False(Array.Exists(Session.State.loot, entry => entry.kind == LootKinds.TestCube));
@@ -217,6 +234,7 @@ namespace MeowDeep.Tests
         {
             Assert.True(Session.Admit("test-guest", "Уголёк", out var reason), reason);
             Assert.True(Session.SelectSlot(1, 1, false, false));
+            Assert.True(Session.Depart(), Session.Message);
             Assert.True(Session.State.transitioning);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
             Assert.AreEqual(2, Session.State.crew.Length);
@@ -232,6 +250,7 @@ namespace MeowDeep.Tests
             };
             disk.Save(disk.Read(1), RunCheckpoint.AtEntry(4, 1, 7, health));
             Assert.True(Session.SelectSlot(1, 1, true, false));
+            Assert.True(Session.Depart(), Session.Message);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor4" && !Session.State.transitioning);
             Assert.AreEqual(65, Local.hp);
             Assert.AreEqual(0, Session.State.Find("test-guest").hp);
@@ -252,6 +271,7 @@ namespace MeowDeep.Tests
         {
             Assert.True(Session.Admit("carrier", "Кот", out var reason), reason);
             Assert.True(Session.SelectSlot(1, 1, false, false));
+            Assert.True(Session.Depart(), Session.Message);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
             var former = Session.State.Find("carrier");
             former.hp = 57;
@@ -297,6 +317,7 @@ namespace MeowDeep.Tests
         {
             Assert.True(Session.Admit("successor", "Рысь", out var reason), reason);
             Assert.True(Session.SelectSlot(1, 1, false, false));
+            Assert.True(Session.Depart(), Session.Message);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
             var world = Session.State;
             yield return Until(() => world.watcher != null && world.watcher.deployed);
@@ -354,6 +375,7 @@ namespace MeowDeep.Tests
             var source = RunCheckpoint.AtEntry(5, 3, 15, Session.State.crew);
             disk.Save(disk.Read(1), source);
             Assert.True(Session.SelectSlot(1, 1, true, false));
+            Assert.True(Session.Depart(), Session.Message);
             Assert.True(Session.State.transitioning);
             var checkpoint = JsonUtility.FromJson<WorldState>(JsonUtility.ToJson(Session.State));
             string oldHost = Session.LocalId;
@@ -393,6 +415,7 @@ namespace MeowDeep.Tests
             File.WriteAllText(recovery, beforeFinale);
             Assert.False(Session.SelectRecovered(2, source.runId, false));
             Assert.True(Session.SelectRecovered(2, source.runId, true));
+            Assert.True(Session.Depart(), Session.Message);
             Session.Depart("late-viewer");
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor5" && !Session.State.transitioning);
             Assert.AreEqual(0, Session.RecoveredRuns().Length);

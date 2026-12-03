@@ -35,7 +35,7 @@ namespace MeowDeep
                 case ScreenPage.Recovered: RecoveredRuns(); break;
                 case ScreenPage.Overwrite:
                     Panel("Заменить сохранение?",321);
-                    Note("Прежний забег в слоте "+selectedSlot+" будет заменён, и спуск начнётся сразу.",60);
+                    Note("Прежний забег в слоте "+selectedSlot+" будет заменён, когда вы откроете дверь «Спуск».",60);
                     if (recoveredId==null) ActionRow("replace","Начать новый забег",()=>Pick(false,true));
                     else ActionRow("replace","Восстановить забег",()=>PickRecovered(true));
                     if (Time.unscaledTime<notifyUntil) Note(notice,42);

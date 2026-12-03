@@ -379,7 +379,10 @@ namespace MeowDeep
         void WardrobeView(CrewMember local, ActorView model)
         {
             Vector3 center = model.BodyCenter + Vector3.up * .05f;
-            var facing = Quaternion.Euler(0, local.yaw, 0);
+            var map = WorldMap.Current;
+            var facing = map && map.floor == 0 && map.color.sqrMagnitude > .01f
+                ? Quaternion.LookRotation(Vector3.ProjectOnPlane(-map.color, Vector3.up).normalized)
+                : Quaternion.Euler(0, local.yaw, 0);
             Vector3 offset = facing * new Vector3(0, .35f, 2.1f);
             float distance = offset.magnitude;
             if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,

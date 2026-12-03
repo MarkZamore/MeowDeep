@@ -221,6 +221,37 @@ class Acceptance:
     def heard(player,text,sender):
         return player.until(lambda s: any(m["text"]==text and m["sender"]==sender for m in s["chat"]), "receive "+text)
 
+    def lobby(self):
+        host, guest = self.launch("Host"), self.launch("Guest")
+        host.menu()
+        guest.menu()
+        host.command("host")
+        host.roster(1)
+        host.command("use-station", text="Departure")
+        host.roster(1)
+        host.command("use-station", text="Slots")
+        host.until(lambda s: s["panel"] == "Slots", "host opens run settings at the workbench")
+        host.command("prepare-run")
+        guest.command("join")
+        host_state, guest_state = host.roster(2), guest.roster(2)
+        guest_id = guest_state["id"]
+        self.record("Guest joins the prepared lobby before departure", crew=len(host_state["crew"]))
+        host.command("wardrobe-position", target=guest_id)
+        guest.until(lambda s: s["panel"] == "Colors", "guest opens the wardrobe")
+        guest.command("coat", index=5)
+        host.until(lambda s: self.at(s, guest_id)["color"] == 5, "host accepts the guest coat")
+        guest.command("close-wardrobe")
+        host.command("stance", text="Departure", target=guest_id)
+        guest.command("align", text="Departure")
+        guest.command("interact")
+        guest.roster(2)
+        host.command("stance", text="Shop", target=guest_id)
+        host.command("use-station", text="Departure")
+        for peer in (host, guest):
+            state = peer.until(lambda s: s["scene"] == "Floor1" and not s["cinema"], "depart together", 60)
+            assert self.at(state, guest_id)["color"] == 5 and state["slot"] == 1
+        self.record("Host starts at the door with the guest at the shop", floor=1, slot=1, guestCoat=5)
+
     def cats(self):
         host, guest = self.launch("Host"), self.launch("Guest")
         host.menu()
@@ -305,6 +336,9 @@ class Acceptance:
         self.record("Other version cannot join the room", version=other_menu["version"], reason=refused["status"])
 
     def run(self):
+        if self.check_group == "lobby":
+            self.lobby()
+            return
         if self.check_group == "cats":
             self.cats()
             return
@@ -826,7 +860,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("player",type=Path)
     parser.add_argument("--mode",choices=("lan","internet"),default="lan")
-    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters","cats","compatibility"),default="network")
+    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters","cats","lobby","compatibility"),default="network")
     parser.add_argument("--lan-ip",default="127.0.0.1",help="IPv4 for addressed LAN lookup, e.g. the host Radmin address")
     parser.add_argument("--full-route",action="store_true",help="also run the complete five-floor legacy gameplay route")
     parser.add_argument("--other-player", type=Path, help="QA Player with a different build version for compatibility checks")

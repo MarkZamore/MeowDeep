@@ -1,25 +1,17 @@
 using System.IO;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using static MeowDeep.EditorTools.JamAssets;
 
 namespace MeowDeep.EditorTools
 {
-    // Restore missing resources used by the reach mechanic and stock the test crates.
+    // Restore missing resources used by the reach mechanic.
     public static class ReachAssets
     {
         internal const string ArmsPrefab = Cast + "/ReachArms.prefab";
         internal const string CratePrefab = "Assets/Environment/Props/Crate.prefab";
         const float CrateSize = .6f;
-
-        // Crates on the open floor of the lobby: light, a pair of paws, and only for dragging.
-        static readonly (Vector3 spot, float weight, float scale)[] LobbyCrates =
-        {
-            (new Vector3(-2.6f, 0, 1.4f), 6f, 1f), (new Vector3(-1.8f, 0, 1.4f), 6f, 1f), (new Vector3(-1f, 0, 1.4f), 6f, 1f),
-            (new Vector3(-2.2f, 0, 2.5f), 16f, 1f), (new Vector3(.6f, 0, 1.7f), 40f, 1.3f)
-        };
 
         [MenuItem("MeowDeep/Create missing paw and crate prefabs")]
         public static void EnsurePrefabs()
@@ -28,54 +20,7 @@ namespace MeowDeep.EditorTools
             if (!AssetDatabase.LoadAssetAtPath<GameObject>(CratePrefab)) BuildCrate();
         }
 
-        // Batch entry: create the prefabs and stock the saved lobby once.
-        public static void Install()
-        {
-            EnsurePrefabs();
-            var scene = EditorSceneManager.OpenScene(JamProject.ScenePath("Lobby"), OpenSceneMode.Single);
-            if (Object.FindObjectsByType<PhysicsProp>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0)
-            {
-                Stock("Lobby");
-                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save Lobby");
-            }
-            AssetDatabase.SaveAssets();
-        }
-
-        // Adds the crates of a scene to the open scene. Spots that are blocked or without floor are skipped.
-        internal static void Stock(string sceneName)
-        {
-            if (sceneName != "Lobby") return;
-            Physics.SyncTransforms();
-            var group = new GameObject("Physics props").transform;
-            int placed = 0;
-            foreach (var (spot, weight, scale) in LobbyCrates)
-            {
-                float half = CrateSize * scale * .5f;
-                if (!Physics.Raycast(spot + Vector3.up * 2.5f, Vector3.down, out var floor, 5f,
-                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || floor.normal.y < .8f)
-                {
-                    Debug.LogWarning($"MeowDeep crates: no floor under {spot} in {sceneName}.");
-                    continue;
-                }
-                var center = floor.point + Vector3.up * (half + .01f);
-                if (Physics.CheckBox(center, Vector3.one * (half * .96f), Quaternion.identity,
-                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                {
-                    Debug.LogWarning($"MeowDeep crates: {spot} is blocked in {sceneName}.");
-                    continue;
-                }
-                var crate = Place(CratePrefab, center, group);
-                crate.name = weight >= 30 ? "Crate (heavy)" : weight >= 12 ? "Crate (two paws)" : "Crate";
-                crate.transform.localScale = Vector3.one * scale;
-                var settings = new SerializedObject(crate.GetComponent<PhysicsProp>());
-                settings.FindProperty("weight").floatValue = weight;
-                settings.ApplyModifiedPropertiesWithoutUndo();
-                Physics.SyncTransforms();
-                placed++;
-                Debug.Log($"MeowDeep crates: {crate.name} {weight} kg at {center} in {sceneName}.");
-            }
-            if (placed == 0) Object.DestroyImmediate(group.gameObject);
-        }
+        public static void Install() => EnsurePrefabs();
 
         static void BuildCrate()
         {

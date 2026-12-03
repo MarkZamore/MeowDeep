@@ -314,7 +314,6 @@ namespace MeowDeep
             State.enemyMode = State.floor == 0 ? "" : "Patrol";
             EncounterDirector.For(map)?.FillRoster(State);
             CreateItems(map);
-            if (State.phase == "Lobby") PlaceTestCube(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
             State.switches = Mechanism.Collect(map.gameObject.scene);
             State.transitioning = false;
@@ -324,7 +323,7 @@ namespace MeowDeep
         static void Place(CrewMember actor, WorldMap map)
         {
             if (map.spawns.Length > 0) actor.position = map.spawns[Mathf.Min(actor.index, map.spawns.Length - 1)];
-            actor.yaw = 90;
+            actor.yaw = map.floor == 0 ? map.lobbySpawnYaw : 90;
             actor.pitch = actor.flash = actor.hurt = actor.crouchHold = actor.emoteTime = 0;
             actor.carryElapsed = actor.biteProtection = actor.noiseTravel = 0;
             actor.velocity = Vector3.zero;

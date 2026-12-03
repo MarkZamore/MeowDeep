@@ -16,7 +16,9 @@ namespace MeowDeep
             bool host=Expedition.I.IsHost;
             switch(target.kind)
             {
-                case StationKind.Slots: return host?"Выбрать забег":"Забег выбирает хост";
+                case StationKind.Slots: return host ? "Настроить забег" : "Забег настраивает хост";
+                case StationKind.Departure: return !host ? "Спуск открывает хост" :
+                    Expedition.I.HasPreparedRun ? "Открыть дверь и начать спуск" : "Сначала выберите забег у верстака";
                 case StationKind.Shop: return "Открыть магазин";
                 case StationKind.KeyChest: return (Expedition.I.State.keyChests & (1 << target.index)) == 0 ? "Взять ключ от решётки" : "Ключ уже взят";
                 case StationKind.Gate: return Expedition.I.State.gateOpen ? "" : Expedition.I.State.keyChests == 3 ? "Открыть решётку" : "Найдите ключи в обоих сундуках";

@@ -89,6 +89,16 @@ namespace MeowDeep
         IEnumerator CrossFloor(string destination, Action arrived)
         {
             tone = Color.black;
+            var lobby = WorldMap.Current;
+            if (lobby && lobby.floor == 0 && lobby.lobbyDoor)
+            {
+                var door = lobby.lobbyDoor;
+                var closed = door.localRotation;
+                yield return Animate(.48f, t =>
+                {
+                    if (door) door.localRotation = closed * Quaternion.Euler(0, 85f * Mathf.SmoothStep(0, 1, t), 0);
+                });
+            }
             title = int.TryParse(destination.Replace("Floor",""),out int n) && n >= 1 && n <= 5 ? GameIdentity.Floors[n] : destination;
             yield return Animate(.7f,t=>veil=t);
             yield return new WaitForSecondsRealtime(.22f);

@@ -278,6 +278,7 @@ namespace MeowDeep.Tests
         {
             switch (kind)
             {
+                case StationKind.Departure: return Session.State.transitioning || Scene != "Lobby";
                 case StationKind.Slots: return GameScreen.CurrentPage == "Slots";
                 case StationKind.Shop: return GameScreen.CurrentPage == "Shop";
                 case StationKind.Part:
@@ -337,7 +338,8 @@ namespace MeowDeep.Tests
             yield return Use(StationKind.Slots);
             yield return Choose("Slots", "slot1");
             yield return Choose("Run", "new");
-            // Choosing the run at the desk starts the descent at once, without a countdown.
+            Assert.True(Session.HasPreparedRun);
+            yield return Use(StationKind.Departure);
             Assert.AreEqual(1, Session.State.slot);
             Assert.True(Session.State.transitioning || Scene == "Floor1");
             yield return Ready("Floor1", 45);
