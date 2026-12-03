@@ -152,7 +152,19 @@ namespace MeowDeep
             item.rotation = rigid.rotation;
             item.velocity = rigid.linearVelocity;
             item.spin = rigid.angularVelocity;
-            if (item.position.y < killHeight) game.Recover(item);
+            var map = WorldMap.Current;
+            if (map && map.InPit(item.position))
+            {
+                var home = item is Relic relic ? (relic.id == 6 ? map.key : map.parts[relic.id - 1]) : map.spawns[0];
+                game.ReturnFromPit(item, item.hasSafeFloor ? item.safeFloor : home);
+            }
+            else if (map && map.pits.Length > 0 && UnityEngine.AI.NavMesh.SamplePosition(item.position,
+                out var ground, .9f, UnityEngine.AI.NavMesh.AllAreas) && !map.InPit(ground.position))
+            {
+                item.hasSafeFloor = true;
+                item.safeFloor = ground.position;
+            }
+            else if (item.position.y < killHeight) game.Recover(item);
         }
 
         Rigidbody CreateBody(int key, PhysicalItem item, out float mass)

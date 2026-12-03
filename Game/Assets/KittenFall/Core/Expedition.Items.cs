@@ -174,6 +174,12 @@ namespace MeowDeep
         {
             var flat = Quaternion.Euler(0, actor.yaw, 0);
             var carried = ActorTuning.Horizontal(actor.velocity) + actor.knockback;
+            if (WorldMap.Current && WorldMap.Current.pits.Length > 0 &&
+                UnityEngine.AI.NavMesh.SamplePosition(actor.position, out var ground, 1f, UnityEngine.AI.NavMesh.AllAreas))
+            {
+                item.safeFloor = ground.position;
+                item.hasSafeFloor = true;
+            }
             item.position = actor.hp > 0 ? ReleasePoint(actor, radius) : DeadRelease(actor);
             item.rotation = flat;
             item.velocity = velocity + carried * (thrown ? .6f : 1f) +
@@ -335,6 +341,17 @@ namespace MeowDeep
             if (State.phase != "Dungeon" && State.phase != "Lab") return;
             switch (target.kind)
             {
+                case StationKind.KeyChest:
+                    State.keyChests |= 1 << target.index;
+                    BroadcastSoon();
+                    break;
+                case StationKind.Gate:
+                    if (State.keyChests == 3) { State.gateOpen = true; BroadcastSoon(); }
+                    break;
+                case StationKind.Door:
+                    target.GetComponent<FloorDoor>().Use(State, actor.position);
+                    BroadcastSoon();
+                    break;
                 case StationKind.Chest:
                     if (ExpeditionChest.Open(State, actor, target.index, WorldMap.Current.chestSpots.Length,
                         EncounterDirector.WakeMimic)) BroadcastSoon();

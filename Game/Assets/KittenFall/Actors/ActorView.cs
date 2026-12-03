@@ -190,7 +190,7 @@ namespace MeowDeep
                 case CrewReaction.Ragdoll:
                     if (!ragdoll.Active) StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
                     ragdoll.Contain();
-                    if (OutOfMap(dt))
+                    if (OutOfMap(dt) && !(actor.hp > 0 && WorldMap.Current && WorldMap.Current.InPit(ragdoll.Center, true)))
                     {
                         Rescue(actor);
                         break;
@@ -239,6 +239,11 @@ namespace MeowDeep
         // one that fell far below it.
         internal void NoteFooting(CrewMember actor)
         {
+            if (actor.hp > 0 && WorldMap.Current && WorldMap.Current.InPit(actor.position))
+            {
+                Expedition.I.FallIntoPit(actor, SafePoint(actor.position));
+                return;
+            }
             if (actor.hp <= 0 || actor.reaction != CrewReaction.Normal) return;
             if (!Finite(actor.position) || hasSafe && actor.position.y < safeFeet.y - ActorTuning.VoidDepth)
             {
