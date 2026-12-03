@@ -344,7 +344,7 @@ namespace MeowDeep
 
         void BeginDefeat()
         {
-            if (State.defeatRemaining < 0) State.defeatRemaining = ActorTuning.DefeatDelay;
+            if (State.defeatRemaining < 0) State.defeatRemaining = IsSolo ? 0f : ActorTuning.DefeatDelay;
         }
 
         void FinishDefeat()

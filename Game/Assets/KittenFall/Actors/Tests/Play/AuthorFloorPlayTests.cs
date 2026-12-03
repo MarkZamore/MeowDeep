@@ -84,9 +84,60 @@ namespace MeowDeep.Tests
             Assert.Zero(actor.hp);
             Assert.Zero(actor.rebirthIn);
             Assert.False(actor.rebirthPaid);
-            Assert.GreaterOrEqual(game.State.defeatRemaining, 0);
+            Assert.Zero(game.State.defeatRemaining);
             Assert.That(carried.owner, Is.Empty);
             Assert.False(map.InPit(carried.position));
+        }
+
+        [UnityTest]
+        public IEnumerator WatcherPushesAnOpenDoorOutOfItsPath()
+        {
+            while (!Expedition.I) yield return null;
+            var game = Expedition.I;
+            game.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor1");
+            yield return null;
+            var source = WorldMap.Current.GetComponentsInChildren<FloorDoor>().First(door => !door.gate);
+            var isolated = new GameObject("Isolated door fixture");
+            isolated.transform.SetPositionAndRotation(new Vector3(250f, 50f, 250f), source.transform.parent.rotation);
+            var doorObject = Object.Instantiate(source.gameObject, isolated.transform, false);
+            var body = new GameObject("Watcher testing the open door");
+            try
+            {
+                var door = doorObject.GetComponent<FloorDoor>();
+                var closed = door.leaf.bounds;
+                int bit = 1 << door.index;
+                door.Use(game.State, closed.center);
+                Assert.AreNotEqual(0, game.State.openDoors & bit);
+                int swing = game.State.reversedDoors & bit;
+                yield return new WaitForSeconds(.45f);
+                var open = door.leaf.bounds;
+                var approach = open.extents.x < open.extents.z ? Vector3.right : Vector3.forward;
+                Vector3 start = open.center - approach * 1.15f;
+                start.y = open.min.y + .05f;
+
+                body.transform.position = start;
+                body.AddComponent<WatcherBrain>();
+                var capsule = body.GetComponent<CharacterController>();
+                capsule.enabled = true;
+                Physics.SyncTransforms();
+                var hit = capsule.Move(approach * 1.4f);
+                Assert.AreNotEqual(swing, game.State.reversedDoors & bit,
+                    $"Contact: {hit}, closed at {closed.center}, open at {open.center}, moved from {start} to {body.transform.position}.");
+                Assert.AreNotEqual(0, game.State.openDoors & bit);
+
+                yield return new WaitForSeconds(.8f);
+                Physics.SyncTransforms();
+                capsule.Move(approach * 1.6f);
+                Assert.That(Vector3.Dot(body.transform.position - open.center, approach), Is.GreaterThan(.2f));
+            }
+            finally
+            {
+                Object.Destroy(isolated);
+                Object.Destroy(body);
+                game.Leave();
+            }
         }
 
         [UnityTest]

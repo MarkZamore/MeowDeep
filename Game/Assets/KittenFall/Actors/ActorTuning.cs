@@ -28,8 +28,10 @@ namespace MeowDeep
         public const float CrouchHold = .28f;
         public const float CrouchDownTime = .11f;
         public const float CrouchUpTime = .15f;
-        public const float StandingEye = 1.10f;
-        public const float CrouchEye = .70f;
+        // Eye heights in metres match the player model's idle and crouching poses.
+        public const float StandingEye = .68f;
+        public const float CrouchEye = .38f;
+        public const float PlayerFieldOfView = 62f;
         public const float JumpHeight = .42f;
         public const float JumpTime = .64f;              // Gravity 8.2 m/s²: a little floatier than before.
         public const float Gravity = 8f * JumpHeight / (JumpTime * JumpTime);

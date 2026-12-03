@@ -114,7 +114,7 @@ namespace MeowDeep
             }
             if (!FindFirstObjectByType<AudioListener>()) playerCamera.gameObject.AddComponent<AudioListener>();
             playerCamera.nearClipPlane = .035f;
-            playerCamera.fieldOfView = 72;
+            playerCamera.fieldOfView = ActorTuning.PlayerFieldOfView;
             EncounterDirector.For(map);
             if (map.floor is >= 1 and <= 5)
             {
@@ -156,7 +156,8 @@ namespace MeowDeep
             if (actor.hp <= 0)
             {
                 chargeStarted = -1f;
-                if (Mouse.current?.leftButton.wasPressedThisFrame == true || CrewControls.Pressed("jump")) spectator++;
+                if (!session.IsSolo && (Mouse.current?.leftButton.wasPressedThisFrame == true || CrewControls.Pressed("jump")))
+                    spectator++;
                 return;
             }
             if (!actor.CanAct)
@@ -340,6 +341,7 @@ namespace MeowDeep
             }
             if (!firstPerson)
             {
+                if (session.IsSolo && session.State.defeatRemaining == 0) return;
                 Vector3 center = (bodyView ? bodyView.BodyCenter : CrewMotion.Eyes(watching)) + Vector3.up * .12f;
                 var offset = Quaternion.Euler(0, watching.yaw, 0) * new Vector3(0, .80f, -1.55f);
                 float distance = offset.magnitude;

@@ -111,7 +111,7 @@ namespace MeowDeep.Tests
             Assert.False(ActorStage.Body(cat).Arms.Visible(false));
             Assert.That(cat.leftArm.target, Is.EqualTo(crate.Id));
 
-            ActorStage.Face(0, -5f);
+            ActorStage.Face(0, -25f);
             yield return Wait(1.2f);
             Assert.That(bottom.bounds.min.y - floor, Is.GreaterThan(.12f), "The crate was not lifted.");
             var shared = Array.Find(session.State.props, entry => entry.id == crate.Id);

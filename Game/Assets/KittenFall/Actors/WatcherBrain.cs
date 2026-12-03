@@ -540,7 +540,7 @@ namespace MeowDeep
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
             var door = hit.collider.GetComponentInParent<FloorDoor>();
-            if (door && !door.gate) door.Push(transform.position);
+            if (door && hit.collider == door.leaf && door.Push(transform.position)) ResetProgress();
         }
 
         Vector3 Bypass(Vector3 direction)
