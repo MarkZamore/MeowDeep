@@ -29,7 +29,7 @@ namespace MeowDeep
         Vector3[] corners = Array.Empty<Vector3>();
         int corner, node = -1, animationState;
         float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, visualTime, checkKeyAfter;
-        bool struck, deployed, inspectedCover;
+        bool struck, deployed, inspectedCover, forcefulStrike;
 
         void Awake()
         {
@@ -180,7 +180,10 @@ namespace MeowDeep
                     struck = true;
                     var target = state.Find(victim);
                     if (target != null && target.hp > 0 && InReach(target, true))
-                        Expedition.I.Damage(target.id, ActorTuning.BiteDamage);
+                    {
+                        float force = forcefulStrike ? ActorTuning.LungingBiteForce : ActorTuning.BiteForce;
+                        Expedition.I.Damage(target.id, ActorTuning.BiteDamage, target.position - transform.position, force);
+                    }
                 }
                 if (strikeTime >= ActorTuning.AttackDuration) InvestigateClue(clue);
                 return;
@@ -188,6 +191,7 @@ namespace MeowDeep
             if (close != null)
             {
                 Face(close.position - transform.position, 360);
+                forcefulStrike = mode == Chase;
                 mode = Attack;
                 state.enemyMode = Attack;
                 victim = close.id;

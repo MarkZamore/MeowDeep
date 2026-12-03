@@ -128,7 +128,7 @@ namespace MeowDeep
 
         bool Pass(CrewMember from, CrewMember to)
         {
-            if (State.phase != "Lab" || to == null || from.hp <= 0 || to.hp <= 0 ||
+            if (State.phase != "Lab" || to == null || !from.CanAct || !to.CanAct ||
                 to.held != 0 || from.held == 0 || CrewMotion.AimedPartner(from) != to) return false;
             var item = Item(from.held);
             if (item == null || !item.active || item.owner != from.id) return false;
@@ -147,7 +147,7 @@ namespace MeowDeep
         {
             if (!IsHost || State.transitioning) return;
             var actor = State.Find(id);
-            if (actor == null || actor.hp == 0) return;
+            if (actor == null || !actor.CanAct) return;
             var target = CrewMotion.Aim(actor);
             if (!target)
             {

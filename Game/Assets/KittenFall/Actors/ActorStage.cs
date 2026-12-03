@@ -61,7 +61,7 @@ namespace MeowDeep
         {
             if (!instance || !WorldMap.Current) return null;
             if (instance.bodies.TryGetValue(member.id, out var view) && view) return view;
-            var go = new GameObject(member.name ?? "Путешественник");
+            var go = new GameObject(member.name ?? "Путешественник") { layer = LayerMask.NameToLayer("Crew") };
             go.transform.SetParent(WorldMap.Current.transform, false);
             go.transform.position = member.position;
             view = go.AddComponent<ActorView>();
@@ -123,6 +123,14 @@ namespace MeowDeep
                 if (Mouse.current?.leftButton.wasPressedThisFrame == true || CrewControls.Pressed("jump")) spectator++;
                 return;
             }
+            if (!actor.CanAct)
+            {
+                yaw = actor.yaw;
+                pitch = actor.pitch;
+                jump = use = drop = false;
+                CrewMotion.SelectedEmote = 0;
+                return;
+            }
             var mouse = Mouse.current;
             if (mouse != null)
             {
@@ -137,7 +145,17 @@ namespace MeowDeep
 
         void FixedUpdate()
         {
-            if (!GetActor(out var session, out var actor) || !initializedLook || actor.hp <= 0 || session.State.transitioning) return;
+            if (!GetActor(out var session, out var actor) || !initializedLook || session.State.transitioning) return;
+            if (!actor.CanAct)
+            {
+                unconfirmed.Clear();
+                acknowledged = -1;
+                jump = use = drop = false;
+                yaw = actor.yaw;
+                pitch = actor.pitch;
+                CrewMotion.SelectedEmote = 0;
+                return;
+            }
             var input = new PilotInput { sequence = ++sequence, yaw = yaw, pitch = pitch };
             if (!GameScreen.BlocksInput && !DirectorActive)
             {
@@ -186,6 +204,7 @@ namespace MeowDeep
             predicted.stamina = source.stamina;
             predicted.flash = source.flash;
             predicted.hurt = source.hurt;
+            predicted.knockback = source.knockback;
             predicted.emoteTime = source.emoteTime;
             predicted.crouched = source.crouched;
             predicted.grounded = source.grounded;
@@ -199,15 +218,15 @@ namespace MeowDeep
         {
             if (!GetActor(out var session, out var local)) return;
             var party = session.State.crew;
-            CrewMember watching = local.hp > 0 ? local : Spectate(party);
+            CrewMember watching = local.hp > 0 ? local : Spectate(party) ?? local;
             foreach (var member in party)
             {
                 var body = Body(member);
                 if (!body) continue;
                 var displayed = member;
-                if (member == local && !session.IsHost && predicted.id == local.id && local.hp > 0 && acknowledged >= 0)
+                if (member == local && !session.IsHost && predicted.id == local.id && local.CanAct && acknowledged >= 0)
                     displayed = predicted;
-                body.Present(displayed, !DirectorActive && member == watching);
+                body.Present(displayed, !DirectorActive && member == watching, session.IsHost);
             }
             removed.Clear();
             foreach (var pair in bodies)
@@ -218,8 +237,25 @@ namespace MeowDeep
                 bodies.Remove(id);
             }
             if (!playerCamera || DirectorActive || watching == null) return;
-            var target = watching == local && !session.IsHost && acknowledged >= 0 && predicted.id == local.id ? predicted : watching;
-            var aim = watching == local ? Quaternion.Euler(pitch, yaw, 0) : CrewMotion.Look(target);
+            bool firstPerson = watching.CanAct || watching.reaction == CrewReaction.Hit;
+            var target = watching == local && local.CanAct && !session.IsHost && acknowledged >= 0 &&
+                predicted.id == local.id ? predicted : watching;
+            var aim = watching == local && local.CanAct ? Quaternion.Euler(pitch, yaw, 0) : CrewMotion.Look(target);
+            if (!firstPerson && bodies.TryGetValue(watching.id, out var bodyView) && bodyView)
+            {
+                Vector3 center = bodyView.BodyCenter + Vector3.up * .12f;
+                var offset = Quaternion.Euler(0, watching.yaw, 0) * new Vector3(0, .80f, -1.55f);
+                float distance = offset.magnitude;
+                if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,
+                    Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                    offset = offset.normalized * Mathf.Max(.02f, wall.distance - .05f);
+                var view = Quaternion.LookRotation(-offset, Vector3.up);
+                float stand = watching.reaction == CrewReaction.GetUp
+                    ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.5f, 1f, watching.reactionTime / watching.reactionDuration)) : 0f;
+                playerCamera.transform.SetPositionAndRotation(Vector3.Lerp(center + offset, CrewMotion.Eyes(target), stand),
+                    Quaternion.Slerp(view, aim, stand));
+                return;
+            }
             float shake = Mathf.Min(watching.hurt, .26f);
             Vector3 recoil = aim * new Vector3(Mathf.Sin(Time.time * 78f), Mathf.Sin(Time.time * 91f), 0) * (.09f * shake);
             playerCamera.transform.SetPositionAndRotation(CrewMotion.Eyes(target) + recoil, aim);

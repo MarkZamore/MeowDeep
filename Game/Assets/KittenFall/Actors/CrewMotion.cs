@@ -19,13 +19,14 @@ namespace MeowDeep
             if (radius > 0 && Expedition.I && Expedition.I.IsHost) NoiseMade?.Invoke(position, radius);
         }
 
-        public static Vector3 Eyes(CrewMember actor) => actor.position + Vector3.up * ActorTuning.EyeHeight(actor.height);
+        public static Vector3 Eyes(CrewMember actor) => actor.position + Vector3.up *
+            (actor.reaction == CrewReaction.Ragdoll ? .34f : ActorTuning.EyeHeight(actor.height));
         public static Quaternion Look(CrewMember actor) => Quaternion.Euler(actor.pitch, actor.yaw, 0);
 
         // All eye queries ignore the querying cat and stop on the first opaque object.
         public static Station Aim(CrewMember actor)
         {
-            if (actor == null || actor.hp <= 0) return null;
+            if (actor == null || !actor.CanAct) return null;
             var direction = Look(actor) * Vector3.forward;
             int count = Physics.RaycastNonAlloc(Eyes(actor), direction, hits, 2.3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
             Station candidate = null;
@@ -48,7 +49,7 @@ namespace MeowDeep
         public static CrewMember AimedPartner(CrewMember actor)
         {
             var state = Expedition.I.State;
-            if (actor == null || actor.hp == 0 || state.scene != "Lab") return null;
+            if (actor == null || !actor.CanAct || state.scene != "Lab") return null;
             int count = Physics.RaycastNonAlloc(Eyes(actor), Look(actor) * Vector3.forward, hits, 2.3f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             float nearest = float.PositiveInfinity;
@@ -70,7 +71,10 @@ namespace MeowDeep
 
         public static void Step(CrewMember actor, PilotInput input, float dt)
         {
-            if (actor == null || actor.hp <= 0 || !WorldMap.Current || dt <= 0 || Expedition.I.State.transitioning) return;
+            if (actor == null || actor.hp <= 0 || actor.reaction is CrewReaction.Ragdoll or CrewReaction.GetUp ||
+                !WorldMap.Current || dt <= 0 || Expedition.I.State.transitioning) return;
+            if (!actor.CanAct)
+                input = new PilotInput { yaw = actor.yaw, pitch = actor.pitch, crouch = actor.crouched };
             ActorView view = ActorStage.Body(actor);
             if (!view) return;
             // Split a long render frame so a late host frame cannot skip a small obstacle.
@@ -104,13 +108,16 @@ namespace MeowDeep
                 ref actor.stamina, ref actor.exhausted);
             float speed = ActorTuning.WalkSpeed * (crouch ? ActorTuning.CrouchMultiplier : actor.sprinting ? ActorTuning.SprintMultiplier : 1f);
             if (actor.held == 4) speed *= ActorTuning.HeavyMultiplier;
-            Vector3 horizontal = ActorTuning.Horizontal(actor.velocity);
+            Vector3 horizontal = actor.CanAct ? ActorTuning.Horizontal(actor.velocity) : Vector3.zero;
             var velocity = Vector3.MoveTowards(horizontal, direction * speed, dt * (direction.sqrMagnitude > .0001f
                 ? ActorTuning.Acceleration : ActorTuning.Deceleration));
             float vertical = actor.grounded && actor.velocity.y < 0 ? -1f : actor.velocity.y;
             if (input.jump && actor.grounded) vertical = ActorTuning.JumpSpeed(HasBoost(actor));
             float nextVertical = vertical - ActorTuning.Gravity * dt;
-            Vector3 displacement = (velocity + Vector3.up * ((vertical + nextVertical) * .5f)) * dt;
+            Vector3 push = Vector3.MoveTowards(actor.knockback, Vector3.zero, ActorTuning.KnockbackDeceleration * dt);
+            Vector3 displacement = (velocity + (actor.knockback + push) * .5f +
+                Vector3.up * ((vertical + nextVertical) * .5f)) * dt;
+            actor.knockback = push;
             Vector3 previous = controller.transform.position;
             var result = controller.Move(displacement);
             bool grounded = (result & CollisionFlags.Below) != 0;
@@ -119,7 +126,7 @@ namespace MeowDeep
             actor.position = controller.transform.position;
             actor.velocity = ActorTuning.Horizontal(actor.position - previous) / dt;
             actor.velocity.y = grounded ? -1f : (result & CollisionFlags.Above) != 0 && nextVertical > 0f ? 0f : nextVertical;
-            if (grounded && !crouch)
+            if (grounded && !crouch && actor.CanAct)
                 view.TrackNoise(ActorTuning.Horizontal(actor.position - previous).magnitude, actor.sprinting);
         }
 
@@ -138,7 +145,7 @@ namespace MeowDeep
         static bool HasBoost(CrewMember actor)
         {
             foreach (var helper in Expedition.I.State.crew)
-                if (helper.id != actor.id && ActorTuning.BoostPossible(actor.position, helper.position, helper.hp > 0,
+                if (helper.id != actor.id && ActorTuning.BoostPossible(actor.position, helper.position, helper.CanAct,
                     helper.crouched, helper.grounded)) return true;
             return false;
         }

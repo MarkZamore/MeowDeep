@@ -3,6 +3,16 @@ using UnityEngine;
 
 namespace MeowDeep
 {
+    public enum CrewReaction { Normal, Hit, Fall, Ragdoll, GetUp }
+    public enum RagdollBodyPose { FaceUp, FaceDown, SideUp, SideDown }
+
+    [Serializable]
+    public struct RagdollJointPose
+    {
+        public Vector3 position;
+        public Quaternion rotation;
+    }
+
     [Serializable]
     public sealed class CrewMember
     {
@@ -11,7 +21,24 @@ namespace MeowDeep
         public Vector3 position, velocity;
         public float height = 1.55f, crouchHold;
         public float yaw, pitch, stamina = 4f, flash, hurt, emoteTime;
-        public bool crouched, grounded, sprinting, dev, exhausted, directionalHit;
+        public bool crouched, grounded, sprinting, dev, exhausted;
+        public CrewReaction reaction;
+        public RagdollBodyPose recoveryPose;
+        public RagdollJointPose[] ragdollPose;
+        public Vector3 hitDirection, reactionDirection, knockback;
+        public float reactionTime, reactionDuration;
+        public bool fallForward;
+        public bool CanAct => hp > 0 && reaction == CrewReaction.Normal;
+
+        internal void ResetReaction()
+        {
+            reaction = CrewReaction.Normal;
+            recoveryPose = default;
+            reactionTime = reactionDuration = 0;
+            hitDirection = reactionDirection = knockback = Vector3.zero;
+            ragdollPose = null;
+            fallForward = false;
+        }
     }
 
     [Serializable]

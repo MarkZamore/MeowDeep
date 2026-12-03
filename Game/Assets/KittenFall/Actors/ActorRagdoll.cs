@@ -1,0 +1,363 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MeowDeep
+{
+    // Physics runs on flat, unit-scale bodies. The visual hierarchy is driven in bone order.
+    internal sealed class ActorRagdoll
+    {
+        sealed class Part
+        {
+            public Transform bone;
+            public Rigidbody body;
+            public CapsuleCollider shape;
+            public Quaternion basis;
+            public Vector3 restPosition;
+            public Quaternion restRotation;
+            public RagdollJointPose blendFrom, animationTarget;
+        }
+
+        static readonly Vector2[] standOffsets =
+        {
+            Vector2.right, Vector2.left, Vector2.up, Vector2.down,
+            new Vector2(.7071f, .7071f), new Vector2(-.7071f, .7071f),
+            new Vector2(.7071f, -.7071f), new Vector2(-.7071f, -.7071f)
+        };
+
+        readonly List<Part> parts = new List<Part>();
+        readonly Part hips, chest;
+        readonly Vector3 chestForward, chestUp;
+        readonly RaycastHit[] groundHits = new RaycastHit[24];
+        readonly RagdollJointPose[] snapshot;
+        readonly GameObject physics;
+        float stillTime;
+        bool receivedPose;
+
+        public bool Active { get; private set; }
+        public Transform Head { get; }
+        public Transform LeftArm { get; }
+        public Transform RightArm { get; }
+        public Vector3 FeetEstimate
+        {
+            get
+            {
+                var bounds = hips.shape.bounds;
+                return new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            }
+        }
+        public Vector3 Center => Active ? chest.body.worldCenterOfMass : chest.bone.position;
+
+        public ActorRagdoll(Transform frame, Transform visual, Animator animator)
+        {
+            var rig = visual.GetComponentInChildren<ActorRagdollRig>(true);
+            var bones = visual.GetComponentsInChildren<Transform>(true);
+            var pelvis = Bone(HumanBodyBones.Hips, rig ? rig.hips : null, "hips");
+            var torso = Bone(HumanBodyBones.Chest, rig ? rig.chest : null, "chest");
+            if (!torso) torso = Bone(HumanBodyBones.Spine, null, "spine");
+            Head = Bone(HumanBodyBones.Head, rig ? rig.head : null, "head");
+            LeftArm = Bone(HumanBodyBones.LeftUpperArm, rig ? rig.left.upperArm : null, "arm.L");
+            RightArm = Bone(HumanBodyBones.RightUpperArm, rig ? rig.right.upperArm : null, "arm.R");
+
+            physics = new GameObject("Ragdoll");
+            physics.transform.SetParent(frame, false);
+            physics.SetActive(false);
+            if (!pelvis || !torso || torso == pelvis || !torso.IsChildOf(pelvis))
+            {
+                // A mesh-only prefab can still fall and recover as one body.
+                hips = chest = Add(visual, null, frame.position + frame.up * .31f,
+                    frame.position + frame.up * .92f, .26f, 10f, 0f);
+                chestForward = Quaternion.Inverse(chest.body.rotation) * frame.forward;
+                chestUp = Quaternion.Inverse(chest.body.rotation) * frame.up;
+                snapshot = new RagdollJointPose[1];
+                return;
+            }
+
+            Vector3 spine = torso.position - pelvis.position;
+            float unit = Mathf.Clamp(Vector3.Distance(pelvis.position, Head ? Head.position : torso.position + spine), .15f, 1.5f);
+            hips = Add(pelvis, null, pelvis.position - .15f * spine, pelvis.position + .50f * spine, unit * .33f, 5f, 0f);
+            chest = Add(torso, hips, pelvis.position + .8f * spine,
+                Head ? Vector3.Lerp(torso.position, Head.position, .72f) : torso.position + .75f * spine,
+                unit * .35f, 5f, 25f);
+            var forward = rig && rig.chestForward.sqrMagnitude > .01f
+                ? torso.TransformDirection(rig.chestForward.normalized) : frame.forward;
+            chestForward = Quaternion.Inverse(chest.body.rotation) * forward;
+            chestUp = Quaternion.Inverse(chest.body.rotation) * frame.up;
+
+            if (Head && Head != torso && Head.IsChildOf(torso))
+                Add(Head, chest, Head.position + frame.up * (unit * .20f), Head.position + frame.up * (unit * .60f),
+                    unit * .48f, 2.5f, 30f);
+            AddLimbs(true, rig ? rig.left : default, LeftArm);
+            AddLimbs(false, rig ? rig.right : default, RightArm);
+            snapshot = new RagdollJointPose[parts.Count];
+
+            Transform Bone(HumanBodyBones human, Transform assigned, string legacy)
+            {
+                if (assigned && assigned.IsChildOf(visual)) return assigned;
+                if (animator && animator.avatar && animator.avatar.isValid && animator.isHuman)
+                {
+                    var mapped = animator.GetBoneTransform(human);
+                    if (mapped) return mapped;
+                }
+                return System.Array.Find(bones, bone => string.Equals(bone.name, legacy, System.StringComparison.OrdinalIgnoreCase));
+            }
+
+            void AddLimbs(bool left, ActorRagdollRig.Limbs limb, Transform arm)
+            {
+                var suffix = left ? ".L" : ".R";
+                var elbow = Bone(left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm, limb.forearm, "forearm" + suffix);
+                var hand = Bone(left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand, limb.hand, "hand" + suffix);
+                var thigh = Bone(left ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg, limb.thigh, "leg" + suffix);
+                var shin = Bone(left ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg, limb.shin, "shin" + suffix);
+                var foot = Bone(left ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot, limb.foot, "foot" + suffix);
+                AddChain(chest, arm, elbow, hand, frame.up * (-unit * .57f), unit * .17f, 1f, 58f);
+                AddChain(hips, thigh, shin, foot, frame.up * (-unit * .78f), unit * .19f, 2f, 44f);
+            }
+        }
+
+        void AddChain(Part parent, Transform upper, Transform lower, Transform end, Vector3 fallback,
+            float radius, float mass, float swing)
+        {
+            if (!upper || upper == parent.bone || !upper.IsChildOf(parent.bone)) return;
+            bool segmented = lower && lower != upper && lower.IsChildOf(upper);
+            Vector3 tip = segmented ? lower.position : upper.position + fallback;
+            var first = Add(upper, parent, Vector3.Lerp(upper.position, tip, .12f),
+                Vector3.Lerp(upper.position, tip, .88f), radius, mass, swing);
+            if (!segmented) return;
+            Vector3 distal = end && end != lower && end.IsChildOf(lower) ? end.position : lower.position + (tip - upper.position);
+            Add(lower, first, Vector3.Lerp(lower.position, distal, .12f),
+                Vector3.Lerp(lower.position, distal, .92f), radius * .8f, mass * .7f, 55f);
+        }
+
+        Part Add(Transform bone, Part parent, Vector3 start, Vector3 end, float radius, float mass, float swing)
+        {
+            var node = new GameObject(bone.name);
+            node.layer = LayerMask.NameToLayer("Ignore Raycast");
+            node.transform.SetParent(physics.transform, false);
+            Vector3 axis = end - start;
+            var rotation = axis.sqrMagnitude > .00001f ? Quaternion.FromToRotation(Vector3.up, axis.normalized) : Quaternion.identity;
+            node.transform.SetPositionAndRotation(bone.position, rotation);
+            var shape = node.AddComponent<CapsuleCollider>();
+            shape.center = node.transform.InverseTransformPoint((start + end) * .5f);
+            shape.radius = radius;
+            shape.height = Mathf.Max(shape.radius * 2f, axis.magnitude + shape.radius);
+            // Raycasts and living players can pass through bodies. Walls and floors support them.
+            shape.excludeLayers = Physics.IgnoreRaycastLayer | LayerMask.GetMask("Crew");
+            shape.layerOverridePriority = 1;
+
+            var body = node.AddComponent<Rigidbody>();
+            body.mass = mass;
+            body.angularDamping = 1.6f;
+            body.maxAngularVelocity = 9f;
+            body.maxDepenetrationVelocity = 2f;
+            body.solverIterations = 12;
+            body.solverVelocityIterations = 4;
+            body.isKinematic = true;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            if (parent != null)
+            {
+                var joint = node.AddComponent<CharacterJoint>();
+                joint.connectedBody = parent.body;
+                joint.autoConfigureConnectedAnchor = false;
+                joint.connectedAnchor = parent.body.transform.InverseTransformPoint(bone.position);
+                joint.axis = Vector3.up;
+                joint.swingAxis = Vector3.right;
+                joint.lowTwistLimit = new SoftJointLimit { limit = -swing * .6f };
+                joint.highTwistLimit = new SoftJointLimit { limit = swing * .6f };
+                joint.swing1Limit = new SoftJointLimit { limit = swing };
+                joint.swing2Limit = new SoftJointLimit { limit = swing };
+                joint.enableProjection = true;
+                joint.projectionDistance = .045f;
+                joint.projectionAngle = 18f;
+                joint.enablePreprocessing = false;
+            }
+            var part = new Part { bone = bone, body = body, shape = shape,
+                basis = Quaternion.Inverse(bone.rotation) * rotation,
+                restPosition = bone.localPosition, restRotation = bone.localRotation };
+            parts.Add(part);
+            return part;
+        }
+
+        public void Begin(Vector3 velocity, Vector3 direction, float pitchSpeed)
+        {
+            if (Active) return;
+            Active = true;
+            stillTime = 0;
+            physics.SetActive(true);
+            foreach (var part in parts)
+            {
+                part.body.position = part.bone.position;
+                part.body.rotation = part.bone.rotation * part.basis;
+            }
+            Physics.SyncTransforms();
+            foreach (var part in parts)
+            {
+                part.body.isKinematic = false;
+                part.body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                part.body.linearVelocity = velocity;
+            }
+            chest.body.angularVelocity = Vector3.Cross(Vector3.up, ActorTuning.Horizontal(direction).normalized) * pitchSpeed;
+        }
+
+        public void DeathImpulse(Vector3 impulse)
+        {
+            chest.body.linearVelocity = Vector3.ClampMagnitude(chest.body.linearVelocity + impulse, ActorTuning.MaxRagdollSpeed);
+        }
+
+        public RagdollJointPose[] Capture()
+        {
+            for (int i = 0; i < parts.Count; i++)
+            {
+                snapshot[i].position = parts[i].body.position;
+                snapshot[i].rotation = parts[i].body.rotation * Quaternion.Inverse(parts[i].basis);
+            }
+            return snapshot;
+        }
+
+        public void Present(RagdollJointPose[] pose, bool simulated)
+        {
+            if (simulated)
+            {
+                foreach (var part in parts)
+                    part.bone.SetPositionAndRotation(part.body.transform.position,
+                        part.body.transform.rotation * Quaternion.Inverse(part.basis));
+                return;
+            }
+            if (pose == null || pose.Length != parts.Count) return;
+            float blend = receivedPose ? 1f - Mathf.Exp(-22f * Time.deltaTime) : 1f;
+            // Read every previous world pose before writing an ancestor.
+            foreach (var part in parts)
+                part.blendFrom = new RagdollJointPose { position = part.bone.position, rotation = part.bone.rotation };
+            for (int i = 0; i < parts.Count; i++)
+            {
+                var part = parts[i];
+                part.bone.SetPositionAndRotation(Vector3.Lerp(part.blendFrom.position, pose[i].position, blend),
+                    Quaternion.Slerp(part.blendFrom.rotation, pose[i].rotation, blend));
+            }
+            receivedPose = true;
+        }
+
+        public void End()
+        {
+            Active = false;
+            receivedPose = false;
+            foreach (var part in parts)
+            {
+                if (part.body.isKinematic) continue;
+                part.body.collisionDetectionMode = CollisionDetectionMode.Discrete;
+                part.body.isKinematic = true;
+            }
+            physics.SetActive(false);
+        }
+
+        public void SaveBlendPose()
+        {
+            foreach (var part in parts)
+                part.blendFrom = new RagdollJointPose { position = part.bone.position, rotation = part.bone.rotation };
+            RestoreReferencePose();
+        }
+
+        public void RestoreReferencePose()
+        {
+            foreach (var part in parts)
+                part.bone.SetLocalPositionAndRotation(part.restPosition, part.restRotation);
+        }
+
+        public void BlendToAnimation(float weight)
+        {
+            // Read the entire animation pose before overriding any parent transforms.
+            foreach (var part in parts)
+                part.animationTarget = new RagdollJointPose { position = part.bone.position, rotation = part.bone.rotation };
+            foreach (var part in parts)
+                part.bone.SetPositionAndRotation(Vector3.Lerp(part.blendFrom.position, part.animationTarget.position, weight),
+                    Quaternion.Slerp(part.blendFrom.rotation, part.animationTarget.rotation, weight));
+        }
+
+        public bool TryStand(CharacterController controller, float yaw, float dt, out Vector3 feet, out float heading,
+            out RagdollBodyPose pose)
+        {
+            feet = default;
+            heading = yaw;
+            pose = default;
+            bool stable = IsStill(hips.body) && IsStill(chest.body);
+            bool supported = GroundBelow(hips.shape, .13f, controller.slopeLimit, out _) ||
+                GroundBelow(chest.shape, .13f, controller.slopeLimit, out _);
+            stillTime = stable && supported ? stillTime + dt : 0;
+            if (stillTime < ActorTuning.RagdollStabilityTime ||
+                !GroundBelow(hips.shape, .40f, controller.slopeLimit, out var floor)) return false;
+
+            if (!FindStandingRoom(controller, floor, out feet)) return false;
+
+            float orientation = Vector3.Dot(chest.body.rotation * chestForward, floor.normal);
+            var forward = ActorTuning.Horizontal(chest.body.rotation * chestUp);
+            bool side = Mathf.Abs(orientation) <= ActorTuning.RagdollOrientationThreshold;
+            bool faceUp = side ? Vector3.Dot(forward, Quaternion.Euler(0, yaw, 0) * Vector3.forward) < 0 : orientation > 0;
+            pose = side ? (faceUp ? RagdollBodyPose.SideUp : RagdollBodyPose.SideDown)
+                : (faceUp ? RagdollBodyPose.FaceUp : RagdollBodyPose.FaceDown);
+            if (faceUp) forward = -forward;
+            if (forward.sqrMagnitude > .025f) heading = Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
+            return true;
+        }
+
+        bool FindStandingRoom(CharacterController controller, RaycastHit support, out Vector3 feet)
+        {
+            feet = StandOn(controller, support);
+            if (HasStandingRoom(controller, feet)) return true;
+
+            // A body can settle closer to a wall than the upright capsule fits.
+            const float searchLift = .26f;
+            var origin = support.point + Vector3.up * searchLift;
+            int world = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew");
+            float minimumNormal = Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad);
+            for (int ring = 1; ring <= 2; ring++)
+            foreach (var direction in standOffsets)
+            {
+                var offset = new Vector3(direction.x, 0f, direction.y) * (.17f * ring);
+                if (Physics.Linecast(origin, origin + offset, world, QueryTriggerInteraction.Ignore) ||
+                    !Physics.Raycast(origin + offset, Vector3.down, out var nearby, searchLift + .20f,
+                        world, QueryTriggerInteraction.Ignore) || nearby.normal.y < minimumNormal)
+                    continue;
+                var candidate = StandOn(controller, nearby);
+                if (!HasStandingRoom(controller, candidate)) continue;
+                feet = candidate;
+                return true;
+            }
+            return false;
+        }
+
+        static Vector3 StandOn(CharacterController controller, RaycastHit floor)
+        {
+            float slopeClearance = controller.radius * (1f / floor.normal.y - 1f);
+            return floor.point + Vector3.up * (controller.skinWidth + slopeClearance);
+        }
+
+        public static bool HasStandingRoom(CharacterController controller, Vector3 feet)
+        {
+            float radius = controller.radius - controller.skinWidth * .5f;
+            return !Physics.CheckCapsule(feet + Vector3.up * radius,
+                feet + Vector3.up * (ActorTuning.StandingHeight - radius), radius,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        }
+
+        bool GroundBelow(Collider shape, float margin, float slope, out RaycastHit floor)
+        {
+            var bounds = shape.bounds;
+            Vector3 origin = bounds.center + Vector3.up * .04f;
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, groundHits, bounds.extents.y + margin + .04f,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore);
+            float minimumNormal = Mathf.Cos(slope * Mathf.Deg2Rad);
+            floor = default;
+            float distance = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+                if (groundHits[i].normal.y >= minimumNormal && groundHits[i].distance < distance)
+                {
+                    distance = groundHits[i].distance;
+                    floor = groundHits[i];
+                }
+            return floor.collider;
+        }
+
+        static bool IsStill(Rigidbody body)
+            => body.linearVelocity.sqrMagnitude < ActorTuning.RagdollLinearStability * ActorTuning.RagdollLinearStability &&
+               body.angularVelocity.sqrMagnitude < ActorTuning.RagdollAngularStability * ActorTuning.RagdollAngularStability;
+    }
+}
