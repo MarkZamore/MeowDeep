@@ -5,6 +5,8 @@ from pathlib import Path
 import bpy
 from mathutils import Vector
 
+from art_paths import artist_root
+
 ROOT = Path(__file__).resolve().parents[2]
 SURFACES = ROOT / "Game/Assets/MeowArt/Surfaces"
 PALETTE = json.loads(Path(__file__).with_name("palette.json").read_text())
@@ -126,7 +128,7 @@ def export(path, objects, animated=False):
         use_custom_props=False,path_mode='RELATIVE',mesh_smooth_type='FACE')
 
 def save_source(name):
-    path=ROOT / 'ArtSource/Meowdeep' / (name+'.blend')
+    path=artist_root(ROOT) / 'Meowdeep' / (name+'.blend')
     path.parent.mkdir(parents=True,exist_ok=True)
     for img in bpy.data.images:
         if img.source=='FILE' and img.has_data: img.pack()
