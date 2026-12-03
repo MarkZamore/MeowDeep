@@ -1,3 +1,4 @@
+using Meowdeep.LevelAssets;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -6,16 +7,17 @@ namespace MeowDeep
 {
     [DisallowMultipleComponent]
     [ExecuteAlways]
+    [DefaultExecutionOrder(-100)]
     public sealed class FloorAtmosphere : MonoBehaviour
     {
         public bool useLegacyFog = true;
         public bool useGroundMist = true;
-        public bool useProceduralSky = true;
         [Tooltip("Extinction per metre in the low mist layer."), Range(.025f, .22f)] public float fogDensity = .11f;
         [SerializeField, Range(.35f, 1.1f)] float mistHeight = .68f;
-        Material night, mist;
+        const float SceneLightIntensity = .19f;
+        const float SceneLightRange = .58f;
+        Material mist;
         GameObject volume;
-        Material previousSky;
 
         static readonly Color[] Air = {
             new Color(.36f,.45f,.48f), new Color(.42f,.40f,.47f),
@@ -23,24 +25,36 @@ namespace MeowDeep
             new Color(.43f,.40f,.40f)
         };
 
+        void Awake()
+        {
+            if (!Application.IsPlaying(gameObject)) return;
+
+            // Apply the floor's lighting before gameplay components create temporary lights.
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+            {
+                foreach (var floor in root.GetComponentsInChildren<DungeonFloor>(true))
+                    floor.SetTorchIntensityScale(SceneLightIntensity);
+
+                foreach (var light in root.GetComponentsInChildren<Light>(true))
+                {
+                    if (light.type == LightType.Directional)
+                    {
+                        light.enabled = false;
+                        continue;
+                    }
+                    light.intensity *= SceneLightIntensity;
+                    light.range *= SceneLightRange;
+                }
+            }
+        }
+
         void Start()
         {
             if (!Application.IsPlaying(gameObject)) return;
             var map = GetComponent<WorldMap>();
             int floor = FloorIndex(map);
             var palette = Air[floor];
-            previousSky = RenderSettings.skybox;
-            var skyShader = useProceduralSky ? Resources.Load<Shader>("MeowAtmosphere/Night") : null;
-            if (skyShader)
-            {
-                night=new Material(skyShader){name="Небо над шахтой",hideFlags=HideFlags.DontSave};
-                night.SetColor("_Horizon",Color.Lerp(palette,new Color(.13f,.16f,.22f),.54f));
-                RenderSettings.skybox=night;
-            }
-            RenderSettings.ambientMode=AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor=new Color(.35f,.39f,.45f);
-            RenderSettings.ambientEquatorColor=new Color(.24f,.26f,.27f);
-            RenderSettings.ambientGroundColor=new Color(.12f,.13f,.15f);
+            DynamicGI.UpdateEnvironment();
             RenderSettings.fog=useLegacyFog;
             if (useLegacyFog)
             {
@@ -177,8 +191,6 @@ namespace MeowDeep
         void OnDestroy()
         {
             RenderPipelineManager.beginCameraRendering-=RequestDepth;
-            if (night && RenderSettings.skybox==night) RenderSettings.skybox=previousSky;
-            if (night) Destroy(night);
             if (mist) Destroy(mist);
         }
     }
