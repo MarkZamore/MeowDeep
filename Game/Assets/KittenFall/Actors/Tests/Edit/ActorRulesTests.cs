@@ -69,8 +69,66 @@ namespace MeowDeep.Tests
         public void JumpImpulseMatchesNormalAndAssistedApex()
         {
             float g = ActorTuning.Gravity;
-            Assert.That(Mathf.Pow(ActorTuning.JumpSpeed(false), 2) / (2*g), Is.EqualTo(.34f).Within(.001f));
+            Assert.That(Mathf.Pow(ActorTuning.JumpSpeed(false), 2) / (2*g), Is.EqualTo(ActorTuning.JumpHeight).Within(.001f));
+            Assert.That(ActorTuning.JumpHeight, Is.GreaterThan(.34f), "The jump is higher than the old .34 m.");
             Assert.That(Mathf.Pow(ActorTuning.JumpSpeed(true), 2) / (2*g), Is.EqualTo(1.9f).Within(.001f));
+        }
+
+        [Test]
+        public void WalkAndSprintAreSlowerWhileCrouchingKeepsItsPace()
+        {
+            Assert.That(ActorTuning.WalkSpeed, Is.LessThan(3.7f));
+            float sprint = ActorTuning.WalkSpeed * ActorTuning.SprintMultiplier;
+            Assert.That(sprint, Is.LessThan(3.7f * 1.65f).And.GreaterThan(3.7f * 1.65f * .9f), "Sprinting is only a little slower.");
+            Assert.That(ActorTuning.WalkSpeed * ActorTuning.CrouchMultiplier, Is.EqualTo(3.7f * .45f).Within(.01f));
+        }
+
+        [Test]
+        public void LoadsInThePawsSpendStaminaAndStopItsRecovery()
+        {
+            Assert.Zero(ActorTuning.CarryCost(0, 40f));
+            float one = ActorTuning.CarryCost(1, 6f), two = ActorTuning.CarryCost(2, 6f), heavy = ActorTuning.CarryCost(2, 40f);
+            Assert.That(one, Is.GreaterThan(0f));
+            Assert.That(two, Is.GreaterThan(one), "Each gripping paw costs stamina.");
+            Assert.That(heavy, Is.GreaterThan(two), "A heavier load costs more.");
+
+            float reserve = ActorTuning.StaminaCapacity;
+            bool locked = false;
+            Assert.False(ActorTuning.Sprint(false, false, false, one, 1f, ref reserve, ref locked));
+            Assert.That(reserve, Is.EqualTo(ActorTuning.StaminaCapacity - one).Within(.0001f), "Carrying spends and does not recover.");
+            Assert.True(ActorTuning.Sprint(true, true, false, one, 1f, ref reserve, ref locked));
+            Assert.That(reserve, Is.EqualTo(ActorTuning.StaminaCapacity - 2 * one - ActorTuning.SprintCost).Within(.0001f),
+                "Sprinting with a load spends both.");
+            float before = reserve;
+            ActorTuning.Sprint(false, false, false, 0f, 1f, ref reserve, ref locked);
+            Assert.That(reserve, Is.EqualTo(before + ActorTuning.StaminaRecovery).Within(.0001f), "Empty paws recover.");
+        }
+
+        [Test]
+        public void JumpNeedsAndSpendsStamina()
+        {
+            Assert.True(ActorTuning.CanJump(ActorTuning.JumpCost));
+            Assert.False(ActorTuning.CanJump(ActorTuning.JumpCost - .01f));
+            float reserve = 1f;
+            ActorTuning.Spend(ref reserve, ActorTuning.JumpCost);
+            Assert.That(reserve, Is.EqualTo(1f - ActorTuning.JumpCost).Within(.0001f));
+            ActorTuning.Spend(ref reserve, 5f);
+            Assert.Zero(reserve);
+        }
+
+        [Test]
+        public void StrongerThrowsCostMoreAndATiredCatThrowsWeaker()
+        {
+            Assert.That(ActorTuning.TossCost(1f, false), Is.EqualTo(ActorTuning.TossMaxCost).Within(.0001f));
+            Assert.That(ActorTuning.TossCost(0f, false), Is.EqualTo(ActorTuning.TossMinCost).Within(.0001f));
+            Assert.That(ActorTuning.TossCost(.5f, false), Is.GreaterThan(ActorTuning.TossCost(.2f, false)));
+            Assert.That(ActorTuning.TossCost(1f, true), Is.GreaterThan(ActorTuning.TossCost(1f, false)), "The lead weight costs more.");
+
+            Assert.That(ActorTuning.AffordableToss(.8f, ActorTuning.StaminaCapacity, false), Is.EqualTo(.8f));
+            float tired = ActorTuning.AffordableToss(1f, .5f, false);
+            Assert.That(tired, Is.LessThan(1f).And.GreaterThan(0f));
+            Assert.That(ActorTuning.TossCost(tired, false), Is.EqualTo(.5f).Within(.001f), "The throw spends what is left.");
+            Assert.Zero(ActorTuning.AffordableToss(1f, 0f, false), "An exhausted cat only tosses the item forward.");
         }
 
         [Test]

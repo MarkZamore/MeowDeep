@@ -51,6 +51,38 @@ namespace MeowDeep.Tests
             Assert.AreEqual("V",bindings[Array.IndexOf(CrewControls.Actions,"radio")]);
         }
         [Test]
+        public void ThrowHasItsOwnGKeyAndEKeepsInteracting()
+        {
+            var bindings=CrewControls.Repair(null);
+            Assert.AreEqual("G",bindings[Array.IndexOf(CrewControls.Actions,"throw")]);
+            Assert.AreEqual("E",bindings[Array.IndexOf(CrewControls.Actions,"interact")]);
+            Assert.AreEqual("B",bindings[Array.IndexOf(CrewControls.Actions,"emote")]);
+            Assert.AreEqual(CrewControls.Actions.Length,CrewControls.Captions.Length);
+        }
+        [Test]
+        public void SavedBindingsFromBeforeTheThrowKeyHandGToTheThrow()
+        {
+            string[] old={"W","S","A","D","LeftShift","LeftCtrl","Space","E","Q","V","G","Mouse1","Mouse2"};
+            var upgraded=CrewControls.Repair(CrewControls.Upgrade(old,0));
+            Assert.AreEqual("G",upgraded[Array.IndexOf(CrewControls.Actions,"throw")]);
+            Assert.AreEqual("B",upgraded[Array.IndexOf(CrewControls.Actions,"emote")]);
+            Assert.AreEqual("E",upgraded[Array.IndexOf(CrewControls.Actions,"interact")]);
+            Assert.AreEqual(upgraded.Length,new HashSet<string>(upgraded).Count);
+
+            // Emotes the player had moved stay where they are; the throw still takes the free G.
+            var moved=(string[])old.Clone();
+            moved[Array.IndexOf(CrewControls.Actions,"emote")]="T";
+            upgraded=CrewControls.Repair(CrewControls.Upgrade(moved,0));
+            Assert.AreEqual("T",upgraded[Array.IndexOf(CrewControls.Actions,"emote")]);
+            Assert.AreEqual("G",upgraded[Array.IndexOf(CrewControls.Actions,"throw")]);
+
+            // Current bindings are left alone, even with the emotes on G.
+            var current=CrewControls.Repair(null);
+            current[Array.IndexOf(CrewControls.Actions,"emote")]="G";
+            current[Array.IndexOf(CrewControls.Actions,"throw")]="T";
+            CollectionAssert.AreEqual(current,CrewControls.Upgrade(current,CrewControls.Version));
+        }
+        [Test]
         public void SoundBanksRouteToFourIndependentMixerBuses()
         {
             var mixer=Resources.Load<AudioMixer>("MeowAudio/MeowDeep");

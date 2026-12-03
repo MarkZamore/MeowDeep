@@ -177,7 +177,7 @@ namespace MeowDeep
             var member = State.Find(id);
             if (id == LocalId || member == null) return;
             DropHeldItem(member, Vector3.zero);
-            if (State.phase == "Dungeon" || State.phase == "Lab") SpillLoot(member, Vector3.zero);
+            if (State.phase == "Dungeon" || State.phase == "Lab" || State.phase == "Lobby") SpillLoot(member, Vector3.zero);
             if (State.phase == "Dungeon" && member.participated)
             {
                 Array.Resize(ref State.absent, State.absent.Length + 1);
@@ -313,6 +313,7 @@ namespace MeowDeep
             State.enemyMode = State.floor == 0 ? "" : "Patrol";
             EncounterDirector.For(map)?.FillRoster(State);
             CreateItems(map);
+            if (State.phase == "Lobby") PlaceTestCube(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
             State.transitioning = false;
             BroadcastSoon();
