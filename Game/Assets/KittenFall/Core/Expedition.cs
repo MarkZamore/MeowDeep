@@ -192,6 +192,7 @@ namespace MeowDeep
             carryTimers.Clear();
             protection.Clear();
             ForgetRun();
+            Hotbar.Clear();
             lastSnapshot = -1;
             localColor = localSequence = 0;
         }
