@@ -22,7 +22,7 @@ namespace MeowDeep
         public static MenuPerformers Locate()=>new MenuPerformers();
         public void React(int focus)
         {
-            emotion=(focus==0 || focus==2)?1:focus==4?-1:0;
+            emotion=(focus==0 || focus==2 || focus==3)?1:focus==5?-1:0;
             reactionEnd=emotion==0?0:Time.unscaledTime+.9f;
         }
         public void Tick(bool reactToCursor)

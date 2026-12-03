@@ -57,6 +57,7 @@ namespace MeowDeep
                 input.quickSlot = action.quickSlot;
                 input.leaveWardrobe = action.leaveWardrobe;
                 input.toss = action.toss;
+                input.voiceCommand = action.voiceCommand;
                 return input;
             }
         }
@@ -219,6 +220,8 @@ namespace MeowDeep
             requestedScene = null;
             LocalId = Message = "";
             controls.Clear();
+            voiceHeardAt.Clear();
+            queuedVoice = 0;
             ForgetRun();
             Hotbar.Clear();
             lastSnapshot = -1;
@@ -246,7 +249,7 @@ namespace MeowDeep
             State.watchers = Array.Empty<WatcherState>();
             State.finalArtifactTaken = false;
             State.mimicChestIndex = -1;
-            State.openedChests = State.keyChests = State.openDoors = State.reversedDoors = 0;
+            State.openedChests = State.keyChests = State.openDoors = State.reversedDoors = State.voiceSwitches = 0;
             State.gateOpen = false;
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
@@ -372,6 +375,7 @@ namespace MeowDeep
             if (quickSelections.Count != 0) input.quickSlot = quickSelections.Dequeue();
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
             if (localLeaveWardrobe) { input.leaveWardrobe = true; localLeaveWardrobe = false; }
+            if (queuedVoice != 0) { input.voiceCommand = queuedVoice; queuedVoice = 0; }
             if (input.interact && State.phase == "Lobby") OpenLobbyPanelIfAimed(input);
             if (IsHost) HostInput(LocalId, input);
             else RadioLink.Send(input);
@@ -392,11 +396,14 @@ namespace MeowDeep
         {
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning || input.sceneEpoch != State.sceneEpoch || input.hostEpoch != State.hostEpoch ||
                 input.sequence <= 0 ||
-                !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch) || !Finite(input.toss)) return;
+                !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch) || !Finite(input.toss) ||
+                !Finite(input.voice)) return;
             var actor = State.Find(id);
             if (actor == null || !actor.CanAct) return;
             if (!controls.TryGetValue(id, out var control)) controls[id] = control = new Controls();
             input.toss = input.toss > 0 ? Mathf.Clamp(input.toss, .01f, 1f) : 0;
+            input.voice = Mathf.Clamp01(input.voice);
+            if (input.voiceCommand < 0 || input.voiceCommand > (int)VoiceLexicon.Last) input.voiceCommand = 0;
             input.move = Vector2.ClampMagnitude(input.move, 1);
             input.pitch = Mathf.Clamp(input.pitch, -78, 78);
             input.yaw = Mathf.Repeat(input.yaw, 360);
@@ -462,7 +469,7 @@ namespace MeowDeep
                     CanChooseColor(actor, map, action.yaw, action.pitch))
                     actor.color = input.colorSelection - 1;
                 if (input.leaveWardrobe && State.phase == "Lobby" && NearColor(actor, map)) StepOffWardrobe(actor, map);
-                if (action.drop || action.interact || action.toss > 0)
+                if (action.drop || action.interact || action.toss > 0 || action.voiceCommand != 0)
                 {
                     float yaw = actor.yaw, pitch = actor.pitch;
                     actor.yaw = action.yaw;
@@ -470,9 +477,11 @@ namespace MeowDeep
                     if (action.drop) Drop(actor.id);
                     if (action.interact) Interact(actor.id);
                     if (action.toss > 0) Toss(actor.id, action.toss);
+                    if (action.voiceCommand != 0) ObeyVoice(actor, (VoiceCommand)action.voiceCommand);
                     actor.yaw = yaw;
                     actor.pitch = pitch;
                 }
+                VoiceNoise(actor, input.voice);
                 if (State.transitioning) return;
                 ApplyRelicEffect(actor, dt);
                 if (State.transitioning) return;
@@ -485,6 +494,7 @@ namespace MeowDeep
             }
             if (State.phase == "Dungeon") CheckExit();
             if (!State.transitioning) EncounterDirector.For(map)?.Tick(this, dt);
+            if (!State.transitioning && State.phase == VoiceRoom.Phase) VoiceRoom.Tick(this, dt);
         }
 
         void LateUpdate()
@@ -520,6 +530,7 @@ namespace MeowDeep
             quickSelections.Clear();
             localColor = 0;
             localLeaveWardrobe = false;
+            queuedVoice = 0;
         }
 
         internal bool ChooseQuickSlot(int slot)

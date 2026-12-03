@@ -1,4 +1,5 @@
 using Photon.Realtime;
+using Photon.Voice;
 using Photon.Voice.Fusion;
 using Photon.Voice.Unity;
 using UnityEngine;
@@ -8,10 +9,11 @@ namespace MeowDeep.Cloud
     public sealed class CrewVoice : FusionVoiceClient
     {
         Recorder mic;
+        string microphoneName;
+        bool microphoneChosen;
         string roomName, identity;
-        int previousMode = -1;
         byte group;
-        bool toggle, closing;
+        bool closing;
         public bool Talking => mic && mic.IsCurrentlyTransmitting;
 
         public void Open(string localId, string secretRoom)
@@ -29,6 +31,7 @@ namespace MeowDeep.Cloud
             mic.RecordWhenJoined = true;
             mic.VoiceDetectionThreshold = .009f;
             mic.MicrophoneType = Recorder.MicType.Unity;
+            input.AddComponent<CrewVoiceTap>();
             PrimaryRecorder = mic;
             AddRecorder(mic);
         }
@@ -56,6 +59,7 @@ namespace MeowDeep.Cloud
         void LateUpdate()
         {
             if (closing || !mic) return;
+            ChooseMicrophone();
             var session = Expedition.I;
             var local = session ? session.State.Find(identity) : null;
             if (!Client.InRoom || local == null)
@@ -72,11 +76,18 @@ namespace MeowDeep.Cloud
                 group = target;
                 mic.InterestGroup = group;
             }
-            int mode = GameSettings.Data.radioMode;
-            if (mode != previousMode) { previousMode = mode; toggle = false; }
-            if (mode == 1 && !GameScreen.BlocksInput && CrewControls.Pressed("radio")) toggle = !toggle;
-            mic.VoiceDetection = mode == 0;
-            mic.TransmitEnabled = mode == 0 || (mode == 1 ? toggle : !GameScreen.BlocksInput && CrewControls.Held("radio"));
+            mic.VoiceDetection = GameSettings.Data.radioMode == RadioKey.VoiceActivation;
+            mic.TransmitEnabled = RadioKey.Open;
+        }
+
+        // The microphone chosen in the settings; Photon restarts recording when it changes.
+        void ChooseMicrophone()
+        {
+            string wanted = SoundDevices.Microphone;
+            if (microphoneChosen && wanted == microphoneName) return;
+            microphoneChosen = true;
+            microphoneName = wanted;
+            mic.MicrophoneDevice = wanted == null ? DeviceInfo.Default : new DeviceInfo(wanted);
         }
 
         protected override Speaker InstantiateSpeakerForRemoteVoice(int playerId, byte voiceId, object userData)

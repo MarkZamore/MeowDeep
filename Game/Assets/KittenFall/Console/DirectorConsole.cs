@@ -16,6 +16,7 @@ namespace MeowDeep
         public const string CameraHelp = "cam free|stop|exit|list|replay\ncam mark|unmark|go|save|load <имя>\ncam fly A B <сек> | path A,B,C <сек>\ncam follow <id> <behind|side|front> | orbit <id> <угол> <сек>\ncam fov <10-140> | hud on|off | record <имя|status|save|stop>";
         const string ArtifactHelp = "artifact spawn <all|hot|noisy|voice|heavy|flash> | take <вид>\nartifact drop|fuse|exit|status|clear";
         const string AiHelp = "ai vision|proximity|noise|all <on|off>\nai status";
+        const string VoiceHelp = "voice status | say <фраза> | lang <ru|en|kk> | commands";
         const string DeveloperOnly = "Нужна роль dev.";
         const string HostOnly = "Действие доступно хосту.";
 
@@ -37,6 +38,8 @@ namespace MeowDeep
         public static bool BlocksInput => IsOpen || ConsumedFrame || instance && instance.shots && instance.shots.Active;
         public static bool HideHud => instance && instance.shots && instance.shots.HideHud;
         public static bool TestRequested => Expedition.I && Expedition.I.TestMode;
+        // The speech test room shows the hearing radius of every sound without the developer role.
+        public static void ShowNoise(bool on) { if (instance) instance.senses.noise = on; }
         Expedition Game => Expedition.I;
         bool Dev => Game && (Game.State.phase == "Menu" ? Game.TestMode : Game.State.Find(Game.LocalId)?.dev == true);
         bool InWorld => WorldMap.Current && !Game.State.transitioning;
@@ -238,6 +241,7 @@ namespace MeowDeep
                         string side = Game.IsSolo ? "соло" : Game.IsHost ? "хост" : RadioLink.IsConnected ? "гость" : "меню";
                         return $"{side} / {transport} / {RadioLink.Protocol} / {1f / Mathf.Max(Time.unscaledDeltaTime, .001f):0} FPS / {RadioLink.Ping} мс";
                     case "role": return ChangeRole(a, op);
+                    case "voice": return Voice(a, op, command);
                     case "connect": return Connect(a);
                     case "cam":
                         if (!Dev) return DeveloperOnly;
@@ -265,7 +269,7 @@ namespace MeowDeep
         {
             if (a.Length == 1)
             {
-                var text = "help [ai|cam|artifact|planned] / status / players / net [stats] / role";
+                var text = "help [ai|cam|artifact|voice|planned] / status / players / net [stats] / role / voice";
                 if (Game.State.phase == "Menu") text += " / connect";
                 if (Dev)
                 {
@@ -279,9 +283,10 @@ namespace MeowDeep
                 if (op == "ai") return "Хост dev на этаже.\n" + AiHelp;
                 if (op == "cam") return "Локальный dev в 3D-сцене.\n" + CameraHelp;
                 if (op == "artifact") return "Dev на этаже.\n" + ArtifactHelp;
+                if (op == "voice") return "Голосовые команды и микрофон.\n" + VoiceHelp;
                 if (op == "planned") return "cam focus - в разработке.";
             }
-            return "help [ai|cam|artifact|planned]";
+            return "help [ai|cam|artifact|voice|planned]";
         }
 
         string ChangeRole(string[] a, string op)
@@ -376,6 +381,32 @@ namespace MeowDeep
                         return Game.CheatArtifact(id, op, a.Length == 3 ? a[2] : "");
                     return ArtifactHelp;
                 default: return HostOnly;
+            }
+        }
+
+        static string Voice(string[] a, string op, string command)
+        {
+            string language = GameSettings.Language;
+            switch (op)
+            {
+                case "status" when a.Length == 2:
+                    return VoiceEar.Status + "\nЯзык " + VoiceLexicon.LanguageName(language) +
+                        ", микрофон " + (VoiceEar.MicOpen ? "включён" : "выключен") + $", {VoiceEar.Decibels:0} дБ" +
+                        $", шум {VoiceRules.NoiseRadius(VoiceEar.NoiseLevel):0.0} м\n" + RadioKey.Hint();
+                case "say" when a.Length >= 3:
+                    int start = command.IndexOf(a[1], StringComparison.Ordinal) + a[1].Length;
+                    string phrase = command.Substring(start).Trim();
+                    var heard = VoiceEar.Simulate(phrase);
+                    return heard == VoiceCommand.None ? "Не команда: " + phrase
+                        : VoiceLexicon.Caption(heard, language) + " (" + VoiceEar.LastPhrase + ")";
+                case "lang" when a.Length == 3 && VoiceLexicon.Known(a[2].ToLowerInvariant()):
+                    GameSettings.Data.language = a[2].ToLowerInvariant();
+                    GameSettings.Save();
+                    return "Язык " + VoiceLexicon.LanguageName(GameSettings.Language);
+                case "commands" when a.Length == 2:
+                    return string.Join("\n", VoiceLexicon.All().Select(c =>
+                        VoiceLexicon.Caption(c, language) + ": " + string.Join(", ", VoiceLexicon.Phrases(c, language))));
+                default: return VoiceHelp;
             }
         }
 
