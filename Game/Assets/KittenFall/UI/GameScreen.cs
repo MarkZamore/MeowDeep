@@ -281,7 +281,7 @@ namespace MeowDeep
 
         static Texture2D MakeSignalGrain()
         {
-            const int side = 64;
+            const int side = 128;
             var grain = new Texture2D(side, side, TextureFormat.RGBA32, false)
             {
                 name = "Зерно помех",
@@ -293,7 +293,7 @@ namespace MeowDeep
             for (int i = 0; i < pixels.Length; i++)
             {
                 byte value = (byte)random.Next(256);
-                pixels[i] = new Color32(value, value, value, (byte)random.Next(4, 17));
+                pixels[i] = new Color32(value, value, value, (byte)random.Next(3, 10));
             }
             grain.SetPixels32(pixels);
             grain.Apply(false, true);
