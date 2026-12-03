@@ -8,7 +8,8 @@ namespace MeowDeep
     public sealed class FloorAtmosphere : MonoBehaviour
     {
         public bool useLegacyFog = true;
-        [SerializeField, Range(.025f, .22f)] float fogDensity = .11f;
+        public bool useGroundMist = true;
+        [Tooltip("Extinction per metre in the low mist layer."), Range(.025f, .22f)] public float fogDensity = .11f;
         [SerializeField, Range(.35f, 1.1f)] float mistHeight = .68f;
         Material night, mist;
         GameObject volume;
@@ -37,10 +38,13 @@ namespace MeowDeep
             RenderSettings.ambientEquatorColor=new Color(.24f,.26f,.27f);
             RenderSettings.ambientGroundColor=new Color(.12f,.13f,.15f);
             RenderSettings.fog=useLegacyFog;
-            if (!useLegacyFog) return;
-            RenderSettings.fogMode=FogMode.ExponentialSquared;
-            RenderSettings.fogColor=Color.Lerp(palette,Color.black,.77f);
-            RenderSettings.fogDensity=.019f;
+            if (useLegacyFog)
+            {
+                RenderSettings.fogMode=FogMode.ExponentialSquared;
+                RenderSettings.fogColor=Color.Lerp(palette,Color.black,.77f);
+                RenderSettings.fogDensity=.019f;
+            }
+            if (!useGroundMist) return;
 
             var shader=Resources.Load<Shader>("MeowAtmosphere/Mist");
             if (!shader) return;
