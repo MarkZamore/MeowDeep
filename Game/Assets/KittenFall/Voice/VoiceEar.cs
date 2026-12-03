@@ -94,6 +94,7 @@ namespace MeowDeep
         {
             bool world = InWorld(out var game);
             bool open = world && RadioKey.Open;
+            if (clip && device != WantedMicrophone()) StopMicrophone();
             if (world && game.IsSolo && open) StartMicrophone();
             if (!world || !game.IsSolo) StopMicrophone();
             KeepRecognizer(world);
@@ -148,12 +149,19 @@ namespace MeowDeep
                 microphoneRetry = Time.unscaledTime + 2;
                 return;
             }
-            device = Microphone.devices[0];
+            device = WantedMicrophone();
             Microphone.GetDeviceCaps(device, out int low, out int high);
             clipRate = low == 0 && high == 0 ? VoiceRecognizer.SampleRate : Mathf.Clamp(VoiceRecognizer.SampleRate, low, high);
             clip = Microphone.Start(device, true, 1, clipRate);
             readPosition = 0;
             if (!clip) microphoneRetry = Time.unscaledTime + 2;
+        }
+
+        // The microphone chosen in the settings, or the first one Windows lists.
+        static string WantedMicrophone()
+        {
+            var connected = SoundDevices.Microphones;
+            return SoundDevices.Microphone ?? (connected.Length > 0 ? connected[0] : "");
         }
 
         void StopMicrophone()

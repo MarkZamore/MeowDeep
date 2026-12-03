@@ -7,7 +7,7 @@ using UnityEngine;
 namespace MeowDeep
 {
     // Append only: players send these as numbers in PilotInput.
-    public enum VoiceCommand { None, Open, Close, Raise, Lower, Light, Dark, Stop, Meow }
+    public enum VoiceCommand { None, Open, Close, Raise, Lower, Light, Dark, Stop, Meow, Pull }
 
     public readonly struct HeardWord
     {
@@ -55,7 +55,8 @@ namespace MeowDeep
                 (VoiceCommand.Light, "свет|гори|включи свет"),
                 (VoiceCommand.Dark, "погаси|темно|тьма|выключи свет|погаси свет"),
                 (VoiceCommand.Stop, "стоп|стой|замри"),
-                (VoiceCommand.Meow, "мяу")),
+                (VoiceCommand.Meow, "мяу"),
+                (VoiceCommand.Pull, "переключи|переключить|дёрни|потяни")),
             [English] = Table(
                 (VoiceCommand.Open, "open"),
                 (VoiceCommand.Close, "close|shut"),
@@ -64,7 +65,8 @@ namespace MeowDeep
                 (VoiceCommand.Light, "light|lights on"),
                 (VoiceCommand.Dark, "dark|lights off"),
                 (VoiceCommand.Stop, "stop|halt|freeze"),
-                (VoiceCommand.Meow, "meow")),
+                (VoiceCommand.Meow, "meow"),
+                (VoiceCommand.Pull, "pull|switch|flip|toggle")),
             [Kazakh] = Table(
                 (VoiceCommand.Open, "аш|ашыл|ашыңыз|ашылсын|есікті аш"),
                 (VoiceCommand.Close, "жап|жабыңыз|есікті жап"),
@@ -73,7 +75,8 @@ namespace MeowDeep
                 (VoiceCommand.Light, "жарық|жан|жақ"),
                 (VoiceCommand.Dark, "сөн|қараңғы"),
                 (VoiceCommand.Stop, "тоқта|тұр"),
-                (VoiceCommand.Meow, "мяу")),
+                (VoiceCommand.Meow, "мяу"),
+                (VoiceCommand.Pull, "тарт|тартыңыз|ауыстыр|ауыстырыңыз")),
         };
 
         static readonly Dictionary<string, string[]> Fillers = new Dictionary<string, string[]>
@@ -94,6 +97,7 @@ namespace MeowDeep
             [VoiceCommand.Dark] = new[] { "Погасить", "Darkness", "Сөндіру" },
             [VoiceCommand.Stop] = new[] { "Стоп", "Stop", "Тоқта" },
             [VoiceCommand.Meow] = new[] { "Мяу", "Meow", "Мяу" },
+            [VoiceCommand.Pull] = new[] { "Рычаг", "Lever", "Тұтқа" },
         };
 
         static Entry[] Table(params (VoiceCommand command, string phrases)[] rows)
@@ -132,8 +136,22 @@ namespace MeowDeep
 
         public static IEnumerable<VoiceCommand> All()
         {
-            for (var command = VoiceCommand.Open; command <= VoiceCommand.Meow; command++) yield return command;
+            for (var command = VoiceCommand.Open; command <= Last; command++) yield return command;
         }
+
+        public const VoiceCommand Last = VoiceCommand.Pull;
+
+        // The command that undoes another: "закрой" for "открой". None when there is no pair.
+        public static VoiceCommand Opposite(VoiceCommand command) => command switch
+        {
+            VoiceCommand.Open => VoiceCommand.Close,
+            VoiceCommand.Close => VoiceCommand.Open,
+            VoiceCommand.Raise => VoiceCommand.Lower,
+            VoiceCommand.Lower => VoiceCommand.Raise,
+            VoiceCommand.Light => VoiceCommand.Dark,
+            VoiceCommand.Dark => VoiceCommand.Light,
+            _ => VoiceCommand.None,
+        };
 
         public static string[] Phrases(VoiceCommand command, string language)
         {
@@ -264,6 +282,17 @@ namespace MeowDeep
         {
             if (!(loudness >= QuietLoudness)) return 0;
             return Mathf.Lerp(WhisperRadius, ShoutRadius, (Mathf.Min(loudness, 1) - QuietLoudness) / (1 - QuietLoudness));
+        }
+
+        // A spoken word swings a lever for this long, until its handle has clearly passed the switch angle.
+        public const float LeverPushTime = .6f, LeverPushSpeed = 5f;
+
+        // A puzzle door with a spoken lock: once its plates and levers hold it still waits for the word.
+        // An open door closes when they stop holding or on the opposite word, unless it stays open.
+        public static bool LockedDoorOpen(bool ready, bool wasOpen, bool stayOpen, bool spoken, bool hushed)
+        {
+            if (wasOpen) return stayOpen || ready && !hushed;
+            return ready && spoken;
         }
 
         // Lower is better. Infinity: the target is out of reach or behind the speaker.

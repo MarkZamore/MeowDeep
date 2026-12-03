@@ -13,12 +13,15 @@ using static MeowDeep.EditorTools.JamAssets;
 namespace MeowDeep.EditorTools
 {
     // The speech test room opened by "Проверка голоса" in the main menu. The hall (x -6..6, z -5..5) holds
-    // the floor gate in its north wall and a lamp with a VoiceSwitch. A floor door in the east partition
-    // leads to the guard room (x 6..14), where a blind guard patrols and walks towards loud speech.
+    // the floor gate in its north wall, a lamp with a VoiceSwitch, and a puzzle lever with a puzzle door in
+    // the south wall that opens by voice once the lever is on. A floor door in the east partition leads to
+    // the guard room (x 6..14), where a blind guard patrols and walks towards loud speech.
     public static class VoiceRoomAuthor
     {
         const string Menu = "MeowDeep/Build voice test room";
         const float Height = 4f, HallEast = 6f, RoomEast = 14f, West = -6f, North = 5f, South = -5f;
+        const float PuzzleX = 3f, PuzzleGap = 2f, PuzzleLintel = 2.84f, NicheDepth = 2.4f;
+        const string PuzzleGroup = "Voice";
 
         [MenuItem(Menu, true)]
         static bool CanBuild() => !EditorApplication.isPlayingOrWillChangePlaymode;
@@ -51,7 +54,8 @@ namespace MeowDeep.EditorTools
             float width = RoomEast - West, depth = North - South, middle = (RoomEast + West) / 2;
             Shape("Floor", PrimitiveType.Cube, group, new Vector3(middle, -.2f, 0), new Vector3(width + .4f, .4f, depth + .4f), "Slate");
             Shape("Ceiling", PrimitiveType.Cube, group, new Vector3(middle, Height + .2f, 0), new Vector3(width + .4f, .4f, depth + .4f), "Ink");
-            Wall("South wall", group, new Vector3(middle, Height / 2, South - .1f), new Vector3(width + .4f, Height, .2f));
+            Opening(group, "South wall", new Vector3(West - .2f, 0, South), new Vector3(RoomEast + .2f, 0, South),
+                PuzzleX - middle, PuzzleGap, PuzzleLintel);
             Wall("West wall", group, new Vector3(West - .1f, Height / 2, 0), new Vector3(.2f, Height, depth));
             Wall("East wall", group, new Vector3(RoomEast + .1f, Height / 2, 0), new Vector3(.2f, Height, depth));
             Wall("Guard room north wall", group, new Vector3((HallEast + RoomEast) / 2, Height / 2, North + .1f), new Vector3(RoomEast - HallEast, Height, .2f));
@@ -75,6 +79,7 @@ namespace MeowDeep.EditorTools
             finally { Object.DestroyImmediate(art); }
 
             Lamp(group);
+            Puzzle(group);
             var fill = JamProject.Lamp("Hall fill", LightType.Point, new Vector3(-4.6f, 3.4f, -3.6f), new Color(.62f, .7f, .86f), 1.3f, 13f);
             fill.transform.SetParent(group, true);
             var guardLight = JamProject.Lamp("Guard room light", LightType.Point, new Vector3(10, 3.4f, 0), new Color(.55f, .85f, .62f), 2.6f, 11f);
@@ -88,6 +93,43 @@ namespace MeowDeep.EditorTools
             map.enemy = new Vector3(11, .05f, 1.5f);
             WorldAuthor.Bake(root, VoiceRoom.Scene);
             JamProject.CameraAt(map.spawns[0] + Vector3.up * 1.1f, new Vector3(HallEast, 1.2f, 0));
+        }
+
+        // A lever in the hall and, in the south wall, a puzzle door that needs the lever on and then "открой".
+        static void Puzzle(Transform group)
+        {
+            PuzzleAssets.EnsurePrefabs();
+            float back = South - NicheDepth, half = PuzzleGap / 2;
+            Shape("Niche floor", PrimitiveType.Cube, group, new Vector3(PuzzleX, -.2f, South - NicheDepth / 2), new Vector3(PuzzleGap + .4f, .4f, NicheDepth + .4f), "Slate");
+            Shape("Niche ceiling", PrimitiveType.Cube, group, new Vector3(PuzzleX, Height + .2f, South - NicheDepth / 2), new Vector3(PuzzleGap + .4f, .4f, NicheDepth + .4f), "Ink");
+            Wall("Niche back", group, new Vector3(PuzzleX, Height / 2, back - .1f), new Vector3(PuzzleGap + .4f, Height, .2f));
+            Wall("Niche west", group, new Vector3(PuzzleX - half - .1f, Height / 2, South - NicheDepth / 2), new Vector3(.2f, Height, NicheDepth));
+            Wall("Niche east", group, new Vector3(PuzzleX + half + .1f, Height / 2, South - NicheDepth / 2), new Vector3(.2f, Height, NicheDepth));
+            Shape("Niche plinth", PrimitiveType.Cube, group, new Vector3(PuzzleX, .35f, back + .6f), new Vector3(.8f, .7f, .8f), "Brass");
+            Shape("Niche crystal", PrimitiveType.Sphere, group, new Vector3(PuzzleX, .95f, back + .6f), Vector3.one * .36f, "Glass", false);
+            var glow = JamProject.Lamp("Niche glow", LightType.Point, new Vector3(PuzzleX, 1.5f, back + .8f), new Color(1f, .78f, .45f), 2.2f, 4.5f);
+            glow.transform.SetParent(group, true);
+
+            var lever = Place(PuzzleAssets.LeverPrefab, new Vector3(1f, 0, South + 1.7f), group);
+            lever.name = "Voice lever";
+            Configure(lever.GetComponent<PuzzleLever>(), settings => settings.FindProperty("voiceWord").intValue = (int)VoiceCommand.Pull);
+            var door = Place(PuzzleAssets.DoorPrefab, new Vector3(PuzzleX, 0, South), group);
+            door.name = "Voice puzzle door";
+            Configure(door.GetComponent<PuzzleDoor>(), settings =>
+            {
+                settings.FindProperty("platesNeeded").intValue = 0;
+                settings.FindProperty("leversNeeded").intValue = 1;
+                settings.FindProperty("voiceWord").intValue = (int)VoiceCommand.Open;
+            });
+            Inscription(group, new Vector3(PuzzleX, 3.3f, South + .12f), Quaternion.Euler(0, 180, 0), "РЫЧАГ + ОТКРОЙ");
+        }
+
+        static void Configure(Mechanism part, Action<SerializedObject> more)
+        {
+            var settings = new SerializedObject(part);
+            settings.FindProperty("group").stringValue = PuzzleGroup;
+            more(settings);
+            settings.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void Wall(string name, Transform group, Vector3 centre, Vector3 size) =>

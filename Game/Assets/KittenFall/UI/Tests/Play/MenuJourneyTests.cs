@@ -123,6 +123,32 @@ namespace MeowDeep.Tests
             limit=Time.realtimeSinceStartup+5;
             while ((Expedition.I.State.openDoors & 1)==0 && Time.realtimeSinceStartup<limit) yield return null;
             Assert.AreEqual(1,Expedition.I.State.openDoors & 1);
+            // The niche door listens only once its lever is on: "переключи" throws the lever, then "открой" opens the door.
+            var lever=UnityEngine.Object.FindAnyObjectByType<PuzzleLever>();
+            var puzzle=UnityEngine.Object.FindAnyObjectByType<PuzzleDoor>();
+            Assert.IsNotNull(lever);
+            Assert.IsNotNull(puzzle);
+            cat.position=new Vector3(3,.05f,-3.2f);
+            cat.yaw=180;
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(VoiceCommand.Open,VoiceEar.Simulate("открой"));
+            yield return new WaitForSeconds(.5f);
+            Assert.IsFalse(puzzle.Active,"The door must stay shut while the lever is off.");
+            cat.position=new Vector3(1,.05f,-1.5f);
+            yield return new WaitForSeconds(.3f);
+            Assert.IsFalse(lever.Active);
+            Assert.AreEqual(VoiceCommand.Pull,VoiceEar.Simulate("переключи"));
+            limit=Time.realtimeSinceStartup+5;
+            while (!lever.Active && Time.realtimeSinceStartup<limit) yield return null;
+            Assert.IsTrue(lever.Active,$"Lever tilt {lever.Tilt:0.0}");
+            Assert.IsFalse(puzzle.Active,"The lever alone must not open a voice-locked door.");
+            cat.position=new Vector3(3,.05f,-3.2f);
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(VoiceCommand.Open,VoiceEar.Simulate("открой"));
+            limit=Time.realtimeSinceStartup+5;
+            while (puzzle.Progress<1 && Time.realtimeSinceStartup<limit) yield return null;
+            Assert.IsTrue(puzzle.Active);
+            Assert.AreEqual(1f,puzzle.Progress,1e-3f);
             // With Tools/Dependencies/InstallVosk.py run, the Russian model loads for real speech.
             if (!File.Exists(Path.Combine(Application.dataPath,"Vosk","Plugins","x86_64","libvosk.dll"))) yield break;
             limit=Time.realtimeSinceStartup+20;

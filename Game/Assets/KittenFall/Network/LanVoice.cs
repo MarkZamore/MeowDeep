@@ -27,6 +27,7 @@ namespace MeowDeep
         readonly List<string> remove = new List<string>();
         readonly string localId;
         MetaVc microphone;
+        VcMicAudioInput microphoneInput;
         double lastSpeech;
         int lastSceneEpoch = -1;
         bool listenerObserved;
@@ -73,6 +74,7 @@ namespace MeowDeep
                 tap.optionalNextInputFilter = go.AddComponent<LanVoiceGate>();
                 input.optionalFirstInputFilter = tap;
                 vc.audioInput = input;
+                microphoneInput = input;
                 source.mute = true;
             }
             go.SetActive(true);
@@ -126,6 +128,7 @@ namespace MeowDeep
         {
             ResetChangedChannel();
             microphone.isInputMuted.Value = !RadioKey.Open;
+            if (microphoneInput) microphoneInput.SetSelectedDevice(SoundDevices.Microphone);
             remove.Clear();
             foreach (var pair in speakers)
                 if (RadioLink.CanHear(pair.Key, localId)) Place(pair.Key, pair.Value);

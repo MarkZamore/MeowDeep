@@ -20,6 +20,11 @@ namespace MeowDeep.Tests
         [TestCase("en", "please shut it", VoiceCommand.Close)]
         [TestCase("kk", "есікті аш", VoiceCommand.Open)]
         [TestCase("kk", "қараңғы", VoiceCommand.Dark)]
+        [TestCase("ru", "переключи рычаг", VoiceCommand.Pull)]
+        [TestCase("ru", "дёрни", VoiceCommand.Pull)]
+        [TestCase("ru", "дерни", VoiceCommand.Pull)]
+        [TestCase("en", "pull the lever", VoiceCommand.Pull)]
+        [TestCase("kk", "тұтқаны тарт", VoiceCommand.Pull)]
         [TestCase("ru", "где ключ", VoiceCommand.None)]
         [TestCase("en", "открой", VoiceCommand.None)]
         public void TextMatchesTheLongestPhraseOfTheChosenLanguage(string language, string text, VoiceCommand expected)
@@ -71,6 +76,29 @@ namespace MeowDeep.Tests
             Assert.AreEqual("ru", VoiceLexicon.Resolve("de"));
             Assert.AreEqual("en", VoiceLexicon.Next("ru"));
             Assert.AreEqual("ru", VoiceLexicon.Next("kk"));
+        }
+
+        [Test]
+        public void OppositeWordsComeInPairs()
+        {
+            Assert.AreEqual(VoiceCommand.Close, VoiceLexicon.Opposite(VoiceCommand.Open));
+            Assert.AreEqual(VoiceCommand.Open, VoiceLexicon.Opposite(VoiceCommand.Close));
+            Assert.AreEqual(VoiceCommand.Lower, VoiceLexicon.Opposite(VoiceCommand.Raise));
+            Assert.AreEqual(VoiceCommand.Light, VoiceLexicon.Opposite(VoiceCommand.Dark));
+            Assert.AreEqual(VoiceCommand.None, VoiceLexicon.Opposite(VoiceCommand.Pull));
+            Assert.AreEqual(VoiceCommand.None, VoiceLexicon.Opposite(VoiceCommand.None));
+        }
+
+        [Test]
+        public void AVoiceLockedDoorOpensOnlyWhenReadyAndToldTo()
+        {
+            Assert.IsFalse(VoiceRules.LockedDoorOpen(true, false, false, false, false), "ready but silent");
+            Assert.IsFalse(VoiceRules.LockedDoorOpen(false, false, false, true, false), "spoken but not ready");
+            Assert.IsTrue(VoiceRules.LockedDoorOpen(true, false, false, true, false));
+            Assert.IsTrue(VoiceRules.LockedDoorOpen(true, true, false, false, false), "stays open while ready");
+            Assert.IsFalse(VoiceRules.LockedDoorOpen(false, true, false, false, false), "closes when the lever goes back");
+            Assert.IsFalse(VoiceRules.LockedDoorOpen(true, true, false, false, true), "closes on the opposite word");
+            Assert.IsTrue(VoiceRules.LockedDoorOpen(false, true, true, false, true), "a door that stays open stays open");
         }
 
         [Test]

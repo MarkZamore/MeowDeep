@@ -19,6 +19,8 @@ namespace MeowDeep
         public int radioMode = 2;
         public string language = VoiceLexicon.Russian; // Interface language; for now it selects the voice command model.
         public bool voiceCommands = true;
+        // Unity's microphone name and the WASAPI endpoint ID of the speakers; empty follows Windows.
+        public string microphone = "", speakers = "", speakersName = "";
         public string[] bindings;
         public int controlsVersion; // CrewControls.Version of the saved bindings; 0 in files from before it existed.
     }
@@ -144,6 +146,9 @@ namespace MeowDeep
                 data.brightness = Mathf.Clamp(data.brightness, .5f, 1.5f);
                 data.radioMode = Mathf.Clamp(data.radioMode, 0, 2);
                 data.language = VoiceLexicon.Resolve(data.language);
+                data.microphone = Device(data.microphone);
+                data.speakers = Device(data.speakers);
+                data.speakersName = Device(data.speakersName);
                 data.bindings = CrewControls.Repair(CrewControls.Upgrade(data.bindings, data.controlsVersion));
                 data.controlsVersion = CrewControls.Version;
                 if (fresh) Write();
@@ -151,6 +156,8 @@ namespace MeowDeep
             finally { gate.ReleaseMutex(); }
             return data;
         }
+
+        static string Device(string name) => string.IsNullOrEmpty(name) || name.Length > 512 ? "" : name;
 
         public static void Save()
         {

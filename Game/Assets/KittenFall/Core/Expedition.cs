@@ -403,7 +403,7 @@ namespace MeowDeep
             if (!controls.TryGetValue(id, out var control)) controls[id] = control = new Controls();
             input.toss = input.toss > 0 ? Mathf.Clamp(input.toss, .01f, 1f) : 0;
             input.voice = Mathf.Clamp01(input.voice);
-            if (input.voiceCommand < 0 || input.voiceCommand > (int)VoiceCommand.Meow) input.voiceCommand = 0;
+            if (input.voiceCommand < 0 || input.voiceCommand > (int)VoiceLexicon.Last) input.voiceCommand = 0;
             input.move = Vector2.ClampMagnitude(input.move, 1);
             input.pitch = Mathf.Clamp(input.pitch, -78, 78);
             input.yaw = Mathf.Repeat(input.yaw, 360);

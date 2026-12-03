@@ -1,4 +1,5 @@
 using Photon.Realtime;
+using Photon.Voice;
 using Photon.Voice.Fusion;
 using Photon.Voice.Unity;
 using UnityEngine;
@@ -8,6 +9,8 @@ namespace MeowDeep.Cloud
     public sealed class CrewVoice : FusionVoiceClient
     {
         Recorder mic;
+        string microphoneName;
+        bool microphoneChosen;
         string roomName, identity;
         byte group;
         bool closing;
@@ -56,6 +59,7 @@ namespace MeowDeep.Cloud
         void LateUpdate()
         {
             if (closing || !mic) return;
+            ChooseMicrophone();
             var session = Expedition.I;
             var local = session ? session.State.Find(identity) : null;
             if (!Client.InRoom || local == null)
@@ -74,6 +78,16 @@ namespace MeowDeep.Cloud
             }
             mic.VoiceDetection = GameSettings.Data.radioMode == RadioKey.VoiceActivation;
             mic.TransmitEnabled = RadioKey.Open;
+        }
+
+        // The microphone chosen in the settings; Photon restarts recording when it changes.
+        void ChooseMicrophone()
+        {
+            string wanted = SoundDevices.Microphone;
+            if (microphoneChosen && wanted == microphoneName) return;
+            microphoneChosen = true;
+            microphoneName = wanted;
+            mic.MicrophoneDevice = wanted == null ? DeviceInfo.Default : new DeviceInfo(wanted);
         }
 
         protected override Speaker InstantiateSpeakerForRemoteVoice(int playerId, byte voiceId, object userData)

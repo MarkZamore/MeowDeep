@@ -5,9 +5,10 @@ namespace MeowDeep
 {
     // A door whose leaf sinks into the floor once the plates and levers of its group meet its conditions.
     // The host decides when it opens; every machine plays the same descent from that state. A leaf that
-    // would rise into a cat or a loose prop waits until the doorway is clear.
+    // would rise into a cat or a loose prop waits until the doorway is clear. A door with a voice word also
+    // waits for a cat facing it to say that word once its plates and levers hold.
     [DisallowMultipleComponent]
-    public sealed class PuzzleDoor : Mechanism
+    public sealed class PuzzleDoor : Mechanism, IVoiceTarget
     {
         [Header("Условия")]
         [Tooltip("Сколько плит группы должно быть нажато. -1 - все плиты группы, 0 - плиты не нужны.")]
@@ -27,6 +28,11 @@ namespace MeowDeep
         [Tooltip("Время закрытия, с.")]
         [SerializeField, Min(.05f)] float closeTime = 1.6f;
 
+        [Header("Голос")]
+        [Tooltip("Слово, которое открывает дверь, когда плиты и рычаги группы выполнены. None - дверь не слушает голос. " +
+            "Противоположное слово (\"закрой\" для \"открой\") закрывает её, если она не остаётся открытой.")]
+        [SerializeField] VoiceCommand voiceWord = VoiceCommand.None;
+
         static readonly Collider[] hits = new Collider[16];
 
         Vector3 leafRest;
@@ -34,7 +40,7 @@ namespace MeowDeep
         BoxCollider leafShape;
         NavMeshObstacle obstacle;
         float progress;
-        bool warned;
+        bool warned, spoken, hushed;
 
         public int PlatesNeeded
         {
@@ -52,6 +58,12 @@ namespace MeowDeep
         {
             get => stayOpen;
             set => stayOpen = value;
+        }
+
+        public VoiceCommand VoiceWord
+        {
+            get => voiceWord;
+            set => voiceWord = value;
         }
 
         // 0 = closed, 1 = fully sunk into the floor.
@@ -78,6 +90,41 @@ namespace MeowDeep
             if (leafBody) leafBody.isKinematic = true;
         }
 
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            VoiceTargets.Add(this);
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            VoiceTargets.Remove(this);
+        }
+
+        public Vector3 VoicePoint => leafShape ? leafShape.bounds.center : transform.position + Vector3.up * 1.3f;
+
+        public bool Accepts(WorldState state, VoiceCommand command)
+        {
+            if (voiceWord == VoiceCommand.None || command == VoiceCommand.None) return false;
+            if (command == voiceWord) return !Active && Ready();
+            return command == VoiceLexicon.Opposite(voiceWord) && Active && !stayOpen;
+        }
+
+        // Host: the next evaluation opens or closes the door.
+        public void Obey(WorldState state, VoiceCommand command, CrewMember speaker)
+        {
+            if (!Accepts(state, command)) return;
+            if (command == voiceWord) spoken = true;
+            else hushed = true;
+        }
+
+        bool Ready()
+        {
+            Count(out int pressed, out int plates, out int on, out int levers);
+            return MechanismRules.DoorOpen(pressed, plates, platesNeeded, on, levers, leversNeeded, false, false);
+        }
+
         protected override bool Evaluate(WorldState state, float dt)
         {
             Count(out int pressed, out int plates, out int on, out int levers);
@@ -87,7 +134,12 @@ namespace MeowDeep
                 Debug.LogWarning($"MeowDeep: {name} needs {platesNeeded} plates and {leversNeeded} levers, " +
                     $"but group '{Group}' has {plates} and {levers}.", this);
             }
-            return MechanismRules.DoorOpen(pressed, plates, platesNeeded, on, levers, leversNeeded, Active, stayOpen);
+            if (voiceWord == VoiceCommand.None)
+                return MechanismRules.DoorOpen(pressed, plates, platesNeeded, on, levers, leversNeeded, Active, stayOpen);
+            bool ready = MechanismRules.DoorOpen(pressed, plates, platesNeeded, on, levers, leversNeeded, false, false);
+            bool open = VoiceRules.LockedDoorOpen(ready, Active, stayOpen, spoken, hushed);
+            spoken = hushed = false;
+            return open;
         }
 
         void FixedUpdate() => Step(Time.fixedDeltaTime);
