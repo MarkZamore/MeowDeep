@@ -1,0 +1,104 @@
+{
+  "materials": [
+    {
+      "name": "F03_A00_Opaque",
+      "base": "F03_A00_Base.png",
+      "normal": "F03_A00_Normal.png",
+      "mask": "F03_A00_MetalSmooth.png",
+      "emission": "",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F03_A01_Opaque",
+      "base": "F03_A01_Base.png",
+      "normal": "F03_A01_Normal.png",
+      "mask": "F03_A01_MetalSmooth.png",
+      "emission": "",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F03_A02_Opaque",
+      "base": "F03_A02_Base.png",
+      "normal": "F03_A02_Normal.png",
+      "mask": "F03_A02_MetalSmooth.png",
+      "emission": "F03_A02_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F03_A02_Glass270",
+      "base": "F03_A02_Base.png",
+      "normal": "F03_A02_Normal.png",
+      "mask": "F03_A02_MetalSmooth.png",
+      "emission": "F03_A02_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 0.27,
+      "transparent": true
+    },
+    {
+      "name": "F03_A03_Opaque",
+      "base": "F03_A03_Base.png",
+      "normal": "F03_A03_Normal.png",
+      "mask": "F03_A03_MetalSmooth.png",
+      "emission": "F03_A03_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F03_A03_Glass270",
+      "base": "F03_A03_Base.png",
+      "normal": "F03_A03_Normal.png",
+      "mask": "F03_A03_MetalSmooth.png",
+      "emission": "F03_A03_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 0.27,
+      "transparent": true
+    },
+    {
+      "name": "F03_A03_Glass660",
+      "base": "F03_A03_Base.png",
+      "normal": "F03_A03_Normal.png",
+      "mask": "F03_A03_MetalSmooth.png",
+      "emission": "F03_A03_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 0.66,
+      "transparent": true
+    },
+    {
+      "name": "F03_A04_Opaque",
+      "base": "F03_A04_Base.png",
+      "normal": "F03_A04_Normal.png",
+      "mask": "F03_A04_MetalSmooth.png",
+      "emission": "F03_A04_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F03_A04_Glass640",
+      "base": "F03_A04_Base.png",
+      "normal": "F03_A04_Normal.png",
+      "mask": "F03_A04_MetalSmooth.png",
+      "emission": "F03_A04_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 0.64,
+      "transparent": true
+    },
+    {
+      "name": "F03_A04_Glass270",
+      "base": "F03_A04_Base.png",
+      "normal": "F03_A04_Normal.png",
+      "mask": "F03_A04_MetalSmooth.png",
+      "emission": "F03_A04_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 0.27,
+      "transparent": true
+    }
+  ]
+}

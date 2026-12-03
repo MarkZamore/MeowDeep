@@ -180,7 +180,7 @@ class Acceptance:
         # broadcast-only query so its success cannot be attributed to that loopback probe.
         nonce = uuid.uuid4().hex
         prefix = b"MeowDeep:list:3 "
-        message = prefix + json.dumps({"protocol":"MeowDeep-7","nonce":nonce}).encode("utf-8")
+        message = prefix + json.dumps({"protocol":"MeowDeep-8","nonce":nonce}).encode("utf-8")
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
             client.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
             client.settimeout(.5)
@@ -485,6 +485,15 @@ class Acceptance:
             original_slots[guest.name] = self.slot_hashes(guest)
             assert len(set(original_slots[guest.name])) == 3
         self.enter_dungeon(host, guests, extra, ids)
+        for index in (0, 1):
+            host.command("use-station", text="KeyChest", index=index)
+        host.command("use-station", text="Gate", index=0)
+        if not host.state()["openDoors"] & 1:
+            host.command("use-station", text="Door", index=0)
+        def floor_progress(st):
+            return st["keyChests"] == 3 and st["gateOpen"] and st["openDoors"] & 1
+        for peer in guests:
+            peer.until(floor_progress, "guests see both keys, unlocked gate and open door")
         inventory_player = guests[0]
         inventory_id = ids[inventory_player.name]
         inventory = ["QA battery", "QA lamp"]
@@ -533,6 +542,7 @@ class Acceptance:
         assert len(authorities) == 1
         authority = authorities[0]
         state = authority.state()
+        assert floor_progress(state)
         assert self.at(state,carrier_id)["held"]==1
         if timers:
             timer = self.at(state,carrier_id)["biteProtection"]
@@ -551,6 +561,7 @@ class Acceptance:
         restarted.command("join")
         restored = restarted.until(lambda st:st["connected"] and st["scene"]=="Floor1" and st["runId"]==run_id and
                                    st["id"]==ids[host.name], "old host rejoins as original player")
+        assert floor_progress(restored)
         assert self.at(restored,ids[host.name])["hp"] > 0
         assert sum(relic["owner"]==carrier_id for relic in restored["relics"])==1
         assert selected(state)

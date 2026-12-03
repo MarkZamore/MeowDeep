@@ -8,3 +8,4 @@
 *.blend binary
 *.wav binary
 Game/Assets/Textures/Meowdeep/Meowdeep_Stage*.fbx filter=lfs diff=lfs merge=lfs -text
+Game/Assets/MeowdeepLocations/Models/**/*.fbx filter=lfs diff=lfs merge=lfs -text

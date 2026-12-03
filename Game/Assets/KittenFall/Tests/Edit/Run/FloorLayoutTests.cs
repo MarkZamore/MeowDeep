@@ -26,7 +26,8 @@ namespace MeowDeep.Tests
                 Assert.AreEqual(floor, map.floor);
                 var layout = map.transform.Find(lab ? "LabLayout" : "Layout");
                 Assert.IsNotNull(layout, name);
-                Assert.AreEqual(lab ? 3 : 12, layout.childCount, name);
+                if (lab) Assert.AreEqual(3, layout.childCount);
+                else Assert.AreEqual(floor, layout.GetComponentInChildren<Meowdeep.LevelAssets.DungeonFloor>().floorNumber);
                 var data = AssetDatabase.LoadAssetAtPath<NavMeshData>($"Assets/KittenFall/Navigation/{name}.asset");
                 Assert.IsNotNull(data);
                 var surface = map.GetComponent<NavMeshSurface>();
@@ -38,13 +39,27 @@ namespace MeowDeep.Tests
                 Assert.AreEqual(6, map.spawns.Length);
                 Assert.IsTrue(NavMesh.SamplePosition(Offset + map.spawns[0], out var entrance, .4f, NavMesh.AllAreas));
                 var path = new NavMeshPath();
+                var starts = new System.Collections.Generic.List<Vector3> { entrance.position };
+                // These artist-authored sills require the player to climb between two walking regions.
+                if (floor == 3 || floor == 4)
+                {
+                    string sill = floor == 3 ? "F03_floor_0342" : "F04_static_0052";
+                    var bounds = layout.GetComponentsInChildren<Collider>().Single(c=>c.name == sill).bounds;
+                    var across = floor == 3 ? Vector3.left : Vector3.forward;
+                    var centre = new Vector3(bounds.center.x, map.spawns[0].y, bounds.center.z) + Offset;
+                    Assert.True(NavMesh.SamplePosition(centre - across * 1.5f, out var near, .7f, NavMesh.AllAreas));
+                    Assert.True(NavMesh.CalculatePath(entrance.position,near.position,NavMesh.AllAreas,path));
+                    Assert.AreEqual(NavMeshPathStatus.PathComplete,path.status, "Approach to "+sill);
+                    Assert.True(NavMesh.SamplePosition(centre + across * 1.5f, out var far, .7f, NavMesh.AllAreas));
+                    starts.Add(far.position);
+                }
                 bool Reachable(Vector3 point, float tolerance = .45f)
                 {
                     return NavMesh.SamplePosition(point + Offset, out var hit, tolerance, NavMesh.AllAreas) &&
-                        NavMesh.CalculatePath(entrance.position, hit.position, NavMesh.AllAreas, path) &&
-                        path.status == NavMeshPathStatus.PathComplete;
+                        starts.Any(from => NavMesh.CalculatePath(from, hit.position, NavMesh.AllAreas, path) &&
+                        path.status == NavMeshPathStatus.PathComplete);
                 }
-                foreach (Transform room in layout)
+                if (lab) foreach (Transform room in layout)
                     Assert.IsTrue(Reachable(room.position), $"Room {room.name} in {name}");
                 foreach (var p in map.spawns.Concat(map.patrol).Concat(map.enemySpawns).Concat(map.guardPatrol).Concat(map.chestSpots))
                     Assert.IsTrue(Reachable(p), $"Spawn, patrol or chest at {p} in {name}");
@@ -68,44 +83,18 @@ namespace MeowDeep.Tests
                     Assert.GreaterOrEqual(map.chestSpots.Distinct().Count(), 4);
                     Assert.GreaterOrEqual(map.guardPatrol.Distinct().Count(), 3);
                     Assert.AreEqual(map.enemySpawns[0], map.enemy);
-                    int doors = 0;
-                    foreach (Transform room in layout)
-                        foreach (Transform wall in room)
-                        {
-                            if (wall.gameObject.activeSelf || !wall.name.StartsWith("North wall ")) continue;
-                            var crossing = wall.position + Offset;
-                            var direction = room.forward * 1.25f;
-                            Assert.IsTrue(NavMesh.SamplePosition(crossing - direction, out var from, .4f, NavMesh.AllAreas));
-                            Assert.IsTrue(NavMesh.SamplePosition(crossing + direction, out var to, .4f, NavMesh.AllAreas));
-                            Assert.IsFalse(NavMesh.Raycast(from.position, to.position, out _, NavMesh.AllAreas),
-                                $"Blocked doorway at {wall.position} in {name}");
-                            doors++;
-                        }
-                    Assert.AreEqual(6, doors, "Two alternative crossings between each pair of rows");
-                }
-                if (floor == 4)
-                {
-                    var receiver = new Vector3(map.handIn.x, 0, map.handIn.z);
-                    Assert.GreaterOrEqual(map.guardPatrol.Count(point => Vector3.Distance(point, receiver) < 4f), 2);
-                    Assert.IsTrue(map.guardPatrol.All(point => Vector3.Distance(point, receiver) < 8f));
-                    // In every gallery the shortest crossing must use its two footbridges.
-                    int galleries = 0;
-                    foreach (Transform room in layout)
+                    var stationsInScene = layout.GetComponentsInChildren<Station>();
+                    var keys = stationsInScene.Where(s => s.kind == StationKind.KeyChest).OrderBy(s=>s.index).ToArray();
+                    CollectionAssert.AreEqual(new[]{0,1}, keys.Select(s=>s.index));
+                    Assert.AreEqual(1, stationsInScene.Count(s => s.kind == StationKind.Gate));
+                    foreach (var chest in keys)
+                        Assert.IsTrue(Reachable(chest.transform.position, 2f), "Key chest " + chest.name);
+                    foreach (var door in layout.GetComponentsInChildren<FloorDoor>())
                     {
-                        if (!room.Find("Footbridge 1")) continue;
-                        galleries++;
-                        var west = room.TransformPoint(Vector3.left * 4f) + Offset;
-                        var east = room.TransformPoint(Vector3.right * 4f) + Offset;
-                        Assert.IsTrue(NavMesh.SamplePosition(west, out var from, .5f, NavMesh.AllAreas));
-                        Assert.IsTrue(NavMesh.SamplePosition(east, out var to, .5f, NavMesh.AllAreas));
-                        Assert.IsTrue(NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, path));
-                        Assert.AreEqual(NavMeshPathStatus.PathComplete, path.status);
-                        var corners = path.corners;
-                        float length = 0;
-                        for (int i = 1; i < corners.Length; i++) length += Vector3.Distance(corners[i - 1], corners[i]);
-                        Assert.Less(length, 10f, $"Footbridges in {room.name}");
+                        Assert.IsNotNull(door.motion, door.name);
+                        Assert.IsNotNull(door.leaf, door.name);
                     }
-                    Assert.AreEqual(4, galleries);
+                    Assert.AreEqual(1, map.GetComponentsInChildren<NavMeshSurface>().Count(s=>s.enabled));
                 }
             }
             finally

@@ -7,6 +7,7 @@ namespace MeowDeep
     {
         public GameObject[] items;
         public Renderer[] socketLamps;
+        public GameObject[] offerings = System.Array.Empty<GameObject>();
         public Renderer exitLamp;
         public Material openMaterial, closedMaterial;
         private Collider[] hitBoxes;
@@ -89,6 +90,11 @@ namespace MeowDeep
             }
             for (int i=0; i<socketLamps.Length; i++)
                 SetLamp(socketLamps[i], (state.sockets & 1<<i) != 0);
+            for (int i = 0; i < offerings.Length; i++)
+            {
+                bool filled = (state.sockets & (1 << i)) != 0;
+                if (offerings[i].activeSelf != filled) offerings[i].SetActive(filled);
+            }
             SetLamp(exitLamp, state.exitOpen);
             flashLight.enabled = false;
             foreach (var actor in state.crew)

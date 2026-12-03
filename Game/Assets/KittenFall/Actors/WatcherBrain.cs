@@ -564,6 +564,12 @@ namespace MeowDeep
             return progressTime < 1.1f;
         }
 
+        void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            var door = hit.collider.GetComponentInParent<FloorDoor>();
+            if (door && !door.gate) door.Push(transform.position);
+        }
+
         Vector3 Bypass(Vector3 direction)
         {
             foreach (float angle in detours)
@@ -576,6 +582,7 @@ namespace MeowDeep
                 bool blocked = false;
                 for (int i = 0; i < n; i++)
                     if (hits[i].collider != capsule && hits[i].normal.y < .6f &&
+                        !(hits[i].collider.GetComponentInParent<FloorDoor>() is FloorDoor door && !door.gate) &&
                         !(mode == Chase && CrewMotion.IsActor(hits[i].collider, victim))) { blocked = true; break; }
                 if (!blocked && !NavMesh.Raycast(transform.position, transform.position + ray * .35f, out _, NavMesh.AllAreas)) return ray;
             }

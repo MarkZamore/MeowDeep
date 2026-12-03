@@ -109,7 +109,8 @@ namespace MeowDeep
     [Serializable]
     public class PhysicalItem
     {
-        public Vector3 position, velocity, spin;
+        public Vector3 position, velocity, spin, safeFloor;
+        public bool hasSafeFloor;
         public Quaternion rotation = Quaternion.identity;
         public bool loose;  // false: resting in its cradle or carried; true: a physics body owns the pose.
         public int toss;    // Incremented by the host when it places the body again (drop, throw, reset).
@@ -117,7 +118,7 @@ namespace MeowDeep
 
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
-        internal bool ValidMotion() => Finite(position) && Finite(velocity) && Finite(spin) &&
+        internal bool ValidMotion() => Finite(safeFloor) && Finite(position) && Finite(velocity) && Finite(spin) &&
             Finite(rotation.x) && Finite(rotation.y) && Finite(rotation.z) && Finite(rotation.w);
     }
 
@@ -205,6 +206,8 @@ namespace MeowDeep
         public WatcherState watcher;
         public WatcherState[] watchers = Array.Empty<WatcherState>();
         public bool finalArtifactTaken;
+        public int keyChests, openDoors, reversedDoors;
+        public bool gateOpen;
         public int openedChests, mimicChestIndex = -1;
         public float defeatRemaining = -1f;
         public bool exitOpen, transitioning, test;
@@ -241,7 +244,7 @@ namespace MeowDeep
     }
 
     // Append only: scenes and prefabs store these as numbers.
-    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot }
+    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot, KeyChest, Door, Gate }
 
     public static class GameIdentity
     {

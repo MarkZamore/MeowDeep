@@ -254,6 +254,35 @@ namespace MeowDeep
         // A solo cat that paid the incubator is not out of the run while it waits to come back.
         bool NoSurvivors() => Array.TrueForAll(State.crew, member => member.hp == 0 && member.rebirthIn <= 0);
 
+        internal void FallIntoPit(CrewMember actor, Vector3 safeFeet)
+        {
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || actor.hp <= 0) return;
+            var carried = actor.held > 0 ? Item(actor.held) : null;
+            int lastLoot = State.nextLoot;
+            DropHeldItem(actor, Vector3.zero);
+            SpillLoot(actor, Vector3.zero);
+            if (carried != null) ReturnFromPit(carried, safeFeet);
+            foreach (var item in State.loot)
+                if (item.id > lastLoot) ReturnFromPit(item, safeFeet);
+            RemoveSouls(actor.id);
+            actor.hp = 0;
+            actor.rebirthPaid = false;
+            actor.rebirthIn = 0;
+            controls.Remove(actor.id);
+            ActorStage.Body(actor)?.StartDeath(actor, Vector3.zero);
+            if (NoSurvivors()) BeginDefeat();
+            else CheckExit();
+            BroadcastSoon();
+        }
+
+        internal void ReturnFromPit(PhysicalItem item, Vector3 feet)
+        {
+            item.position = feet + Vector3.up * .45f;
+            item.velocity = item.spin = Vector3.zero;
+            item.toss++;
+            BroadcastSoon();
+        }
+
         public void Damage(string id, int amount) => Damage(id, amount, Vector3.zero, 0f);
 
         public void Damage(string id, int amount, Vector3 hitDirection, float force)

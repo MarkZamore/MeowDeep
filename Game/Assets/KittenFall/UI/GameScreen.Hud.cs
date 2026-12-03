@@ -18,6 +18,9 @@ namespace MeowDeep
             {
                 case StationKind.Slots: return host?"Выбрать забег":"Забег выбирает хост";
                 case StationKind.Shop: return "Открыть магазин";
+                case StationKind.KeyChest: return (Expedition.I.State.keyChests & (1 << target.index)) == 0 ? "Взять ключ от решётки" : "Ключ уже взят";
+                case StationKind.Gate: return Expedition.I.State.gateOpen ? "" : Expedition.I.State.keyChests == 3 ? "Открыть решётку" : "Найдите ключи в обоих сундуках";
+                case StationKind.Door: return (Expedition.I.State.openDoors & (1 << target.index)) == 0 ? "Открыть дверь" : "Закрыть дверь";
                 case StationKind.Chest:
                     return (Expedition.I.State.openedChests & (1 << target.index)) == 0 ? "Открыть сундук" : "";
                 case StationKind.Color: return "Цвет шерсти";
