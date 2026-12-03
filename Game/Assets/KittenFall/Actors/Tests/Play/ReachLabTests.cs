@@ -113,7 +113,7 @@ namespace MeowDeep.Tests
 
             ActorStage.Face(0, -5f);
             yield return Wait(1.2f);
-            Assert.That(bottom.bounds.min.y - floor, Is.GreaterThan(.2f), "The crate was not lifted.");
+            Assert.That(bottom.bounds.min.y - floor, Is.GreaterThan(.12f), "The crate was not lifted.");
             var shared = Array.Find(session.State.props, entry => entry.id == crate.Id);
             Assert.That(Vector3.Distance(shared.position, crate.Body.position), Is.LessThan(.2f), "The snapshot does not follow the crate.");
 

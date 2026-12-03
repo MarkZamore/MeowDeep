@@ -122,9 +122,48 @@ namespace MeowDeep.Tests
                 wall.SetActive(false);
                 Physics.SyncTransforms();
                 Assert.False(ArmRules.Probe(frame, false, s, 1f, out var open, out _));
-                Assert.That(Vector3.Distance(ArmRules.Shoulder(frame, false, s), open), Is.EqualTo(s.length).Within(.001f));
+                // The open paw stops at its side of the crosshair, at most one arm length from the shoulder.
+                Assert.That(Vector3.Distance(ArmRules.Shoulder(frame, false, s), open), Is.InRange(s.length - .03f, s.length + .001f));
             }
             finally { Object.DestroyImmediate(wall); }
+        }
+
+        [Test]
+        public void EachPawAimsToItsOwnSideOfTheCrosshairSoThePawsNeverCross()
+        {
+            var s = ArmSettings.Default;
+            foreach (float yaw in new[] { 0f, 90f, 215f })
+            {
+                var frame = new ArmFrame(Field, yaw, 10f, "cat");
+                var right = Quaternion.Euler(0, yaw, 0) * Vector3.right;
+                Assert.False(ArmRules.Probe(frame, true, s, 1f, out var left, out _));
+                Assert.False(ArmRules.Probe(frame, false, s, 1f, out var other, out _));
+                Assert.That(Vector3.Dot(other - left, right), Is.GreaterThan(2f * s.spread - .02f),
+                    "The stretched paws stay apart on their own sides.");
+                Assert.That(Vector3.Dot(left - Field, right), Is.LessThan(0f));
+                Assert.That(Vector3.Dot(other - Field, right), Is.GreaterThan(0f));
+            }
+        }
+
+        [Test]
+        public void GripTethersTheCatWithinOneArmLength()
+        {
+            const float limit = 1.1f;
+            var shoulder = new Vector3(.17f, 1.2f, 0f);
+            var anchor = new Vector3(0, .4f, .5f);
+            var before = Vector3.zero;
+            var away = new Vector3(0, 0, -2f);
+            var held = ArmRules.Tether(before, away, shoulder, anchor, limit);
+            Assert.That((anchor - held - shoulder).magnitude, Is.EqualTo(limit).Within(.01f), "Walking away stops at the arm length.");
+            Assert.That(held.z, Is.LessThan(0f).And.GreaterThan(-1f));
+            var closer = new Vector3(.3f, 0, .2f);
+            Assert.That(ArmRules.Tether(before, closer, shoulder, anchor, limit), Is.EqualTo(closer), "Moving inside the reach is free.");
+            var fall = new Vector3(0, -.5f, -2f);
+            Assert.That(ArmRules.Tether(before, fall, shoulder, anchor, limit).y, Is.EqualTo(-.5f), "Falling is not held back.");
+            // A grip that already moved beyond the limit does not pull the cat, it only stops it moving further.
+            var far = new Vector3(0, .4f, 3f);
+            var stay = ArmRules.Tether(before, away, shoulder, far, limit);
+            Assert.That(stay.z, Is.EqualTo(0f).Within(.01f));
         }
     }
 }

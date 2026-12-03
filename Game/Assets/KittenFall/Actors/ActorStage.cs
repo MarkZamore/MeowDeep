@@ -202,11 +202,20 @@ namespace MeowDeep
                 acknowledged = actor.lastInput;
                 lastSnapshot = actor;
                 unconfirmed.RemoveAll(p => p.sequence <= acknowledged);
-                foreach (var pending in unconfirmed) CrewMotion.Step(predicted, pending, Time.fixedDeltaTime);
+                foreach (var pending in unconfirmed) Predict(pending);
             }
             if (unconfirmed.Count == 64) unconfirmed.RemoveAt(0);
             unconfirmed.Add(input);
-            CrewMotion.Step(predicted, input, Time.fixedDeltaTime);
+            Predict(input);
+        }
+
+        // The same step the host runs, including the pull of a gripping paw, so the cat stops at the tether.
+        void Predict(PilotInput step)
+        {
+            var feet = predicted.position;
+            CrewMotion.Step(predicted, step, Time.fixedDeltaTime);
+            var body = Body(predicted);
+            if (body && body.Arms) body.Arms.Tether(predicted, feet, Time.fixedDeltaTime);
         }
 
         static int Axis(string positive, string negative)
@@ -237,6 +246,8 @@ namespace MeowDeep
             predicted.height = source.height;
             predicted.crouchHold = source.crouchHold;
             predicted.noiseTravel = source.noiseTravel;
+            predicted.leftArm = source.leftArm;
+            predicted.rightArm = source.rightArm;
         }
 
         void LateUpdate()

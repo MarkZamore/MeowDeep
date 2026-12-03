@@ -101,7 +101,8 @@ namespace MeowDeep.Tests
                 return lift;
             }
 
-            Assert.That(Lift(6f), Is.GreaterThan(.2f), "A light crate is lifted clear of the floor.");
+            // The paw holds the crate off its centre, so the hanging crate tilts and its lowest corner rises less.
+            Assert.That(Lift(6f), Is.GreaterThan(.12f), "A light crate is lifted clear of the floor.");
             Assert.That(Lift(40f), Is.LessThan(.03f), "A heavy crate keeps touching the floor.");
         }
 
@@ -121,7 +122,8 @@ namespace MeowDeep.Tests
             Run(arms, actor, reach, 15);
             Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.Surface));
             Assert.That(actor.leftArm.target, Is.Zero);
-            Assert.That(actor.leftArm.hand.z - Field.z, Is.EqualTo(.9f).Within(.12f), "The paw rests on the wall.");
+            Assert.That(actor.leftArm.hand.z - Field.z, Is.EqualTo(.9f - arms.Settings.handRadius).Within(.03f),
+                "The paw rests on the wall face without sinking into it.");
             Vector3 feet = actor.position;
             Run(arms, actor, reach, 30);
             Assert.That(actor.position, Is.EqualTo(feet), "Holding a wall does not pull the cat.");
@@ -141,6 +143,56 @@ namespace MeowDeep.Tests
             Run(arms, actor, reach, 30);
             Assert.That(partner.position, Is.EqualTo(before), "A partner is held, not lifted.");
             Assert.That(mate.position, Is.EqualTo(Field + new Vector3(4, 0, .8f)));
+        }
+
+        [Test]
+        public void GripTethersTheCatToAHeavyCrateButLetsItCarryALightOne()
+        {
+            float Walk(float weight, out float dragged)
+            {
+                var actor = Cat("tether" + weight, 0, Field + Vector3.up * .03f, 42f);
+                Expedition.I.State.crew = new[] { actor };
+                var arms = Arms(actor);
+                var crate = Crate(Field + new Vector3(0, .3f, .85f), weight);
+                var shape = crate.GetComponent<Collider>();
+                var reach = new PilotInput { reachRight = true, pitch = 42f };
+                Run(arms, actor, reach, 15);
+                Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.Prop), $"The paw did not grip the {weight} kg crate.");
+                // A crate without a session id keeps its grip point in world space.
+                Vector3 Anchor() => actor.rightArm.target != 0
+                    ? crate.Body.position + crate.Body.rotation * actor.rightArm.hand : actor.rightArm.hand;
+                var hand = Anchor();
+                Assert.That(Vector3.Distance(shape.ClosestPoint(hand), hand), Is.GreaterThan(arms.Settings.handRadius * .8f),
+                    "The paw rests on the crate, not inside it.");
+                var back = new PilotInput { reachRight = true, pitch = 42f, move = Vector2.down };
+                float start = actor.position.z;
+                var origin = crate.Body.position;
+                for (int i = 0; i < 100; i++)
+                {
+                    var feet = actor.position;
+                    CrewMotion.Step(actor, back, Step);
+                    arms.Simulate(actor, back, Step, feet);
+                    Physics.Simulate(Step);
+                    var anchor = Anchor();
+                    var shoulder = ArmRules.Shoulder(ArmFrame.Of(actor), false, arms.Settings);
+                    Assert.That(Vector3.Distance(shoulder, anchor), Is.LessThan(arms.Settings.length + .05f),
+                        "The cat stays within one arm length of its grip.");
+                }
+                Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.Prop), "Walking away does not tear the paw off.");
+                float moved = start - actor.position.z;
+                dragged = ActorTuning.Horizontal(crate.Body.position - origin).magnitude;
+                Run(arms, actor, default, 2);
+                Object.DestroyImmediate(crate.gameObject);
+                ActorStage.Body(actor).Controller.enabled = false;
+                return moved;
+            }
+
+            float heavy = Walk(40f, out float heavyDrag);
+            Assert.That(heavyDrag, Is.LessThan(.15f), "One paw cannot drag the heavy crate.");
+            Assert.That(heavy, Is.LessThan(1f), "The heavy crate holds the cat at arm length.");
+            float light = Walk(6f, out float lightDrag);
+            Assert.That(light, Is.GreaterThan(1.5f), "A light crate is carried along.");
+            Assert.That(lightDrag, Is.GreaterThan(1.2f));
         }
 
         [Test]

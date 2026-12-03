@@ -5,7 +5,8 @@ namespace MeowDeep
 {
     // Two stretching paws in the spirit of Burglin' Gnomes. The left mouse button stretches the left paw,
     // the right button the right one. A paw grips the first solid thing it touches: it drags loose props,
-    // anchors on walls and partners without lifting them, and lets go on release or when overstretched.
+    // anchors on walls and partners without lifting them, and lets go on release. A gripping paw tethers
+    // the cat: it walks away only as far as the arm reaches and drags a load only if the paws can move it.
     // The host runs the grips and the pulling forces. Every machine draws the paws from the snapshot;
     // the local cat also predicts its own open paws so they follow the mouse without delay.
     // The prefab Resources/MeowDeep/ReachArms holds the settings and the look of both paws.
@@ -28,7 +29,7 @@ namespace MeowDeep
         [SerializeField, Min(1f)] float stiffness = 320f;
         [Tooltip("Доля критического демпфирования пружины.")]
         [SerializeField, Range(0f, 2f)] float damping = .8f;
-        [Tooltip("Хват срывается, если точка хвата дальше armLength * stretchLimit от плеча.")]
+        [Tooltip("Пока лапа держит, кот не отходит от точки хвата дальше длины руки. Хват срывается, только если сама точка уехала дальше armLength * stretchLimit от плеча.")]
         [SerializeField, Min(1f)] float stretchLimit = 1.4f;
         [Tooltip("Ближайшее расстояние от глаз, на котором держится предмет, м.")]
         [SerializeField, Min(.1f)] float minHoldDistance = .5f;
@@ -36,6 +37,8 @@ namespace MeowDeep
         [Header("Плечи")]
         [Tooltip("Правое плечо относительно глаз в системе поворота тела: x вправо, y вверх, z вперёд. Левое зеркально.")]
         [SerializeField] Vector3 shoulderOffset = new Vector3(.17f, -.3f, .05f);
+        [Tooltip("Насколько каждая лапа целится в свою сторону от прицела, м. Не даёт лапам скрещиваться.")]
+        [SerializeField, Min(0f)] float aimSpread = .14f;
         [SerializeField] ReachArmView left, right;
 
         sealed class Grip
@@ -68,7 +71,7 @@ namespace MeowDeep
         {
             length = armLength, extendTime = extendTime, retractTime = retractTime, handRadius = handRadius,
             strength = pullStrength, stiffness = stiffness, damping = damping, stretchLimit = stretchLimit,
-            minHold = minHoldDistance, shoulder = shoulderOffset
+            minHold = minHoldDistance, shoulder = shoulderOffset, spread = aimSpread
         };
 
         public float ArmLength
@@ -136,11 +139,14 @@ namespace MeowDeep
             rightGrip.Clear();
         }
 
-        // Host: advance both paws for one physics step after the cat has moved.
-        internal void Simulate(CrewMember actor, PilotInput input, float dt)
+        internal void Simulate(CrewMember actor, PilotInput input, float dt) => Simulate(actor, input, dt, actor.position);
+
+        // Host: advance both paws for one physics step after the cat has moved from the feet position before.
+        internal void Simulate(CrewMember actor, PilotInput input, float dt, Vector3 before)
         {
             bool free = actor.CanAct && actor.held == 0;
             var settings = Settings;
+            Tether(actor, before, dt);
             var frame = ArmFrame.Of(actor);
             actor.leftArm = Step(actor, frame, true, free && input.reachLeft, actor.leftArm, leftGrip, settings, dt);
             actor.rightArm = Step(actor, frame, false, free && input.reachRight, actor.rightArm, rightGrip, settings, dt);
@@ -181,12 +187,13 @@ namespace MeowDeep
             state.grip = ArmGrip.None;
             state.target = 0;
             bool touched = ArmRules.Probe(frame, leftPaw, s, state.extend, out state.hand, out var contact);
-            if (reaching && touched && Take(frame, contact, grip, s))
+            if (reaching && touched && Take(frame, contact, state.hand, grip, s))
                 return Step(actor, frame, leftPaw, true, state, grip, s, 0f);
             return state;
         }
 
-        bool Take(in ArmFrame frame, RaycastHit contact, Grip grip, in ArmSettings s)
+        // The grip point is the centre of the paw resting on the surface, so the paw is drawn outside it.
+        bool Take(in ArmFrame frame, RaycastHit contact, Vector3 hand, Grip grip, in ArmSettings s)
         {
             var kind = ArmRules.Classify(contact.collider, frame.self);
             if (kind == ArmGrip.None) return false;
@@ -207,15 +214,41 @@ namespace MeowDeep
                     grip.frame = grip.body.transform;
                     var prop = grip.body.GetComponent<PhysicsProp>();
                     if (prop) grip.target = prop.Id;
-                    grip.local = Quaternion.Inverse(grip.body.rotation) * (contact.point - grip.body.position);
+                    grip.local = Quaternion.Inverse(grip.body.rotation) * (hand - grip.body.position);
                     // Both paws keep their own place in view, so two paws on one crate do not fight.
-                    var offset = Quaternion.Inverse(frame.look) * (contact.point - frame.eye);
+                    var offset = Quaternion.Inverse(frame.look) * (hand - frame.eye);
                     float distance = offset.magnitude;
                     grip.view = distance > .0001f ? offset * (ArmRules.Hold(distance, s) / distance) : Vector3.forward * s.minHold;
                     return true;
             }
-            grip.local = ArmRules.ToFrame(grip.frame, contact.point);
+            grip.local = ArmRules.ToFrame(grip.frame, hand);
             return true;
+        }
+
+        // Every gripping paw holds the cat within one arm length of its grip. The host applies it after the
+        // motion step; the local client applies the same rule to its prediction, so walking into the limit
+        // does not snap back.
+        internal void Tether(CrewMember actor, Vector3 before, float dt)
+        {
+            if (actor.leftArm.grip == ArmGrip.None && actor.rightArm.grip == ArmGrip.None) return;
+            var s = Settings;
+            var frame = ArmFrame.Of(actor);
+            var after = actor.position;
+            var feet = after;
+            for (int side = 0; side < 2; side++)
+            {
+                var state = side == 0 ? actor.leftArm : actor.rightArm;
+                if (state.grip == ArmGrip.None || !Resolve(state, out var anchor)) continue;
+                var offset = ArmRules.Shoulder(frame, side == 0, s) - after;
+                feet = ArmRules.Tether(before, feet, offset, anchor, s.length);
+            }
+            if (feet == after) return;
+            actor.position = feet;
+            float vertical = actor.velocity.y;
+            actor.velocity = dt > 0f ? ActorTuning.Horizontal(feet - before) / dt : Vector3.zero;
+            actor.velocity.y = vertical;
+            var body = ActorStage.Body(actor);
+            if (body) body.Place(feet);
         }
 
         // The pull acts at the gripped point, so a crate swings under the paw.
