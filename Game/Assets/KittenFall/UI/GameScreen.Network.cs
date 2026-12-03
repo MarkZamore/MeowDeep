@@ -173,9 +173,8 @@ namespace MeowDeep
             {
                 Field("ipv4", "IPv4 хоста / VPN", ref GameSettings.Data.hostAddress, 15);
                 var row = Row();
-                var half = (row.width - 8) / 2;
-                Button(new Rect(row.x,row.y,half,row.height), "nearby", "Найти в локальной сети", () => { catalogLocation = ""; RefreshCatalog(); });
-                Button(new Rect(row.x+half+8,row.y,half,row.height), "byAddress", "Найти по адресу", SearchLanAddress);
+                Button(row, "nearby", "Найти в локальной сети", () => { catalogLocation = ""; RefreshCatalog(); });
+                Button(Row(), "byAddress", "Найти по адресу", SearchLanAddress);
             }
             else
             {

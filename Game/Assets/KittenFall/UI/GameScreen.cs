@@ -30,7 +30,11 @@ namespace MeowDeep
         bool guest, connectionBusy;
         int selectedSlot=1, difficulty=1, unlocked=1, tab, captureFrame, emote;
         string[] addresses = Array.Empty<string>();
-        Rect canvas, panel;
+        const float ColumnFraction = .382f;
+        Rect canvas, panel, menuViewport;
+        Vector2 menuScroll;
+        float menuContentHeight;
+        bool inMenuColumn;
         float pen, scale, fps, notifyUntil;
         GUIStyle plain, bold, input;
         Texture2D charcoal, signalGrain;
@@ -100,6 +104,8 @@ namespace MeowDeep
         {
             if (page==ScreenPage.Colors && next!=ScreenPage.Colors) Expedition.I?.LeaveWardrobe();
             page=next; controls.Clear();
+            menuScroll = Vector2.zero;
+            menuContentHeight = 0;
             focused = next == ScreenPage.Main ? "home0" : null;
             pendingField = null; capture = null;
             consumed = Time.frameCount;
@@ -129,7 +135,7 @@ namespace MeowDeep
                 if ((now-lastMouse).sqrMagnitude>.03f) {lastMouse=now; mouseFrame=Time.frameCount;}
                 pointer = new Vector2(now.x,Screen.height-now.y)/Mathf.Max(.01f,scale);
             }
-            performers?.Tick(page==ScreenPage.Main);
+            if (!ScreenCinema.BlocksInput) performers?.Tick(page==ScreenPage.Main);
             TrackItems();
             if (ScreenCinema.BlocksInput || DirectorConsole.BlocksInput || consumed==Time.frameCount) return;
             var kb=Keyboard.current;
@@ -208,7 +214,7 @@ namespace MeowDeep
             if (prev || next)
             {
                 var target=controls[(Mathf.Max(0,index)+(next?1:-1)+controls.Count)%controls.Count];
-                Focus(target.id,target.isField); return;
+                Focus(target.id,target.isField, true); return;
             }
             if (index<0) return;
             var item=controls[index];
@@ -216,7 +222,7 @@ namespace MeowDeep
             if (kb.rightArrowKey.wasPressedThisFrame) item.change?.Invoke(1);
             if (enter)
             {
-                if (item.isField) { var n=controls[(index+1)%controls.Count]; Focus(n.id,n.isField); }
+                if (item.isField) { var n=controls[(index+1)%controls.Count]; Focus(n.id,n.isField, true); }
                 else if (item.click!=null) Click(item.click);
             }
         }
@@ -242,10 +248,16 @@ namespace MeowDeep
         }
         CrewMember Local => Expedition.I?.State?.Find(Expedition.I.LocalId);
         void Click(Action call) { Soundscape.Click(); call?.Invoke(); }
-        void Focus(string id,bool field)
+        void Focus(string id,bool field, bool reveal=false)
         {
             if (focused==id) return;
             focused=id; pendingField=field?id:"";
+            if (reveal && scene == "Menu" && page != ScreenPage.Main)
+            {
+                Rect row = controls.Find(c => c.id == id).rect;
+                if (row.yMin < menuViewport.yMin) menuScroll.y += row.yMin - menuViewport.yMin;
+                else if (row.yMax > menuViewport.yMax) menuScroll.y += row.yMax - menuViewport.yMax;
+            }
             Soundscape.Hover();
             if (page==ScreenPage.Main && id.StartsWith("home")) performers?.React(id[id.Length-1]-'0');
         }
@@ -335,6 +347,7 @@ namespace MeowDeep
                     if (page==ScreenPage.Chat) Chat();
                     if (page==ScreenPage.Emotes) Wheel();
                 }
+                else if (scene == "Menu") MenuDialog();
                 else Dialog();
                 if (pendingField!=null && Event.current.type==EventType.Repaint)
                 {
@@ -354,18 +367,26 @@ namespace MeowDeep
         {
             var style=heavy?bold:plain;
             style.fontSize=size; style.alignment=align; style.normal.textColor=color; style.wordWrap=wrap;
+            if (inMenuColumn && !wrap && !string.IsNullOrEmpty(value))
+            {
+                float width = style.CalcSize(new GUIContent(value)).x;
+                if (width > rect.width) style.fontSize = Mathf.Max(15, Mathf.FloorToInt(size * rect.width / width));
+            }
             GUI.Label(rect,value??"",style);
         }
         void Register(string id,Rect rect,Action click,Action<int> change=null,bool isField=false)
         {
             var current=Event.current;
+            var screenRect = rect;
+            if (inMenuColumn) screenRect.position += menuViewport.position - menuScroll;
+            bool pointerInside = !inMenuColumn || menuViewport.Contains(pointer);
             if (current.type==EventType.Repaint)
             {
-                controls.Add(new Control{id=id,rect=rect,click=click,change=change,isField=isField});
+                controls.Add(new Control{id=id,rect=screenRect,click=click,change=change,isField=isField});
                 if (focused==null) { focused=id; if(isField) pendingField=id; }
-                if (capture==null && mouseFrame==Time.frameCount && rect.Contains(pointer)) Focus(id,isField);
+                if (capture==null && mouseFrame==Time.frameCount && pointerInside && screenRect.Contains(pointer)) Focus(id,isField);
             }
-            if (capture==null && rect.Contains(current.mousePosition) && (current.type==EventType.MouseDown || current.type==EventType.MouseMove))
+            if (capture==null && pointerInside && rect.Contains(current.mousePosition) && (current.type==EventType.MouseDown || current.type==EventType.MouseMove))
                 Focus(id,isField);
         }
         void Button(Rect rect,string id,string value,Action action,bool home=false,Texture2D icon=null,string detail=null)
@@ -388,7 +409,7 @@ namespace MeowDeep
         void MainMenu()
         {
             float w=canvas.width,h=canvas.height;
-            var column=new Rect(0,0,.382f*w,h);
+            var column=new Rect(0,0,ColumnFraction*w,h);
             GUI.DrawTextureWithTexCoords(column,charcoal,new Rect(0,0,2,4));
             float x=.043f*w, width=.329f*w;
             int size=Mathf.RoundToInt(h*.111f);
@@ -416,7 +437,42 @@ namespace MeowDeep
             }
         }
         void OpenSettings() { settingsFrom=page; tab=0; Show(ScreenPage.Settings); }
-        void Panel(string caption,float height) => Panel(caption,height,canvas.center.x-340,680,true);
+        void MenuDialog()
+        {
+            var column = new Rect(0, 0, canvas.width * ColumnFraction, canvas.height);
+            GUI.DrawTextureWithTexCoords(column, charcoal, new Rect(0, 0, 2, 4));
+            float inset = Mathf.Min(40, column.width * .07f);
+            menuViewport = new Rect(inset, 28, column.width - 2 * inset, canvas.height - 56);
+            var content = new Rect(0, 0, menuViewport.width - 18, Mathf.Max(menuViewport.height, menuContentHeight));
+            menuScroll = GUI.BeginScrollView(menuViewport, menuScroll, content);
+            inMenuColumn = true;
+            try
+            {
+                Dialog();
+                if (Event.current.type == EventType.Repaint) menuContentHeight = pen + 12;
+            }
+            finally
+            {
+                inMenuColumn = false;
+                GUI.EndScrollView();
+            }
+        }
+
+        void Panel(string caption,float height)
+        {
+            if (!inMenuColumn)
+            {
+                Panel(caption,height,canvas.center.x-340,680,true);
+                return;
+            }
+            panel = new Rect(0, 0, menuViewport.width - 18, menuViewport.height);
+            bold.fontSize = 32;
+            bold.wordWrap = true;
+            float titleHeight = bold.CalcHeight(new GUIContent(caption), panel.width) + 10;
+            float top = Mathf.Max(8, (menuViewport.height - height) * .35f);
+            Text(new Rect(0, top, panel.width, titleHeight), caption, 32, Paper, TextAnchor.MiddleLeft, true, true);
+            pen = top + titleHeight + 16;
+        }
         void Panel(string caption,float height,float x,float width,bool dim)
         {
             if (dim) Box(canvas,new Color(.018f,.025f,.028f,.68f));
@@ -427,14 +483,25 @@ namespace MeowDeep
         }
         Rect Row(float h=42)
         {
-            var rect=new Rect(panel.x+28,pen,panel.width-56,h); pen+=h+6; return rect;
+            float pad = inMenuColumn ? 0 : 28;
+            var rect=new Rect(panel.x+pad,pen,panel.width-2*pad,h); pen+=h+6; return rect;
         }
         void ActionRow(string id,string caption,Action act) => Button(Row(),id,caption,act);
-        void Note(string line,float height=36) => Text(Row(height),line,19,Muted,TextAnchor.MiddleLeft,false,true);
+        void Note(string line,float height=36)
+        {
+            if (inMenuColumn)
+            {
+                plain.fontSize = 19;
+                plain.wordWrap = true;
+                height = Mathf.Max(height, plain.CalcHeight(new GUIContent(line), panel.width) + 4);
+            }
+            Text(Row(height),line,19,Muted,TextAnchor.MiddleLeft,false,true);
+        }
         void Field(string id,string caption,ref string value,int length=64,bool password=false)
         {
-            var line=Row(); Text(new Rect(line.x,line.y,178,line.height),caption,19,Paper);
-            var rect=new Rect(line.x+180,line.y,line.width-180,line.height);
+            var line = Row(inMenuColumn ? 24 : 42);
+            Text(new Rect(line.x, line.y, inMenuColumn ? line.width : 178, line.height), caption, 19, Paper);
+            var rect = inMenuColumn ? Row() : new Rect(line.x+180,line.y,line.width-180,line.height);
             Register(id,rect,null,null,true);
             if (focused==id) Box(new Rect(rect.x-2,rect.y-2,rect.width+4,rect.height+4),Brass);
             GUI.SetNextControlName(id);

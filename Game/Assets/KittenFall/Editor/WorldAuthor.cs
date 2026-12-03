@@ -23,15 +23,20 @@ namespace MeowDeep.EditorTools
                 throw new InvalidOperationException("Could not save Lobby.");
         }
 
-        internal static void Lobby()
+        internal static Transform GuildHall(Transform parent = null)
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(.49f, .36f, .25f);
             RenderSettings.ambientEquatorColor = new Color(.38f, .27f, .18f);
             RenderSettings.ambientGroundColor = new Color(.23f, .16f, .11f);
+            return Place("Assets/MeowdeepLobby/MeowdeepLobby.prefab", Vector3.zero, parent).transform;
+        }
+
+        internal static void Lobby()
+        {
             var root = new GameObject("Зал ночной гильдии");
             var map = root.AddComponent<WorldMap>();
-            var art = Place("Assets/MeowdeepLobby/MeowdeepLobby.prefab", Vector3.zero, root.transform).transform;
+            var art = GuildHall(root.transform);
             Transform Marker(string name) => art.Find("InteractionPoints/Interact_" + name);
             void StationOn(string name, StationKind kind) => art.Find(name).gameObject.AddComponent<Station>().kind = kind;
             var pads = Enumerable.Range(1, 6).Select(i => art.Find($"SpawnPoints/Spawn_Player_{i:00}")).ToArray();

@@ -273,6 +273,7 @@ namespace MeowDeep
             waitingForMap = true;
             if (finale) ScreenCinema.Finale();
             else if (FloorNumber(scene) is >= 1 and <= 5) ScreenCinema.Travel(scene);
+            else if (scene == "Lobby" && IsHost && SceneManager.GetActiveScene().name == "Menu" && ScreenCinema.EnterLobby()) return;
             else SceneManager.LoadScene(scene);
         }
 

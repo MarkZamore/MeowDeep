@@ -278,13 +278,15 @@ namespace MeowDeep
             var p=GameSettings.Data;
             Panel("Настройки",tab==2?747:tab==1?640:580);
             string[] titles={"Графика","Звук","Управление","Профиль"};
-            var tabs=Row(39);
+            int columns = inMenuColumn && panel.width < 500 ? 2 : titles.Length;
+            Rect tabs = default;
             for(int i=0;i<titles.Length;i++)
             {
                 int index=i;
-                var rect=new Rect(tabs.x+i*tabs.width/titles.Length,tabs.y,tabs.width/titles.Length-4,tabs.height);
+                if (i % columns == 0) tabs = Row(39);
+                var rect=new Rect(tabs.x+(i%columns)*tabs.width/columns,tabs.y,tabs.width/columns-4,tabs.height);
                 Button(rect,"tab"+i,titles[i],()=>{
-                    tab=index; capture=null; controls.Clear();
+                    tab=index; capture=null; controls.Clear(); menuScroll=Vector2.zero;
                     if(index==3)
                     {
                         profileWins=Expedition.I.Victories;
