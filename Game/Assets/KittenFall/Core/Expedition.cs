@@ -427,6 +427,11 @@ namespace MeowDeep
         void Simulate(WorldMap map, float dt)
         {
             if (State.phase == "Dungeon" && NoSurvivors()) BeginDefeat();
+            if (State.defeatRemaining == 0)
+            {
+                FinishDefeat();
+                return;
+            }
             PhysicsProp.Capture(State);
             Mechanism.Simulate(State, map.gameObject.scene, dt);
             var crew = State.crew;

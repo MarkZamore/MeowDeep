@@ -64,6 +64,7 @@ namespace MeowDeep
             var game=Expedition.I;
             var state=game?.State; var local=Local;
             if (local==null || state==null) return;
+            if (game.IsSolo && state.defeatRemaining == 0) return;
             float w=canvas.width, h=canvas.height;
             if (state.floor is >=1 and <=5 && GameSettings.Data.signalNoise)
             {

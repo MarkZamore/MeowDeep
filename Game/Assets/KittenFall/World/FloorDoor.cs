@@ -76,16 +76,32 @@ namespace MeowDeep
                 if (!Occupied(state)) state.openDoors &= ~bit;
                 return;
             }
+            OpenAwayFrom(state, from, bit);
+        }
+
+        void OpenAwayFrom(WorldState state, Vector3 from, int bit)
+        {
             if (Vector3.Dot(from - closedCentre, forwardSwing) > 0) state.reversedDoors |= bit;
             else state.reversedDoors &= ~bit;
             state.openDoors |= bit;
         }
 
-        public void Push(Vector3 from)
+        public bool Push(Vector3 from)
         {
             var game = Expedition.I;
-            if (!gate && game && game.IsHost && RadioLink.CanAdvance && !game.State.transitioning &&
-                (game.State.openDoors & (1 << index)) == 0) Use(game.State, from);
+            if (gate || !game || !game.IsHost || !RadioLink.CanAdvance || game.State.transitioning) return false;
+            var state = game.State;
+            int bit = 1 << index;
+            if ((state.openDoors & bit) == 0)
+            {
+                OpenAwayFrom(state, from, bit);
+                return true;
+            }
+            float target = (state.reversedDoors & bit) == 0 ? 1f : -1f;
+            // Wait until the leaf reaches its destination before accepting another push.
+            if (fraction != target) return false;
+            state.reversedDoors ^= bit;
+            return true;
         }
 
         void Update()

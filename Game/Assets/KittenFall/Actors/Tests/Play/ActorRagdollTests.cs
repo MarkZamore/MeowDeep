@@ -70,6 +70,59 @@ namespace MeowDeep.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator FirstPersonCameraMatchesTheArtistEyesStandingAndCrouching()
+        {
+            yield return new WaitForSeconds(.25f);
+            CheckEyes("Idle");
+            actor.crouchHold = 1f;
+            yield return new WaitForSeconds(.25f);
+            Assert.True(actor.crouched);
+            CheckEyes("Crouch");
+
+            void CheckEyes(string pose)
+            {
+                var camera = ActorStage.PlayerCamera;
+                Assert.AreEqual(62f, camera.fieldOfView);
+                Assert.That(camera.transform.position.y, Is.EqualTo(CrewMotion.Eyes(actor).y).Within(.025f));
+                var reference = Object.Instantiate(Resources.Load<GameObject>("MeowDeep/Cat"));
+                try
+                {
+                    var animator = reference.GetComponentInChildren<Animator>();
+                    var clip = System.Array.Find(animator.runtimeAnimatorController.animationClips, entry => entry.name == pose);
+                    Assert.NotNull(clip);
+                    clip.SampleAnimation(animator.gameObject, clip.length * .5f);
+                    int count = 0;
+                    foreach (var skin in reference.GetComponentsInChildren<SkinnedMeshRenderer>())
+                    {
+                        if (!skin.name.StartsWith("Pupil")) continue;
+                        count++;
+                        var mesh = new Mesh();
+                        skin.BakeMesh(mesh);
+                        float eyeHeight = skin.transform.TransformPoint(mesh.bounds.center).y;
+                        Object.Destroy(mesh);
+                        Assert.That(camera.transform.position.y - actor.position.y, Is.EqualTo(eyeHeight).Within(.025f));
+                    }
+                    Assert.AreEqual(2, count);
+                }
+                finally { Object.Destroy(reference); }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SoloDeathReturnsToLobbyOnTheNextSimulationStep()
+        {
+            Assert.True(session.IsSolo);
+            session.Damage(actor.id, 100);
+            Assert.Zero(session.State.defeatRemaining);
+            for (int frame = 0; frame < 25 && session.State.scene != "Lobby"; frame++)
+                yield return new WaitForFixedUpdate();
+            Assert.AreEqual("Lobby", session.State.scene);
+            for (int frame = 0; frame < 120 && session.State.transitioning; frame++) yield return null;
+            Assert.AreEqual("Lobby", SceneManager.GetActiveScene().name);
+            Assert.AreEqual(100, session.State.Find(session.LocalId).hp);
+        }
+
         [Test]
         public void ArtistLocomotionTracksMotionAndHoldsTheCrouchPose()
         {
@@ -187,6 +240,8 @@ namespace MeowDeep.Tests
             Physics.SyncTransforms();
             yield return WaitFor(CrewReaction.GetUp);
             Assert.False(actor.CanAct);
+            actor.rebirthPaid = true;
+            actor.rebirthPoint = Start;
             session.Damage(actor.id, 100, Vector3.back, 1.45f);
             Assert.AreEqual(CrewReaction.Ragdoll, actor.reaction);
             Assert.AreEqual(0, actor.hp);
