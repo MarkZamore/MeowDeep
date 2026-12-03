@@ -7,8 +7,7 @@ using static MeowDeep.EditorTools.JamAssets;
 
 namespace MeowDeep.EditorTools
 {
-    // Placeholder prefabs for the stretching paws and the physics crate. They are created only when missing,
-    // so final art saved over them survives a full regeneration.
+    // Restore missing resources used by the reach mechanic and stock the test crates.
     public static class ReachAssets
     {
         internal const string ArmsPrefab = Cast + "/ReachArms.prefab";

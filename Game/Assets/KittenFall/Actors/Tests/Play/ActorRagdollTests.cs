@@ -44,6 +44,33 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void WardrobeUpdatesTheBodyAndBothReachPawsWithoutChangingPupils()
+        {
+            var view = View();
+            var appearance = view.GetComponentInChildren<CatAppearance>();
+            var block = new MaterialPropertyBlock();
+            var map = Shader.PropertyToID("_BaseMap");
+            for (int color = 0; color < CrewMember.CoatCount; color++)
+            {
+                actor.color = color;
+                view.Present(actor, false, true);
+                foreach (var skin in appearance.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    if (skin.name.StartsWith("Pupil")) Assert.AreEqual("M_Cat_Pupils", skin.sharedMaterial.name);
+                    else Check(skin, appearance.coats[color]);
+                }
+                foreach (var paw in view.Arms.Surfaces()) Check(paw, appearance.coats[color]);
+            }
+
+            void Check(Renderer skin, Material coat)
+            {
+                Assert.AreSame(coat, skin.sharedMaterial);
+                skin.GetPropertyBlock(block);
+                Assert.AreSame(coat.GetTexture(map), block.GetTexture(map));
+            }
+        }
+
+        [Test]
         public void ArtistLocomotionTracksMotionAndHoldsTheCrouchPose()
         {
             var view = View();
