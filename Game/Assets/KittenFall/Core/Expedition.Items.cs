@@ -313,7 +313,6 @@ namespace MeowDeep
                     shown.Clear();
                     PanelRequested?.Invoke("Slots");
                 }
-                else if (id == LocalId && target.kind == StationKind.Color) PanelRequested?.Invoke("Colors");
                 return;
             }
             if (State.phase == VoiceRoom.Phase && target.kind is StationKind.Door or StationKind.Gate)

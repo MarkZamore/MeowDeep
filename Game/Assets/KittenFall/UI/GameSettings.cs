@@ -12,7 +12,8 @@ namespace MeowDeep
     {
         public string installationId, playerName = "", hostAddress = "127.0.0.1", region = "";
         public bool nameConfirmed;
-        public bool fullscreen, vSync = true, showFps, showPing, signalNoise = true;
+        public bool fullscreen = true, vSync = true, showFps, showPing, signalNoise = true;
+        public int windowWidth = 1280, windowHeight = 720;
         public float sensitivity = 1f, brightness = 1f;
         public float masterVolume = .85f, musicVolume = .55f, worldVolume = .85f, voiceVolume = 1f, uiVolume = .8f;
         public int radioMode = 2;
@@ -25,6 +26,7 @@ namespace MeowDeep
     public static class GameSettings
     {
         static Preferences data;
+        static bool displayOverridden;
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
         public static string UserData
         {
@@ -174,12 +176,61 @@ namespace MeowDeep
         public static void Apply()
         {
             QualitySettings.vSyncCount = Data.vSync ? 1 : 0;
-            if (!Application.isEditor)
-            {
-                var mode = Data.fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
-                if (Screen.fullScreenMode != mode) Screen.fullScreenMode = mode;
-            }
             Soundscape.ApplyLevels();
+        }
+
+        internal static bool Fullscreen => Application.isEditor ? Data.fullscreen : Screen.fullScreen;
+
+        internal static void ApplyStartupDisplay()
+        {
+            if (Application.isEditor || Application.isBatchMode) return;
+            displayOverridden = Array.Exists(Environment.GetCommandLineArgs(), argument =>
+                argument is "-screen-fullscreen" or "-screen-width" or "-screen-height" or "-window-mode");
+            if (!displayOverridden) ApplyDisplay();
+        }
+
+        internal static void SetFullscreen(bool fullscreen)
+        {
+            if (!displayOverridden) RememberWindowSize();
+            Data.fullscreen = fullscreen;
+            displayOverridden = false;
+            if (!Application.isEditor && !Application.isBatchMode) ApplyDisplay();
+            Save();
+        }
+
+        internal static void SaveDisplayOnQuit()
+        {
+            if (Application.isEditor || Application.isBatchMode || displayOverridden) return;
+            bool changed = Data.fullscreen != Fullscreen;
+            Data.fullscreen = Fullscreen;
+            if (RememberWindowSize() || changed) Save();
+        }
+
+        static bool RememberWindowSize()
+        {
+            if (Application.isEditor || Application.isBatchMode || Screen.fullScreenMode != FullScreenMode.Windowed)
+                return false;
+            int width = Screen.width;
+            int height = Screen.height;
+            if (width <= 0 || height <= 0 || (Data.windowWidth == width && Data.windowHeight == height))
+                return false;
+            Data.windowWidth = width;
+            Data.windowHeight = height;
+            return true;
+        }
+
+        static void ApplyDisplay()
+        {
+            var display = Screen.mainWindowDisplayInfo;
+            if (Data.fullscreen)
+            {
+                Screen.SetResolution(display.width, display.height, FullScreenMode.FullScreenWindow);
+                return;
+            }
+
+            int width = Math.Min(Data.windowWidth > 0 ? Data.windowWidth : 1280, display.workArea.width);
+            int height = Math.Min(Data.windowHeight > 0 ? Data.windowHeight : 720, display.workArea.height);
+            Screen.SetResolution(width, height, FullScreenMode.Windowed);
         }
     }
 }

@@ -254,6 +254,7 @@ namespace MeowDeep
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
             State.props = Array.Empty<PropState>();
+            State.switches = Array.Empty<bool>();
             ForgetSouls();
             State.sockets = State.fusedParts = 0;
             State.exitOpen = false;
@@ -318,6 +319,7 @@ namespace MeowDeep
             CreateItems(map);
             if (State.phase == "Lobby") PlaceTestCube(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
+            State.switches = Mechanism.Collect(map.gameObject.scene);
             State.transitioning = false;
             BroadcastSoon();
         }
@@ -374,23 +376,18 @@ namespace MeowDeep
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
             if (localLeaveWardrobe) { input.leaveWardrobe = true; localLeaveWardrobe = false; }
             if (queuedVoice != 0) { input.voiceCommand = queuedVoice; queuedVoice = 0; }
-            if (input.interact && State.phase == "Lobby") OpenShopIfAimed(input);
+            if (input.interact && State.phase == "Lobby") OpenLobbyPanelIfAimed(input);
             if (IsHost) HostInput(LocalId, input);
             else RadioLink.Send(input);
         }
 
-        // Every player browses the shop on their own screen, so the panel opens locally and not on the host.
-        void OpenShopIfAimed(PilotInput input)
+        void OpenLobbyPanelIfAimed(PilotInput input)
         {
             var actor = State.Find(LocalId);
-            if (actor == null || actor.hp <= 0) return;
-            float yaw = actor.yaw, pitch = actor.pitch;
-            actor.yaw = input.yaw;
-            actor.pitch = input.pitch;
-            var target = CrewMotion.Aim(actor);
-            actor.yaw = yaw;
-            actor.pitch = pitch;
-            if (target && target.kind == StationKind.Shop) PanelRequested?.Invoke("Shop");
+            var target = CrewMotion.Aim(actor, input.yaw, input.pitch);
+            if (!target) return;
+            if (target.kind == StationKind.Shop) PanelRequested?.Invoke("Shop");
+            if (target.kind == StationKind.Color) PanelRequested?.Invoke("Colors");
         }
 
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -431,6 +428,7 @@ namespace MeowDeep
         {
             if (State.phase == "Dungeon" && NoSurvivors()) BeginDefeat();
             PhysicsProp.Capture(State);
+            Mechanism.Simulate(State, map.gameObject.scene, dt);
             var crew = State.crew;
             foreach (var actor in crew)
             {
@@ -462,7 +460,8 @@ namespace MeowDeep
                 ActorStage.Body(actor)?.Arms?.Simulate(actor, input, dt, feet);
                 ActorStage.Body(actor)?.NoteFooting(actor);
                 if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
-                if (input.colorSelection is >= 1 and <= CrewMember.CoatCount && State.phase == "Lobby" && NearColor(actor, map))
+                if (input.colorSelection is >= 1 and <= CrewMember.CoatCount && State.phase == "Lobby" &&
+                    CanChooseColor(actor, map, action.yaw, action.pitch))
                     actor.color = input.colorSelection - 1;
                 if (input.leaveWardrobe && State.phase == "Lobby" && NearColor(actor, map)) StepOffWardrobe(actor, map);
                 if (action.drop || action.interact || action.toss > 0 || action.voiceCommand != 0)
@@ -512,6 +511,13 @@ namespace MeowDeep
         {
             Vector3 delta = actor.position - map.color;
             return Mathf.Abs(delta.y) < 2 && delta.x * delta.x + delta.z * delta.z < 2.25f;
+        }
+
+        static bool CanChooseColor(CrewMember actor, WorldMap map, float yaw, float pitch)
+        {
+            if (NearColor(actor, map)) return true;
+            var target = CrewMotion.Aim(actor, yaw, pitch);
+            return target && target.kind == StationKind.Color;
         }
 
         void ClearLocalActions()
@@ -578,9 +584,10 @@ namespace MeowDeep
             if (color < 0 || color >= CrewMember.CoatCount || waitingForMap || State.transitioning || State.phase != "Lobby" ||
                 IsHost && !RadioLink.CanAdvance) return;
             var actor = State.Find(LocalId);
-            if (actor == null || !actor.CanAct || WorldMap.Current == null || !NearColor(actor, WorldMap.Current)) return;
-            if (IsHost) actor.color = color;
-            else localColor = color + 1;
+            var map = WorldMap.Current;
+            if (actor == null || !actor.CanAct || !map) return;
+            if (!IsHost) localColor = color + 1;
+            else if (CanChooseColor(actor, map, actor.yaw, actor.pitch)) actor.color = color;
         }
     }
 }

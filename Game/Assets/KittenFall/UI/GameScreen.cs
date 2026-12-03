@@ -60,7 +60,12 @@ namespace MeowDeep
             Expedition.PanelRequested+=RequestPanel;
             charcoal = MakePaper();
         }
-        void Start() { GameSettings.Apply(); }
+        void Start()
+        {
+            GameSettings.ApplyStartupDisplay();
+            GameSettings.Apply();
+        }
+        void OnApplicationQuit() => GameSettings.SaveDisplayOnQuit();
         void OnDestroy()
         {
             SceneManager.sceneLoaded-=Entered;

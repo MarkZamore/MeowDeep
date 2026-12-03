@@ -31,6 +31,7 @@ namespace MeowDeep.EditorTools
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             JamAssets.Build();
             ReachAssets.EnsurePrefabs();
+            PuzzleAssets.EnsurePrefabs();
             if (!EditorApplication.ExecuteMenuItem("MeowDeep/Build network prefab"))
                 throw new InvalidOperationException("Could not create the LAN network prefab.");
             for (int floor=1; floor<=5; floor++)
@@ -119,7 +120,7 @@ namespace MeowDeep.EditorTools
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone,"com.markzamore.meowdeep");
             PlayerSettings.runInBackground = true;
             PlayerSettings.resizableWindow = true;
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;
             var icon = Asset<Texture2D>("Assets/MeowArt/Interface/MeowDeepIcon.png");

@@ -91,6 +91,33 @@ namespace MeowDeep.Tests
             yield return Until(() => new Vector2(Local.position.x - map.color.x, Local.position.z - map.color.z).magnitude > 2f);
             Assert.AreEqual(5, Local.color);
             Assert.AreEqual("Lobby", Session.State.scene);
+
+            AimAtWardrobeEdge(Local, map);
+            bool reopened = false;
+            void TrackPanel(string panel) => reopened |= panel == "Colors";
+            Expedition.PanelRequested += TrackPanel;
+            try
+            {
+                Session.Submit(new PilotInput { interact = true, yaw = Local.yaw, pitch = Local.pitch });
+                Assert.True(reopened);
+                Session.ChooseColor(2);
+                Assert.AreEqual(2, Local.color);
+            }
+            finally { Expedition.PanelRequested -= TrackPanel; }
+        }
+
+        static void AimAtWardrobeEdge(CrewMember actor, WorldMap map)
+        {
+            var offset = actor.position - map.color;
+            offset.y = 0;
+            Assert.That(offset.magnitude, Is.GreaterThan(1.5f));
+            var target = map.color + offset.normalized * 1.25f;
+            var look = Quaternion.LookRotation(target - CrewMotion.Eyes(actor)).eulerAngles;
+            actor.yaw = look.y;
+            actor.pitch = Mathf.DeltaAngle(0, look.x);
+            var station = CrewMotion.Aim(actor);
+            Assert.NotNull(station);
+            Assert.AreEqual(StationKind.Color, station.kind);
         }
 
         [UnityTest] public IEnumerator WardrobeCommandsApplyOnlyToTheGuestInTheCurrentEpoch()
@@ -113,6 +140,24 @@ namespace MeowDeep.Tests
             Assert.Greater(new Vector2(guest.position.x - map.color.x, guest.position.z - map.color.z).magnitude, 2);
             Assert.AreEqual(originalHostColor, Local.color);
             Assert.AreEqual(0, Local.selectedSlot);
+
+            AimAtWardrobeEdge(guest, map);
+            action.sequence = 2;
+            action.leaveWardrobe = false;
+            action.quickSlot = 0;
+            action.colorSelection = 3;
+            action.yaw = guest.yaw;
+            action.pitch = guest.pitch;
+            Session.HostInput(guest.id, action);
+            yield return Until(() => guest.color == 2);
+
+            guest.position = map.color + Vector3.right * 5f;
+            action.sequence = 3;
+            action.colorSelection = 4;
+            Session.HostInput(guest.id, action);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(2, guest.color);
         }
 
         [UnityTest] public IEnumerator StaleReplacementPreservesSavedSlot()

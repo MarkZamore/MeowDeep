@@ -56,6 +56,7 @@ namespace MeowDeep.EditorTools
             Bake(root,"Lobby");
             // Crates move, so they stay out of the navigation bake.
             ReachAssets.Stock("Lobby");
+            PuzzleAssets.Stock("Lobby");
             JamProject.CameraAt(map.spawns[0]+Vector3.up, map.shop);
         }
 
@@ -96,7 +97,6 @@ namespace MeowDeep.EditorTools
                 var fogProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Floor1Fog.asset");
                 if (!fogProfile) throw new System.IO.FileNotFoundException("Missing the Floor1 fog profile.");
                 atmosphere.useLegacyFog = false;
-                atmosphere.useProceduralSky = false;
                 atmosphere.fogDensity = .122f;
                 var atmosphereSettings = new SerializedObject(atmosphere);
                 atmosphereSettings.FindProperty("mistHeight").floatValue = 1.1f;
@@ -115,20 +115,23 @@ namespace MeowDeep.EditorTools
                 view.SetActive(false);
             }
             var camera = JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
+            ConfigureFloorSky(camera);
             if (n == 1)
             {
                 camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
-                ConfigureFloor1Sky(camera);
                 AddFloor1Spotlight(root.transform, camera.transform);
             }
         }
 
-        static void ConfigureFloor1Sky(Camera camera)
+        static void ConfigureFloorSky(Camera camera)
         {
             const string folder = "Assets/MeowArt/Skyboxes/";
             RenderSettings.skybox = Asset<Material>(folder + "Moonless Golf.mat");
             RenderSettings.customReflectionTexture = Asset<Cubemap>(folder + "moonless_golf_1k.hdr");
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.ambientMode = AmbientMode.Skybox;
+            RenderSettings.ambientIntensity = .35f;
+            RenderSettings.reflectionIntensity = .35f;
             camera.clearFlags = CameraClearFlags.Skybox;
         }
 

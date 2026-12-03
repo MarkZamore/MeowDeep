@@ -70,11 +70,13 @@ namespace MeowDeep
         // Where this cat holds a load: its centre in view space, so it follows the crosshair, and its turn in
         // the body's yaw frame, so looking up or down does not tip it towards the camera and onto the arms.
         // Both paws on one load pull their grip points towards this one pose, so their targets always agree.
+        // A load on a joint, such as a lever handle, turns only as its joint allows, so the paws do not hold its turn.
         struct Hold
         {
             public Vector3 position;
             public Quaternion rotation;
             public Collider[] colliders;
+            public bool jointed;
         }
 
         const float FaceSlope = .05f;
@@ -290,7 +292,7 @@ namespace MeowDeep
 
         void Brake(Rigidbody body, in ArmFrame frame, Vector3 viewSpin, in ArmSettings s)
         {
-            if (!body || body.isKinematic || s.steady <= 0f || !holds.TryGetValue(body, out var hold)) return;
+            if (!body || body.isKinematic || s.steady <= 0f || !holds.TryGetValue(body, out var hold) || hold.jointed) return;
             int paws = (leftGrip.body == body ? 1 : 0) + (rightGrip.body == body ? 1 : 0);
             var goal = Quaternion.Euler(0, frame.yaw, 0) * hold.rotation;
             body.AddTorque(ArmRules.Steady(body.rotation, goal, body.angularVelocity, viewSpin,
@@ -409,7 +411,8 @@ namespace MeowDeep
                         {
                             position = inverse * (grip.body.position - frame.eye) + shift,
                             rotation = Quaternion.Inverse(Quaternion.Euler(0, frame.yaw, 0)) * grip.body.rotation,
-                            colliders = grip.body.GetComponentsInChildren<Collider>()
+                            colliders = grip.body.GetComponentsInChildren<Collider>(),
+                            jointed = grip.body.GetComponent<Joint>()
                         };
                     }
                     return true;
