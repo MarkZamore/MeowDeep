@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace MeowDeep.Cloud
 {
-    // A server-only Fusion object. Ordinary clients receive game snapshots through the admission layer.
+    // The host writes these pages for cloud migration and grants admitted peers explicit replication interest.
     public sealed class FusionCheckpoint : NetworkBehaviour
     {
         public const int PageBytes = 1024;

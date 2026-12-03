@@ -94,7 +94,17 @@ class Player:
         self.seq += 1
         pending = self.directory / "command.pending"
         pending.write_text(json.dumps(dict(op=operation, seq=self.seq, **fields), ensure_ascii=False), encoding="utf-8")
-        pending.replace(self.directory / "command.json")
+        # The Player's short ReadAllText handle can briefly deny DELETE sharing
+        # on Windows. Retry the same rename without issuing a second command.
+        deadline = time.monotonic() + 2
+        while True:
+            try:
+                pending.replace(self.directory / "command.json")
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.015)
         result = self.until(lambda s: s["command"] >= self.seq, "acknowledge "+operation)
         if result["error"]:
             raise RuntimeError(f"{self.name}: {operation}: {result['error']}")
@@ -718,7 +728,58 @@ class Acceptance:
             receiver = next(p for p in guests if self.at(state,ids[p.name])["hp"] > 0)
             self.case("rejoined host transmits into the replacement voice room",
                       lambda: self.migrated_voice(restarted, receiver, ids[host.name]))
+            if self.check_group == "migration":
+                peers = [*guests, restarted]
+                if self.case("one Q from reconnected guest drops the sole artifact on every Player",
+                             lambda: self.migrated_drop(authority, carrier, restarted, peers)):
+                    self.case("native Fusion snapshots continue on Floor2 after host migration",
+                              lambda: self.migrated_next_floor(authority, restarted, peers, epoch+1))
         return {"successor":authority.name,"epoch":epoch+1,"run":run_id,"carrier":carrier_id,"returned":restored["id"]}
+
+    def migrated_drop(self, authority, carrier, sender, peers):
+        sender_id = sender.state()["id"]
+        authority.command("protect-migration-actors")
+
+        def held_by(st, owner):
+            items = [item for item in st["relics"] if item["id"] == 1]
+            holders = [cat["id"] for cat in st["crew"] if cat["held"] == 1]
+            return (len(items) == 1 and items[0]["active"] and (items[0]["owner"] or "") == owner
+                    and holders == ([owner] if owner else []))
+
+        if not held_by(authority.state(), ""):
+            carrier.command("drop")
+        authority.until(lambda st:held_by(st, ""), "original artifact released")
+        authority.command("prepare-remote-drop", target=sender_id)
+        for peer in peers:
+            peer.until(lambda st:held_by(st, sender_id), "sole artifact in returning player's hands")
+        before = self.at(authority.state(), sender_id)["lastInput"]
+        sender.command("drop")
+        for peer in peers:
+            peer.until(lambda st:held_by(st, ""), "single remote Q drops the artifact")
+        after = self.at(authority.state(), sender_id)["lastInput"]
+        assert after > before
+        time.sleep(.6)
+        assert all(held_by(p.state(), "") for p in peers)
+        return {"players":len(peers),"sender":sender.name,"authority":authority.name,
+                "ackBefore":before,"ackAfter":after,"fixture":"host prepares hands with RelicRules.Take, client presses Q once"}
+
+    def migrated_next_floor(self, authority, guest, peers, epoch):
+        authority.command("prepare-migration-exit", target=guest.state()["id"])
+        for peer in peers:
+            peer.until(lambda st:st["exitOpen"], "prepared artifact delivered")
+        authority.command("exit-fixture")
+        first = {}
+        for peer in peers:
+            arrived = peer.until(lambda st:st["scene"] == "Floor2" and not st["movingMap"] and not st["cinema"]
+                                 and st["hostEpoch"] == epoch, "Floor2 after host handover", 90)
+            first[peer.name] = arrived["snapshot"]
+            peer.until(lambda st:st["scene"] == "Floor2" and st["snapshot"] >= arrived["snapshot"]+20,
+                       "further Floor2 revisions")
+            if peer is not authority:
+                log = (peer.directory/"player.log").read_text(encoding="utf-8-sig",errors="replace")
+                assert "MeowDeep: Fusion replicated Floor2 " in log, peer.name
+        return {"firstFloor2Revision":first,"hostEpoch":epoch,
+                "fixture":"host stages the delivery using RelicRules.Take/Offer and places living players on the exit"}
 
     def migrated_voice(self, sender, receiver, sender_id):
         sender.until(lambda s:s["microphone"], "admitted microphone on replacement runner")
