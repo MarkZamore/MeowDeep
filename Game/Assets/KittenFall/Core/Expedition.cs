@@ -39,7 +39,7 @@ namespace MeowDeep
                     received = now;
                 }
                 if (input.sequence <= lastAction ||
-                    !(input.jump || input.drop || input.interact || input.emote != 0 || input.colorSelection != 0))
+                    !(input.jump || input.drop || input.interact || input.emote != 0 || input.colorSelection != 0 || input.leaveWardrobe))
                     return;
                 // Actions arrive in order on a reliable channel. Motion can overtake them.
                 lastAction = input.sequence;
@@ -55,6 +55,7 @@ namespace MeowDeep
                 input.interact = action.interact;
                 input.emote = action.emote;
                 input.colorSelection = action.colorSelection;
+                input.leaveWardrobe = action.leaveWardrobe;
                 return input;
             }
         }
@@ -63,6 +64,7 @@ namespace MeowDeep
         bool active, directPreview, waitingForMap, returningToMenu, colorContact;
         string requestedScene;
         int lastSnapshot = -1, localColor, localSequence;
+        bool localLeaveWardrobe;
         double nextBroadcast;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -196,6 +198,7 @@ namespace MeowDeep
             lastSnapshot = -1;
             defeatAt = 0;
             localColor = localSequence = 0;
+            localLeaveWardrobe = false;
         }
 
         static int FloorNumber(string scene)
@@ -322,6 +325,7 @@ namespace MeowDeep
             else localSequence = input.sequence;
             input.sceneEpoch = State.sceneEpoch;
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
+            if (localLeaveWardrobe) { input.leaveWardrobe = true; localLeaveWardrobe = false; }
             if (input.interact && State.phase == "Lobby") OpenShopIfAimed(input);
             if (IsHost) HostInput(LocalId, input);
             else RadioLink.Send(input);
@@ -392,6 +396,7 @@ namespace MeowDeep
                 if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
                 if (input.colorSelection is 1 or 2 && State.phase == "Lobby" && NearColor(actor, map))
                     actor.color = input.colorSelection - 1;
+                if (input.leaveWardrobe && State.phase == "Lobby" && NearColor(actor, map)) StepOffWardrobe(actor, map);
                 if (action.drop || action.interact)
                 {
                     float yaw = actor.yaw, pitch = actor.pitch;
@@ -428,6 +433,45 @@ namespace MeowDeep
         {
             Vector3 delta = actor.position - map.color;
             return Mathf.Abs(delta.y) < 2 && delta.x * delta.x + delta.z * delta.z < 2.25f;
+        }
+
+        // The fur tile is a placeholder wardrobe. Closing its panel moves the cat beside the tile,
+        // facing the room, so the panel does not reopen at once.
+        public void LeaveWardrobe()
+        {
+            var actor = State.Find(LocalId);
+            var map = WorldMap.Current;
+            if (actor == null || map == null || State.phase != "Lobby" || !NearColor(actor, map)) return;
+            ActorStage.Face(WardrobeExitYaw(map));
+            localLeaveWardrobe = true;
+        }
+
+        static float WardrobeExitYaw(WorldMap map)
+        {
+            Vector3 away = -map.color; away.y = 0;
+            if (away.sqrMagnitude < .01f) away = Vector3.forward;
+            return Quaternion.LookRotation(away).eulerAngles.y;
+        }
+
+        internal static Vector3 WardrobeExit(WorldMap map)
+        {
+            Vector3 away = -map.color; away.y = 0;
+            away = away.sqrMagnitude < .01f ? Vector3.forward : away.normalized;
+            Vector3 spot = map.color + away * 2.6f;
+            spot.y = map.color.y + .02f;
+            if (Physics.Raycast(spot + Vector3.up * 3f, Vector3.down, out var ground, 6f,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                spot.y = ground.point.y + .02f;
+            return spot;
+        }
+
+        void StepOffWardrobe(CrewMember actor, WorldMap map)
+        {
+            actor.position = WardrobeExit(map);
+            actor.velocity = Vector3.zero;
+            actor.yaw = WardrobeExitYaw(map);
+            actor.pitch = 0;
+            BroadcastSoon();
         }
 
         public void ChooseColor(int color)

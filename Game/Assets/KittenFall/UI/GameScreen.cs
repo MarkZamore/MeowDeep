@@ -40,6 +40,7 @@ namespace MeowDeep
         readonly Dictionary<string,int> carried = new Dictionary<string,int>();
         public static bool OverlayOpen => instance && instance.page != ScreenPage.Play;
         public static bool ChatOpen => instance && instance.page == ScreenPage.Chat;
+        public static bool WardrobeOpen => instance && instance.page == ScreenPage.Colors;
         public static bool BlocksInput => ScreenCinema.BlocksInput || OverlayOpen || Time.frameCount == consumed || DirectorConsole.BlocksInput;
         public static string CurrentPage => instance ? instance.page.ToString() : "";
         public static string CurrentFocus => instance ? instance.focused : "";
@@ -92,6 +93,7 @@ namespace MeowDeep
         }
         void Show(ScreenPage next)
         {
+            if (page==ScreenPage.Colors && next!=ScreenPage.Colors) Expedition.I?.LeaveWardrobe();
             page=next; controls.Clear();
             focused = next == ScreenPage.Main ? "home0" : null;
             pendingField = null; capture = null;
@@ -392,10 +394,11 @@ namespace MeowDeep
             }
         }
         void OpenSettings() { settingsFrom=page; tab=0; Show(ScreenPage.Settings); }
-        void Panel(string caption,float height)
+        void Panel(string caption,float height) => Panel(caption,height,canvas.center.x-340,680,true);
+        void Panel(string caption,float height,float x,float width,bool dim)
         {
-            Box(canvas,new Color(.018f,.025f,.028f,.68f));
-            panel=new Rect(canvas.center.x-340,canvas.center.y-height/2,680,height);
+            if (dim) Box(canvas,new Color(.018f,.025f,.028f,.68f));
+            panel=new Rect(x,canvas.center.y-height/2,width,height);
             Box(panel,Ink); Box(new Rect(panel.x,panel.y,panel.width,3),Brass);
             Text(new Rect(panel.x+28,panel.y+12,panel.width-56,50),caption,34,Paper,TextAnchor.MiddleLeft,true);
             pen=panel.y+71;

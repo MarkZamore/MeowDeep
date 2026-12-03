@@ -22,6 +22,14 @@ namespace MeowDeep
         public static bool DirectorActive { get; set; }
         public static Camera PlayerCamera => instance ? instance.playerCamera : null;
 
+        // Turns the local view, for example after the wardrobe moves the cat.
+        internal static void Face(float newYaw, float newPitch = 0)
+        {
+            if (!instance) return;
+            instance.yaw = Mathf.Repeat(newYaw, 360f);
+            instance.pitch = newPitch;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Open()
         {
@@ -219,6 +227,7 @@ namespace MeowDeep
             if (!GetActor(out var session, out var local)) return;
             var party = session.State.crew;
             CrewMember watching = local.hp > 0 ? local : Spectate(party) ?? local;
+            bool wardrobe = GameScreen.WardrobeOpen && !DirectorActive && watching == local && local.CanAct;
             foreach (var member in party)
             {
                 var body = Body(member);
@@ -226,7 +235,7 @@ namespace MeowDeep
                 var displayed = member;
                 if (member == local && !session.IsHost && predicted.id == local.id && local.CanAct && acknowledged >= 0)
                     displayed = predicted;
-                body.Present(displayed, !DirectorActive && member == watching, session.IsHost);
+                body.Present(displayed, !DirectorActive && member == watching && !wardrobe, session.IsHost);
             }
             removed.Clear();
             foreach (var pair in bodies)
@@ -237,6 +246,11 @@ namespace MeowDeep
                 bodies.Remove(id);
             }
             if (!playerCamera || DirectorActive || watching == null) return;
+            if (wardrobe && bodies.TryGetValue(local.id, out var model) && model)
+            {
+                WardrobeView(local, model);
+                return;
+            }
             bool firstPerson = watching.CanAct || watching.reaction == CrewReaction.Hit;
             var target = watching == local && local.CanAct && !session.IsHost && acknowledged >= 0 &&
                 predicted.id == local.id ? predicted : watching;
@@ -259,6 +273,24 @@ namespace MeowDeep
             float shake = Mathf.Min(watching.hurt, .26f);
             Vector3 recoil = aim * new Vector3(Mathf.Sin(Time.time * 78f), Mathf.Sin(Time.time * 91f), 0) * (.09f * shake);
             playerCamera.transform.SetPositionAndRotation(CrewMotion.Eyes(target) + recoil, aim);
+        }
+
+        // Second-person view of the local cat for the fur colour panel. The cat stands in the right
+        // half of the screen; the panel takes the left half.
+        void WardrobeView(CrewMember local, ActorView model)
+        {
+            Vector3 center = model.BodyCenter + Vector3.up * .05f;
+            var facing = Quaternion.Euler(0, local.yaw, 0);
+            Vector3 offset = facing * new Vector3(0, .35f, 2.1f);
+            float distance = offset.magnitude;
+            if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                offset = offset.normalized * Mathf.Max(.4f, wall.distance - .05f);
+            Vector3 eye = center + offset;
+            var toCat = Quaternion.LookRotation(center - eye, Vector3.up);
+            // Aim to the left of the cat so that it appears on the right side of the frame.
+            Vector3 focus = center - toCat * Vector3.right * (.42f * offset.magnitude);
+            playerCamera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye, Vector3.up));
         }
 
         CrewMember Spectate(CrewMember[] party)

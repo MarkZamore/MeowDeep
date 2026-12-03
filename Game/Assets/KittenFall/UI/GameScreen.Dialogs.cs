@@ -34,11 +34,7 @@ namespace MeowDeep
                     Note("Прежний забег в слоте "+selectedSlot+" будет заменён, и спуск начнётся сразу.",60);
                     ActionRow("replace","Начать новый забег",()=>Pick(false,true));
                     ActionRow("back","Назад",Back); break;
-                case ScreenPage.Colors:
-                    Panel("Цвет шерсти",249);
-                    ActionRow("gray","Серый",()=>ColorChoice(0));
-                    ActionRow("black","Чёрный",()=>ColorChoice(1));
-                    ActionRow("back","Закрыть",Back); break;
+                case ScreenPage.Colors: Wardrobe(); break;
                 case ScreenPage.Shop: Shop(); break;
                 case ScreenPage.Settings: SettingsPanel(); break;
                 case ScreenPage.Quit:
@@ -65,9 +61,20 @@ namespace MeowDeep
             Note(Time.unscaledTime<notifyUntil?notice:"Выберите товар.",46);
             ActionRow("back","Закрыть",Back);
         }
-        void ColorChoice(int color)
+        // Placeholder wardrobe: the panel sits on the left, the cat is shown on the right.
+        static readonly string[] Furs={"Серый","Чёрный"};
+        void Wardrobe()
         {
-            Expedition.I.ChooseColor(color); Show(ScreenPage.Play);
+            float width=Mathf.Min(460,canvas.width*.42f);
+            Panel("Выберите цвет котика",71+42+6+Furs.Length*48+48+22,40,width,false);
+            Note("Котик справа показывает выбранный цвет.",42);
+            int current=Local?.color??0;
+            for(int i=0;i<Furs.Length;i++)
+            {
+                int fur=i;
+                ActionRow("fur"+i,Furs[i]+(current==i?"     (выбран)":""),()=>Expedition.I.ChooseColor(fur));
+            }
+            ActionRow("back","Готово",Back);
         }
         void BeginConnection(Action start)
         {

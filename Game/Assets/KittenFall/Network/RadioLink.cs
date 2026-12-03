@@ -286,7 +286,7 @@ namespace MeowDeep
         public static void Send(PilotInput input)
         {
             if (!self || !self.connected || self.host) return;
-            bool action=input.jump || input.interact || input.drop || input.colorSelection!=0 || input.emote!=0;
+            bool action=input.jump || input.interact || input.drop || input.colorSelection!=0 || input.emote!=0 || input.leaveWardrobe;
             self.wire.ToServer(new RadioPacket(RadioOp.Input,JsonUtility.ToJson(input)),action);
         }
         public static void SendConsoleCommand(string command)

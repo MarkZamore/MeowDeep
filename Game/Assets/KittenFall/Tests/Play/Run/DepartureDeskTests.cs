@@ -74,6 +74,21 @@ namespace MeowDeep.Tests
             Assert.That(ShopCatalog.Items, Is.Not.Empty);
         }
 
+        [UnityTest] public IEnumerator WardrobeTilePreviewsFurAndStepsOffOnClose()
+        {
+            var map = WorldMap.Current;
+            Local.position = map.color + Vector3.up * .05f;
+            Local.velocity = Vector3.zero;
+            yield return Until(() => GameScreen.CurrentPage == "Colors");
+            Assert.True(GameScreen.WardrobeOpen);
+            Session.ChooseColor(1);
+            Assert.AreEqual(1, Local.color);
+            Session.LeaveWardrobe();
+            yield return Until(() => new Vector2(Local.position.x - map.color.x, Local.position.z - map.color.z).magnitude > 2f);
+            Assert.AreEqual(1, Local.color);
+            Assert.AreEqual("Lobby", Session.State.scene);
+        }
+
         [UnityTest] public IEnumerator StaleReplacementPreservesSavedSlot()
         {
             var old = disk.Save(disk.Read(1), RunCheckpoint.AtEntry(2, 1, 1, Session.State.crew));
