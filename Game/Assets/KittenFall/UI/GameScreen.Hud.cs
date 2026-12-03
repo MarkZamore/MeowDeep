@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MeowDeep
@@ -8,6 +9,7 @@ namespace MeowDeep
         static readonly string[] Relics={"","Горячая жаровня","Шумный колокол","Маска эха","Свинцовый груз","Мерцающий окуляр","Собранный ключ"};
         static readonly string[] Gestures={"Лапа-лицо","Поклон","Паника","Диско"};
         static readonly Color Glass=new Color(.029f,.043f,.048f,.85f);
+        Texture2D coinDisc, coinRing, voiceDot, microphone;
         string Hint(Station target, CrewMember local)
         {
             if (target==null) return "";
@@ -95,11 +97,13 @@ namespace MeowDeep
             }
             if (!string.IsNullOrEmpty(game.Message))
                 Text(new Rect(pad,22,w-2*pad,45),RadioLink.Clean(game.Message),18,Paper,TextAnchor.UpperLeft);
+            Coins(w,pad);
             string metrics=(GameSettings.Data.showFps?Mathf.RoundToInt(fps)+" FPS   ":"")+
                            (GameSettings.Data.showPing?RadioLink.Ping+" мс":"");
-            if(!string.IsNullOrEmpty(metrics)) Text(new Rect(w-235,18,210,30),metrics,16,Muted,TextAnchor.MiddleRight);
-            if(RadioLink.SendingVoice)
-                Text(new Rect(w-240,53,215,32),"●  В эфире",20,Brass,TextAnchor.MiddleRight,true);
+            if(!string.IsNullOrEmpty(metrics)) Text(new Rect(w-pad-210,78,210,30),metrics,16,Muted,TextAnchor.MiddleRight);
+            if(RadioLink.SendingVoice) VoiceIndicator(w-pad-96,h-pad-49-14-46);
+            Hotbar.Sync(local);
+            if(local.hp>0) QuickSlots(w,h,pad);
             DrawMessages(page==ScreenPage.Chat ? 8 : 3);
             if(local.flash>0) Box(canvas,Color.white);
         }
@@ -107,24 +111,132 @@ namespace MeowDeep
         {
             Box(rect,new Color(.27f,.29f,.30f)); rect.width*=Mathf.Clamp01(normalized); Box(rect,fill);
         }
+        // Lines stay on screen for ChatLinger seconds, then fade out. The Enter chat shows the full history.
+        const float ChatLinger=10f, ChatFade=1.5f;
+        readonly Dictionary<ChatLine,float> chatArrival=new Dictionary<ChatLine,float>();
+        float ChatAlpha(ChatLine line,bool open)
+        {
+            float now=Time.unscaledTime;
+            if(!chatArrival.TryGetValue(line,out float arrived)) chatArrival[line]=arrived=now;
+            if(open) return 1;
+            return 1-Mathf.Clamp01((now-arrived-ChatLinger)/ChatFade);
+        }
         void DrawMessages(int count)
         {
             var history=RadioLink.Chat;
-            if(history==null || history.Count==0) return;
+            if(history==null || history.Count==0) { chatArrival.Clear(); return; }
+            if(chatArrival.Count>history.Count+16)
+            {
+                var live=new HashSet<ChatLine>(history);
+                foreach(var stale in new List<ChatLine>(chatArrival.Keys)) if(!live.Contains(stale)) chatArrival.Remove(stale);
+            }
+            bool open=page==ScreenPage.Chat;
             int start=Mathf.Max(0,history.Count-count);
-            float bottom=canvas.height-(page==ScreenPage.Chat?187:124);
+            float bottom=canvas.height-(open?187:124);
             for(int i=history.Count-1;i>=start;i--)
             {
                 var line=history[i];
+                float alpha=ChatAlpha(line,open);
+                if(alpha<=0) continue;
                 string value=(line.dead?"[Мёртвые] ":"")+RadioLink.Clean(line.name)+": "+RadioLink.Clean(line.text);
                 var rect=new Rect(28,bottom-25,Mathf.Min(630,canvas.width*.55f),25);
                 plain.fontSize=17; plain.wordWrap=true; plain.padding=new RectOffset();
                 float height=Mathf.Clamp(plain.CalcHeight(new GUIContent(value),rect.width-14)+6,25,116);
                 rect.height=height; rect.y=bottom-height;
-                Box(rect,new Color(.016f,.024f,.028f,.70f));
-                Text(new Rect(rect.x+7,rect.y,rect.width-14,rect.height),value,17,line.dead?Muted:Paper,TextAnchor.MiddleLeft,false,true);
+                Box(rect,new Color(.016f,.024f,.028f,.70f*alpha));
+                Color ink=line.dead?Muted:Paper; ink.a*=alpha;
+                Text(new Rect(rect.x+7,rect.y,rect.width-14,rect.height),value,17,ink,TextAnchor.MiddleLeft,false,true);
                 bottom-=height+2;
             }
+        }
+
+        void QuickSlots(float w,float h,float pad)
+        {
+            const float side=64, gap=12;
+            float total=Hotbar.Size*side+(Hotbar.Size-1)*gap;
+            float x=canvas.center.x-total/2, y=h-pad-side;
+            for(int slot=1;slot<=Hotbar.Size;slot++)
+            {
+                var cell=new Rect(x+(slot-1)*(side+gap),y,side,side);
+                bool chosen=Hotbar.Selected==slot;
+                Box(cell,new Color(.029f,.043f,.048f,chosen?.78f:.45f));
+                Frame(cell,chosen?3:2,chosen?Brass:new Color(Paper.r,Paper.g,Paper.b,.85f));
+                Text(new Rect(cell.x+6,cell.y+3,20,18),slot.ToString(),14,chosen?Brass:Muted,TextAnchor.UpperLeft,true);
+                string item=Hotbar.Item(slot);
+                if(!string.IsNullOrEmpty(item))
+                    Text(new Rect(cell.x+4,cell.y+18,cell.width-8,cell.height-20),item,13,Paper,TextAnchor.MiddleCenter,false,true);
+            }
+            string caption=Time.unscaledTime<notifyUntil&&!string.IsNullOrEmpty(notice)?notice:
+                Hotbar.Selected==Hotbar.Hands?"Руки":Hotbar.Item(Hotbar.Selected)??"Пусто";
+            Text(new Rect(canvas.center.x-200,y-30,400,26),caption,16,Muted,TextAnchor.MiddleCenter);
+        }
+        static void Frame(Rect r,float t,Color color)
+        {
+            Box(new Rect(r.x,r.y,r.width,t),color); Box(new Rect(r.x,r.yMax-t,r.width,t),color);
+            Box(new Rect(r.x,r.y,t,r.height),color); Box(new Rect(r.xMax-t,r.y,t,r.height),color);
+        }
+
+        void Coins(float w,float pad)
+        {
+            const float side=40;
+            var emblem=new Rect(w-pad-side,20,side,side);
+            if(!coinDisc) coinDisc=MakeIcon(64,64,(x,y)=>Vector2.Distance(new Vector2(x,y),new Vector2(32,32))-30);
+            if(!coinRing) coinRing=MakeIcon(64,64,(x,y)=>Mathf.Abs(Vector2.Distance(new Vector2(x,y),new Vector2(32,32))-23)-2.5f);
+            DrawTinted(emblem,coinDisc,Brass);
+            DrawTinted(emblem,coinRing,new Color(.55f,.36f,.14f));
+            Text(emblem,"M",17,new Color(.42f,.26f,.09f),TextAnchor.MiddleCenter,true);
+            Text(new Rect(emblem.x-170,emblem.y,160,side),ShopCatalog.Coins.ToString(),24,Paper,TextAnchor.MiddleRight,true);
+        }
+
+        void VoiceIndicator(float x,float y)
+        {
+            var back=new Rect(x,y,96,46);
+            Box(back,Glass);
+            if(!voiceDot) voiceDot=MakeIcon(32,32,(px,py)=>Vector2.Distance(new Vector2(px,py),new Vector2(16,16))-13);
+            if(!microphone) microphone=MakeIcon(40,56,MicrophoneShape);
+            float pulse=.65f+.35f*Mathf.Abs(Mathf.Sin(Time.unscaledTime*4));
+            DrawTinted(new Rect(back.x+14,back.center.y-7,14,14),voiceDot,new Color(.92f,.22f,.16f,pulse));
+            DrawTinted(new Rect(back.x+44,back.y+6,25,34),microphone,Paper);
+        }
+        // Signed distance in pixels of a microphone glyph drawn top-down on a 40x56 grid.
+        static float MicrophoneShape(float x,float y)
+        {
+            float capsule=Capsule(x,y,20,8,20,26,8);
+            float arc=Mathf.Abs(Vector2.Distance(new Vector2(x,y),new Vector2(20,24))-13)-2.2f;
+            if(y<24) arc=Mathf.Max(arc,24-y);
+            float stem=Box2(x,y,20,43,2.2f,6);
+            float foot=Box2(x,y,20,50,9,2.2f);
+            return Mathf.Min(Mathf.Min(capsule,arc),Mathf.Min(stem,foot));
+        }
+        static float Capsule(float x,float y,float ax,float ay,float bx,float by,float r)
+        {
+            var p=new Vector2(x,y); var a=new Vector2(ax,ay); var b=new Vector2(bx,by);
+            float t=Mathf.Clamp01(Vector2.Dot(p-a,b-a)/(b-a).sqrMagnitude);
+            return Vector2.Distance(p,a+t*(b-a))-r;
+        }
+        static float Box2(float x,float y,float cx,float cy,float hx,float hy)
+        {
+            float dx=Mathf.Abs(x-cx)-hx, dy=Mathf.Abs(y-cy)-hy;
+            return new Vector2(Mathf.Max(dx,0),Mathf.Max(dy,0)).magnitude+Mathf.Min(Mathf.Max(dx,dy),0);
+        }
+        // White texture whose alpha covers the shape; distance is measured in pixels from the top-left corner.
+        static Texture2D MakeIcon(int width,int height,Func<float,float,float> distance)
+        {
+            var icon=new Texture2D(width,height,TextureFormat.RGBA32,false){name="Значок HUD",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Bilinear,hideFlags=HideFlags.DontSave};
+            var pixels=new Color32[width*height];
+            for(int row=0;row<height;row++)
+                for(int col=0;col<width;col++)
+                {
+                    float d=distance(col+.5f,row+.5f);
+                    byte a=(byte)(Mathf.Clamp01(.5f-d)*255);
+                    pixels[(height-1-row)*width+col]=new Color32(255,255,255,a);
+                }
+            icon.SetPixels32(pixels); icon.Apply(false,true);
+            return icon;
+        }
+        static void DrawTinted(Rect rect,Texture2D texture,Color color)
+        {
+            Color old=GUI.color; GUI.color=color; GUI.DrawTexture(rect,texture,ScaleMode.StretchToFill,true); GUI.color=old;
         }
         void Chat()
         {
