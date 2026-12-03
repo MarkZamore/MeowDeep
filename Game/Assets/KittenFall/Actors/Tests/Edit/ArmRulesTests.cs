@@ -146,6 +146,37 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void HeldLoadTurnsBackToItsHoldPoseAndStopsSwingingWithinThePawStrength()
+        {
+            var s = ArmSettings.Default;
+            var inertia = Vector3.one;
+            var still = Quaternion.identity;
+            var swing = ArmRules.Steady(still, still, new Vector3(.5f, 0, 0), Vector3.zero, still, inertia, 2, s);
+            Assert.That(swing.x, Is.EqualTo(-.5f * s.steady).Within(.001f), "A swinging load is braked.");
+            var turning = ArmRules.Steady(still, still, Vector3.up, Vector3.up, still, inertia, 1, s);
+            Assert.That(turning.magnitude, Is.LessThan(.001f), "A load turning with the body is left alone.");
+            var tipped = ArmRules.Steady(Quaternion.Euler(-10f, 0, 0), still, Vector3.zero, Vector3.zero, still, inertia, 2, s);
+            Assert.That(tipped.x, Is.GreaterThan(0f), "A tipped load is turned back to its hold pose.");
+            Assert.That(Mathf.Abs(tipped.y) + Mathf.Abs(tipped.z), Is.LessThan(.001f));
+            var wild = ArmRules.Steady(still, still, new Vector3(0, 0, 100f), Vector3.zero, still, Vector3.one * 50f, 1, s);
+            Assert.That(wild.magnitude, Is.EqualTo(s.strength * .15f).Within(.01f), "The torque is limited by paw strength.");
+        }
+
+        [Test]
+        public void AHeldFaceStaysOnTheSideOfItsShoulder()
+        {
+            var shoulder = new Vector3(0, .8f, 0);
+            var front = new Vector3(0, 1.2f, .8f);
+            Assert.That(ArmRules.FaceTowards(front, Vector3.back, shoulder, .25f), Is.EqualTo(front),
+                "A front face in front of the shoulder needs no change.");
+            var top = new Vector3(0, 1.3f, .8f);
+            var lowered = ArmRules.FaceTowards(top, Vector3.up, shoulder, .25f);
+            Assert.That(lowered.y, Is.LessThan(shoulder.y), "A load held by its top face stays below the shoulder.");
+            Assert.That(lowered.x, Is.EqualTo(0f));
+            Assert.That(lowered.z, Is.EqualTo(top.z));
+        }
+
+        [Test]
         public void GripTethersTheCatWithinOneArmLength()
         {
             const float limit = 1.1f;

@@ -39,6 +39,14 @@ namespace MeowDeep
         [SerializeField] Vector3 shoulderOffset = new Vector3(.17f, -.3f, .05f);
         [Tooltip("Насколько каждая лапа целится в свою сторону от прицела, м. Не даёт лапам скрещиваться.")]
         [SerializeField, Min(0f)] float aimSpread = .14f;
+        [Tooltip("Как быстро лапы возвращают удерживаемый предмет в позу хвата и гасят раскачивание, 1/с. 0 - предмет свободно качается.")]
+        [SerializeField, Min(0f)] float swingDamping = 8f;
+
+        [Header("Хитбоксы")]
+        [Tooltip("Радиус капсулы руки от плеча почти до лапы, м. Капсула выталкивает предметы, чтобы рука не проходила сквозь них. 0 - без хитбоксов.")]
+        [SerializeField, Min(0f)] float hitboxRadius = .05f;
+        [Tooltip("Насколько капсула не доходит до точки хвата, м. Предмет в лапах этого кота руки не толкают.")]
+        [SerializeField, Min(0f)] float hitboxGap = .05f;
         [SerializeField] ReachArmView left, right;
 
         sealed class Grip
@@ -47,7 +55,7 @@ namespace MeowDeep
             public Transform frame;   // Collider frame for surfaces, partner body or prop root.
             public Vector3 local;     // Grip point in that frame without scale.
             public Rigidbody body;
-            public Vector3 view;      // Where the load stays relative to the eyes, in view space.
+            public Vector3 normal;    // Outward normal of the gripped face in that frame.
             public int target;
 
             public void Clear()
@@ -59,7 +67,33 @@ namespace MeowDeep
             }
         }
 
+        // Where this cat holds a load: its centre in view space, so it follows the crosshair, and its turn in
+        // the body's yaw frame, so looking up or down does not tip it towards the camera and onto the arms.
+        // Both paws on one load pull their grip points towards this one pose, so their targets always agree.
+        struct Hold
+        {
+            public Vector3 position;
+            public Quaternion rotation;
+            public Collider[] colliders;
+        }
+
+        const float FaceSlope = .05f;
+
         static readonly List<ReachArms> all = new List<ReachArms>();
+        readonly Dictionary<Rigidbody, Hold> holds = new Dictionary<Rigidbody, Hold>();
+        readonly List<Rigidbody> released = new List<Rigidbody>();
+        float lastYaw;
+        bool looked;
+
+        // A kinematic capsule along each stretched arm. Only the host moves it, so loose props are pushed
+        // out of the arm instead of letting it pass through them. It ignores every cat's own capsule.
+        sealed class Hitbox
+        {
+            public Rigidbody body;
+            public CapsuleCollider shape;
+        }
+
+        readonly Hitbox[] hitboxes = new Hitbox[2];
         static readonly RaycastHit[] ground = new RaycastHit[8];
         readonly Grip leftGrip = new Grip(), rightGrip = new Grip();
         readonly float[] predicted = new float[2];
@@ -71,7 +105,7 @@ namespace MeowDeep
         {
             length = armLength, extendTime = extendTime, retractTime = retractTime, handRadius = handRadius,
             strength = pullStrength, stiffness = stiffness, damping = damping, stretchLimit = stretchLimit,
-            minHold = minHoldDistance, shoulder = shoulderOffset, spread = aimSpread
+            minHold = minHoldDistance, shoulder = shoulderOffset, spread = aimSpread, steady = swingDamping
         };
 
         public float ArmLength
@@ -137,6 +171,14 @@ namespace MeowDeep
             all.Remove(this);
             leftGrip.Clear();
             rightGrip.Clear();
+            ForgetHolds();
+            DisableHitboxes();
+        }
+
+        void OnDestroy()
+        {
+            foreach (var box in hitboxes)
+                if (box != null && box.body) Destroy(box.body.gameObject);
         }
 
         internal void Simulate(CrewMember actor, PilotInput input, float dt) => Simulate(actor, input, dt, actor.position);
@@ -150,6 +192,132 @@ namespace MeowDeep
             var frame = ArmFrame.Of(actor);
             actor.leftArm = Step(actor, frame, true, free && input.reachLeft, actor.leftArm, leftGrip, settings, dt);
             actor.rightArm = Step(actor, frame, false, free && input.reachRight, actor.rightArm, rightGrip, settings, dt);
+            ForgetReleasedHolds();
+            Steady(frame, settings, dt);
+            PlaceHitboxes(actor, frame, settings);
+        }
+
+        // Brake the spin of every held load once per step, whether one paw holds it or both.
+        void Steady(in ArmFrame frame, in ArmSettings s, float dt)
+        {
+            // A held load turns with the body, not with the pitch of the view.
+            var viewSpin = looked && dt > 0f
+                ? Vector3.up * (Mathf.DeltaAngle(lastYaw, frame.yaw) * Mathf.Deg2Rad / dt) : Vector3.zero;
+            lastYaw = frame.yaw;
+            looked = true;
+            Brake(leftGrip.body, frame, viewSpin, s);
+            if (rightGrip.body != leftGrip.body) Brake(rightGrip.body, frame, viewSpin, s);
+        }
+
+        void PlaceHitboxes(CrewMember actor, in ArmFrame frame, in ArmSettings s)
+        {
+            for (int side = 0; side < 2; side++)
+            {
+                var state = side == 0 ? actor.leftArm : actor.rightArm;
+                var grip = side == 0 ? leftGrip : rightGrip;
+                var shoulder = ArmRules.Shoulder(frame, side == 0, s);
+                var hand = grip.kind == ArmGrip.None || !grip.frame ? state.hand
+                    : grip.body ? grip.body.position + grip.body.rotation * grip.local : ArmRules.FromFrame(grip.frame, grip.local);
+                var path = hand - shoulder;
+                float span = path.magnitude - hitboxRadius - hitboxGap;
+                var box = hitboxes[side];
+                if (hitboxRadius <= 0f || !actor.CanAct || state.extend < .05f || span < .1f)
+                {
+                    if (box != null && box.shape) box.shape.enabled = false;
+                    continue;
+                }
+                box = HitboxFor(side);
+                var direction = path / path.magnitude;
+                var centre = shoulder + direction * (span * .5f);
+                var turn = Quaternion.LookRotation(direction, Mathf.Abs(direction.y) > .99f ? Vector3.forward : Vector3.up);
+                box.shape.radius = hitboxRadius;
+                box.shape.height = span + 2f * hitboxRadius;
+                if (!box.shape.enabled)
+                {
+                    box.body.position = centre;
+                    box.body.rotation = turn;
+                    box.shape.enabled = true;
+                }
+                else
+                {
+                    box.body.MovePosition(centre);
+                    box.body.MoveRotation(turn);
+                }
+                // Cat capsules are re-enabled when a cat is placed, which forgets an ignored pair, so renew them.
+                foreach (var other in all)
+                    if (other.Controller) Physics.IgnoreCollision(box.shape, other.Controller);
+                foreach (var hold in holds.Values) ArmsTouch(hold, false);
+            }
+        }
+
+        CharacterController controller;
+        CharacterController Controller => controller ? controller : controller = GetComponentInParent<CharacterController>();
+
+        Hitbox HitboxFor(int side)
+        {
+            var box = hitboxes[side];
+            if (box != null && box.body) return box;
+            var holder = new GameObject(side == 0 ? "Left arm hitbox" : "Right arm hitbox")
+            {
+                layer = LayerMask.NameToLayer("Ignore Raycast")
+            };
+            // Beside the cat rather than under it, so the moving cat does not drag the kinematic body.
+            holder.transform.SetParent(transform.parent ? transform.parent.parent : null, false);
+            var body = holder.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            var shape = holder.AddComponent<CapsuleCollider>();
+            shape.direction = 2;
+            shape.enabled = false;
+            return hitboxes[side] = new Hitbox { body = body, shape = shape };
+        }
+
+        void DisableHitboxes()
+        {
+            foreach (var box in hitboxes)
+                if (box != null && box.shape) box.shape.enabled = false;
+        }
+
+        internal Collider ArmHitbox(bool leftPaw) => hitboxes[leftPaw ? 0 : 1]?.shape;
+
+        void Brake(Rigidbody body, in ArmFrame frame, Vector3 viewSpin, in ArmSettings s)
+        {
+            if (!body || body.isKinematic || s.steady <= 0f || !holds.TryGetValue(body, out var hold)) return;
+            int paws = (leftGrip.body == body ? 1 : 0) + (rightGrip.body == body ? 1 : 0);
+            var goal = Quaternion.Euler(0, frame.yaw, 0) * hold.rotation;
+            body.AddTorque(ArmRules.Steady(body.rotation, goal, body.angularVelocity, viewSpin,
+                body.rotation * body.inertiaTensorRotation, body.inertiaTensor, paws, s));
+        }
+
+        void ForgetReleasedHolds()
+        {
+            if (holds.Count == 0) return;
+            released.Clear();
+            foreach (var body in holds.Keys)
+                if (!body || (leftGrip.body != body && rightGrip.body != body)) released.Add(body);
+            foreach (var body in released)
+            {
+                ArmsTouch(holds[body], true);
+                holds.Remove(body);
+            }
+        }
+
+        void ForgetHolds()
+        {
+            foreach (var hold in holds.Values) ArmsTouch(hold, true);
+            holds.Clear();
+        }
+
+        // The arms of this cat pass around a load it holds: the face rule keeps it off them, and a physical push
+        // would only fight the paws. Other props still bump into the arms.
+        void ArmsTouch(Hold hold, bool touch)
+        {
+            if (hold.colliders == null) return;
+            foreach (var box in hitboxes)
+                if (box != null && box.shape)
+                    foreach (var shape in hold.colliders)
+                        if (shape) Physics.IgnoreCollision(box.shape, shape, !touch);
         }
 
         // Host: drop both grips at once, for example when the cat falls.
@@ -157,6 +325,8 @@ namespace MeowDeep
         {
             leftGrip.Clear();
             rightGrip.Clear();
+            ForgetHolds();
+            DisableHitboxes();
             actor.leftArm = default;
             actor.rightArm = default;
         }
@@ -179,6 +349,7 @@ namespace MeowDeep
                     state.grip = grip.kind;
                     state.target = grip.target;
                     state.hand = grip.target != 0 ? grip.local : anchor;
+                    state.normal = grip.target != 0 || !grip.frame ? grip.normal : grip.frame.rotation * grip.normal;
                     return state;
                 }
             }
@@ -186,14 +357,15 @@ namespace MeowDeep
             state.extend = ArmRules.Extend(state.extend, reaching, s, dt);
             state.grip = ArmGrip.None;
             state.target = 0;
+            state.normal = Vector3.zero;
             bool touched = ArmRules.Probe(frame, leftPaw, s, state.extend, out state.hand, out var contact);
-            if (reaching && touched && Take(frame, contact, state.hand, grip, s))
+            if (reaching && touched && Take(frame, contact, grip, s))
                 return Step(actor, frame, leftPaw, true, state, grip, s, 0f);
             return state;
         }
 
-        // The grip point is the centre of the paw resting on the surface, so the paw is drawn outside it.
-        bool Take(in ArmFrame frame, RaycastHit contact, Vector3 hand, Grip grip, in ArmSettings s)
+        // The grip point is where the paw touches the surface. Draw pulls the drawn paw back out of it.
+        bool Take(in ArmFrame frame, RaycastHit contact, Grip grip, in ArmSettings s)
         {
             var kind = ArmRules.Classify(contact.collider, frame.self);
             if (kind == ArmGrip.None) return false;
@@ -214,14 +386,26 @@ namespace MeowDeep
                     grip.frame = grip.body.transform;
                     var prop = grip.body.GetComponent<PhysicsProp>();
                     if (prop) grip.target = prop.Id;
-                    grip.local = Quaternion.Inverse(grip.body.rotation) * (hand - grip.body.position);
-                    // Both paws keep their own place in view, so two paws on one crate do not fight.
-                    var offset = Quaternion.Inverse(frame.look) * (hand - frame.eye);
-                    float distance = offset.magnitude;
-                    grip.view = distance > .0001f ? offset * (ArmRules.Hold(distance, s) / distance) : Vector3.forward * s.minHold;
+                    grip.local = Quaternion.Inverse(grip.body.rotation) * (contact.point - grip.body.position);
+                    grip.normal = Quaternion.Inverse(grip.body.rotation) * contact.normal;
+                    // The first paw on a load fixes where it is held; a second paw joins that same pose.
+                    if (!holds.ContainsKey(grip.body))
+                    {
+                        var inverse = Quaternion.Inverse(frame.look);
+                        var offset = inverse * (contact.point - frame.eye);
+                        float distance = offset.magnitude;
+                        var shift = distance > .0001f ? offset * (ArmRules.Hold(distance, s) / distance - 1f) : Vector3.forward * s.minHold;
+                        holds[grip.body] = new Hold
+                        {
+                            position = inverse * (grip.body.position - frame.eye) + shift,
+                            rotation = Quaternion.Inverse(Quaternion.Euler(0, frame.yaw, 0)) * grip.body.rotation,
+                            colliders = grip.body.GetComponentsInChildren<Collider>()
+                        };
+                    }
                     return true;
             }
-            grip.local = ArmRules.ToFrame(grip.frame, hand);
+            grip.local = ArmRules.ToFrame(grip.frame, contact.point);
+            grip.normal = Quaternion.Inverse(grip.frame.rotation) * contact.normal;
             return true;
         }
 
@@ -238,7 +422,7 @@ namespace MeowDeep
             for (int side = 0; side < 2; side++)
             {
                 var state = side == 0 ? actor.leftArm : actor.rightArm;
-                if (state.grip == ArmGrip.None || !Resolve(state, out var anchor)) continue;
+                if (state.grip == ArmGrip.None || !Resolve(state, out var anchor, out _)) continue;
                 var offset = ArmRules.Shoulder(frame, side == 0, s) - after;
                 feet = ArmRules.Tether(before, feet, offset, anchor, s.length);
             }
@@ -256,13 +440,33 @@ namespace MeowDeep
         {
             var body = grip.body;
             if (body.isKinematic) return;
-            var target = frame.eye + frame.look * grip.view;
+            if (!holds.TryGetValue(body, out var hold)) return;
+            var turn = Quaternion.Euler(0, frame.yaw, 0) * hold.rotation;
+            var target = HoldCentre(body, hold, frame, s) + turn * grip.local;
             // Damp the motion relative to the walking cat, so a carried crate does not trail behind.
             var velocity = body.GetPointVelocity(anchor) - ActorTuning.Horizontal(actor.velocity);
             var force = ArmRules.Pull(anchor, target, velocity, body.mass, Holders(body), -Physics.gravity.y, s);
             // A cat cannot lift the crate it stands on and ride it upwards.
             if (StandsOn(actor, body)) force.y = Mathf.Min(force.y, 0f);
             body.AddForceAtPosition(force, anchor, ForceMode.Force);
+        }
+
+        // Where the held load's centre should be: in front of the crosshair, moved back as far as needed so that
+        // every paw of this cat on it still reaches its face from the outside.
+        Vector3 HoldCentre(Rigidbody body, Hold hold, in ArmFrame frame, in ArmSettings s)
+        {
+            var turn = Quaternion.Euler(0, frame.yaw, 0) * hold.rotation;
+            var centre = frame.eye + frame.look * hold.position;
+            for (int pass = 0; pass < 2; pass++)
+                for (int side = 0; side < 2; side++)
+                {
+                    var grip = side == 0 ? leftGrip : rightGrip;
+                    if (grip.body != body) continue;
+                    var target = centre + turn * grip.local;
+                    var shoulder = ArmRules.Shoulder(frame, side == 0, s);
+                    centre += ArmRules.FaceTowards(target, turn * grip.normal, shoulder, FaceSlope) - target;
+                }
+            return centre;
         }
 
         static int Holders(Rigidbody body)
@@ -314,10 +518,12 @@ namespace MeowDeep
             bool leftPaw = side == 0;
             float extend;
             Vector3 hand;
-            if (state.grip != ArmGrip.None && Resolve(state, out var anchor))
+            if (state.grip != ArmGrip.None && Resolve(state, out var anchor, out var normal))
             {
                 extend = 1f;
-                hand = anchor;
+                // The grip lies on the surface; the drawn paw rests on it from the outside.
+                hand = normal.sqrMagnitude > .25f ? anchor + normal.normalized * s.handRadius
+                    : Vector3.MoveTowards(anchor, ArmRules.Shoulder(frame, leftPaw, s), s.handRadius);
                 predicted[side] = 1f;
             }
             else if (local)
@@ -342,9 +548,10 @@ namespace MeowDeep
             if (visible) view.Pose(ArmRules.Shoulder(frame, leftPaw, s), hand, state.grip);
         }
 
-        static bool Resolve(ArmState state, out Vector3 hand)
+        static bool Resolve(ArmState state, out Vector3 hand, out Vector3 normal)
         {
             hand = state.hand;
+            normal = state.normal;
             if (state.target == 0) return true;
             Transform frame = null;
             if (state.grip == ArmGrip.Prop)
@@ -364,10 +571,12 @@ namespace MeowDeep
             }
             if (!frame) return false;
             hand = ArmRules.FromFrame(frame, state.hand);
+            normal = frame.rotation * state.normal;
             return true;
         }
 
         internal ArmGrip Holding(bool leftPaw) => (leftPaw ? leftGrip : rightGrip).kind;
+        internal Vector3 DrawnHand(bool leftPaw) => shownHand[leftPaw ? 0 : 1];
         internal bool Visible(bool leftPaw) => (leftPaw ? left : right) && (leftPaw ? left : right).IsShown;
     }
 }

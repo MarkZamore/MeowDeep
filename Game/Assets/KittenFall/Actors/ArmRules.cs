@@ -16,13 +16,14 @@ namespace MeowDeep
         public float damping;       // Fraction of critical damping of that spring.
         public float stretchLimit;  // The grip breaks if the gripped point itself moves past length * stretchLimit.
         public float spread;        // Each paw aims this far to its side of the crosshair, so the paws never cross.
+        public float steady;        // Per second: how fast held paws turn a load back to its hold pose and stop its spin.
         public float minHold;       // Nearest distance from the eyes at which a pulled load is held.
         public Vector3 shoulder;    // Right shoulder in the body's yaw frame relative to the eyes. The left one is mirrored.
 
         public static ArmSettings Default => new ArmSettings
         {
             length = 1.1f, extendTime = .16f, retractTime = .12f, handRadius = .07f,
-            strength = 180f, stiffness = 320f, damping = .8f, stretchLimit = 1.4f, spread = .14f, minHold = .5f,
+            strength = 180f, stiffness = 320f, damping = .8f, stretchLimit = 1.4f, spread = .14f, steady = 8f, minHold = .5f,
             shoulder = new Vector3(.17f, -.3f, .05f)
         };
     }
@@ -147,6 +148,32 @@ namespace MeowDeep
             var spring = Vector3.ClampMagnitude((target - anchor) * s.stiffness - pointVelocity * damping, s.strength);
             float lift = Mathf.Min(gravity * mass / Mathf.Max(1, holders), s.strength - spring.magnitude);
             return spring + Vector3.up * Mathf.Max(0f, lift);
+        }
+
+        // Paws hold a load firmly: a critically damped turn brings it back to its hold pose and brakes its spin
+        // relative to the turning body, instead of letting it swing round the line through the grips.
+        // The torque is limited by the strength of the holding paws, so a heavy load still sags.
+        public static Vector3 Steady(Quaternion rotation, Quaternion goal, Vector3 spin, Vector3 viewSpin,
+            Quaternion inertiaFrame, Vector3 inertia, int paws, in ArmSettings s)
+        {
+            (goal * Quaternion.Inverse(rotation)).ToAngleAxis(out float angle, out var axis);
+            if (angle > 180f) angle -= 360f;
+            var error = Mathf.Abs(angle) > .01f && float.IsFinite(axis.x) ? axis * (angle * Mathf.Deg2Rad) : Vector3.zero;
+            var acceleration = error * (s.steady * s.steady * .25f) + (viewSpin - spin) * s.steady;
+            var local = Quaternion.Inverse(inertiaFrame) * acceleration;
+            var torque = inertiaFrame * Vector3.Scale(inertia, local);
+            return Vector3.ClampMagnitude(torque, s.strength * .15f * Mathf.Max(1, paws));
+        }
+
+        // A paw holds a face from the side its shoulder is on. If a held target would put the shoulder behind the
+        // gripped face, the arm would reach through the load, so the target moves back along the face normal
+        // until the arm meets the face at least at the given slope (rise per metre of arm).
+        public static Vector3 FaceTowards(Vector3 target, Vector3 normal, Vector3 shoulder, float slope)
+        {
+            var arm = shoulder - target;
+            float rise = Vector3.Dot(arm, normal);
+            float need = arm.magnitude * slope;
+            return rise >= need ? target : target - normal * (need - rise);
         }
 
         // Rigid frames without scale, so a scaled crate keeps grip points on its surface.
