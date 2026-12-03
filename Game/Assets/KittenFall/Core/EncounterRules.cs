@@ -25,10 +25,20 @@ namespace MeowDeep
             _ => 0
         };
 
+        // Tests of the descent itself set this so random enemies cannot end a scripted walk.
+        // Enemy behaviour has its own tests.
+        internal static bool TestDisabled;
+
         // Reserve the roster before looking for safe spawn points. A failed placement
         // keeps its type and seat through retries, late joins and host migration.
         public static void Fill(WorldState world, int chestCount)
         {
+            if (TestDisabled)
+            {
+                world.watchers = Array.Empty<WatcherState>();
+                world.mimicChestIndex = -1;
+                return;
+            }
             var roster = world.watchers ?? Array.Empty<WatcherState>();
             int limit = Limit(world.floor, world.finalArtifactTaken);
             if (roster.Length >= limit) return;
