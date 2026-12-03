@@ -50,8 +50,11 @@ namespace MeowDeep.Tests
             GameSettings.Data.sensitivity = 1f;
             Time.timeScale = 1f;
             RunStore.TestUserDataOverride = storage;
+            // The scripted walk checks the route through five floors, not combat.
+            EncounterRules.TestDisabled = true;
             if (Session && !string.IsNullOrEmpty(Session.LocalId)) { Session.Leave(); yield return null; }
             yield return SceneManager.LoadSceneAsync("Intro");
+            yield return SkipIntro();
             yield return Ready("Menu", 25);
             Session.TestMode = true;
         }
@@ -65,6 +68,7 @@ namespace MeowDeep.Tests
             if (Session) Session.Leave();
             yield return null;
             RunStore.TestUserDataOverride = null;
+            EncounterRules.TestDisabled = false;
             GameSettings.UseTestDirectory(null);
             if (storage != null && Directory.Exists(storage)) Directory.Delete(storage, true);
             if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
@@ -85,6 +89,22 @@ namespace MeowDeep.Tests
                 yield return null;
             }
             Assert.Fail($"Waiting for {scene}: scene={Scene}, page={GameScreen.CurrentPage}");
+        }
+
+        // The opening cinematic is longer than the menu wait, and Escape skips it as a player would.
+        IEnumerator SkipIntro()
+        {
+            float end = Time.realtimeSinceStartup + 10f;
+            while (Scene == "Intro" && Time.realtimeSinceStartup < end)
+            {
+                if (ScreenCinema.BlocksInput)
+                {
+                    Keys(Key.Escape);
+                    yield return null;
+                    Keys();
+                }
+                yield return null;
+            }
         }
 
         void Keys(params Key[] keys) => InputSystem.QueueStateEvent(keyboard, new KeyboardState(keys));
