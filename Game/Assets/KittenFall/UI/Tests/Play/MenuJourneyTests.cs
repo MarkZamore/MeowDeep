@@ -191,7 +191,7 @@ namespace MeowDeep.Tests
             yield return AwaitPage("Create");
             yield return Tap(Key.DownArrow);
             yield return Tap(Key.DownArrow);
-            Assert.AreEqual("region",GameScreen.CurrentFocus);
+            Assert.AreEqual("create",GameScreen.CurrentFocus);
             yield return Tap(Key.Escape);
             yield return Tap(Key.Escape);
             yield return AwaitPage("Main");
