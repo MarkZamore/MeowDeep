@@ -546,7 +546,7 @@ class Acceptance:
         host.command("choose-run")
         for peer in [host, *guests]:
             peer.until(lambda st: st["scene"] == "Floor1" and not st["movingMap"] and not st["cinema"], "new run Floor1", 90)
-        if self.mode == "internet" and self.check_group == "migration":
+        if self.check_group == "migration":
             host.command("protect-migration-actors")
         extra.command("join")
         watch = extra.until(lambda st: st["scene"]=="Floor1" and self.at(st,st["id"])["hp"]==0, "late guest observes")
@@ -651,7 +651,7 @@ class Acceptance:
         if self.mode == "internet":
             time.sleep(12)
         timers = {}
-        if self.mode == "internet" and self.check_group == "migration":
+        if self.check_group == "migration":
             for peer in [host, *guests]:
                 live = peer.until(lambda st:self.at(st,carrier_id)["held"]==1 and self.at(st,carrier_id)["hp"]>0
                                   and self.at(st,carrier_id)["biteProtection"]>0,"live carrier immediately before host loss")
@@ -687,6 +687,24 @@ class Acceptance:
         assert self.at(restored,ids[host.name])["hp"] > 0
         assert sum(relic["owner"]==carrier_id for relic in restored["relics"])==1
         assert selected(state)
+        # Exercise input under the new epoch from the previous host, now a real
+        # remote client. Verify each distinct press at both ends.
+        returning_id = restored["id"]
+        assert self.at(restored, returning_id)["selectedSlot"] == 0
+        presses = []
+        for expected in (2, 0):
+            restarted.until(lambda st:not st["cinema"] and st["panel"]=="Play" and
+                            self.at(st,returning_id)["hp"]>0 and self.at(st,returning_id)["reaction"]==0,
+                            "returned player can submit an input")
+            previous = self.at(authority.state(),returning_id)["lastInput"]
+            restarted.command("select-second-slot")
+            accepted = authority.until(lambda st:self.at(st,returning_id)["selectedSlot"]==expected and
+                                       self.at(st,returning_id)["lastInput"]>previous, "new host applies remote slot press")
+            restarted.until(lambda st:self.at(st,returning_id)["selectedSlot"]==expected,
+                            "client receives acknowledged slot selection")
+            presses.append(self.at(accepted, returning_id)["lastInput"])
+        self.record("returning client sends two distinct slot actions to the successor",
+                    hostEpoch=epoch+1,client=returning_id,selected=[2,0],acknowledged=presses)
         for peer in guests:
             assert self.slot_hashes(peer) == original_slots[peer.name]
         self.record("three occupied personal checkpoints on each guest retain all original bytes",
