@@ -57,7 +57,7 @@ namespace MeowDeep.Tests
                         starts.Any(from => NavMesh.CalculatePath(from, hit.position, NavMesh.AllAreas, path) &&
                         path.status == NavMeshPathStatus.PathComplete);
                 }
-                foreach (var p in map.spawns.Concat(map.patrol).Concat(map.enemySpawns).Concat(map.guardPatrol).Concat(map.chestSpots))
+                foreach (var p in map.spawns.Concat(map.patrol).Concat(map.enemySpawns).Concat(map.guardPatrol))
                     Assert.IsTrue(Reachable(p), $"Spawn, patrol or chest at {p} in {name}");
                 Assert.IsTrue(Reachable(map.exit), $"Lift at {map.exit} in {name}");
 
@@ -74,15 +74,25 @@ namespace MeowDeep.Tests
                         $"Station approach at {station} in {name}");
                 }
                 Assert.GreaterOrEqual(map.enemySpawns.Distinct().Count(), 5);
-                Assert.GreaterOrEqual(map.chestSpots.Distinct().Count(), 4);
+                Assert.AreEqual(ChestRules.PerFloor, map.chestSpots.Distinct().Count());
+                CollectionAssert.AreEqual(Enumerable.Range(0, ChestRules.PerFloor), map.chests.Select(c => c.GetComponent<Station>().index));
                 Assert.GreaterOrEqual(map.guardPatrol.Distinct().Count(), 3);
                 Assert.AreEqual(map.enemySpawns[0], map.enemy);
                 var stationsInScene = layout.GetComponentsInChildren<Station>();
-                var keys = stationsInScene.Where(s => s.kind == StationKind.KeyChest).OrderBy(s=>s.index).ToArray();
-                CollectionAssert.AreEqual(new[]{0,1}, keys.Select(s=>s.index));
+                Assert.False(stationsInScene.Any(s => s.kind == StationKind.KeyChest));
                 Assert.AreEqual(1, stationsInScene.Count(s => s.kind == StationKind.Gate));
-                foreach (var chest in keys)
-                    Assert.IsTrue(Reachable(chest.transform.position, 2f), "Key chest " + chest.name);
+                foreach (var chest in map.chests)
+                {
+                    Assert.NotNull(chest.lid.GetComponentInChildren<MeshFilter>().sharedMesh);
+                    Assert.That(Mathf.Abs(chest.hingeAxis.z), Is.GreaterThan(.08f), "Hinge follows the artist's slanted seam.");
+                    var towardFront = chest.contents.localPosition - chest.lid.localPosition;
+                    Assert.Greater((Quaternion.AngleAxis(30f, chest.hingeAxis) * towardFront).y, towardFront.y,
+                        "The hinge turns the front of the lid up.");
+                    var body = chest.transform.Find("ChestBody").GetComponent<MeshRenderer>();
+                    Assert.AreEqual("Assets/MeowdeepLocations/Materials/Floor01/F01_A11_Opaque.mat",
+                        AssetDatabase.GetAssetPath(body.sharedMaterial));
+                    Assert.IsTrue(Reachable(chest.transform.TransformPoint(0, 0, -1.36f)), "Chest approach " + chest.name);
+                }
                 foreach (var door in layout.GetComponentsInChildren<FloorDoor>())
                 {
                     Assert.IsNotNull(door.motion, door.name);

@@ -26,12 +26,11 @@ namespace MeowDeep.EditorTools
                 var art = JamAssets.Place($"Assets/MeowdeepLocations/Prefabs/Floor{floor:00}.prefab", Vector3.zero, root.transform);
                 foreach (var surface in art.GetComponentsInChildren<NavMeshSurface>()) surface.enabled = false;
                 var anchors = art.GetComponent<DungeonFloor>().anchors.OrderBy(a => a.id, StringComparer.Ordinal);
-                int key = 0, door = 0, socket = 0;
+                int door = 0, socket = 0;
                 foreach (var a in anchors)
                 {
                     switch (a.role)
                     {
-                        case "chest": StationAt(a, StationKind.KeyChest, key++); break;
                         case "door":
                         case "locked_gate":
                             bool gate = a.role == "locked_gate";
@@ -55,7 +54,7 @@ namespace MeowDeep.EditorTools
                             break;
                     }
                 }
-                if (key != 2 || door > 31 || socket != (floor == 5 ? 5 : 0)) throw new InvalidOperationException(art.name);
+                if (door > 31 || socket != (floor == 5 ? 5 : 0)) throw new InvalidOperationException(art.name);
                 if (floor == 3)
                 {
                     // The control panel stands inside the enclosed lift bay. The receiver faces its approach.
@@ -93,6 +92,7 @@ namespace MeowDeep.EditorTools
         {
             var floor = layout.GetComponentInChildren<DungeonFloor>();
             var anchors = floor.anchors.OrderBy(a => a.id, StringComparer.Ordinal).ToArray();
+            var originalChests = ChestPlacement.RemoveArtistChests(anchors);
             Vector3 At(string role) => anchors.Single(a => a.role == role).transform.position;
             var spawn = At("spawn");
             map.pits = anchors.Where(a => a.role == "pit").Select(a => a.GetComponent<Collider>()).ToArray();
@@ -147,7 +147,6 @@ namespace MeowDeep.EditorTools
             map.enemySpawns = spread.Skip(1).Take(7).ToArray();
             map.enemy = map.enemySpawns[0];
             map.patrol = map.enemySpawns;
-            map.chestSpots = spread.Skip(8).ToArray();
             map.handIn = At(map.floor == 5 ? "portal" : "elevator_button");
             if (map.floor == 3)
                 map.handIn = layout.transform.Find("Receiver").position + Vector3.up * .9f;
@@ -179,6 +178,8 @@ namespace MeowDeep.EditorTools
                     a.sourceName.StartsWith("Подношение",StringComparison.Ordinal)).OrderBy(a=>a.sourceName,StringComparer.Ordinal)
                     .Select(a=>a.gameObject).ToArray();
             }
+            ChestPlacement.Place(map, originalChests);
+            WorldAuthor.Bake(map.gameObject, "Floor" + map.floor);
         }
     }
 }

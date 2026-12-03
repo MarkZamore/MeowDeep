@@ -263,6 +263,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2921489576951300018, guid: 2b67cb42e2b44b043a6b4040e3cc631f, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6382541112094051237, guid: 2b67cb42e2b44b043a6b4040e3cc631f, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -486,12 +494,15 @@ MonoBehaviour:
   - {x: 26.250002, y: 0.030000687, z: -17.61}
   - {x: 27.87, y: 0.030000687, z: -10.650001}
   chestSpots:
-  - {x: 12.93, y: 0.030000687, z: -10.47}
-  - {x: 20.7, y: 0.030000687, z: -5.5500007}
-  - {x: 35.399998, y: 0.030000687, z: -24.090002}
-  - {x: 22.62, y: 0.030000687, z: -9.81}
-  - {x: 30, y: 0.030000687, z: -6.69}
-  - {x: 35.460003, y: 0.030000687, z: -19.17}
+  - {x: 29.596214, y: -0.0000017041004, z: -12.880558}
+  - {x: 12.060001, y: 0.00000027537325, z: -9.660001}
+  - {x: 21.930002, y: -0.00000024727782, z: -4.3199997}
+  - {x: 29.73, y: 0.000000047968, z: -3.7200003}
+  chests:
+  - {fileID: 2127017229}
+  - {fileID: 1307091630}
+  - {fileID: 1813129769}
+  - {fileID: 817137030}
   guardPatrol:
   - {x: 32.82, y: 0.030000687, z: -23.160002}
   - {x: 33.06, y: 0.030000687, z: -23.580002}
@@ -527,6 +538,10 @@ Transform:
   - {fileID: 2037532507}
   - {fileID: 1714662446}
   - {fileID: 1298357831}
+  - {fileID: 817137031}
+  - {fileID: 1307091631}
+  - {fileID: 1813129770}
+  - {fileID: 2127017230}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1289070701
@@ -883,6 +898,310 @@ GameObject:
 Transform:
   m_CorrespondingSourceObject: {fileID: 7131071741147806010, guid: c94389e5d60fdd64f80549dca14df71f, type: 3}
   m_PrefabInstance: {fileID: 2037532505}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &817137029
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1200170121}
+    m_Modifications:
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 29.73
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.000000047968
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -3.7200003
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4864417390762206401, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: index
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 6346395214136079509, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_Name
+      value: Expedition Chest 4
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+--- !u!114 &817137030 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6053941312521177037, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+  m_PrefabInstance: {fileID: 817137029}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d91d310902e938643ab22508e20e4873, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: MeowDeep::MeowDeep.ExpeditionChest
+--- !u!4 &817137031 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+  m_PrefabInstance: {fileID: 817137029}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1307091629
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1200170121}
+    m_Modifications:
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 12.060001
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.00000027537325
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -9.660001
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4864417390762206401, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: index
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6346395214136079509, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_Name
+      value: Expedition Chest 2
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+--- !u!114 &1307091630 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6053941312521177037, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+  m_PrefabInstance: {fileID: 1307091629}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d91d310902e938643ab22508e20e4873, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: MeowDeep::MeowDeep.ExpeditionChest
+--- !u!4 &1307091631 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+  m_PrefabInstance: {fileID: 1307091629}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1813129768
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1200170121}
+    m_Modifications:
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 21.930002
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.00000024727782
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -4.3199997
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4864417390762206401, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: index
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 6346395214136079509, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_Name
+      value: Expedition Chest 3
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+--- !u!114 &1813129769 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6053941312521177037, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+  m_PrefabInstance: {fileID: 1813129768}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d91d310902e938643ab22508e20e4873, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: MeowDeep::MeowDeep.ExpeditionChest
+--- !u!4 &1813129770 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+  m_PrefabInstance: {fileID: 1813129768}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &2127017228
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1200170121}
+    m_Modifications:
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 29.596214
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.0000017041004
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -12.880558
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.7071068
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6346395214136079509, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+      propertyPath: m_Name
+      value: Expedition Chest 1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+--- !u!114 &2127017229 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6053941312521177037, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+  m_PrefabInstance: {fileID: 2127017228}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d91d310902e938643ab22508e20e4873, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: MeowDeep::MeowDeep.ExpeditionChest
+--- !u!4 &2127017230 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
+  m_PrefabInstance: {fileID: 2127017228}
   m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

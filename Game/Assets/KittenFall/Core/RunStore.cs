@@ -34,7 +34,7 @@ namespace MeowDeep
     {
         public int version, floor, difficulty, delivered;
         public string savedUtc, runId;
-        public bool finished;
+        public bool finished, chestGearFound;
         public EntryHealth[] health;
 
         public int HealthFor(string id)

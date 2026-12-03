@@ -251,6 +251,8 @@ namespace MeowDeep
             State.mimicChestIndex = -1;
             State.openedChests = State.keyChests = State.openDoors = State.reversedDoors = State.voiceSwitches = 0;
             State.keyChestsOpen = State.gateKeys = 0;
+            State.keyChestMask = State.claimedChestGear = 0;
+            State.chestGear = Array.Empty<ChestGear>();
             State.gateOpen = false;
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
@@ -317,6 +319,7 @@ namespace MeowDeep
             State.enemyYaw = 90;
             State.enemyMode = State.floor == 0 ? "" : "Patrol";
             EncounterDirector.For(map)?.FillRoster(State);
+            ChestRules.Layout(State, map.chests.Length);
             CreateItems(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
             State.switches = Mechanism.Collect(map.gameObject.scene);
