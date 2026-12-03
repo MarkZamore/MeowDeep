@@ -28,7 +28,7 @@ namespace MeowDeep
         readonly Queue<string> history = new Queue<string>(64);
         string draft = "";
         Vector2 scroll;
-        GUIStyle panel, logStyle, header;
+        GUIStyle panel, logStyle, header, commandField;
         ShotDirector shots;
         SenseDisplay senses;
 
@@ -161,7 +161,8 @@ namespace MeowDeep
             if (panel == null)
             {
                 panel = new GUIStyle(GUI.skin.box) { padding = new RectOffset(16, 16, 10, 12) };
-                logStyle = new GUIStyle(GUI.skin.label) { wordWrap = true, richText = false };
+                logStyle = new GUIStyle(GUI.skin.label) { font = GameTypography.Font, wordWrap = true, richText = false };
+                commandField = new GUIStyle(GUI.skin.textField) { font = GameTypography.Font };
                 header = new GUIStyle(logStyle) { fontStyle = FontStyle.Bold };
                 header.normal.textColor = new Color(.9f, .78f, .58f);
             }
@@ -175,7 +176,7 @@ namespace MeowDeep
                 foreach (var line in history) GUILayout.Label(line, logStyle);
                 GUILayout.EndScrollView();
                 GUI.SetNextControlName("MeowDeep.Command");
-                draft = GUILayout.TextField(draft, 256);
+                draft = GUILayout.TextField(draft, 256, commandField);
                 if (focusField && Event.current.type == EventType.Repaint)
                 { GUI.FocusControl("MeowDeep.Command"); focusField = false; }
                 GUILayout.EndArea();

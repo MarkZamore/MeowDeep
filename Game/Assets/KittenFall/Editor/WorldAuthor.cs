@@ -66,6 +66,8 @@ namespace MeowDeep.EditorTools
             go.transform.position = at;
             go.transform.rotation = Quaternion.Euler(0,90,0);
             var label=go.AddComponent<TextMesh>();
+            label.font = GameTypography.Font;
+            go.GetComponent<MeshRenderer>().sharedMaterial = label.font.material;
             label.text=value; label.fontSize=80; label.characterSize=scale;
             label.anchor=TextAnchor.MiddleCenter; label.alignment=TextAlignment.Center;
             label.color=new Color(.18f,.16f,.135f);

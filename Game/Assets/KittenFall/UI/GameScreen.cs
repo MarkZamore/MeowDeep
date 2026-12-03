@@ -304,7 +304,7 @@ namespace MeowDeep
             if (ScreenCinema.BlocksInput || ConsoleBlocksInput()) return;
             if (plain==null)
             {
-                var font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                var font=GameTypography.Font;
                 plain=new GUIStyle(GUI.skin.label){font=font,padding=new RectOffset(),richText=false,clipping=TextClipping.Clip};
                 bold=new GUIStyle(plain){fontStyle=FontStyle.Bold};
                 input=new GUIStyle(GUI.skin.textField){font=font,fontSize=22,padding=new RectOffset(10,8,4,2),alignment=TextAnchor.MiddleLeft};
