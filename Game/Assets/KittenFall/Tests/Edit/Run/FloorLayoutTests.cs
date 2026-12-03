@@ -14,6 +14,32 @@ namespace MeowDeep.Tests
         static readonly Vector3 Offset = new Vector3(1000, 0, 1000);
 
         [TestCase(1), TestCase(2), TestCase(3), TestCase(4), TestCase(5)]
+        public void ReplacementArtRestoresOccluders(int floor)
+        {
+            const StaticEditorFlags occluder = StaticEditorFlags.OccluderStatic;
+            var root = PrefabUtility.LoadPrefabContents($"Assets/MeowdeepLocations/Prefabs/Floor{floor:00}.prefab");
+            try
+            {
+                var art = root.GetComponent<Meowdeep.LevelAssets.DungeonFloor>();
+                var renderers = root.GetComponentsInChildren<MeshRenderer>(true);
+                var original = renderers.Where(r => GameObjectUtility.AreStaticEditorFlagsSet(r.gameObject, occluder)).ToArray();
+                Assert.IsNotEmpty(original);
+                foreach (var r in original)
+                    GameObjectUtility.SetStaticEditorFlags(r.gameObject, GameObjectUtility.GetStaticEditorFlags(r.gameObject) & ~occluder);
+                Assert.Greater(EditorTools.FloorCommands.RefreshOccluders(art), 0);
+                var restored = renderers.Where(r => GameObjectUtility.AreStaticEditorFlagsSet(r.gameObject, occluder)).ToArray();
+                CollectionAssert.IsSubsetOf(original, restored, "The previously verified walls must survive reimport.");
+                Assert.AreEqual(0, EditorTools.FloorCommands.RefreshOccluders(art));
+                var moving = restored[0].gameObject;
+                moving.AddComponent<Rigidbody>().isKinematic = true;
+                GameObjectUtility.SetStaticEditorFlags(moving, occluder | StaticEditorFlags.OccludeeStatic);
+                Assert.AreEqual(1, EditorTools.FloorCommands.RefreshOccluders(art));
+                Assert.AreEqual(StaticEditorFlags.OccludeeStatic, GameObjectUtility.GetStaticEditorFlags(moving));
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+
+        [TestCase(1), TestCase(2), TestCase(3), TestCase(4), TestCase(5)]
         public void FloorUsesItsOwnVisibilityBakeAndOnlyFixedOpaqueOccluders(int floor)
         {
             string path = $"Assets/KittenFall/Scenes/Floor{floor}";

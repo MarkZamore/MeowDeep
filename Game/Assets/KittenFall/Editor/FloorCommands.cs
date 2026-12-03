@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Meowdeep.LevelAssets;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -13,7 +14,9 @@ namespace MeowDeep.EditorTools
         const string Reassemble = "MeowDeep/Rebuild floors from room layouts";
         const string Bake = "MeowDeep/Bake navigation for active floor";
         const string Visibility = "MeowDeep/Bake visibility for active floor";
+        const string ImportVisibility = "MeowDeep/Prepare replacement floor art and bake visibility";
         static readonly int[] Floors = { 1, 2, 3, 4, 5 };
+        static readonly string[] FixedRoles = { "static_", "floor_", "ceiling_" };
         static string SceneName(int floor) => "Floor" + floor;
         static string ScenePath(int floor) => JamProject.ScenePath(SceneName(floor));
         static string NavPath(int floor) => JamAssets.Root + "/Navigation/" + SceneName(floor) + ".asset";
@@ -53,6 +56,67 @@ namespace MeowDeep.EditorTools
 
         [MenuItem(Visibility, true)]
         static bool CanBakeVisibility() => CanBake() && SceneManager.loadedSceneCount == 1;
+
+        [MenuItem(ImportVisibility, true)]
+        static bool CanPrepareArt() => CanBakeVisibility() && PrefabStageUtility.GetCurrentPrefabStage() == null;
+
+        [MenuItem(ImportVisibility)]
+        public static void PrepareReplacementArt()
+        {
+            if (!CanPrepareArt()) throw new InvalidOperationException("Откройте только сцену нужного этажа и выйдите из Prefab Mode.");
+            int floor = Floors.Single(n => ScenePath(n) == SceneManager.GetActiveScene().path);
+            string path = $"Assets/MeowdeepLocations/Prefabs/Floor{floor:00}.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                if (RefreshOccluders(root.GetComponent<DungeonFloor>()) > 0 && !PrefabUtility.SaveAsPrefabAsset(root, path))
+                    throw new IOException("Не удалось обновить " + path);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+            BakeActiveVisibility();
+        }
+
+        public static int RefreshOccluders(DungeonFloor floor)
+        {
+            var geometry = floor ? floor.transform.Find("Geometry") : null;
+            if (!geometry) throw new InvalidOperationException("В префабе этажа отсутствует DungeonFloor или Geometry.");
+            string prefix = $"F{floor.floorNumber:00}_";
+            int eligible = 0, changed = 0;
+            foreach (var renderer in floor.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var go = renderer.gameObject;
+                bool architecture = go.transform.parent == geometry &&
+                    FixedRoles.Any(role => go.name.StartsWith(prefix + role, StringComparison.Ordinal));
+                bool occluder = false;
+                if (architecture)
+                {
+                    var filter = go.GetComponent<MeshFilter>();
+                    if (!filter || !filter.sharedMesh) throw new InvalidOperationException("Отсутствует меш: " + go.name);
+                    var size = renderer.bounds.size;
+                    var materials = renderer.sharedMaterials;
+                    occluder = go.activeInHierarchy && renderer.enabled &&
+                        (size.x >= 2f && size.y >= 2f || size.x >= 2f && size.z >= 2f || size.y >= 2f && size.z >= 2f) &&
+                        !go.GetComponentInParent<LocationMotion>() && !go.GetComponentInParent<Rigidbody>() &&
+                        !go.GetComponentInParent<Animator>() && !go.GetComponentInParent<Station>() &&
+                        materials.Length >= filter.sharedMesh.subMeshCount && materials.Length > 0 && materials.All(IsOpaque);
+                }
+                if (occluder) eligible++;
+                var flags = GameObjectUtility.GetStaticEditorFlags(go);
+                var updated = occluder ? flags | StaticEditorFlags.OccluderStatic : flags & ~StaticEditorFlags.OccluderStatic;
+                if (updated == flags) continue;
+                GameObjectUtility.SetStaticEditorFlags(go, updated);
+                if (PrefabUtility.IsPartOfPrefabInstance(go)) PrefabUtility.RecordPrefabInstancePropertyModifications(go);
+                changed++;
+            }
+            if (eligible == 0) throw new InvalidOperationException("Не найдена крупная непрозрачная архитектура в Geometry. Проверьте имена и материалы.");
+            return changed;
+        }
+
+        static bool IsOpaque(Material material) => material && material.shader &&
+            material.name.EndsWith("_Opaque", StringComparison.Ordinal) &&
+            material.renderQueue < (int)UnityEngine.Rendering.RenderQueue.AlphaTest &&
+            material.GetTag("RenderType", false) == "Opaque" &&
+            (!material.HasProperty("_AlphaClip") || material.GetFloat("_AlphaClip") == 0f);
 
         [MenuItem(Visibility)]
         public static void BakeActiveVisibility()

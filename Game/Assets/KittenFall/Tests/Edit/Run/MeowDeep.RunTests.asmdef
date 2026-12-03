@@ -1,6 +1,6 @@
 {
   "name": "MeowDeep.RunTests",
-  "references": [ "MeowDeep", "Unity.AI.Navigation" ],
+  "references": [ "MeowDeep", "MeowDeep.Editor", "Unity.AI.Navigation" ],
   "includePlatforms": [ "Editor" ],
   "optionalUnityReferences": [ "TestAssemblies" ]
 }
