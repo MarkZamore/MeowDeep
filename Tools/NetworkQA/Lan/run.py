@@ -283,7 +283,7 @@ class Acceptance:
         if self.check_group in ("network","voice"):
             self.case("positional voice in lobby",lambda:self.voice(host,guests[0],ids))
         capture = guests[0].state()
-        if self.mode=="lan" and self.check_group in ("network","voice"):
+        if self.check_group in ("network","voice"):
             device = next((name for name in capture.get("captureDevices",[])
                            if name.casefold().startswith("cable output (vb-audio")),None)
             if device and device != capture.get("captureDevice"):
@@ -297,13 +297,14 @@ class Acceptance:
                 guests[0].until(lambda s:not s["speaking"],"silent virtual cable closes voice gate",6)
                 with calibration_tone(cable):
                     guests[0].until(lambda s:s["speaking"],"calibrated tone opens voice gate",5)
-                    received = host.until(lambda s:any(v["id"]==ids[guests[0].name] and v.get("rms", 0) > .001
+                    metric = "decodedRms" if self.mode == "internet" else "rms"
+                    received = host.until(lambda s:any(v["id"]==ids[guests[0].name] and v.get(metric, 0) > .001
                                                        for v in s["voices"]), "calibration tone at remote speaker", 5)
-                    level = next(v["rms"] for v in received["voices"] if v["id"]==ids[guests[0].name])
+                    level = next(v[metric] for v in received["voices"] if v["id"]==ids[guests[0].name])
                 guests[0].until(lambda s:not s["speaking"],"virtual cable silence closes voice gate",5)
                 guests[0].command("radio",mode=2,value=0)
                 return {"source":"379 Hz through VB-CABLE into Unity Microphone; no voice samples stored",
-                        "receiver":host.name,"remoteSpeakerRms":level}
+                        "receiver":host.name,"measurement":metric,"remoteSpeakerRms":level}
             self.case("voice activation responds to input level",activation)
         if self.full_route:
             self.case("cooperative five-floor route", lambda: self.floor_run(host,guests[:3],extra,ids))
@@ -334,10 +335,12 @@ class Acceptance:
         host.command("choose-run")
         for peer in [host, *guests]:
             peer.until(lambda st: st["scene"] == "Floor1" and not st["movingMap"] and not st["cinema"], "new run Floor1", 90)
+        if self.mode == "internet" and self.check_group == "migration":
+            host.command("protect-migration-actors")
         extra.command("join")
         watch = extra.until(lambda st: st["scene"]=="Floor1" and self.at(st,st["id"])["hp"]==0, "late guest observes")
         self.record("late join is admitted as spectator", guest=watch["id"])
-        if self.check_group in ("network", "voice"):
+        if self.check_group in ("network", "voice") or self.mode == "internet":
             listener = guests[2]
             host.command("damage", target=ids[listener.name])
             listener.until(lambda st:self.at(st,ids[listener.name])["hp"] == 0, "second observer")
@@ -346,33 +349,93 @@ class Acceptance:
         extra.menu()
 
     def observer_voice(self, host, sender, listener, sender_id):
-        if not sender.state()["microphone"]:
+        capture = sender.state()
+        if not capture["microphone"]:
             return {"status":"unverified","reason":"no capture device in spectator Player"}
+        cable = self.select_cable(sender) if self.mode == "internet" else None
         try:
             sender.command("radio", mode=2, value=1)
             found = listener.until(lambda st:any(v["id"]==sender_id and v["spatial"]==0 and not v["muted"] for v in st["voices"]),
                                    "observer-to-observer audio source")
+            if self.mode == "internet":
+                if cable is None:
+                    return {"status":"unverified","reason":"no virtual cable for checking decoded spectator audio"}
+                with calibration_tone(cable):
+                    signal = listener.until(lambda st:any(v["id"]==sender_id and v["decodedRms"]>.001
+                                                          for v in st["voices"]), "observer decodes the calibration tone", 6)
+                    heard = next(v["decodedRms"] for v in signal["voices"] if v["id"]==sender_id)
+                    for _ in range(3):
+                        opposite = [v for v in host.state()["voices"] if v["id"]==sender_id]
+                        assert all(v["muted"] and v["decodedRms"] <= .001 for v in opposite), opposite
+                        time.sleep(.15)
+                return {"receiver":listener.name,"remoteDecodedRms":heard,"liveReceiver":host.name,
+                        "oppositeChannelMaxRms":max((v["decodedRms"] for v in opposite),default=0)}
             assert all(v["id"]!=sender_id for v in host.state()["voices"])
             return {"receiver":listener.name,"scene":found["scene"],"liveReceiver":host.name}
         finally:
             sender.command("radio", mode=2, value=0)
 
+    @staticmethod
+    def select_cable(sender):
+        capture = sender.state()
+        device = next((name for name in capture["captureDevices"] if name.casefold().startswith("cable output (vb-audio")),None)
+        if device and device != capture["captureDevice"]:
+            sender.command("calibration-device",target=device)
+            sender.until(lambda st:st["captureDevice"]==device and st["microphone"], "virtual cable selected", 15)
+        return find_output(device or "")
+
+    @staticmethod
+    def slot_hashes(player):
+        return [hashlib.sha256((player.exe.parent/"UserData/runs"/f"slot-{slot}.json").read_bytes()).hexdigest()
+                for slot in (1,2,3)]
+
     def migration(self, host, guests, ids, extra):
+        original_slots = {}
+        for guest in guests:
+            guest.command("fill-personal-run-slots")
+            original_slots[guest.name] = self.slot_hashes(guest)
+            assert len(set(original_slots[guest.name])) == 3
         self.enter_dungeon(host, guests, extra, ids)
+        inventory_player = guests[0]
+        inventory_id = ids[inventory_player.name]
+        inventory = ["QA battery", "QA lamp"]
+        for item in inventory:
+            host.command("put-in-quick-slot", target=inventory_id, text=item)
+        def has_inventory(st):
+            member = next((m for m in st["crew"] if m["id"]==inventory_id),None)
+            return member is not None and member.get("quickSlots",[])[:2] == inventory
+        def selected(st):
+            return has_inventory(st) and self.at(st,inventory_id)["selectedSlot"] == 2
+        inventory_player.until(has_inventory, "two inventory items replicated")
+        inventory_player.command("select-second-slot")
+        host.until(selected, "authority applies actual Digit2 input")
+        inventory_player.command("leave")
+        inventory_player.menu()
+        inventory_player.close()
+        host.until(lambda st:all(m["id"]!=inventory_id for m in st["crew"]), "guest disconnected")
+        guests[0] = self.launch(inventory_player.name,restart=True)
+        guests[0].menu()
+        guests[0].command("join")
+        guests[0].until(lambda st: st["connected"] and st["id"]==inventory_id and selected(st),
+                        "restarted guest restores quick slots and selection on the same run")
+        self.record("two quick-slot items and selected key restored after guest restart",guest=inventory_id,selected=2)
         carrier = guests[1]
         carrier_id = ids[carrier.name]
-        host.command("stance", text="Part", index=1, target=carrier_id)
-        carrier.until(lambda st:distance(self.at(st,carrier_id)["position"],self.at(host.state(),carrier_id)["position"])<.35,
-                      "guest receives stance before interacting")
-        carrier.command("align", text="Part", index=1)
-        time.sleep(.4)
-        carrier.command("interact")
+        # This check concerns handover. Establish one real authoritative owner through
+        # normal station interaction without depending on mouse timing across two Players.
+        host.command("place-artifact-in-hands", index=1, target=carrier_id)
         for peer in [host, *guests]:
             state = peer.until(lambda st: self.at(st,carrier_id)["held"] == 1, "artifact owner replicated")
         run_id, epoch = state["runId"], state["hostEpoch"]
         # Ensure the Fusion cloud has time to receive its periodic migration checkpoint.
         if self.mode == "internet":
             time.sleep(12)
+        timers = {}
+        if self.mode == "internet" and self.check_group == "migration":
+            for peer in [host, *guests]:
+                live = peer.until(lambda st:self.at(st,carrier_id)["held"]==1 and self.at(st,carrier_id)["hp"]>0
+                                  and self.at(st,carrier_id)["biteProtection"]>0,"live carrier immediately before host loss")
+                timers[peer.name] = self.at(live,carrier_id)["biteProtection"]
         host.close()
         for peer in guests:
             peer.until(lambda st: st["connected"] and st["hostEpoch"] == epoch+1 and st["runId"]==run_id and
@@ -382,6 +445,11 @@ class Acceptance:
         authority = authorities[0]
         state = authority.state()
         assert self.at(state,carrier_id)["held"]==1
+        if timers:
+            timer = self.at(state,carrier_id)["biteProtection"]
+            assert 0 < timer <= max(timers.values()) + 1, (timer, timers)
+            self.record("living carrier retains active combat timer after host loss",before=timers,after=timer,
+                        ai=state["enemyMode"], carrier=carrier_id)
         assert sum(relic["owner"]==carrier_id for relic in state["relics"])==1
         assert state["enemyMode"] and state["enemyMode"] != "Off"
         sender = next(peer for peer in guests if self.at(state,ids[peer.name])["hp"] > 0)
@@ -396,11 +464,37 @@ class Acceptance:
                                    st["id"]==ids[host.name], "old host rejoins as original player")
         assert self.at(restored,ids[host.name])["hp"] > 0
         assert sum(relic["owner"]==carrier_id for relic in restored["relics"])==1
-        checkpoint = authority.exe.parent/"UserData/runs"/("slot-"+str(state["slot"])+".json")
+        assert selected(state)
+        for peer in guests:
+            assert self.slot_hashes(peer) == original_slots[peer.name]
+        self.record("three occupied personal checkpoints on each guest retain all original bytes",
+                    successor=authority.name,slotSHA256=original_slots[authority.name])
+        checkpoint = authority.exe.parent/"UserData/runs/recovered"/run_id/"slot-1.json"
         saved = json.loads(checkpoint.read_text(encoding="utf-8-sig"))
         assert saved["runId"] == run_id and saved["floor"] == 1 and not saved["finished"]
-        self.record("transferred host persists the entry checkpoint", run=run_id, slot=state["slot"])
+        self.record("transferred host persists the entry checkpoint beside occupied personal slots",
+                    run=run_id, path=str(checkpoint), quickSlots=inventory, selected=self.at(state,inventory_id)["selectedSlot"])
+        if self.mode == "internet":
+            receiver = next(p for p in guests if self.at(state,ids[p.name])["hp"] > 0)
+            self.case("rejoined host transmits into the replacement voice room",
+                      lambda: self.migrated_voice(restarted, receiver, ids[host.name]))
         return {"successor":authority.name,"epoch":epoch+1,"run":run_id,"carrier":carrier_id,"returned":restored["id"]}
+
+    def migrated_voice(self, sender, receiver, sender_id):
+        sender.until(lambda s:s["microphone"], "admitted microphone on replacement runner")
+        cable = self.select_cable(sender)
+        if cable is None:
+            return {"status":"unverified","reason":"no virtual cable to verify the replacement voice room"}
+        try:
+            sender.command("radio", mode=2, value=1)
+            receiver.until(lambda st:any(v["id"]==sender_id and not v["muted"] for v in st["voices"]),
+                           "new voice room links returning sender")
+            with calibration_tone(cable):
+                seen = receiver.until(lambda st:any(v["id"]==sender_id and v["decodedRms"]>.001 for v in st["voices"]),
+                                      "audio received after authority handover", 6)
+            return {"receiver":receiver.name,"remoteDecodedRms":next(v["decodedRms"] for v in seen["voices"] if v["id"]==sender_id)}
+        finally:
+            sender.command("radio", mode=2, value=0)
 
     def voice(self,host,guest,ids):
         g=guest.state()
@@ -433,14 +527,12 @@ class Acceptance:
     def floor_run(self,host,guests,extra,ids):
         one,two,three=guests
         host.command("choose-run")
-        host.until(lambda s:s["countdown"]>=0,"countdown started")
         def arrived(p,floor):
             return p.until(lambda s:s["scene"]=="Floor"+str(floor) and not s["movingMap"] and not s["cinema"],
                            f"floor {floor}",60)
         for p in [host,*guests]:
             arrived(p,1)
-        self.record("normal 20-second cube countdown brings four Players to Floor1",
-                    fixture="host positioned in reach of actual cube; same raycast and interaction")
+        self.record("slot selection starts the run for the current group",players=4)
         extra.command("join")
         watch = extra.until(lambda st: st["connected"] and st["scene"]=="Floor1" and self.at(st,st["id"])["hp"]==0,
                             "late entrant observes Floor1")

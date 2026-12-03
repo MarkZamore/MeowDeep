@@ -17,7 +17,7 @@ namespace MeowDeep.Acceptance
     public sealed class LanAcceptanceDriver : MonoBehaviour
     {
         [Serializable] sealed class Command { public int seq, index, mode; public string op, text, target, secret; public float value; public LobbyInfo listing; }
-        [Serializable] sealed class Voice { public string id; public float spatial, volume, minDistance, maxDistance, rms; public bool muted; public Vector3 position; }
+        [Serializable] sealed class Voice { public string id; public float spatial, volume, minDistance, maxDistance, rms, decodedRms; public bool muted; public Vector3 position; }
         [Serializable] sealed class Reading
         {
             public int hostEpoch, snapshot, unlocked, command, slot, difficulty, floor, sockets, delivered, victory, microphoneDevices;
@@ -32,9 +32,10 @@ namespace MeowDeep.Acceptance
             public ChatLine[] chat;
             public Voice[] voices;
             public Vector3 enemy;
-            public float countdown;
         }
 
+        public static Action<string> SelectCloudMicrophone;
+        public static Func<RadioTone, float> CloudLevel;
         static string channel;
         NetworkMode mode;
         string peerName, error="";
@@ -131,10 +132,16 @@ namespace MeowDeep.Acceptance
                 case "interact": Tap(Key.E); break;
                 case "drop": Tap(Key.Q); break;
                 case "calibration-device":
-                    if (mode != NetworkMode.Lan || string.IsNullOrEmpty(c.target) ||
+                    if (string.IsNullOrEmpty(c.target) ||
                         !c.target.StartsWith("CABLE Output (VB-Audio", StringComparison.OrdinalIgnoreCase) ||
                         !Microphone.devices.Contains(c.target))
-                        throw new ArgumentException("Select an installed VB-CABLE loopback for this LAN probe");
+                        throw new ArgumentException("Select an installed VB-CABLE loopback for this probe");
+                    if (mode == NetworkMode.Internet)
+                    {
+                        if (SelectCloudMicrophone == null) throw new InvalidOperationException("Photon audio probe is unavailable");
+                        SelectCloudMicrophone(c.target);
+                        break;
+                    }
                     var input = FindFirstObjectByType<VcMicAudioInput>();
                     if (!input || !input.IsInitialized) throw new InvalidOperationException("LAN capture not active");
                     input.SetSelectedDevice(c.target);
@@ -146,9 +153,37 @@ namespace MeowDeep.Acceptance
                     break;
                 case "volume": RadioLink.SetVolume(c.target,c.value); break;
                 case "damage": RequireHost(); session.Damage(c.target,100); break;
+                case "protect-migration-actors":
+                    RequireHost();
+                    if(session.State.phase!="Dungeon") throw new InvalidOperationException("Expected an active floor");
+                    foreach (var member in session.State.crew)
+                        if (member.hp > 0) member.biteProtection = 120;
+                    break;
                 case "choose-run": RequireHost();
                     if(!session.SelectSlot(1,1,false,true)) throw new InvalidOperationException(session.Message);
-                    UseStation(StationKind.Cube,0,session.LocalId,true); break;
+                    break;
+                case "fill-personal-run-slots":
+                    if (session.IsHost || !RadioLink.IsConnected)
+                        throw new InvalidOperationException("Expected a guest test profile");
+                    var store = new RunStore(GameSettings.UserData, session.State.test);
+                    for (int slot=1; slot<=3; slot++)
+                    {
+                        var existing = store.Read(slot);
+                        if (existing.status == SlotCondition.Empty)
+                            store.Save(existing, RunCheckpoint.AtEntry(slot, 1, (1 << (slot-1))-1, session.State.crew));
+                    }
+                    break;
+                case "put-in-quick-slot": RequireHost();
+                    var recipient = session.State.Find(c.target);
+                    if (recipient == null || !Hotbar.Put(recipient,c.text))
+                        throw new InvalidOperationException("Cannot place test inventory item");
+                    break;
+                case "select-second-slot": Tap(Key.Digit2); break;
+                case "place-artifact-in-hands": RequireHost();
+                    UseStation(StationKind.Part,c.index,c.target,true);
+                    if (session.State.Find(c.target)?.held != c.index)
+                        throw new InvalidOperationException("Artifact not picked up by the selected player");
+                    break;
                 case "stance": RequireHost();
                     UseStation((StationKind)Enum.Parse(typeof(StationKind),c.text),c.index,c.target,false); break;
                 case "use-station": RequireHost();
@@ -223,7 +258,7 @@ namespace MeowDeep.Acceptance
                 foreach (float sample in samples) sum += sample * sample;
                 voice.Add(new Voice{id=tone.Owner,spatial=src.spatialBlend,volume=src.volume,muted=src.mute,
                     minDistance=src.minDistance,maxDistance=src.maxDistance,position=src.transform.position,
-                    rms=Mathf.Sqrt(sum / samples.Length)});
+                    rms=Mathf.Sqrt(sum / samples.Length),decodedRms=CloudLevel?.Invoke(tone)??0});
             }
             var devices=Microphone.devices;
             var reading=new Reading{command=done,scene=SceneManager.GetActiveScene().name,phase=state.phase,id=game.LocalId,
@@ -235,7 +270,7 @@ namespace MeowDeep.Acceptance
                 rooms=RadioLink.Rooms.ToArray(),nameConfirmed=GameSettings.Data.nameConfirmed,
                 protocol=RadioLink.Protocol,avatars=FindObjectsByType<ActorView>(FindObjectsSortMode.None).Select(v=>v.Id).ToArray(),
                 crew=state.crew,relics=state.items,chat=RadioLink.Chat.ToArray(),voices=voice.ToArray(),floor=state.floor,
-                countdown=state.countdown,slot=state.slot,difficulty=state.difficulty,sockets=state.sockets,delivered=state.delivered,
+                slot=state.slot,difficulty=state.difficulty,sockets=state.sockets,delivered=state.delivered,
                 exitOpen=state.exitOpen,victory=state.victory,microphone=Array.Exists(devices,Microphone.IsRecording),
                 microphoneDevices=devices.Length,captureDevices=devices,captureDevice=Array.Find(devices,Microphone.IsRecording)??"",speaking=RadioLink.SendingVoice,panel=GameScreen.CurrentPage,
                 enemy=state.enemyPosition,enemyMode=state.enemyMode};

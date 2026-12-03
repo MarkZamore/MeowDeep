@@ -14,18 +14,29 @@ namespace MeowDeep.Cloud
     {
         static Task stopping = Task.CompletedTask;
         const int StreamProtocol = 0x4d444533;
+        const int LatestState = 1, Acknowledgement = 2;
+        static readonly byte[] acknowledged = { 1 };
+
+        sealed class StreamWindow
+        {
+            public int sequence;
+            public bool pending;
+            public RadioPacket next;
+        }
 
         readonly CancellationTokenSource lifetime = new();
         readonly List<LobbyInfo> rooms = new();
         readonly List<FusionCheckpoint> pages = new();
         readonly HashSet<PlayerRef> announced = new();
         readonly Queue<RadioPacket> beforeReady = new();
+        readonly Dictionary<PlayerRef, StreamWindow> windows = new();
         NetworkRunner runner;
         NetworkObject checkpointPrefab;
         CrewVoice voice;
         LobbyInfo current;
         string identity, previousHost, publishedStage, browseRegion;
-        bool host, ready, disposed, migrating, browsing;
+        string connectionId;
+        bool host, ready, disposed, migrating, browsing, migratedRunnerStarted, cloudRestoreSeen;
         int browseGeneration, latestRevision, streamSequence;
         RadioPacket resumed, latest;
         bool initialUpload, uploadInProgress;
@@ -74,6 +85,10 @@ namespace MeowDeep.Cloud
         {
             current = room;
             identity = localId;
+            // Photon keeps an abruptly disconnected actor inactive for its room TTL.
+            // Each explicit connection gets a transport identity. The application
+            // authenticates the durable character separately in its admission challenge.
+            connectionId = Guid.NewGuid().ToString("N");
             host = server;
             StartRunner(null);
         }
@@ -92,7 +107,7 @@ namespace MeowDeep.Cloud
                 args.HostMigrationToken = migration;
                 args.HostMigrationResume = Restore;
                 args.PlayerCount = 6;
-                args.AuthValues = new() { UserId = identity };
+                args.AuthValues = new() { UserId = connectionId };
                 args.ConnectionToken = ConnectionProof(Guid.NewGuid().ToByteArray());
                 args.SessionName = current.id;
                 args.GameMode = host ? GameMode.Host : GameMode.Client;
@@ -113,20 +128,19 @@ namespace MeowDeep.Cloud
                 if (!IsCurrent(active)) return;
                 if (!result.Ok)
                     throw new InvalidOperationException("Не удалось войти в комнату Fusion. Проверьте пароль и свободные места. " + result.ShutdownReason);
-                ready = true;
-                migrating = false;
                 host = active.IsServer;
                 current.location = active.SessionInfo.Region;
-                if (migration == null)
+                if (migration != null && host)
                 {
-                    if (host) RadioLink.HostOnline();
+                    // StartGame may finish before Fusion invokes HostMigrationResume
+                    // on its first simulation tick. Wait for both before assigning authority.
+                    migratedRunnerStarted = true;
+                    return;
                 }
-                else if (host)
-                {
-                    if (!RadioLink.ResumeHost(resumed, previousHost))
-                        throw new InvalidOperationException("Не удалось восстановить состояние отряда.");
-                }
-                else RadioLink.ResumeClient();
+                ready = true;
+                migrating = false;
+                if (migration != null) RadioLink.ResumeClient();
+                else if (host) RadioLink.HostOnline();
                 if (host)
                     foreach (var player in active.ActivePlayers) Announce(player);
                 else
@@ -192,27 +206,61 @@ namespace MeowDeep.Cloud
 
         public void OnPlayerLeft(NetworkRunner source, PlayerRef player)
         {
+            if (IsCurrent(source)) windows.Remove(player);
             if (IsCurrent(source) && ready && host && announced.Remove(player))
                 RadioLink.PeerLeft(player.RawEncoded);
         }
 
-        public void ToServer(RadioPacket packet, bool reliable) => Send(PlayerRef.None, packet);
-        public void ToPeer(int peer, RadioPacket packet, bool reliable) => Send(PlayerRef.FromEncoded(peer), packet);
+        public void ToServer(RadioPacket packet, bool reliable) => Send(PlayerRef.None, packet, reliable);
+        public void ToPeer(int peer, RadioPacket packet, bool reliable) => Send(PlayerRef.FromEncoded(peer), packet, reliable);
 
-        void Send(PlayerRef destination, RadioPacket packet)
+        void Send(PlayerRef destination, RadioPacket packet, bool reliable)
         {
             if (!ready || !runner || !runner.IsRunning) return;
-            var bytes = FusionPacket.Encode(packet);
-            var key = ReliableKey.FromInts(StreamProtocol, ++streamSequence);
+            int sequence = ++streamSequence;
+            if (!reliable)
+            {
+                // Input and world updates supersede earlier samples. A single in-flight
+                // update leaves room for interactions on the SDK's reliable stream.
+                if (!windows.TryGetValue(destination, out var window))
+                    windows.Add(destination, window = new StreamWindow());
+                if (window.sequence != 0)
+                {
+                    window.next = packet;
+                    window.pending = true;
+                    return;
+                }
+                window.sequence = sequence;
+            }
+            Transmit(destination, ReliableKey.FromInts(StreamProtocol, sequence, reliable ? 0 : LatestState), FusionPacket.Encode(packet));
+        }
+
+        void Transmit(PlayerRef destination, ReliableKey key, byte[] bytes)
+        {
             if (destination.IsNone) runner.SendReliableDataToServer(key, bytes);
             else runner.SendReliableDataToPlayer(destination, key, bytes);
         }
 
         public void OnReliableDataReceived(NetworkRunner source, PlayerRef sender, ReliableKey key, ReadOnlySpan<byte> bytes)
         {
-            key.GetInts(out int protocol, out _, out _, out _);
-            if (protocol != StreamProtocol || !IsCurrent(source) || (source.IsServer && bytes.Length > 16 * 1024) ||
+            key.GetInts(out int protocol, out int sequence, out int stream, out _);
+            if (protocol != StreamProtocol || !IsCurrent(source)) return;
+            var remote = source.IsServer ? sender : PlayerRef.None;
+            if (stream == Acknowledgement)
+            {
+                if (!windows.TryGetValue(remote, out var window) || window.sequence != sequence) return;
+                window.sequence = 0;
+                if (window.pending)
+                {
+                    window.pending = false;
+                    Send(remote, window.next, false);
+                }
+                return;
+            }
+            if ((source.IsServer && bytes.Length > 16 * 1024) ||
                 !FusionPacket.TryRead(bytes, out var packet)) return;
+            if (stream == LatestState && source.IsRunning && (!source.IsServer || announced.Contains(sender)))
+                Transmit(remote, ReliableKey.FromInts(StreamProtocol, sequence, Acknowledgement), acknowledged);
             if (source.IsServer)
             {
                 if (ready && announced.Contains(sender)) RadioLink.FromGuest(sender.RawEncoded, packet);
@@ -266,12 +314,15 @@ namespace MeowDeep.Cloud
             if (!ready || !RadioLink.IsConnected) { RadioLink.QueueFailure("Хост отключился до подтверждения входа."); return; }
             migrating = true;
             ready = false;
+            migratedRunnerStarted = cloudRestoreSeen = false;
+            resumed = latest;
             host = token.GameMode == GameMode.Host;
             RadioLink.BeginMigration();
             CloseVoice();
             Retire(source, ShutdownReason.HostMigration);
             pages.Clear();
             announced.Clear();
+            windows.Clear();
             beforeReady.Clear();
             publishedStage = null;
             initialUpload = uploadInProgress = false;
@@ -281,12 +332,25 @@ namespace MeowDeep.Cloud
         void Restore(NetworkRunner source)
         {
             if (!IsCurrent(source)) return;
-            resumed = FusionCheckpoint.Read(source.GetResumeSnapshotNetworkObjects(), out int cloudRevision);
+            int cloudRevision = -1;
+            try
+            {
+                resumed = FusionCheckpoint.Read(source.GetResumeSnapshotNetworkObjects(), out cloudRevision);
+            }
+            catch (Exception error)
+            {
+                // An incomplete cloud upload can coincide with disconnect. The admitted
+                // client's last independently received authority snapshot remains valid.
+                Debug.LogWarning("MeowDeep: " + error.Message);
+                resumed = default;
+            }
             // The authority's reliable game snapshot can be several ticks ahead of the
             // cloud upload. Only packets already accepted by Expedition enter this cache.
             if (latest.op == RadioOp.Snapshot && (latest.hostEpoch > resumed.hostEpoch ||
                 latest.hostEpoch == resumed.hostEpoch && latestRevision > cloudRevision))
                 resumed = latest;
+            cloudRestoreSeen = true;
+            Debug.Log($"MeowDeep: Fusion resume snapshot cloud={cloudRevision}, received={latestRevision}.");
             // The pages have no player input authority. Publish respawns them on the
             // new server from the accepted snapshot with the next authority generation.
         }
@@ -334,6 +398,18 @@ namespace MeowDeep.Cloud
 
         public void Tick()
         {
+            if (migratedRunnerStarted && cloudRestoreSeen)
+            {
+                migratedRunnerStarted = false;
+                migrating = false;
+                ready = true;
+                if (!RadioLink.ResumeHost(resumed, previousHost))
+                {
+                    RadioLink.QueueFailure("Не удалось восстановить подтверждённый снимок Fusion.");
+                    return;
+                }
+                foreach (var member in runner.ActivePlayers) Announce(member);
+            }
             if (!initialUpload && !uploadInProgress && ready && host && pages.Count != 0 &&
                 pages[0].TotalBytes > 0 && Time.realtimeSinceStartupAsDouble >= nextUpload)
                 UploadFirstSnapshot(runner);

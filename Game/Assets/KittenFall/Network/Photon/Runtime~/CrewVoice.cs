@@ -19,7 +19,7 @@ namespace MeowDeep.Cloud
             identity = localId;
             roomName = secretRoom;
             UseFusionAppSettings = true;
-            UseFusionAuthValues = true;
+            UseFusionAuthValues = false;
             var input = new GameObject("Микрофон");
             input.transform.SetParent(transform, false);
             mic = input.AddComponent<Recorder>();
@@ -34,6 +34,14 @@ namespace MeowDeep.Cloud
         }
 
         protected override string GetVoiceRoomName() => roomName;
+
+        protected override bool ConnectVoice()
+        {
+            // Voice publishes the admitted character id for speaker-to-avatar binding,
+            // independently of the runner's transient Photon actor.
+            Client.AuthValues = new AuthenticationValues(identity);
+            return base.ConnectVoice();
+        }
 
         protected override bool JoinVoiceRoom(string voiceRoomName)
         {

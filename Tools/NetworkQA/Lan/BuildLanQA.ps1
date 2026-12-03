@@ -16,6 +16,12 @@ foreach ($name in 'Assets','Packages','ProjectSettings') {
 $probe = Join-Path $project 'Assets/KittenFall/LanAcceptance'
 [IO.Directory]::CreateDirectory($probe) | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LanAcceptanceDriver.cs') -Destination $probe
+$fusion = Join-Path $project 'Assets/Photon/MeowDeepBridge'
+if (Test-Path -LiteralPath $fusion) {
+    python (Join-Path $project 'Assets/KittenFall/Network/Photon/InstallBridge.py') --project $project
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось обновить адаптер Fusion в тестовом проекте.' }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'FusionAcceptanceAudio.cs') -Destination $fusion
+}
 $exe = Join-Path $Work 'Player/MeowDeep.exe'
 $stamp = [ordered]@{
     head = (git -C $repo rev-parse HEAD)

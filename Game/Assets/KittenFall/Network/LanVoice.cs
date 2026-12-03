@@ -94,7 +94,7 @@ namespace MeowDeep
             var state = Expedition.I?.State;
             var member = state?.Find(sender);
             return RadioLink.IsConnected && member != null && frame.index >= 0 && frame.timestamp >= 0 &&
-                !double.IsInfinity(frame.timestamp) && !double.IsNaN(frame.timestamp) && frame.opus != null &&
+                frame.timestamp <= int.MaxValue && frame.opus != null &&
                 frame.opus.Length > 0 && frame.opus.Length <= MaxPayload && frame.sceneEpoch == state.sceneEpoch &&
                 frame.hostEpoch == state.hostEpoch && frame.observer == (member.hp <= 0);
         }
@@ -106,7 +106,8 @@ namespace MeowDeep
             if (!speakers.TryGetValue(frame.sender, out var vc)) speakers.Add(frame.sender, vc = Create(frame.sender, false));
             Place(frame.sender, vc);
             try { vc.ReceiveFrame(frame.index, frame.timestamp, 0, frame.opus); }
-            catch (ArgumentException) { /* Opus rejected this frame. Keep the stream open. */ }
+            catch (Exception error) when (error is ArgumentException || error is Concentus.OpusException)
+            { /* Drop the damaged Opus frame and continue decoding the stream. */ }
         }
 
         void Place(string id, MetaVc vc)
