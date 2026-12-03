@@ -119,7 +119,7 @@ namespace MeowDeep.Tests
             Run(arms, actor, both, 15);
             Assert.That(actor.leftArm.extend + actor.rightArm.extend, Is.Zero, "The paws stay folded while holding the cube.");
             Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.None));
-            arms.Present(actor, false, 0, 42f, Step);
+            arms.Present(actor, false, ArmFrame.Of(actor, 0, 42f), Step);
             Assert.False(arms.Visible(true) || arms.Visible(false), "Folded paws are not drawn.");
 
             // The cube goes back to its quick slot: the paws work again, and taking an item lets their load go.
@@ -184,7 +184,7 @@ namespace MeowDeep.Tests
             Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.Surface));
             Assert.That(actor.leftArm.target, Is.Zero);
             Assert.That(actor.leftArm.hand.z - Field.z, Is.EqualTo(.9f).Within(.03f), "The paw grips the wall face.");
-            arms.Present(actor, false, 0, 0, Step);
+            arms.Present(actor, false, ArmFrame.Of(actor), Step);
             Assert.That(arms.DrawnHand(true).z - Field.z, Is.LessThan(.9f - arms.Settings.handRadius * .8f),
                 "The drawn paw stays outside the wall.");
             Vector3 feet = actor.position;
@@ -365,15 +365,15 @@ namespace MeowDeep.Tests
             var actor = Cat("viewer", 0, Field);
             Expedition.I.State.crew = new[] { actor };
             var arms = Arms(actor);
-            arms.Present(actor, false, 0, 0, Step);
+            arms.Present(actor, false, ArmFrame.Of(actor), Step);
             Assert.False(arms.Visible(true));
             Assert.False(arms.Visible(false));
             Run(arms, actor, new PilotInput { reachLeft = true }, 6);
-            arms.Present(actor, false, 0, 0, Step);
+            arms.Present(actor, false, ArmFrame.Of(actor), Step);
             Assert.True(arms.Visible(true), "The left button shows the left paw.");
             Assert.False(arms.Visible(false), "The right paw stays hidden.");
             Run(arms, actor, default, 12);
-            for (int i = 0; i < 30; i++) arms.Present(actor, false, 0, 0, Step);
+            for (int i = 0; i < 30; i++) arms.Present(actor, false, ArmFrame.Of(actor), Step);
             Assert.False(arms.Visible(true), "The folded paw hides again.");
         }
     }

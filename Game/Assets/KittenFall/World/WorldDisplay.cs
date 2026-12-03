@@ -79,7 +79,9 @@ namespace MeowDeep
                     var camera = ActorStage.PlayerCamera.transform;
                     view.transform.SetPositionAndRotation(camera.TransformPoint(.21f,-.24f,.48f),camera.rotation);
                 }
-                else if (carrier == null && relic.loose && LooseItems.Current)
+                else if (carrier != null)
+                    ActorStage.DrawCarried(view.transform, carrier, Quaternion.identity);
+                else if (relic.loose && LooseItems.Current)
                 {
                     // Dropped or thrown: the host's rigid body owns the pose.
                     LooseItems.Current.Pose(relic, out var position, out var rotation);
@@ -88,7 +90,7 @@ namespace MeowDeep
                 else
                 {
                     view.transform.position = relic.position;
-                    view.transform.rotation = Quaternion.Euler(0,carrier == null ? Time.time * 15f : carrier.yaw,0);
+                    view.transform.rotation = Quaternion.Euler(0,Time.time * 15f,0);
                 }
                 if (relic.id == 2) UpdateBell(view, relic, carrier, state.transitioning);
             }

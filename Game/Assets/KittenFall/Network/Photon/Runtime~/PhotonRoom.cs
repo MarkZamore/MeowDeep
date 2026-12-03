@@ -15,13 +15,18 @@ namespace MeowDeep.Cloud
         static Task stopping = Task.CompletedTask;
         const int StreamProtocol = 0x4d444533;
         const int LatestState = 1, Acknowledgement = 2;
+        // At 15 snapshots/s, three packets can be awaiting ACK at 150 ms RTT.
+        // The fourth slot accommodates a frame of dispatch delay on either end.
+        const int MaxStateInFlight = 4;
         static readonly byte[] acknowledged = { 1 };
 
         sealed class StreamWindow
         {
-            public int sequence;
+            public readonly HashSet<int> inFlight = new();
             public bool pending;
             public RadioPacket next;
+            public bool received;
+            public int lastReceived;
         }
 
         readonly CancellationTokenSource lifetime = new();
@@ -217,22 +222,32 @@ namespace MeowDeep.Cloud
         void Send(PlayerRef destination, RadioPacket packet, bool reliable)
         {
             if (!ready || !runner || !runner.IsRunning) return;
-            int sequence = ++streamSequence;
+            StreamWindow window = null;
             if (!reliable)
             {
-                // Input and world updates supersede earlier samples. A single in-flight
-                // update leaves room for interactions on the SDK's reliable stream.
-                if (!windows.TryGetValue(destination, out var window))
-                    windows.Add(destination, window = new StreamWindow());
-                if (window.sequence != 0)
+                window = Window(destination);
+                if (window.inFlight.Count == MaxStateInFlight)
                 {
                     window.next = packet;
                     window.pending = true;
                     return;
                 }
-                window.sequence = sequence;
             }
-            Transmit(destination, ReliableKey.FromInts(StreamProtocol, sequence, reliable ? 0 : LatestState), FusionPacket.Encode(packet));
+            var bytes = FusionPacket.Encode(packet);
+            int sequence = unchecked(++streamSequence);
+            window?.inFlight.Add(sequence);
+            try { Transmit(destination, ReliableKey.FromInts(StreamProtocol, sequence, reliable ? 0 : LatestState), bytes); }
+            catch
+            {
+                window?.inFlight.Remove(sequence);
+                throw;
+            }
+        }
+
+        StreamWindow Window(PlayerRef remote)
+        {
+            if (!windows.TryGetValue(remote, out var window)) windows.Add(remote, window = new StreamWindow());
+            return window;
         }
 
         void Transmit(PlayerRef destination, ReliableKey key, byte[] bytes)
@@ -248,19 +263,28 @@ namespace MeowDeep.Cloud
             var remote = source.IsServer ? sender : PlayerRef.None;
             if (stream == Acknowledgement)
             {
-                if (!windows.TryGetValue(remote, out var window) || window.sequence != sequence) return;
-                window.sequence = 0;
+                if (!windows.TryGetValue(remote, out var window) || !window.inFlight.Remove(sequence)) return;
                 if (window.pending)
                 {
                     window.pending = false;
-                    Send(remote, window.next, false);
+                    var next = window.next;
+                    window.next = default;
+                    Send(remote, next, false);
                 }
                 return;
             }
             if ((source.IsServer && bytes.Length > 16 * 1024) ||
                 !FusionPacket.TryRead(bytes, out var packet)) return;
             if (stream == LatestState && source.IsRunning && (!source.IsServer || announced.Contains(sender)))
+            {
+                // Independent streams may complete out of order. ACK each transfer
+                // so the sender can progress, but apply only the newest state sample.
                 Transmit(remote, ReliableKey.FromInts(StreamProtocol, sequence, Acknowledgement), acknowledged);
+                var window = Window(remote);
+                if (window.received && unchecked(sequence - window.lastReceived) <= 0) return;
+                window.received = true;
+                window.lastReceived = sequence;
+            }
             if (source.IsServer)
             {
                 if (ready && announced.Contains(sender)) RadioLink.FromGuest(sender.RawEncoded, packet);
