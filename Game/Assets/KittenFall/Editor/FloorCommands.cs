@@ -29,6 +29,27 @@ namespace MeowDeep.EditorTools
             AssetDatabase.SaveAssets();
         }
 
+        // Update only the saved dungeon chests and their navigation, preserving other scene edits.
+        public static void ReplaceDungeonChests()
+        {
+            if (!Application.isBatchMode) throw new InvalidOperationException("Use -executeMethod in batch mode.");
+            JamAssets.BuildChest();
+            foreach (int floor in Floors)
+            {
+                var scene = EditorSceneManager.OpenScene(ScenePath(floor), OpenSceneMode.Single);
+                var map = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<WorldMap>()).Single();
+                foreach (var chest in map.GetComponentsInChildren<ExpeditionChest>(true))
+                    UnityEngine.Object.DestroyImmediate(chest.gameObject);
+                var art = map.GetComponentInChildren<Meowdeep.LevelAssets.DungeonFloor>();
+                var originals = ChestPlacement.RemoveArtistChests(art.anchors);
+                WorldAuthor.Bake(map.gameObject, scene.name);
+                ChestPlacement.Place(map, originals);
+                WorldAuthor.Bake(map.gameObject, scene.name);
+                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Не удалось сохранить " + scene.path);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
         [MenuItem(Bake, true)]
         static bool CanBake() => !EditorApplication.isPlayingOrWillChangePlaymode &&
             Floors.Any(floor => ScenePath(floor) == SceneManager.GetActiveScene().path);

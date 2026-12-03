@@ -12,6 +12,7 @@ namespace MeowDeep
             sockets = Array.Empty<Vector3>(), patrol = Array.Empty<Vector3>();
         public Vector3[] enemySpawns = Array.Empty<Vector3>(), chestSpots = Array.Empty<Vector3>(),
             guardPatrol = Array.Empty<Vector3>();
+        public ExpeditionChest[] chests = Array.Empty<ExpeditionChest>();
         public Collider[] pits = Array.Empty<Collider>();
         public bool InPit(Vector3 point, bool includeSpaceAbove = false)
         {

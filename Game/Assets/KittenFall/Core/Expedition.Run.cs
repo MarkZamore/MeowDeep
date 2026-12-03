@@ -192,6 +192,7 @@ namespace MeowDeep
                 State.slot = slot;
                 State.runId = entry.runId;
                 State.entry = entry;
+                State.chestGearFound = entry.chestGearFound;
                 State.difficulty = entry.difficulty;
                 State.delivered = entry.delivered;
                 foreach (var actor in State.crew)
@@ -266,6 +267,7 @@ namespace MeowDeep
                 var members = new List<CrewMember>(State.crew);
                 members.AddRange(State.absent);
                 var entry = RunCheckpoint.AtEntry(nextFloor, State.difficulty, State.delivered, members.ToArray(), State.runId);
+                entry.chestGearFound = State.chestGearFound;
                 foreach (var survivor in entry.health) if (survivor.hp == 0) survivor.hp = 100;
                 if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, entry);
                 State.entry = entry;
@@ -394,6 +396,7 @@ namespace MeowDeep
             State.absent = Array.Empty<CrewMember>();
             State.runId = "";
             State.entry = null;
+            State.chestGearFound = false;
             State.slot = State.delivered = 0;
             State.difficulty = 1;
             entryOnDisk = null;

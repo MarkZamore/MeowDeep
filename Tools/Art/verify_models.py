@@ -17,6 +17,13 @@ for path in floors+sorted((ROOT/"Game/Assets/MeowArt/Models").glob("*.fbx")):
     if path.stem=="Relics":
         assert set(facts)=={f"Relic{i}" for i in range(1,7)}
         assert all(max(o.dimensions)<.40 and o.location.length<.00001 for o in meshes)
+    elif path.stem=="ExpeditionChest":
+        assert set(facts)=={"ChestBody","ChestLid","ChestBodyLining","ChestLidLining","ChestFloorBoard"}
+        assert bpy.data.objects["ChestLid"].location.z > bpy.data.objects["ChestContents"].location.z > 0
+        hinge = bpy.data.objects["ChestHingeRight"].location - bpy.data.objects["ChestLid"].location
+        assert hinge.x > 0 and abs(hinge.y) > .02 and abs(hinge.z) < .001
+        assert all(bpy.data.objects[part].data.materials[0].name == "F01_A11_Opaque"
+                   for part in ("ChestBody", "ChestLid"))
     elif path not in floors:
         arm=next(o for o in bpy.context.scene.objects if o.type=="ARMATURE")
         actions=[a.name for a in bpy.data.actions]

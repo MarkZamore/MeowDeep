@@ -39,7 +39,11 @@ namespace MeowDeep
                 if (!LootKinds.Parse(actor.quickSlots[slot], out var kind, out var tag)) continue;
                 actor.quickSlots[slot] = null;
                 var loot = SpawnLoot(kind, tag);
-                if (loot == null) continue;
+                if (loot == null)
+                {
+                    if (KeyRules.IsKey(LootKinds.Slot(kind, tag), out int chest)) KeyRules.Return(State, chest);
+                    continue;
+                }
                 float side = (slot - 1) * .9f;
                 var flat = Quaternion.Euler(0, actor.yaw, 0);
                 loot.position = DeadRelease(actor) + flat * new Vector3(side * .2f, .1f, 0);

@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.AI;
@@ -289,8 +290,9 @@ namespace MeowDeep.Tests
             }
         }
 
-        IEnumerator Use(StationKind kind, int id = -1)
+        IEnumerator Use(StationKind kind, int id = -1, System.Func<bool> accepted = null)
         {
+            bool Used() => accepted?.Invoke() ?? Accepted(kind, id);
             // WorldDisplay exposes the newly fused key on the render update after the host's fifth contribution.
             float deadline = Time.realtimeSinceStartup + 2f;
             Station station;
@@ -313,8 +315,8 @@ namespace MeowDeep.Tests
                 if (stable < 3) continue;
                 yield return Tap(Key.E);
                 float until = Time.realtimeSinceStartup + .30f;
-                while (!Accepted(kind, id) && Time.realtimeSinceStartup < until) yield return null;
-                if (Accepted(kind, id))
+                while (!Used() && Time.realtimeSinceStartup < until) yield return null;
+                if (Used())
                 {
                     if (Scene == "Floor5")
                         Debug.Log($"MeowDeep assembly: {kind} [{id}], HP={Cat.hp}, mask={Session.State.sockets}, watcher={Session.State.enemyMode} at {Session.State.enemyPosition}, player={Cat.position}");
@@ -348,6 +350,14 @@ namespace MeowDeep.Tests
                 yield return Ready("Floor" + floor);
                 Assert.That(Session.State.delivered, Is.EqualTo((1 << (floor - 1)) - 1));
                 Assert.That(new RunStore(storage, true).Read(1).floor, Is.EqualTo(floor), "Checkpoint floor");
+                for (int key = 0; key < KeyRules.Chests; key++)
+                {
+                    int chest = Enumerable.Range(0, WorldMap.Current.chests.Length)
+                        .Single(index => ChestRules.KeyAt(Session.State, index) == key);
+                    yield return Use(StationKind.Chest, chest, () => ChestRules.Opened(Session.State, chest));
+                    yield return Use(StationKind.Chest, chest, () => KeyRules.Taken(Session.State, key));
+                }
+                yield return Use(StationKind.Gate, 0, () => Session.State.gateOpen);
                 if (floor < 5)
                 {
                     yield return Use(StationKind.Part, floor);
@@ -382,6 +392,7 @@ namespace MeowDeep.Tests
                     Assert.That(Cat.held, Is.EqualTo(6));
                     yield return Use(StationKind.HandIn);
                 }
+                if (floor >= 4) Assert.True(Session.State.chestGearFound, "Required chests guarantee gear by the fourth floor.");
                 Assert.True(Session.State.exitOpen);
                 Assert.Zero(Cat.held);
                 Debug.Log($"MeowDeep traversal: Floor{floor}, HP={Cat.hp}, mask={Session.State.sockets}, exit open");

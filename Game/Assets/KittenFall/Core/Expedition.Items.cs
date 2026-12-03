@@ -274,18 +274,20 @@ namespace MeowDeep
             return true;
         }
 
-        // E on a key chest: a closed one lifts its lid, then the key inside goes into a quick slot.
-        void UseKeyChest(CrewMember actor, Station target)
+        void UseChest(CrewMember actor, Station target)
         {
-            var chest = KeyChest.Of(target);
-            bool lidded = chest && chest.HasLid;
-            bool changed = lidded && KeyRules.OpenLid(State, target.index);
-            if (!changed && KeyRules.Take(State, actor, target.index, lidded))
+            int index = target.index;
+            if (!ChestRules.Opened(State, index))
             {
-                changed = true;
-                Soundscape.Pickup(chest ? chest.KeySpot : target.transform.position);
+                if (ChestRules.Open(State, actor, index, EncounterDirector.WakeMimic)) BroadcastSoon();
+                return;
             }
-            if (changed) BroadcastSoon();
+            int key = ChestRules.KeyAt(State, index);
+            bool took = key >= 0 && KeyRules.KeyShown(State, key, true) ? KeyRules.Take(State, actor, key, true) :
+                ChestRules.ClaimGear(State, actor, index);
+            if (!took) return;
+            Soundscape.Pickup(target.transform.position);
+            BroadcastSoon();
         }
 
         // E at the gate: the cat puts in the keys it carries, and the gate opens once both are in.
@@ -371,9 +373,6 @@ namespace MeowDeep
             if (State.phase != "Dungeon") return;
             switch (target.kind)
             {
-                case StationKind.KeyChest:
-                    UseKeyChest(actor, target);
-                    break;
                 case StationKind.Gate:
                     UseGate(actor, target);
                     break;
@@ -382,8 +381,7 @@ namespace MeowDeep
                     BroadcastSoon();
                     break;
                 case StationKind.Chest:
-                    if (ExpeditionChest.Open(State, actor, target.index, WorldMap.Current.chestSpots.Length,
-                        EncounterDirector.WakeMimic)) BroadcastSoon();
+                    UseChest(actor, target);
                     break;
                 case StationKind.Key:
                 case StationKind.Part:
@@ -400,7 +398,7 @@ namespace MeowDeep
                     { actor.carryElapsed = 0; BroadcastSoon(); }
                     break;
                 case StationKind.HandIn:
-                    if (RelicRules.Offer(State, actor, Item(actor.held)))
+                    if (KeyRules.Unlocked(State) && RelicRules.Offer(State, actor, Item(actor.held)))
                     { actor.carryElapsed = 0; BroadcastSoon(); }
                     break;
             }

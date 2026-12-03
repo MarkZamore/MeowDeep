@@ -24,7 +24,10 @@ namespace MeowDeep.Tests
             Assert.NotNull(actor);
             var fixtures = map.GetComponentsInChildren<Station>();
             var gate = fixtures.Single(s => s.kind == StationKind.Gate);
-            var chests = fixtures.Where(s => s.kind == StationKind.KeyChest).OrderBy(s=>s.index).ToArray();
+            Assert.AreEqual(ChestRules.PerFloor, map.chests.Length);
+            var chests = fixtures.Where(s => s.kind == StationKind.Chest && ChestRules.KeyAt(game.State, s.index) >= 0)
+                .OrderBy(s => ChestRules.KeyAt(game.State, s.index)).ToArray();
+            Assert.AreEqual(KeyRules.Chests, chests.Length);
 
             void Use(Station target)
             {
@@ -63,32 +66,24 @@ namespace MeowDeep.Tests
             finally { Object.DestroyImmediate(blockingBox); }
             Use(gate);
             Assert.False(game.State.gateOpen);
-            var firstChest = KeyChest.Of(chests[0]);
-            Assert.True(firstChest.HasLid, "The fused lid of the artist chest is cut off.");
-            Assert.False(firstChest.KeyVisible, "The key hides under the closed lid.");
+            var firstChest = chests[0].GetComponent<ExpeditionChest>();
+            Assert.NotNull(firstChest.lid.GetComponentInChildren<MeshFilter>().sharedMesh);
+            Assert.Zero(firstChest.contents.childCount, "The key hides under the closed lid.");
             Use(chests[0]);
             Assert.True(KeyRules.LidOpen(game.State,0));
             Assert.False(KeyRules.Taken(game.State,0), "The first use only opens the chest.");
             yield return new WaitForSeconds(.9f);
-            Assert.That(Mathf.Abs(firstChest.LidAngle), Is.GreaterThan(100f));
-            Assert.True(firstChest.KeyVisible, "The key lies in the open chest.");
+            Assert.That(Quaternion.Angle(firstChest.lid.localRotation, Quaternion.AngleAxis(100f, firstChest.hingeAxis)), Is.LessThan(1f));
+            var keyView = firstChest.contents.Cast<Transform>().Single(child => child.name.StartsWith("GateKey"));
+            Assert.True(keyView.gameObject.activeSelf, "The key lies in the open chest.");
             var chestBox = chests[0].GetComponentInChildren<Collider>().bounds;
-            Assert.True(chestBox.Contains(firstChest.KeySpot), "The key lies inside the chest.");
-            var boards = firstChest.GetComponentsInChildren<MeshRenderer>().Where(r => r.name.EndsWith("ining")).ToArray();
-            Assert.AreEqual(2, boards.Length, "The body and the lid are lined.");
-            foreach (var board in boards)
-            {
-                var lining = board.sharedMaterial;
-                Assert.That(lining.GetFloat("_Metallic"), Is.Zero, board.name + " is matte wood, not metal.");
-                Assert.That(lining.GetFloat("_Smoothness"), Is.LessThan(.2f), board.name + " does not mirror the room.");
-                Assert.AreSame(Texture2D.blackTexture, lining.GetTexture("_MetallicGlossMap"));
-            }
+            Assert.True(chestBox.Contains(keyView.position), "The key lies inside the chest.");
             Use(chests[0]);
             Assert.AreEqual(1,game.State.keyChests);
             Assert.AreEqual(1,KeyRules.Carried(actor), "The key goes into the inventory.");
             Assert.AreEqual(KeyRules.Key(0),LootKinds.InPaws(actor), "Empty paws hold the key.");
             yield return null;
-            Assert.False(firstChest.KeyVisible);
+            Assert.False(keyView.gameObject.activeSelf);
             Use(gate);
             Assert.AreEqual(1,game.State.gateKeys);
             Assert.AreEqual(0,KeyRules.Carried(actor), "The key stays in the gate.");
