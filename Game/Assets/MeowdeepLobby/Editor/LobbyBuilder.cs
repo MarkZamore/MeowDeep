@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using UnityEditor;
 using UnityEngine;
-using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace Meowdeep.LobbyArt.Editor
@@ -23,7 +22,7 @@ namespace Meowdeep.LobbyArt.Editor
         [Serializable] class Layout
         {
             public Entry[] markers, colliders, lights;
-            public float[] doorPivot, doorCenter, doorSize, mirrorPosition;
+            public float[] doorPivot, doorCenter, doorSize;
         }
 
         static Vector3 V(float[] a) => new Vector3(a[0], a[1], a[2]);
@@ -121,19 +120,6 @@ namespace Meowdeep.LobbyArt.Editor
                     light.shadows = LightShadows.None;
                 }
 
-                var reflection = Group(lights, "MirrorReflectionProbe");
-                reflection.position = Position(layout.mirrorPosition);
-                var probe = reflection.gameObject.AddComponent<ReflectionProbe>();
-                probe.mode = ReflectionProbeMode.Realtime;
-                probe.refreshMode = ReflectionProbeRefreshMode.OnAwake;
-                probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.AllFacesAtOnce;
-                probe.boxProjection = true;
-                probe.clearFlags = ReflectionProbeClearFlags.SolidColor;
-                probe.backgroundColor = new Color(.10f, .09f, .08f);
-                probe.size = new Vector3(13, 5.4f, 10.5f);
-                probe.center = reflection.InverseTransformPoint(Position(new[] {0f, 0f, 2.4f}));
-                probe.resolution = 128;
-                probe.importance = 2;
                 if (spawns.childCount != 6) throw new InvalidOperationException("Expected six spawns.");
                 var prefab = PrefabUtility.SaveAsPrefabAsset(holder, PrefabPath);
                 if (prefab == null) throw new InvalidOperationException("Failed to save lobby prefab.");
@@ -154,6 +140,8 @@ namespace Meowdeep.LobbyArt.Editor
         static Material MaterialFor(Shader shader, string name)
         {
             string path = Root + "/Materials/M_" + name + ".mat";
+            if (name == "MirrorGlass")
+                shader = Shader.Find("Universal Render Pipeline/Unlit");
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (material == null)
             {
@@ -161,16 +149,18 @@ namespace Meowdeep.LobbyArt.Editor
                 AssetDatabase.CreateAsset(material, path);
             }
             material.shader = shader;
+            if (name == "MirrorGlass")
+            {
+                material.SetTexture("_BaseMap", null);
+                material.SetColor("_BaseColor", new Color(.35f, .35f, .35f));
+                EditorUtility.SetDirty(material);
+                return material;
+            }
+
             material.SetFloat("_Smoothness", .24f);
             material.SetColor("_BaseColor", Color.white);
             material.SetFloat("_Metallic", 0f);
-            if (name == "MirrorGlass")
-            {
-                material.SetColor("_BaseColor", new Color(.94f, .97f, 1f));
-                material.SetFloat("_Metallic", 1f);
-                material.SetFloat("_Smoothness", .95f);
-            }
-            else if (name == "Fire")
+            if (name == "Fire")
             {
                 material.SetColor("_BaseColor", new Color(1f, .55f, .24f));
                 material.SetColor("_EmissionColor", new Color(3f, 1.45f, .46f));

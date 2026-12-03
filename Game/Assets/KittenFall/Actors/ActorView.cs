@@ -319,13 +319,6 @@ namespace MeowDeep
 
         static bool Finite(Vector3 v) => float.IsFinite(v.x) && float.IsFinite(v.y) && float.IsFinite(v.z);
 
-        internal void ShowFirstPersonBodyInMirror(bool visible)
-        {
-            if (!wasHidden) return;
-            foreach (var surface in surfaces)
-                surface.shadowCastingMode = visible ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
-        }
-
         // `facing` turns only the drawn body, for example towards the wardrobe camera; the cat keeps its heading.
         internal void Present(CrewMember actor, bool firstPerson, bool simulated, float? facing = null)
         {
