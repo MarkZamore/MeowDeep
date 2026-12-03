@@ -126,8 +126,8 @@ for path in paths:
   avatarSetup: {1 if rigged else 0}
   userData: """
     meta(path,cfg)
-for name in ("Intro1","Intro2","Final1","Final2","MeowDeepIcon","Cursor"):
-    path=(ASSETS/"MeowArt"/("Resources/MeowCinema" if name.startswith(("Intro","Final")) else "Interface")/(name+".png"))
+for name in ("Final1","Final2","MeowDeepIcon","Cursor"):
+    path=(ASSETS/"MeowArt"/("Resources/MeowCinema" if name.startswith("Final") else "Interface")/(name+".png"))
     cfg=f"""TextureImporter:
   serializedVersion: 13
   mipmaps:
