@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace MeowDeep
 {
@@ -10,15 +11,20 @@ namespace MeowDeep
         public readonly string id, caption, visual;
         public readonly float mass, radius;
         public readonly bool box; // The loose body is a cube with edges of 2 * radius instead of a ball.
+        public readonly Vector3 size; // When set, the loose body is a box of this size in the visual's axes.
+        public readonly float heldPitch; // Tilts the item towards the eyes while it is held in the paws, degrees.
 
-        public LootKind(string id, string caption, string visual, float mass, float radius, bool box = false)
+        public LootKind(string id, string caption, string visual, float mass, float radius, bool box = false,
+            Vector3 size = default, float heldPitch = 0f)
         {
             this.id = id;
             this.caption = caption;
             this.visual = visual;
             this.mass = mass;
             this.radius = radius;
-            this.box = box;
+            this.box = box || size != Vector3.zero;
+            this.size = size != Vector3.zero ? size : Vector3.one * (2f * radius);
+            this.heldPitch = heldPitch;
         }
     }
 
@@ -26,18 +32,23 @@ namespace MeowDeep
     {
         public const string Soul = "soul";
         public const string TestCube = "cube";
+        public const string GateKey = "key";
         public const int MaxLoose = 32;
 
         public static readonly LootKind[] All =
         {
             new LootKind(Soul, "Душа", "Soul", .3f, .13f),
             new LootKind(TestCube, "Тестовый куб", "TestCube", 1f, .12f, true),
+            new LootKind(GateKey, "Ключ от решётки", "GateKey", .25f, .06f, size: new Vector3(.25f, .024f, .085f), heldPitch: -55f),
         };
 
         public static bool Known(string kind) => Array.Exists(All, entry => entry.id == kind);
 
         // The test cube lies in the lobby to try picking up, dropping and throwing. It never leaves the lobby.
         public static bool LobbyOnly(string slot) => Parse(slot, out var kind, out _) && kind == TestCube;
+
+        // A gate key opens only the gate of the floor where it was found.
+        public static bool FloorOnly(string slot) => LobbyOnly(slot) || KeyRules.IsKey(slot, out _);
 
         public static LootKind Find(string kind)
         {

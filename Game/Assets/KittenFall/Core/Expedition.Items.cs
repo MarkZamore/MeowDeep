@@ -102,7 +102,8 @@ namespace MeowDeep
 
         static Vector3 InHands(CrewMember actor)
         {
-            return CrewMotion.Eyes(actor) + CrewMotion.Look(actor) * new Vector3(.21f, -.24f, .52f);
+            // In front of the face, where the first-person camera shows the paws.
+            return CrewMotion.Face(actor) + CrewMotion.Look(actor) * new Vector3(.21f, -.24f, .52f);
         }
 
         bool InScene => !waitingForMap && WorldMap.Current && WorldMap.Current.floor == State.floor;
@@ -254,7 +255,31 @@ namespace MeowDeep
             return true;
         }
 
-        // The host sends a lost item back: an artifact to its cradle, a soul to the body it came from.
+        // E on a key chest: a closed one lifts its lid, then the key inside goes into a quick slot.
+        void UseKeyChest(CrewMember actor, Station target)
+        {
+            var chest = KeyChest.Of(target);
+            bool lidded = chest && chest.HasLid;
+            bool changed = lidded && KeyRules.OpenLid(State, target.index);
+            if (!changed && KeyRules.Take(State, actor, target.index, lidded))
+            {
+                changed = true;
+                Soundscape.Pickup(chest ? chest.KeySpot : target.transform.position);
+            }
+            if (changed) BroadcastSoon();
+        }
+
+        // E at the gate: the cat puts in the keys it carries, and the gate opens once both are in.
+        void UseGate(CrewMember actor, Station target)
+        {
+            bool changed = KeyRules.Insert(State, actor) > 0;
+            if (changed) Soundscape.Pickup(target.transform.position);
+            if (KeyRules.Unlocked(State) && !State.gateOpen) State.gateOpen = changed = true;
+            if (changed) BroadcastSoon();
+        }
+
+        // The host sends a lost item back: an artifact to its cradle, a soul to the body it came from,
+        // a gate key to its chest.
         internal void Recover(PhysicalItem item)
         {
             if (!IsHost || WorldMap.Current == null) return;
@@ -267,6 +292,13 @@ namespace MeowDeep
             else if (item is Loot { kind: LootKinds.TestCube } cube)
             {
                 RestTestCube(cube, WorldMap.Current);
+                BroadcastSoon();
+                return;
+            }
+            else if (item is Loot { kind: LootKinds.GateKey } key)
+            {
+                RemoveLoot(entry => entry == key);
+                if (KeyRules.IsKey(LootKinds.Slot(key.kind, key.tag), out int chest)) KeyRules.Return(State, chest);
                 BroadcastSoon();
                 return;
             }
@@ -321,11 +353,10 @@ namespace MeowDeep
             switch (target.kind)
             {
                 case StationKind.KeyChest:
-                    State.keyChests |= 1 << target.index;
-                    BroadcastSoon();
+                    UseKeyChest(actor, target);
                     break;
                 case StationKind.Gate:
-                    if (State.keyChests == 3) { State.gateOpen = true; BroadcastSoon(); }
+                    UseGate(actor, target);
                     break;
                 case StationKind.Door:
                     target.GetComponent<FloorDoor>().Use(State, actor.position);

@@ -190,7 +190,7 @@ namespace MeowDeep.Tests
             Vector3 feet = actor.position;
             Run(arms, actor, reach, 30);
             Assert.That(actor.position, Is.EqualTo(feet), "Holding a wall does not pull the cat.");
-            actor.position = Field + Vector3.back * 1.2f;
+            actor.position = Field + Vector3.back * 1.2f * ActorTuning.CatScale;
             Run(arms, actor, reach, 1);
             Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.None), "Overstretching breaks the grip.");
             Run(arms, actor, default, 10);
@@ -249,7 +249,7 @@ namespace MeowDeep.Tests
 
             float heavy = Walk(40f, out float heavyDrag);
             Assert.That(heavyDrag, Is.LessThan(.15f), "One paw cannot drag the heavy crate.");
-            Assert.That(heavy, Is.LessThan(1f), "The heavy crate holds the cat at arm length.");
+            Assert.That(heavy, Is.LessThan(1f * ActorTuning.CatScale), "The heavy crate holds the cat at arm length.");
             float light = Walk(6f, out float lightDrag);
             Assert.That(light, Is.GreaterThan(1.5f), "A light crate is carried along.");
             Assert.That(lightDrag, Is.GreaterThan(1.2f));

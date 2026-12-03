@@ -48,12 +48,12 @@ namespace MeowDeep
 
         public Vector3 VoicePoint => doorway.center;
 
-        // Doors answer "открой" and "закрой". The gate also rises and lowers, but on a floor only once both keys are found.
+        // Doors answer "открой" and "закрой". The gate also rises and lowers, but on a floor only once both keys are in it.
         public bool Accepts(WorldState state, VoiceCommand command)
         {
             if (gate)
             {
-                bool unlocked = state.phase != "Dungeon" || state.keyChests == 3;
+                bool unlocked = state.phase != "Dungeon" || KeyRules.Unlocked(state);
                 if (command is VoiceCommand.Open or VoiceCommand.Raise) return !state.gateOpen && unlocked;
                 return command is VoiceCommand.Close or VoiceCommand.Lower && state.gateOpen && !Occupied(state);
             }

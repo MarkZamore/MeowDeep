@@ -20,8 +20,8 @@ namespace MeowDeep
                 case StationKind.Departure: return !host ? "Спуск открывает хост" :
                     Expedition.I.HasPreparedRun ? "Открыть дверь и начать спуск" : "Сначала выберите забег у верстака";
                 case StationKind.Shop: return "Открыть магазин";
-                case StationKind.KeyChest: return (Expedition.I.State.keyChests & (1 << target.index)) == 0 ? "Взять ключ от решётки" : "Ключ уже взят";
-                case StationKind.Gate: return Expedition.I.State.gateOpen ? "" : Expedition.I.State.keyChests == 3 ? "Открыть решётку" : "Найдите ключи в обоих сундуках";
+                case StationKind.KeyChest: return KeyChestHint(target,local);
+                case StationKind.Gate: return GateHint(local);
                 case StationKind.Door: return (Expedition.I.State.openDoors & (1 << target.index)) == 0 ? "Открыть дверь" : "Закрыть дверь";
                 case StationKind.Chest:
                     return (Expedition.I.State.openedChests & (1 << target.index)) == 0 ? "Открыть сундук" : "";
@@ -35,6 +35,23 @@ namespace MeowDeep
                 case StationKind.Incubator: return IncubatorHint(target.GetComponentInParent<Incubator>(),local);
                 default: return "";
             }
+        }
+        static string KeyChestHint(Station target,CrewMember local)
+        {
+            var state=Expedition.I.State;
+            if (KeyRules.Taken(state,target.index)) return "Сундук пуст";
+            var chest=KeyChest.Of(target);
+            if (chest&&chest.HasLid&&!KeyRules.LidOpen(state,target.index)) return "Открыть сундук";
+            return Hotbar.FreeSlot(local)!=0?"Взять ключ от решётки":"Инвентарь полон";
+        }
+        static string GateHint(CrewMember local)
+        {
+            var state=Expedition.I.State;
+            if (state.gateOpen) return "";
+            if (KeyRules.Unlocked(state)) return "Открыть решётку";
+            int carried=KeyRules.Carried(local);
+            if (carried>0) return carried==1&&state.gateKeys==0?"Вставить ключ (нужен ещё один)":"Вставить ключи";
+            return state.gateKeys!=0?"Нужен второй ключ":"Найдите ключи в обоих сундуках";
         }
         static string LootHint(int id,CrewMember local)
         {
@@ -253,6 +270,7 @@ namespace MeowDeep
                 {
                     bool soul=LootKinds.IsSoul(item,out _);
                     if(soul) Box(new Rect(cell.center.x-9,cell.y+8,18,18),new Color(.55f,.9f,1f,.55f+.25f*Mathf.Sin(Time.unscaledTime*3)));
+                    else if(KeyRules.IsKey(item,out _)) KeyIcon(new Rect(cell.center.x-13,cell.y+9,26,12));
                     Text(new Rect(cell.x+4,cell.y+18,cell.width-8,cell.height-20),LootKinds.Label(item),13,Paper,TextAnchor.MiddleCenter,false,true);
                 }
             }
@@ -260,6 +278,15 @@ namespace MeowDeep
             string caption=Time.unscaledTime<notifyUntil&&!string.IsNullOrEmpty(notice)?notice:
                 Hotbar.Selected==Hotbar.Hands?"Руки":string.IsNullOrEmpty(selected)?"Пусто":LootKinds.Label(selected);
             Text(new Rect(canvas.center.x-200,y-30,400,26),caption,16,Muted,TextAnchor.MiddleCenter);
+        }
+        // A small brass key: a ring on the left, the shaft and two teeth on the right.
+        static void KeyIcon(Rect r)
+        {
+            float ring=r.height;
+            Frame(new Rect(r.x,r.y,ring,ring),3,Brass);
+            Box(new Rect(r.x+ring,r.center.y-1.5f,r.width-ring,3),Brass);
+            Box(new Rect(r.xMax-4,r.center.y,3,r.height*.5f),Brass);
+            Box(new Rect(r.xMax-9,r.center.y,3,r.height*.35f),Brass);
         }
         static void Frame(Rect r,float t,Color color)
         {

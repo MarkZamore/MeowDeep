@@ -22,15 +22,22 @@ namespace MeowDeep
         public const float TossMinCost = .15f;           // A throw spends from the lightest
         public const float TossMaxCost = 1.2f;           // to the strongest charge,
         public const float TossHeavyCost = 1.5f;         // times this for the lead weight.
+        // The cat model is drawn at this multiple of its authored size. Eye heights below follow it.
+        public const float CatScale = 2f;
         public const float CapsuleRadius = .25f;
         public const float StandingHeight = 1.55f;
         public const float CrouchHeight = .85f;
         public const float CrouchHold = .28f;
         public const float CrouchDownTime = .11f;
         public const float CrouchUpTime = .15f;
-        // Eye heights in metres match the player model's idle and crouching poses.
-        public const float StandingEye = .68f;
-        public const float CrouchEye = .38f;
+        // Eye heights in metres match the player model's idle and crouching poses at CatScale.
+        public const float StandingEye = 1.36f;
+        public const float CrouchEye = .76f;
+        // The first-person camera sits on the face: the eyes are this far ahead of the body's axis.
+        // A crouching cat stretches its head forward.
+        public const float FaceAhead = .43f;
+        public const float CrouchFaceAhead = .68f;
+        public const float RagdollEye = .34f * CatScale;
         public const float PlayerFieldOfView = 62f;
         public const float JumpHeight = .42f;
         public const float JumpTime = .64f;              // Gravity 8.2 m/s²: a little floatier than before.
@@ -194,6 +201,9 @@ namespace MeowDeep
 
         public static float EyeHeight(float height)
             => Mathf.Lerp(CrouchEye, StandingEye, Mathf.InverseLerp(CrouchHeight, StandingHeight, height));
+
+        public static float FaceDistance(float height)
+            => Mathf.Lerp(CrouchFaceAhead, FaceAhead, Mathf.InverseLerp(CrouchHeight, StandingHeight, height));
 
         public static Vector3 Horizontal(Vector3 value) => new Vector3(value.x, 0, value.z);
 

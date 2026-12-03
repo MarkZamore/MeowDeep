@@ -154,7 +154,7 @@ namespace MeowDeep.Tests
         }
 
         [Test]
-        public void TheFloorGateRisesByVoiceOnlyOnceBothKeysAreFound()
+        public void TheFloorGateRisesByVoiceOnlyOnceBothKeysAreInIt()
         {
             var body = new GameObject("Gate");
             try
@@ -163,7 +163,9 @@ namespace MeowDeep.Tests
                 gate.gate = true;
                 var floor = new WorldState { phase = "Dungeon" };
                 Assert.IsFalse(gate.Accepts(floor, VoiceCommand.Open));
-                floor.keyChests = 3;
+                floor.keyChests = KeyRules.Both;
+                Assert.IsFalse(gate.Accepts(floor, VoiceCommand.Open), "Keys taken from the chests are not in the gate yet.");
+                floor.gateKeys = KeyRules.Both;
                 Assert.IsTrue(gate.Accepts(floor, VoiceCommand.Raise));
                 Assert.IsFalse(gate.Accepts(floor, VoiceCommand.Light));
                 var room = new WorldState { phase = VoiceRoom.Phase };
