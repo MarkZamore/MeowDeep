@@ -113,7 +113,6 @@ namespace MeowDeep.EditorTools
                     fog.isGlobal = true;
                     fog.sharedProfile = fogProfile;
                     AddFloor1Spotlight(root.transform);
-                    AddFloor1GroundMist(map);
                 }
             }
             var fixtureRoot = new GameObject("Fixtures").transform;
@@ -156,15 +155,6 @@ namespace MeowDeep.EditorTools
             light.shadows = LightShadows.Soft;
             var scattering = light.gameObject.AddComponent<VolumetricAdditionalLight>();
             scattering.Scattering = 2f;
-        }
-
-        static void AddFloor1GroundMist(WorldMap map)
-        {
-            const string prefab = "Assets/MeowArt/VFX/KenneyGroundMist/GroundMist.prefab";
-            var entry = Ground(map.spawns[0]) + new Vector3(2f, .26f, 9.3f);
-            var relic = Ground(map.parts[0]) + new Vector3(0f, .26f, -1.8f);
-            Place(prefab, entry, map.transform).name = "Floor1 Ground Mist - Passage";
-            Place(prefab, relic, map.transform).name = "Floor1 Ground Mist - Artifact";
         }
 
         static Vector3 Ground(Vector3 p) => new Vector3(p.x,0,p.z);
