@@ -23,7 +23,7 @@ namespace MeowDeep.Acceptance
             public int hostEpoch, snapshot, unlocked, command, slot, difficulty, floor, sockets, delivered, victory, microphoneDevices;
             public bool connected, busy, host, solo, test, movingMap, cinema, microphone, speaking, exitOpen;
             public string scene, phase, id, status, message, error, transport, protocol, panel, enemyMode, captureDevice;
-            public string runId, lanStandby;
+            public string runId, lanStandby, version;
             public bool nameConfirmed;
             public LobbyInfo[] rooms;
             public string[] avatars, captureDevices;
@@ -149,6 +149,10 @@ namespace MeowDeep.Acceptance
                     if (room == null) throw new InvalidOperationException("Room disappeared from catalog");
                     session.TestMode = c.op == "wrong-protocol";
                     RadioLink.Join(room, c.secret);
+                    break;
+                case "join-direct":
+                    if (mode != NetworkMode.Lan) throw new InvalidOperationException("Direct IPv4 requires LAN.");
+                    RadioLink.JoinLan(GameSettings.Data.playerName, c.text, c.secret);
                     break;
                 case "join-known":
                     if (mode != NetworkMode.Internet || c.listing == null || c.listing.mode != mode)
@@ -332,7 +336,7 @@ namespace MeowDeep.Acceptance
                     RadioLink.IsConnected ? RadioLink.TransportName : "",
                 lanStandby=RadioLink.LanStandby,runId=state.runId,hostEpoch=state.hostEpoch,snapshot=state.snapshot,unlocked=game.Unlocked,
                 rooms=RadioLink.Rooms.ToArray(),nameConfirmed=GameSettings.Data.nameConfirmed,
-                protocol=RadioLink.Protocol,avatars=views.Select(v=>v.Id).ToArray(),
+                protocol=RadioLink.Protocol,version=Application.version,avatars=views.Select(v=>v.Id).ToArray(),
                 cats=views.Select(v => new CatReading { id=v.Id, controllable=v.Controller.enabled,
                     hips=v.GetComponentInChildren<ActorRagdollRig>(true).hips.position,
                     coat=v.GetComponentInChildren<CatAppearance>(true).leftArm.sharedMaterial.name }).ToArray(),

@@ -119,7 +119,7 @@ namespace MeowDeep
             if (!pending || packet.text == null || packet.text.Length > 1024) return;
             var challenge = JsonUtility.FromJson<JoinChallenge>(packet.text);
             if (challenge == null || challenge.protocol != Protocol)
-            { QueueFailure("Несовместимая версия протокола."); return; }
+            { QueueFailure("Несовместимая версия игры."); return; }
             if (!NetworkIdentity.ValidToken(challenge.nonce) || !NetworkIdentity.ValidToken(challenge.salt))
             { QueueFailure("Некорректный запрос хоста."); return; }
             if (answerNonce != challenge.nonce)

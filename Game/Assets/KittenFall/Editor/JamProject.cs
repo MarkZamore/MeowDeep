@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Profile;
@@ -152,12 +153,44 @@ namespace MeowDeep.EditorTools
             string output = index>=0 && index+1<args.Length ? args[index+1] :
                 Path.Combine(Directory.GetParent(Application.dataPath).Parent.FullName,"Build","Win64","MeowDeep.exe");
             if (PlayerSettings.productName != GameIdentity.Name) throw new BuildFailedException("Unexpected product name.");
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output)));
+            int tagIndex = Array.IndexOf(args, "-meowPrereleaseTag");
+            string tag = null;
+            if (tagIndex >= 0)
+            {
+                if (tagIndex + 1 >= args.Length || !GameIdentity.IsPrereleaseTag(args[tagIndex + 1]))
+                    throw new BuildFailedException("Expected -meowPrereleaseTag prerelease-N.");
+                tag = args[tagIndex + 1];
+            }
+
+            output = Path.GetFullPath(output);
+            string directory = Path.GetDirectoryName(output);
+            string data = Path.Combine(directory, Path.GetFileNameWithoutExtension(output) + "_Data");
+            string stamp = Path.Combine(data, "MeowDeepVersion.txt");
+            Directory.CreateDirectory(directory);
+            if (File.Exists(stamp)) File.Delete(stamp);
+
             var profile = Asset<BuildProfile>(ProfilePath);
-            var report = BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions {
-                buildProfile = profile, locationPathName = Path.GetFullPath(output), options = BuildOptions.StrictMode });
-            if (report.summary.result != BuildResult.Succeeded) throw new BuildFailedException(report.summary.result.ToString());
-            Debug.Log($"MeowDeep built: {report.summary.totalSize} bytes in {report.summary.totalTime}");
+            string previousVersion = PlayerSettings.bundleVersion;
+            try
+            {
+                if (tag != null) PlayerSettings.bundleVersion = tag;
+                var report = BuildPipeline.BuildPlayer(new BuildPlayerWithProfileOptions {
+                    buildProfile = profile, locationPathName = output, options = BuildOptions.StrictMode });
+                if (report.summary.result != BuildResult.Succeeded)
+                    throw new BuildFailedException(report.summary.result.ToString());
+                if (tag != null)
+                {
+                    using var hash = SHA256.Create();
+                    using var settings = File.OpenRead(Path.Combine(data, "globalgamemanagers"));
+                    string digest = BitConverter.ToString(hash.ComputeHash(settings)).Replace("-", "").ToLowerInvariant();
+                    File.WriteAllLines(stamp, new[] { tag, digest });
+                }
+                Debug.Log($"MeowDeep built: {report.summary.totalSize} bytes in {report.summary.totalTime}");
+            }
+            finally
+            {
+                if (tag != null) PlayerSettings.bundleVersion = previousVersion;
+            }
         }
     }
 }

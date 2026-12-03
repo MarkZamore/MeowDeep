@@ -1,8 +1,10 @@
 param(
     [ValidateSet('Author','EditTests','PlayTests','Windows')] [string]$Task = 'Windows',
-    [string]$Editor = "$env:ProgramFiles/Unity/Hub/Editor/6000.3.29f1/Editor/Unity.exe"
+    [string]$Editor = "$env:ProgramFiles/Unity/Hub/Editor/6000.3.29f1/Editor/Unity.exe",
+    [ValidatePattern('\Aprerelease-[1-9][0-9]*\z')] [string]$PrereleaseTag
 )
 $ErrorActionPreference = 'Stop'
+if ($PrereleaseTag -and $Task -ne 'Windows') { throw '-PrereleaseTag requires the Windows task.' }
 $repo = (Resolve-Path "$PSScriptRoot/..").Path
 $project = Join-Path $repo 'Game'
 if (Test-Path -LiteralPath (Join-Path $project 'Assets/Photon/MeowDeepBridge')) {
@@ -17,5 +19,6 @@ switch ($Task) {
     EditTests { $arguments += @('-batchmode','-runTests','-testPlatform','EditMode','-testFilter','MeowDeep.Tests','-testResults',('"'+$checks+'/edit.xml"')) }
     PlayTests { $arguments += @('-runTests','-testPlatform','PlayMode','-testFilter','MeowDeep.Tests','-testResults',('"'+$checks+'/play.xml"')) }
 }
+if ($PrereleaseTag) { $arguments += @('-meowPrereleaseTag', $PrereleaseTag) }
 $p = Start-Process -FilePath $Editor -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "$Task returned $($p.ExitCode). See $checks/$Task.log." }

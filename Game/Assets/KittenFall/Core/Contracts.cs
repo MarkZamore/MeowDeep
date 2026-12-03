@@ -250,6 +250,8 @@ namespace MeowDeep
     public static class GameIdentity
     {
         public const string Name = "MeowDeep";
+        public static bool IsPrereleaseTag(string tag) => tag != null &&
+            System.Text.RegularExpressions.Regex.IsMatch(tag, @"\Aprerelease-[1-9][0-9]*\z");
         public static readonly string[] Floors = { "Лобби", "Служебный ход", "Библиотека", "Алхимические залы", "Затопленные стоки", "Казармы" };
     }
 }
