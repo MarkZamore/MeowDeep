@@ -12,7 +12,7 @@ using UnityEngine.TestTools;
 
 namespace MeowDeep.Tests
 {
-    public class DirectorLabTests
+    public class DirectorConsoleTests
     {
         Keyboard keyboard, original;
 #if UNITY_EDITOR
@@ -108,13 +108,14 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
-        public IEnumerator DevLabUsesTheGameplayDamageAndRevokingDevRestoresTheCamera()
+        public IEnumerator DevFloorUsesTheGameplayDamageAndRevokingDevRestoresTheCamera()
         {
             StringAssert.Contains("dev", DirectorConsole.Execute("role dev"));
-            DirectorConsole.Execute("lab enter");
+            yield return SceneManager.LoadSceneAsync("Floor1");
+            DirectorConsole.Execute("role dev");
             yield return null;
             yield return null;
-            Assert.AreEqual("Lab", SceneManager.GetActiveScene().name);
+            Assert.AreEqual("Floor1", SceneManager.GetActiveScene().name);
             var local = Expedition.I.State.Find(Expedition.I.LocalId);
             Assert.IsNotNull(local);
             DirectorConsole.Execute("damage " + local.id);

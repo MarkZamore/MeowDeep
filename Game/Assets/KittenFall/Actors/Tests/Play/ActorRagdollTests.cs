@@ -15,7 +15,7 @@ namespace MeowDeep.Tests
         GameObject floor, obstacle;
 
         [UnitySetUp]
-        public IEnumerator OpenLab()
+        public IEnumerator OpenFloor()
         {
             session = Expedition.I;
             if (!string.IsNullOrEmpty(session.LocalId))
@@ -23,7 +23,7 @@ namespace MeowDeep.Tests
                 session.Leave();
                 yield return null;
             }
-            yield return SceneManager.LoadSceneAsync("Lab");
+            yield return SceneManager.LoadSceneAsync("Floor1");
             actor = session.State.Find(session.LocalId);
             Assert.NotNull(actor);
             floor = Box(Start + Vector3.down * .1f, new Vector3(24f, .2f, 24f));
@@ -35,7 +35,7 @@ namespace MeowDeep.Tests
         }
 
         [UnityTearDown]
-        public IEnumerator CloseLab()
+        public IEnumerator CloseFloor()
         {
             Object.Destroy(floor);
             Object.Destroy(obstacle);
@@ -218,7 +218,7 @@ namespace MeowDeep.Tests
         [UnityTest]
         public IEnumerator ThrowOffTheEdgeOfTheLevelReturnsTheCatToSafeFooting()
         {
-            // High above the Lab, with nothing below the floor.
+            // High above the floor, with nothing below the floor.
             var high = Start + Vector3.up * 400f;
             floor.transform.position = high + Vector3.down * .1f;
             actor.position = high + new Vector3(11.2f, .03f, 0f);

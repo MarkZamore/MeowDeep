@@ -12,13 +12,12 @@ namespace MeowDeep
             new[] { EnemyKind.Blind, EnemyKind.Mimic },
             new[] { EnemyKind.Blind, EnemyKind.Mimic, EnemyKind.Possessed },
             new[] { EnemyKind.Blind, EnemyKind.Mimic, EnemyKind.Possessed, EnemyKind.Golem },
-            new[] { EnemyKind.Blind, EnemyKind.Mimic, EnemyKind.Possessed, EnemyKind.Golem, EnemyKind.RatKing },
-            new[] { EnemyKind.Possessed } // Developer lab
+            new[] { EnemyKind.Blind, EnemyKind.Mimic, EnemyKind.Possessed, EnemyKind.Golem, EnemyKind.RatKing }
         };
 
         internal static int Limit(int floor, bool finalArtifactTaken) => floor switch
         {
-            1 or 6 => 1,
+            1 => 1,
             2 or 3 => 2,
             4 => 3,
             5 => finalArtifactTaken ? 4 : 3,

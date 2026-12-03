@@ -54,8 +54,8 @@ namespace MeowDeep
         {
             if (state == null || state.crew == null || state.crew.Length < 1 || state.crew.Length > Capacity ||
                 state.absent == null || state.items == null || state.items.Length > 6 ||
-                state.hostEpoch < 1 || state.sceneEpoch < 1 || state.floor < 0 || state.floor > 6) return false;
-            string expectedScene = state.floor == 0 ? "Lobby" : state.floor == 6 ? "Lab" : "Floor" + state.floor;
+                state.hostEpoch < 1 || state.sceneEpoch < 1 || state.floor < 0 || state.floor > 5) return false;
+            string expectedScene = state.floor == 0 ? "Lobby" : "Floor" + state.floor;
             if (state.scene != expectedScene || state.phase != (state.floor is >= 1 and <= 5 ? "Dungeon" : expectedScene))
                 return false;
             var ids = new HashSet<string>(StringComparer.Ordinal);

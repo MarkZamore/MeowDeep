@@ -13,7 +13,7 @@ namespace MeowDeep.EditorTools
         const string Reassemble = "MeowDeep/Rebuild floors from room layouts";
         const string Bake = "MeowDeep/Bake navigation for active floor";
         static readonly int[] Floors = { 1, 2, 3, 4, 5 };
-        static string SceneName(int floor) => floor == 6 ? "Lab" : "Floor" + floor;
+        static string SceneName(int floor) => "Floor" + floor;
         static string ScenePath(int floor) => JamProject.ScenePath(SceneName(floor));
         static string NavPath(int floor) => JamAssets.Root + "/Navigation/" + SceneName(floor) + ".asset";
 
@@ -24,8 +24,8 @@ namespace MeowDeep.EditorTools
             if (!Application.isBatchMode) throw new InvalidOperationException("Use -executeMethod in batch mode.");
             EditorSceneManager.OpenScene(JamProject.ScenePath("Intro"), OpenSceneMode.Single);
             JamAssets.BuildChest();
-            foreach (int floor in Floors) StageLayouts.Build(floor);
-            Rebuild(Floors.Concat(new[] { 6 }).ToArray());
+            foreach (int floor in Floors) ArtistFloors.BuildLayout(floor);
+            Rebuild(Floors);
             AssetDatabase.SaveAssets();
         }
 
@@ -54,7 +54,7 @@ namespace MeowDeep.EditorTools
             if (!CanReassemble()) throw new InvalidOperationException("Завершите Play Mode перед сборкой сцен.");
             foreach (int floor in targets)
             {
-                string path = floor == 6 ? StageLayouts.LabPath : $"Assets/Rooms/Floor{floor}/Layout.prefab";
+                string path = $"Assets/Rooms/Floor{floor}/Layout.prefab";
                 if (!AssetDatabase.LoadAssetAtPath<GameObject>(path))
                     throw new FileNotFoundException("Для сборки этажа нужна его расстановка.", path);
             }

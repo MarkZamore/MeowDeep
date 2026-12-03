@@ -81,8 +81,7 @@ Material:
     return asset_id(mat)
 
 mapping={k:surface(k,*v) for k,v in PALETTE.items()}
-paths=[ASSETS/"Textures/Meowdeep"/f"Meowdeep_Stage{i:02d}.fbx" for i in range(1,6)]
-paths += [ASSETS/"MeowArt/Models"/f"{name}.fbx" for name in ("Wayfarer","Watcher","Relics")]
+paths=[ASSETS/"MeowArt/Models"/f"{name}.fbx" for name in ("Wayfarer","Watcher","Relics")]
 for path in paths:
     entries="".join(f"  - first:\n      type: UnityEngine:Material\n      assembly: UnityEngine.CoreModule\n      name: {name}\n    second: {{fileID: 2100000, guid: {guid}, type: 2}}\n" for name,guid in mapping.items())
     rigged=path.stem in ("Wayfarer","Watcher")

@@ -13,21 +13,19 @@ namespace MeowDeep.Tests
         // Keep path queries away from any scene the artist has open in the editor.
         static readonly Vector3 Offset = new Vector3(1000, 0, 1000);
 
-        [TestCase(1), TestCase(2), TestCase(3), TestCase(4), TestCase(5), TestCase(6)]
+        [TestCase(1), TestCase(2), TestCase(3), TestCase(4), TestCase(5)]
         public void BakedPathsConnectRoomsStationsAndEncounterSites(int floor)
         {
-            bool lab = floor == 6;
-            string name = lab ? "Lab" : "Floor" + floor;
+            string name = "Floor" + floor;
             var scene = EditorSceneManager.OpenPreviewScene($"Assets/KittenFall/Scenes/{name}.unity");
             NavMeshDataInstance instance = default;
             try
             {
                 var map = scene.GetRootGameObjects().Select(root => root.GetComponent<WorldMap>()).Single(m => m);
                 Assert.AreEqual(floor, map.floor);
-                var layout = map.transform.Find(lab ? "LabLayout" : "Layout");
+                var layout = map.transform.Find("Layout");
                 Assert.IsNotNull(layout, name);
-                if (lab) Assert.AreEqual(3, layout.childCount);
-                else Assert.AreEqual(floor, layout.GetComponentInChildren<Meowdeep.LevelAssets.DungeonFloor>().floorNumber);
+                Assert.AreEqual(floor, layout.GetComponentInChildren<Meowdeep.LevelAssets.DungeonFloor>().floorNumber);
                 var data = AssetDatabase.LoadAssetAtPath<NavMeshData>($"Assets/KittenFall/Navigation/{name}.asset");
                 Assert.IsNotNull(data);
                 var surface = map.GetComponent<NavMeshSurface>();
@@ -59,8 +57,6 @@ namespace MeowDeep.Tests
                         starts.Any(from => NavMesh.CalculatePath(from, hit.position, NavMesh.AllAreas, path) &&
                         path.status == NavMeshPathStatus.PathComplete);
                 }
-                if (lab) foreach (Transform room in layout)
-                    Assert.IsTrue(Reachable(room.position), $"Room {room.name} in {name}");
                 foreach (var p in map.spawns.Concat(map.patrol).Concat(map.enemySpawns).Concat(map.guardPatrol).Concat(map.chestSpots))
                     Assert.IsTrue(Reachable(p), $"Spawn, patrol or chest at {p} in {name}");
                 Assert.IsTrue(Reachable(map.exit), $"Lift at {map.exit} in {name}");
@@ -77,25 +73,22 @@ namespace MeowDeep.Tests
                         ground + Quaternion.Euler(0, i * 30f, 0) * Vector3.forward * 1.2f, .25f)),
                         $"Station approach at {station} in {name}");
                 }
-                if (!lab)
+                Assert.GreaterOrEqual(map.enemySpawns.Distinct().Count(), 5);
+                Assert.GreaterOrEqual(map.chestSpots.Distinct().Count(), 4);
+                Assert.GreaterOrEqual(map.guardPatrol.Distinct().Count(), 3);
+                Assert.AreEqual(map.enemySpawns[0], map.enemy);
+                var stationsInScene = layout.GetComponentsInChildren<Station>();
+                var keys = stationsInScene.Where(s => s.kind == StationKind.KeyChest).OrderBy(s=>s.index).ToArray();
+                CollectionAssert.AreEqual(new[]{0,1}, keys.Select(s=>s.index));
+                Assert.AreEqual(1, stationsInScene.Count(s => s.kind == StationKind.Gate));
+                foreach (var chest in keys)
+                    Assert.IsTrue(Reachable(chest.transform.position, 2f), "Key chest " + chest.name);
+                foreach (var door in layout.GetComponentsInChildren<FloorDoor>())
                 {
-                    Assert.GreaterOrEqual(map.enemySpawns.Distinct().Count(), 5);
-                    Assert.GreaterOrEqual(map.chestSpots.Distinct().Count(), 4);
-                    Assert.GreaterOrEqual(map.guardPatrol.Distinct().Count(), 3);
-                    Assert.AreEqual(map.enemySpawns[0], map.enemy);
-                    var stationsInScene = layout.GetComponentsInChildren<Station>();
-                    var keys = stationsInScene.Where(s => s.kind == StationKind.KeyChest).OrderBy(s=>s.index).ToArray();
-                    CollectionAssert.AreEqual(new[]{0,1}, keys.Select(s=>s.index));
-                    Assert.AreEqual(1, stationsInScene.Count(s => s.kind == StationKind.Gate));
-                    foreach (var chest in keys)
-                        Assert.IsTrue(Reachable(chest.transform.position, 2f), "Key chest " + chest.name);
-                    foreach (var door in layout.GetComponentsInChildren<FloorDoor>())
-                    {
-                        Assert.IsNotNull(door.motion, door.name);
-                        Assert.IsNotNull(door.leaf, door.name);
-                    }
-                    Assert.AreEqual(1, map.GetComponentsInChildren<NavMeshSurface>().Count(s=>s.enabled));
+                    Assert.IsNotNull(door.motion, door.name);
+                    Assert.IsNotNull(door.leaf, door.name);
                 }
+                Assert.AreEqual(1, map.GetComponentsInChildren<NavMeshSurface>().Count(s=>s.enabled));
             }
             finally
             {

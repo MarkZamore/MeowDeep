@@ -14,8 +14,8 @@ namespace MeowDeep
     public sealed class DirectorConsole : MonoBehaviour
     {
         public const string CameraHelp = "cam free|stop|exit|list|replay\ncam mark|unmark|go|save|load <имя>\ncam fly A B <сек> | path A,B,C <сек>\ncam follow <id> <behind|side|front> | orbit <id> <угол> <сек>\ncam fov <10-140> | hud on|off | record <имя|status|save|stop>";
-        const string ArtifactHelp = "artifact spawn <all|hot|noisy|voice|heavy|flash> | take <вид> | pass <id>\nartifact drop|fuse|exit|status|clear|mobs";
-        const string AiHelp = "ai vision|proximity|noise|all <on|off>\nai status | signal";
+        const string ArtifactHelp = "artifact spawn <all|hot|noisy|voice|heavy|flash> | take <вид>\nartifact drop|fuse|exit|status|clear";
+        const string AiHelp = "ai vision|proximity|noise|all <on|off>\nai status";
         const string DeveloperOnly = "Нужна роль dev.";
         const string HostOnly = "Действие доступно хосту.";
 
@@ -40,7 +40,7 @@ namespace MeowDeep
         Expedition Game => Expedition.I;
         bool Dev => Game && (Game.State.phase == "Menu" ? Game.TestMode : Game.State.Find(Game.LocalId)?.dev == true);
         bool InWorld => WorldMap.Current && !Game.State.transitioning;
-        bool Hunt => Game.State.phase == "Lab" || Game.State.phase == "Dungeon";
+        bool Hunt => Game.State.phase == "Dungeon";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -244,9 +244,8 @@ namespace MeowDeep
                         return shots.Command(a);
                     case "ai":
                         if (!Dev || !Game.IsHost) return "Слои ИИ доступны хосту с ролью dev.";
-                        if (!InWorld || !Hunt) return "Слои ИИ доступны на этаже и полигоне.";
+                        if (!InWorld || !Hunt) return "Слои ИИ доступны на этаже.";
                         return Ai(a, op);
-                    case "lab":
                     case "damage":
                     case "artifact":
                     case "coins":
@@ -269,7 +268,6 @@ namespace MeowDeep
                 if (Game.State.phase == "Menu") text += " / connect";
                 if (Dev)
                 {
-                    if (Game.State.phase == "Menu" || Game.State.phase == "Lab" || Game.TestMode && Game.State.phase == "Lobby") text += " / lab";
                     if (InWorld) text += " / cam";
                     if (Hunt) text += " / damage / artifact / coins <n> / incubator" + (Game.IsHost ? " / ai" : "");
                 }
@@ -277,9 +275,9 @@ namespace MeowDeep
             }
             if (a.Length == 2)
             {
-                if (op == "ai") return "Хост dev на этаже или полигоне.\n" + AiHelp;
+                if (op == "ai") return "Хост dev на этаже.\n" + AiHelp;
                 if (op == "cam") return "Локальный dev в 3D-сцене.\n" + CameraHelp;
-                if (op == "artifact") return "Dev на этаже или полигоне.\n" + ArtifactHelp;
+                if (op == "artifact") return "Dev на этаже.\n" + ArtifactHelp;
                 if (op == "planned") return "cam focus - в разработке.";
             }
             return "help [ai|cam|artifact|planned]";
@@ -349,7 +347,7 @@ namespace MeowDeep
         {
             if (a.Length == 1 && a[0].Equals("incubator", StringComparison.OrdinalIgnoreCase))
             {
-                if (!InWorld || !Hunt) return "Инкубатор ставится на этаже или полигоне.";
+                if (!InWorld || !Hunt) return "Инкубатор ставится на этаже.";
                 return Game.CheatIncubator(id);
             }
             if (a.Length < 2) return "Укажите действие или цель.";
@@ -357,36 +355,22 @@ namespace MeowDeep
             switch (a[0].ToLowerInvariant())
             {
                 case "coins" when a.Length == 2:
-                    if (!Hunt || !int.TryParse(a[1], out int coins) || coins < 0 || coins > 9999) return "coins <0-9999> на этаже или полигоне.";
+                    if (!Hunt || !int.TryParse(a[1], out int coins) || coins < 0 || coins > 9999) return "coins <0-9999> на этаже.";
                     return Game.CheatCoins(id, coins);
                 case "damage" when a.Length == 2:
-                    if (!Hunt || Game.State.Find(a[1]) == null) return "Ожидается ID участника на этаже или полигоне.";
+                    if (!Hunt || Game.State.Find(a[1]) == null) return "Ожидается ID участника на этаже.";
                     Game.Damage(a[1], 25);
                     return "Урон применён.";
-                case "lab" when a.Length == 2:
-                    if (op == "enter" && Game.TestMode && (Game.State.phase == "Menu" && !remote || Game.State.phase == "Lobby"))
-                    {
-                        Game.EnterLab();
-                        return "Переход на полигон.";
-                    }
-                    if (Game.State.phase == "Lab" && op == "exit") { Game.ExitLab(); return "Выход с полигона."; }
-                    if (Game.State.phase == "Lab" && op == "reset") { Game.ResetLab(); return "Полигон сброшен."; }
-                    return "lab enter из меню или тестового лобби. lab reset|exit на полигоне.";
                 case "artifact":
-                    if (!InWorld || !Hunt) return "Эта команда доступна на этаже и полигоне.";
+                    if (!InWorld || !Hunt) return "Эта команда доступна на этаже.";
                     if (op == "status" && a.Length == 2)
                     {
                         var s = Game.State;
                         string Mask(int value) => Convert.ToString(value, 2).PadLeft(5, '0');
-                        return $"F {Mask(s.floor == 5 || s.phase == "Lab" ? s.delivered & 15 : 0)}, G {Mask(s.sockets)}, " +
+                        return $"F {Mask(s.floor == 5 ? s.delivered & 15 : 0)}, G {Mask(s.sockets)}, " +
                             $"ключ H {(s.items.Any(p => p.id == 6 && p.active) || s.exitOpen ? "создан" : "ожидает")}, C/D {(s.exitOpen ? "принято/открыто" : "ожидает/закрыто")}";
                     }
-                    if (op == "mobs" && a.Length == 2)
-                    {
-                        if (Game.State.phase != "Lab") return "Вызов врага доступен на полигоне.";
-                        return WatcherBrain.Current && WatcherBrain.Current.DeployInLab() ? "Враг вышел на маршрут." : "Свободной скрытой точки нет.";
-                    }
-                    if (a.Length == 3 && (op == "spawn" || op == "take" || op == "pass") ||
+                    if (a.Length == 3 && (op == "spawn" || op == "take") ||
                         a.Length == 2 && (op == "drop" || op == "clear" || op == "fuse" || op == "exit"))
                         return Game.CheatArtifact(id, op, a.Length == 3 ? a[2] : "");
                     return ArtifactHelp;
@@ -398,13 +382,6 @@ namespace MeowDeep
         {
             if (a.Length == 2 && op == "status")
                 return $"vision={senses.vision} proximity={senses.proximity} noise={senses.noise} / {Game.State.enemyMode}";
-            if (a.Length == 2 && op == "signal")
-            {
-                var actor = Game.State.Find(Game.LocalId);
-                if (Game.State.phase != "Lab" || actor == null) return "Тестовый сигнал доступен на полигоне.";
-                senses.Signal(actor.position);
-                return "Шум создан.";
-            }
             if (a.Length != 3) return AiHelp;
             bool enabled = Switch(a[2]);
             switch (op)

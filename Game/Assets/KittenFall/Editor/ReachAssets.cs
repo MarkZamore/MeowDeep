@@ -15,18 +15,11 @@ namespace MeowDeep.EditorTools
         internal const string CratePrefab = "Assets/Environment/Props/Crate.prefab";
         const float CrateSize = .6f;
 
-        // Crates on the open floor of the lobby and the lab: light, a pair of paws, and only for dragging.
+        // Crates on the open floor of the lobby: light, a pair of paws, and only for dragging.
         static readonly (Vector3 spot, float weight, float scale)[] LobbyCrates =
         {
             (new Vector3(-2.6f, 0, 1.4f), 6f, 1f), (new Vector3(-1.8f, 0, 1.4f), 6f, 1f), (new Vector3(-1f, 0, 1.4f), 6f, 1f),
             (new Vector3(-2.2f, 0, 2.5f), 16f, 1f), (new Vector3(.6f, 0, 1.7f), 40f, 1.3f)
-        };
-        static readonly (Vector3 spot, float weight, float scale)[] LabCrates =
-        {
-            (new Vector3(-11.2f, 0, 3.4f), 6f, 1f), (new Vector3(-10.4f, 0, 3.4f), 6f, 1f), (new Vector3(-9.6f, 0, 3.4f), 6f, 1f),
-            (new Vector3(-8.6f, 0, 3.6f), 16f, 1f), (new Vector3(-7f, 0, 3.6f), 40f, 1.3f),
-            // Alternatives in the spawn hall if a wall stands in front of the spawn rows.
-            (new Vector3(-6.8f, 0, -1.2f), 6f, 1f), (new Vector3(-6.8f, 0, 1.2f), 16f, 1f)
         };
 
         [MenuItem("MeowDeep/Create missing paw and crate prefabs")]
@@ -36,20 +29,15 @@ namespace MeowDeep.EditorTools
             if (!AssetDatabase.LoadAssetAtPath<GameObject>(CratePrefab)) BuildCrate();
         }
 
-        // Batch entry: create the prefabs and stock the saved lobby and lab once.
+        // Batch entry: create the prefabs and stock the saved lobby once.
         public static void Install()
         {
             EnsurePrefabs();
-            foreach (var name in new[] { "Lobby", "Lab" })
+            var scene = EditorSceneManager.OpenScene(JamProject.ScenePath("Lobby"), OpenSceneMode.Single);
+            if (Object.FindObjectsByType<PhysicsProp>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0)
             {
-                var scene = EditorSceneManager.OpenScene(JamProject.ScenePath(name), OpenSceneMode.Single);
-                if (Object.FindObjectsByType<PhysicsProp>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length > 0)
-                {
-                    Debug.Log($"MeowDeep crates: {name} already has props.");
-                    continue;
-                }
-                Stock(name);
-                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save " + name);
+                Stock("Lobby");
+                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save Lobby");
             }
             AssetDatabase.SaveAssets();
         }
@@ -57,14 +45,12 @@ namespace MeowDeep.EditorTools
         // Adds the crates of a scene to the open scene. Spots that are blocked or without floor are skipped.
         internal static void Stock(string sceneName)
         {
-            var spots = sceneName == "Lab" ? LabCrates : sceneName == "Lobby" ? LobbyCrates : null;
-            if (spots == null) return;
+            if (sceneName != "Lobby") return;
             Physics.SyncTransforms();
             var group = new GameObject("Physics props").transform;
-            int placed = 0, wanted = sceneName == "Lab" ? 5 : spots.Length;
-            foreach (var (spot, weight, scale) in spots)
+            int placed = 0;
+            foreach (var (spot, weight, scale) in LobbyCrates)
             {
-                if (placed >= wanted) break;
                 float half = CrateSize * scale * .5f;
                 if (!Physics.Raycast(spot + Vector3.up * 2.5f, Vector3.down, out var floor, 5f,
                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || floor.normal.y < .8f)
