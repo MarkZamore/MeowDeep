@@ -105,6 +105,75 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator RemoteClubSwingsWithItsCarrierAndLanternStopsBeforeTheWall()
+        {
+            var game = Expedition.I;
+            ScreenCinema.Cancel();
+            game.Leave();
+            yield return null;
+            var previousDelta = Time.captureDeltaTime;
+            GameObject wall = null;
+            try
+            {
+                Time.captureDeltaTime = 1f / 60;
+                game.ClientReady("viewer");
+                var initial = Snapshot(1, 0);
+                initial.crew[1].quickSlots[0] = LootKinds.Slot(LootKinds.Club, "");
+                game.ApplySnapshot(initial);
+                float deadline = Time.realtimeSinceStartup + 25;
+                while (!LooseItems.Current || !ActorStage.PlayerCamera || LooseItems.Current.transform.childCount != 1)
+                {
+                    Assert.Less(Time.realtimeSinceStartup, deadline);
+                    yield return null;
+                }
+                var props = LooseItems.Current.transform;
+                var club = props.GetChild(0);
+                var restingRotation = club.rotation;
+                var raised = Snapshot(2, .25f);
+                var actor = raised.crew[1];
+                actor.quickSlots[0] = LootKinds.Slot(LootKinds.Club, "");
+                actor.clubRecovery = ActorTuning.ClubRecovery - ActorTuning.ClubSwing * .5f;
+                game.ApplySnapshot(raised);
+                yield return null;
+                yield return null;
+                var draw = ActorStage.Body(actor).DrawRoot;
+                Assert.Less(draw.position.x, actor.position.x - .02f, "carrier is between snapshots");
+                var carried = new Vector3(.21f, ActorTuning.StandingEye - .24f, ActorTuning.FaceAhead + .52f);
+                Assert.Less(Vector3.Distance(club.position, draw.position + carried), .002f);
+                Assert.Greater(Quaternion.Angle(club.rotation, restingRotation), 75f, "club reaches the middle of its swing");
+
+                wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.transform.position = actor.position + new Vector3(0, ActorTuning.StandingEye, .55f);
+                wall.transform.localScale = new Vector3(2, 2, .08f);
+                Physics.SyncTransforms();
+                var lit = Snapshot(3, .5f);
+                lit.crew[1].quickSlots[0] = LootKinds.Slot(LootKinds.Lantern, "");
+                game.ApplySnapshot(lit);
+                yield return null;
+                yield return null;
+                var light = props.GetComponentInChildren<Light>();
+                Assert.NotNull(light);
+                var lantern = props.GetChild(0);
+                var eyes = draw.position + Vector3.up * ActorTuning.StandingEye;
+                var reach = draw.position + carried - eyes;
+                Assert.True(wall.GetComponent<Collider>().Raycast(new Ray(eyes, reach.normalized), out var hit, reach.magnitude));
+                Assert.Less(Vector3.Distance(lantern.position, hit.point - reach.normalized * .08f), .002f,
+                    "the light stays in front of the wall as the carrier moves");
+                Assert.True(light.transform.IsChildOf(lantern));
+                wall.SetActive(false);
+                yield return null;
+                Assert.Less(Vector3.Distance(lantern.position, draw.position + carried), .002f,
+                    "lantern returns to the drawn paws");
+            }
+            finally
+            {
+                if (wall) Object.Destroy(wall);
+                Time.captureDeltaTime = previousDelta;
+                game.Leave();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator WalkingGuestIsRenderedBetweenSnapshotsWithoutMovingItsCollider()
         {
             var game = Expedition.I;
