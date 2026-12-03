@@ -3,6 +3,9 @@ using UnityEngine;
 namespace MeowDeep
 {
     // The scene owns the positions of the fixtures. Only the host owns their game state.
+    // Runs after ActorStage has placed the camera for this frame: a carried artifact follows the camera,
+    // and reading last frame's camera pose made it lag a frame behind and leave a ghostly trail.
+    [DefaultExecutionOrder(210)]
     public sealed class WorldDisplay : MonoBehaviour
     {
         public GameObject[] items;

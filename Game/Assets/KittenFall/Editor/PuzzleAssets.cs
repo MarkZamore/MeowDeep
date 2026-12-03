@@ -1,6 +1,5 @@
 using System.IO;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using static MeowDeep.EditorTools.JamAssets;
@@ -17,13 +16,6 @@ namespace MeowDeep.EditorTools
         internal const string DoorPrefab = "Assets/Environment/Props/PuzzleDoor.prefab";
         const string OnLamp = "Viridian", OffLamp = "Ember";
 
-        // A sample puzzle in the open east half of the lobby, beside the crates: three plates, a lever and a door
-        // that needs two of the plates and the lever.
-        const string SampleGroup = "Lobby";
-        static readonly Vector3[] SamplePlates = { new Vector3(3.5f, 0, 0), new Vector3(4.6f, 0, 0), new Vector3(5.7f, 0, 0) };
-        static readonly (Vector3 spot, float yaw) SampleLever = (new Vector3(5f, 0, 2.6f), 180f);
-        static readonly (Vector3 spot, float yaw) SampleDoor = (new Vector3(6.5f, 0, -2.4f), 0f);
-
         [MenuItem("MeowDeep/Create missing puzzle prefabs")]
         public static void EnsurePrefabs()
         {
@@ -33,95 +25,7 @@ namespace MeowDeep.EditorTools
             if (!AssetDatabase.LoadAssetAtPath<GameObject>(DoorPrefab)) BuildDoor();
         }
 
-        // Batch entry: create the prefabs and add the sample puzzle to the saved lobby once.
-        public static void Install()
-        {
-            EnsurePrefabs();
-            var scene = EditorSceneManager.OpenScene(JamProject.ScenePath("Lobby"), OpenSceneMode.Single);
-            if (Object.FindObjectsByType<Mechanism>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length > 0)
-                Debug.Log("MeowDeep puzzles: Lobby already has mechanisms.");
-            else
-            {
-                Stock("Lobby");
-                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save Lobby");
-            }
-            AssetDatabase.SaveAssets();
-        }
-
-        // Adds the sample puzzle of a scene to the open scene. Blocked spots or spots without floor are skipped.
-        internal static void Stock(string sceneName)
-        {
-            if (sceneName != "Lobby") return;
-            Physics.SyncTransforms();
-            var group = new GameObject("Puzzle sample").transform;
-            int plates = 0;
-            foreach (var spot in SamplePlates)
-                if (Put(PlatePrefab, spot, 0f, new Vector3(.45f, .05f, .45f), group, out var plate))
-                {
-                    plate.name = "Pressure plate " + ++plates;
-                    Configure(plate.GetComponent<Mechanism>(), null);
-                }
-            bool lever = Put(LeverPrefab, SampleLever.spot, SampleLever.yaw, new Vector3(.2f, .5f, .2f), group, out var leverPart);
-            if (lever) Configure(leverPart.GetComponent<Mechanism>(), null);
-            if (Put(DoorPrefab, SampleDoor.spot, SampleDoor.yaw, new Vector3(1f, 1.4f, .16f), group, out var door))
-            {
-                Configure(door.GetComponent<Mechanism>(), settings =>
-                {
-                    settings.FindProperty("platesNeeded").intValue = Mathf.Min(2, plates);
-                    settings.FindProperty("leversNeeded").intValue = lever ? 1 : 0;
-                });
-                Sign(door.transform, $"ДВЕРЬ: {Mathf.Min(2, plates)} ПЛИТЫ ИЗ {plates}{(lever ? " + РЫЧАГ" : "")}");
-            }
-            if (group.childCount == 0) Object.DestroyImmediate(group.gameObject);
-        }
-
-        static bool Put(string prefab, Vector3 spot, float yaw, Vector3 half, Transform group, out GameObject placed)
-        {
-            placed = null;
-            if (!Physics.Raycast(spot + Vector3.up * 2.5f, Vector3.down, out var floor, 5f,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || floor.normal.y < .8f)
-            {
-                Debug.LogWarning($"MeowDeep puzzles: no floor under {spot}.");
-                return false;
-            }
-            var turn = Quaternion.Euler(0, yaw, 0);
-            if (Physics.CheckBox(floor.point + Vector3.up * (half.y + .02f), half, turn,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-            {
-                Debug.LogWarning($"MeowDeep puzzles: {spot} is blocked for {Path.GetFileNameWithoutExtension(prefab)}.");
-                return false;
-            }
-            placed = Place(prefab, floor.point, group);
-            placed.transform.rotation = turn;
-            Physics.SyncTransforms();
-            Debug.Log($"MeowDeep puzzles: {placed.name} at {floor.point}.");
-            return true;
-        }
-
-        static void Configure(Mechanism part, System.Action<SerializedObject> more)
-        {
-            var settings = new SerializedObject(part);
-            settings.FindProperty("group").stringValue = SampleGroup;
-            more?.Invoke(settings);
-            settings.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        static void Sign(Transform door, string text)
-        {
-            var sign = new GameObject("Sign");
-            sign.transform.SetParent(door, false);
-            sign.transform.localPosition = new Vector3(0, 3.05f, .16f);
-            sign.transform.localRotation = Quaternion.Euler(0, 180, 0);
-            var label = sign.AddComponent<TextMesh>();
-            label.font = GameTypography.Font;
-            sign.GetComponent<MeshRenderer>().sharedMaterial = label.font.material;
-            label.text = text;
-            label.fontSize = 80;
-            label.characterSize = .045f;
-            label.anchor = TextAnchor.MiddleCenter;
-            label.alignment = TextAlignment.Center;
-            label.color = new Color(.18f, .16f, .135f);
-        }
+        public static void Install() => EnsurePrefabs();
 
         static void Lamps(Mechanism part, params Renderer[] lamps)
         {

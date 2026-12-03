@@ -77,7 +77,7 @@ namespace MeowDeep.Tests
         void ReleaseButtons() => InputSystem.QueueStateEvent(mouse, new MouseState());
 
         [UnityTest]
-        public IEnumerator LeftButtonStretchesTheLeftPawToLiftALobbyCrateAndReleaseDropsIt()
+        public IEnumerator LeftButtonStretchesTheLeftPawToLiftACrateAndReleaseDropsIt()
         {
             StringAssert.Contains("dev", DirectorConsole.Execute("role dev"));
             Expedition.I.Solo();
@@ -85,12 +85,12 @@ namespace MeowDeep.Tests
             yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" && !session.State.transitioning &&
                 session.State.Find(session.LocalId) != null && ActorStage.PlayerCamera, 20, "The lobby did not open.");
             foreach (var watcher in Object.FindObjectsByType<WatcherBrain>(FindObjectsSortMode.None)) watcher.enabled = false;
-            Assert.That(session.State.props.Length, Is.GreaterThanOrEqualTo(5), "The lobby crates are not in the session state.");
-
-            PhysicsProp crate = null;
-            foreach (var prop in Object.FindObjectsByType<PhysicsProp>(FindObjectsSortMode.None))
-                if (prop.Weight < 10 && (!crate || prop.transform.position.x < crate.transform.position.x)) crate = prop;
-            Assert.NotNull(crate, "No light crate in the lobby.");
+            Assert.IsEmpty(session.State.props);
+            var fixture = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fixture.transform.position = Vector3.up * .31f;
+            fixture.transform.localScale = Vector3.one * .6f;
+            var crate = fixture.AddComponent<PhysicsProp>();
+            session.State.props = PhysicsProp.Collect(crate.gameObject.scene);
             var cat = session.State.Find(session.LocalId);
             var bottom = crate.GetComponent<Collider>();
             float floor = bottom.bounds.min.y;

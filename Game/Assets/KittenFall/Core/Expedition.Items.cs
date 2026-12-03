@@ -130,7 +130,7 @@ namespace MeowDeep
             else ReleaseFromPaws(actor, Vector3.zero, false);
         }
 
-        // G held and released: the longer the charge, the faster and farther the throw and the more stamina
+        // Q held and released: the longer the charge, the faster and farther the throw and the more stamina
         // it takes. A tired cat throws only as hard as its stamina pays for.
         public void Toss(string id, float charge)
         {
@@ -221,18 +221,10 @@ namespace MeowDeep
 
         Loot FindLoot(int id) => Array.Find(State.loot, entry => entry.id == id);
 
-        // The lobby keeps one test cube: loose on the floor or in some cat's quick slot.
-        void PlaceTestCube(WorldMap map)
-        {
-            if (Array.Exists(State.loot, entry => entry.kind == LootKinds.TestCube) ||
-                Array.Exists(State.crew, member => Array.Exists(member.quickSlots, LootKinds.LobbyOnly))) return;
-            var cube = SpawnLoot(LootKinds.TestCube, "");
-            if (cube != null) RestTestCube(cube, map);
-        }
-
+        // A loose practice item returns to safe footing if it falls out of the world.
         static void RestTestCube(Loot cube, WorldMap map)
         {
-            var spot = map.testCube;
+            var spot = map.spawns.Length > 0 ? map.spawns[0] : map.transform.position;
             if (Physics.Raycast(spot + Vector3.up * 2f, Vector3.down, out var ground, 4f,
                 Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
                 spot = ground.point;
@@ -339,6 +331,7 @@ namespace MeowDeep
             if (State.phase == "Lobby")
             {
                 if (target.kind == StationKind.Loot) PickLoot(actor, target.index);
+                else if (id == LocalId && target.kind == StationKind.Departure) Depart();
                 else if (id == LocalId && target.kind == StationKind.Slots)
                 {
                     shown.Clear();

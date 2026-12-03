@@ -100,8 +100,10 @@ namespace MeowDeep
         public const float LungingBiteForce = 1.75f;  // A strike out of a chase: about 6.5 m and a 1.2 m peak.
         public const float HideMargin = .35f;
 
-        // Items. The charge grows while the throw key is held with something in the paws.
+        // Items. A tap of the drop key drops the item; held past TossHoldDelay it charges a throw.
+        public const float TossHoldDelay = .22f;
         public const float TossChargeTime = 1.1f;
+        public const float TossFullStamina = 3f;      // Stamina for a full-strength throw; less caps the charge in proportion.
         public const float TossMinSpeed = 3.2f;
         public const float TossMaxSpeed = 12.5f;
         public const float TossMinLift = .7f;
@@ -119,11 +121,15 @@ namespace MeowDeep
         public static float TossCost(float charge, bool heavy)
             => Mathf.Lerp(TossMinCost, TossMaxCost, Mathf.Clamp01(charge)) * (heavy ? TossHeavyCost : 1f);
 
-        // A tired cat throws only as hard as its stamina allows. With less than the lightest throw costs,
-        // it still drops the item forward at the lowest charge.
+        // The strongest charge the remaining stamina allows: a full throw needs TossFullStamina, half of it half the charge.
+        public static float TossStrength(float stamina) => Mathf.Clamp01(stamina / TossFullStamina);
+
+        // A tired cat throws only as hard as its stamina allows: weaker arms cap the charge, and the throw
+        // never costs more than is left. With less than the lightest throw costs, it still drops the item
+        // forward at the lowest charge.
         public static float AffordableToss(float charge, float stamina, bool heavy)
         {
-            charge = Mathf.Clamp01(charge);
+            charge = Mathf.Min(Mathf.Clamp01(charge), TossStrength(stamina));
             if (TossCost(charge, heavy) <= stamina) return charge;
             float scale = heavy ? TossHeavyCost : 1f;
             return Mathf.Clamp01(Mathf.InverseLerp(TossMinCost * scale, TossMaxCost * scale, stamina));
