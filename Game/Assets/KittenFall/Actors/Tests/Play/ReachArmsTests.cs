@@ -213,26 +213,41 @@ namespace MeowDeep.Tests
             both.pitch = -5f;
             Run(arms, actor, both, 100);
             Assert.That(crate.GetComponent<Collider>().bounds.min.y - Field.y, Is.GreaterThan(.2f), "Two paws lift the 16 kg crate.");
-            Jitter(arms, actor, both, crate.Body, out float shake, out float wobble);
-            Assert.That(shake, Is.LessThan(.03f), "The held crate does not shake: at most a slow settling sway.");
-            Assert.That(wobble, Is.LessThan(2f), "The held crate does not wobble.");
+            Jitter(arms, actor, both, crate.Body, out float shake, out float wobble, out float drift, out float turn);
+            Assert.That(shake, Is.LessThan(.002f), "The held crate does not shake.");
+            Assert.That(wobble, Is.LessThan(.25f), "The held crate does not wobble.");
+            Assert.That(drift, Is.LessThan(.05f), "The held crate settles instead of sagging away.");
+            Assert.That(turn, Is.LessThan(5f), "The held crate keeps its hold pose.");
         }
 
-        // How far a held load wanders (metres) and turns (degrees) over one second of steady holding.
-        static void Jitter(ReachArms arms, CrewMember actor, PilotInput input, Rigidbody body, out float shake, out float wobble)
+        // Over one second of steady holding: the sharpest tick-to-tick jerk of a held load in position (metres)
+        // and angle (degrees), which is what reads as shaking, and how far it drifts and turns in all, which
+        // also counts the slow settling of a load under its own weight.
+        static void Jitter(ReachArms arms, CrewMember actor, PilotInput input, Rigidbody body,
+            out float shake, out float wobble, out float drift, out float turn)
         {
-            Vector3 low = body.position, high = body.position;
-            var start = body.rotation;
-            wobble = 0f;
+            var start = body.position;
+            var startTurn = body.rotation;
+            Vector3 before = start, step = Vector3.zero;
+            Quaternion was = startTurn, spin = Quaternion.identity;
+            shake = wobble = drift = turn = 0f;
             for (int i = 0; i < 50; i++)
             {
                 Run(arms, actor, input, 1);
-                low = Vector3.Min(low, body.position);
-                high = Vector3.Max(high, body.position);
-                wobble = Mathf.Max(wobble, Quaternion.Angle(start, body.rotation));
+                var nextStep = body.position - before;
+                var nextSpin = body.rotation * Quaternion.Inverse(was);
+                if (i > 0)
+                {
+                    shake = Mathf.Max(shake, (nextStep - step).magnitude);
+                    wobble = Mathf.Max(wobble, Quaternion.Angle(nextSpin, spin));
+                }
+                step = nextStep;
+                spin = nextSpin;
+                before = body.position;
+                was = body.rotation;
+                drift = Mathf.Max(drift, Vector3.Distance(start, body.position));
+                turn = Mathf.Max(turn, Quaternion.Angle(startTurn, body.rotation));
             }
-            var range = high - low;
-            shake = Mathf.Max(range.x, Mathf.Max(range.y, range.z));
         }
 
         // World grip point of a paw on a crate without a session id or with one.
@@ -262,7 +277,7 @@ namespace MeowDeep.Tests
             actor.pitch = both.pitch = 0f;
             Run(arms, actor, both, 120);
             Assert.That(crate.GetComponent<Collider>().bounds.min.y - Field.y, Is.GreaterThan(.05f), "Two paws lift the crate off the floor.");
-            Jitter(arms, actor, both, body, out float shake, out float wobble);
+            Jitter(arms, actor, both, body, out float shake, out float wobble, out float drift, out float turn);
             var shape = crate.GetComponent<Collider>();
             for (int i = 0; i < 30; i++)
             {
@@ -277,8 +292,10 @@ namespace MeowDeep.Tests
                         $"The {(side == 0 ? "left" : "right")} arm passes through the crate.");
                 }
             }
-            Assert.That(shake, Is.LessThan(.02f), "The crate held by two faces does not shake.");
-            Assert.That(wobble, Is.LessThan(2f), "The crate held by two faces does not wobble.");
+            Assert.That(shake, Is.LessThan(.002f), "The crate held by two faces does not shake.");
+            Assert.That(wobble, Is.LessThan(.25f), "The crate held by two faces does not wobble.");
+            Assert.That(drift, Is.LessThan(.05f), "The crate held by two faces settles instead of sagging away.");
+            Assert.That(turn, Is.LessThan(5f), "The crate held by two faces keeps its hold pose.");
         }
 
         [Test]
