@@ -39,6 +39,9 @@ namespace MeowDeep
                     if (actor.hp > 0 && Touches(actor.position, .45f)) return;
                 foreach (var enemy in state.watchers)
                     if (enemy.deployed && Touches(enemy.position, .65f)) return;
+                foreach (var collider in Physics.OverlapBox(doorway.center, doorway.extents, Quaternion.identity,
+                    Physics.AllLayers, QueryTriggerInteraction.Ignore))
+                    if (collider.attachedRigidbody && !collider.transform.IsChildOf(transform)) return;
                 state.openDoors &= ~bit;
                 return;
             }

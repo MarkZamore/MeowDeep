@@ -44,6 +44,23 @@ namespace MeowDeep.Tests
                 }
                 Assert.Fail("No interaction ray reached " + target.name);
             }
+            var door = fixtures.First(s => s.kind == StationKind.Door).GetComponent<FloorDoor>();
+            var closed = door.leaf.bounds;
+            var blockingBox = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                blockingBox.transform.position = closed.center;
+                blockingBox.AddComponent<Rigidbody>().isKinematic = true;
+                Physics.SyncTransforms();
+                door.Push(closed.center + Vector3.forward);
+                Assert.AreNotEqual(0,game.State.openDoors & (1<<door.index));
+                door.Use(game.State,actor.position);
+                Assert.AreNotEqual(0,game.State.openDoors & (1<<door.index), "Crate blocks the doorway");
+                blockingBox.SetActive(false);
+                door.Use(game.State,actor.position);
+                Assert.Zero(game.State.openDoors & (1<<door.index));
+            }
+            finally { Object.DestroyImmediate(blockingBox); }
             Use(gate);
             Assert.False(game.State.gateOpen);
             Use(chests[0]);
