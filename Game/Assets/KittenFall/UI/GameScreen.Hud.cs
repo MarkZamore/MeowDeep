@@ -18,6 +18,8 @@ namespace MeowDeep
             {
                 case StationKind.Slots: return host?"Выбрать забег":"Забег выбирает хост";
                 case StationKind.Shop: return "Открыть магазин";
+                case StationKind.Chest:
+                    return (Expedition.I.State.openedChests & (1 << target.index)) == 0 ? "Открыть сундук" : "";
                 case StationKind.Color: return "Цвет шерсти";
                 case StationKind.Socket: return local.held is >=1 and <=5?"Вставить артефакт":"Гнездо сборки";
                 case StationKind.Key: return local.held==0?"Подобрать ключ":"Руки заняты";

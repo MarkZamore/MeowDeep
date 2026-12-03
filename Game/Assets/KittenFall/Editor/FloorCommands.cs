@@ -13,8 +13,21 @@ namespace MeowDeep.EditorTools
         const string Reassemble = "MeowDeep/Rebuild floors from room layouts";
         const string Bake = "MeowDeep/Bake navigation for active floor";
         static readonly int[] Floors = { 1, 2, 3, 4, 5 };
-        static string ScenePath(int floor) => JamProject.ScenePath("Floor" + floor);
-        static string NavPath(int floor) => JamAssets.Root + "/Navigation/Floor" + floor + ".asset";
+        static string SceneName(int floor) => floor == 6 ? "Lab" : "Floor" + floor;
+        static string ScenePath(int floor) => JamProject.ScenePath(SceneName(floor));
+        static string NavPath(int floor) => JamAssets.Root + "/Navigation/" + SceneName(floor) + ".asset";
+
+        // Selective authoring entry point for -executeMethod. Preserve the saved room
+        // templates, imported modular art, network prefabs and unrelated scenes.
+        public static void BuildExpandedFloors()
+        {
+            if (!Application.isBatchMode) throw new InvalidOperationException("Use -executeMethod in batch mode.");
+            EditorSceneManager.OpenScene(JamProject.ScenePath("Intro"), OpenSceneMode.Single);
+            JamAssets.BuildChest();
+            foreach (int floor in Floors) StageLayouts.Build(floor);
+            Rebuild(Floors.Concat(new[] { 6 }).ToArray());
+            AssetDatabase.SaveAssets();
+        }
 
         [MenuItem(Bake, true)]
         static bool CanBake() => !EditorApplication.isPlayingOrWillChangePlaymode &&
@@ -34,17 +47,19 @@ namespace MeowDeep.EditorTools
         static bool CanReassemble() => !EditorApplication.isPlayingOrWillChangePlaymode;
 
         [MenuItem(Reassemble)]
-        public static void RebuildFromLayouts()
+        public static void RebuildFromLayouts() => Rebuild(Floors);
+
+        static void Rebuild(int[] targets)
         {
             if (!CanReassemble()) throw new InvalidOperationException("Завершите Play Mode перед сборкой сцен.");
-            foreach (int floor in Floors)
+            foreach (int floor in targets)
             {
-                string path = $"Assets/Rooms/Floor{floor}/Layout.prefab";
+                string path = floor == 6 ? StageLayouts.LabPath : $"Assets/Rooms/Floor{floor}/Layout.prefab";
                 if (!AssetDatabase.LoadAssetAtPath<GameObject>(path))
                     throw new FileNotFoundException("Для сборки этажа нужна его расстановка.", path);
             }
             var openFloors = EditorSceneManager.GetSceneManagerSetup()
-                .Where(setup => Floors.Any(floor => setup.path == ScenePath(floor))).ToArray();
+                .Where(setup => targets.Any(floor => setup.path == ScenePath(floor))).ToArray();
             var dirty = openFloors.Select(setup => SceneManager.GetSceneByPath(setup.path))
                 .Where(scene => scene.isLoaded && scene.isDirty).ToArray();
             if (Application.isBatchMode && dirty.Length != 0)
@@ -53,6 +68,12 @@ namespace MeowDeep.EditorTools
                 "Сцены Floor1-Floor5 и их навигация будут собраны из текущих Layout. Правки открытых этажей " +
                 "сохранятся в резервной копии в Build/SceneBackups. Правки комнат останутся в их префабах.",
                 "Сохранить и пересобрать", "Отмена")) return;
+            var active = SceneManager.GetActiveScene();
+            bool emptyWorkspace = SceneManager.sceneCount == 1 && string.IsNullOrEmpty(active.path)
+                && !active.isDirty && active.rootCount == 0;
+            if (!Application.isBatchMode && !emptyWorkspace &&
+                !EditorSceneManager.EnsureUntitledSceneHasBeenSaved("Сохраните безымянную сцену, чтобы Unity могла открыть этажи рядом с ней."))
+                return;
             foreach (var scene in dirty)
                 if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Не удалось сохранить " + scene.path);
 
@@ -60,21 +81,23 @@ namespace MeowDeep.EditorTools
             string backup = Path.Combine(project, "Build", "SceneBackups",
                 DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N").Substring(0, 8));
             Directory.CreateDirectory(backup);
-            var files = Floors.SelectMany(n => new[] {ScenePath(n), NavPath(n)}).ToArray();
+            var files = targets.SelectMany(n => new[] {ScenePath(n), NavPath(n)}).ToArray();
             foreach (string path in files)
                 if (File.Exists(path)) File.Copy(path, Path.Combine(backup, Path.GetFileName(path)));
             Debug.Log("MeowDeep: резервная копия этажей и навигации: " + backup);
 
-            var active = SceneManager.GetActiveScene();
             string activePath = active.path;
-            // Keep a scene open even if all five targets were the only scenes in the hierarchy.
-            // Other open scenes, including dirty untitled scenes, stay loaded throughout.
-            var anchor = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            // Unity cannot add another scene alongside an untitled one. Use the saved
+            // Intro only when there is no other loaded scene to keep the workspace alive.
+            bool needsAnchor = emptyWorkspace || EditorSceneManager.GetSceneManagerSetup()
+                .Where(setup => setup.isLoaded).All(setup => targets.Any(floor => setup.path == ScenePath(floor)));
+            var anchor = needsAnchor ? EditorSceneManager.OpenScene(JamProject.ScenePath("Intro"),
+                emptyWorkspace ? OpenSceneMode.Single : OpenSceneMode.Additive) : default;
             try
             {
                 foreach (var setup in openFloors)
                     EditorSceneManager.CloseScene(SceneManager.GetSceneByPath(setup.path), true);
-                foreach (int floor in Floors)
+                foreach (int floor in targets)
                 {
                     var fresh = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
                     try
@@ -109,7 +132,10 @@ namespace MeowDeep.EditorTools
                             setup.isLoaded ? OpenSceneMode.Additive : OpenSceneMode.AdditiveWithoutLoading);
                 var restore = active.IsValid() ? active : SceneManager.GetSceneByPath(activePath);
                 if (restore.IsValid() && restore.isLoaded) SceneManager.SetActiveScene(restore);
-                EditorSceneManager.CloseScene(anchor, true);
+                if (emptyWorkspace)
+                    EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                else if (anchor.IsValid())
+                    EditorSceneManager.CloseScene(anchor, true);
             }
         }
     }

@@ -90,6 +90,7 @@ namespace MeowDeep
         {
             var item = Item(id);
             if (!RelicRules.Take(actor, item)) return;
+            if (State.floor == 5 && id == 5) State.finalArtifactTaken = true;
             actor.carryElapsed = 0;
             Soundscape.Pickup(item.position);
             if (id == 2) Ring(item, actor);
@@ -314,6 +315,10 @@ namespace MeowDeep
             if (State.phase != "Dungeon" && State.phase != "Lab") return;
             switch (target.kind)
             {
+                case StationKind.Chest:
+                    if (ExpeditionChest.Open(State, actor, target.index, WorldMap.Current.chestSpots.Length,
+                        EncounterDirector.WakeMimic)) BroadcastSoon();
+                    break;
                 case StationKind.Key:
                 case StationKind.Part:
                     Pick(actor, target.index);

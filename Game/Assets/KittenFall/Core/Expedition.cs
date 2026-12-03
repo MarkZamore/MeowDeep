@@ -244,6 +244,10 @@ namespace MeowDeep
             ClearLocalActions();
             State.finale = finale;
             State.watcher = null;
+            State.watchers = Array.Empty<WatcherState>();
+            State.finalArtifactTaken = false;
+            State.mimicChestIndex = -1;
+            State.openedChests = 0;
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
             State.props = Array.Empty<PropState>();
@@ -307,6 +311,7 @@ namespace MeowDeep
             State.enemyPosition = map.enemy;
             State.enemyYaw = 90;
             State.enemyMode = State.floor == 0 ? "" : "Patrol";
+            EncounterDirector.For(map)?.FillRoster(State);
             CreateItems(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
             State.transitioning = false;
@@ -471,7 +476,7 @@ namespace MeowDeep
                 return;
             }
             if (State.phase == "Dungeon") CheckExit();
-            if (!State.transitioning && WatcherBrain.Current) WatcherBrain.Current.Tick(this, dt);
+            if (!State.transitioning) EncounterDirector.For(map)?.Tick(this, dt);
         }
 
         void LateUpdate()
@@ -480,8 +485,9 @@ namespace MeowDeep
             RecordLocalVictory();
             if (IsSolo || Time.unscaledTimeAsDouble < nextBroadcast) return;
             State.snapshot++;
-            if (!waitingForMap && WatcherBrain.Current && WatcherBrain.Current.gameObject.scene.name == State.scene && !State.transitioning)
-                State.watcher = WatcherBrain.Current.Capture();
+            var map = WorldMap.Current;
+            if (!waitingForMap && !State.transitioning && map && map.gameObject.scene.name == State.scene)
+                EncounterDirector.For(map)?.Capture(State);
             RadioLink.Broadcast(State);
             nextBroadcast = Time.unscaledTimeAsDouble + 1d / 15;
         }

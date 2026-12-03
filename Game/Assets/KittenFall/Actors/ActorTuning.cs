@@ -102,6 +102,23 @@ namespace MeowDeep
                 Vector3.up * Mathf.Min(force * LaunchLiftPerForce, MaxLaunchLift);
         }
 
+        public const float BlindProximity = 2.2f;
+        public static float HearingMultiplier(EnemyKind kind, bool exitOpen)
+            => kind == EnemyKind.Golem && exitOpen ? 1.5f : 1f;
+
+        public static Color EnemyColor(EnemyKind kind) => kind switch
+        {
+            EnemyKind.Blind => new Color(.89f, .94f, .98f),
+            EnemyKind.Golem => new Color(.38f, .62f, .42f),
+            EnemyKind.Mimic => new Color(.91f, .45f, .23f),
+            EnemyKind.RatKing => new Color(.60f, .12f, .23f),
+            _ => Color.white
+        };
+
+        // The king is broader through the shoulders. Its ears still clear the 3 m ceiling.
+        public static Vector3 VisualScale(EnemyKind kind) => kind == EnemyKind.RatKing
+            ? new Vector3(1.36f, 1.11f, 1.28f) : Vector3.one;
+
         public readonly struct Vision
         {
             public readonly float distance, angle, recognition, proximity;

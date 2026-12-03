@@ -62,7 +62,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8c14f767eca89a445b645992b53076a3, type: 3}
   m_Name:
   m_EditorClassIdentifier: MeowDeep::MeowDeep.Station
-  kind: 8
+  kind: 9
   index: 0
 --- !u!1 &1100000000000000011
 GameObject:

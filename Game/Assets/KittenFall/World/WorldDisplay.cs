@@ -13,6 +13,7 @@ namespace MeowDeep
         private Light flashLight;
         private AudioSource bellSource;
         private int bellEpoch = -1, lastBellPulse;
+        private ExpeditionChest[] chests;
 
         private void Awake()
         {
@@ -36,6 +37,23 @@ namespace MeowDeep
                 return;
             }
             var state = session.State;
+            if (chests == null)
+            {
+                var spots = GetComponent<WorldMap>().chestSpots;
+                chests = new ExpeditionChest[spots.Length];
+                if (spots.Length > 0)
+                {
+                    var prefab = Resources.Load<GameObject>("ExpeditionChest").GetComponent<ExpeditionChest>();
+                    for (int i = 0; i < spots.Length; i++)
+                    {
+                        var chest = Instantiate(prefab, spots[i], Quaternion.identity, transform);
+                        chest.GetComponent<Station>().index = i;
+                        chests[i] = chest;
+                    }
+                }
+            }
+            for (int i = 0; i < chests.Length; i++)
+                chests[i].Show((state.openedChests & (1 << i)) != 0, i == state.mimicChestIndex);
             if (bellEpoch != state.sceneEpoch)
             {
                 if (bellSource && bellSource.isPlaying) bellSource.Stop();

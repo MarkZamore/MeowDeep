@@ -104,15 +104,16 @@ namespace MeowDeep
         {
             if (!vision && !proximity && !noise) { display.enabled = false; return; }
             points.Clear(); colors.Clear(); indices.Clear();
-            var brain = WatcherBrain.Current;
             var game = Expedition.I;
             var observer = game ? game.State.Find(game.LocalId) : null;
-            if (brain && observer != null && (vision || proximity))
+            foreach (var brain in EncounterDirector.Brains)
             {
+                if (observer == null || (!vision && !proximity)) break;
+                if (!brain || brain.Disguised) continue;
                 var field = brain.Sense(observer);
                 var floor = brain.transform.position + Vector3.up * .03f;
                 var forward = Vector3.ProjectOnPlane(brain.transform.forward, Vector3.up).normalized;
-                if (vision)
+                if (vision && brain.Kind != EnemyKind.Blind)
                 {
                     var color = new Color(.26f, .86f, 1, .9f);
                     Sector(brain.Eyes, forward, field, color);

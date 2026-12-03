@@ -7,7 +7,7 @@ namespace MeowDeep.Tests
     public class RadioRulesTests
     {
         [Test]
-        public void PackedSnapshotRoundTripsAllCrewAndRelics()
+        public void PackedSnapshotRoundTripsFullCrewRelicsAndFinalEncounter()
         {
             var entropy = new System.Random(109);
             float Sample() => (float)(entropy.NextDouble() * 4 - 2);
@@ -37,12 +37,39 @@ namespace MeowDeep.Tests
                     };
                 state.items[i]=new Relic { id=i+1, owner=id, active=true, position=state.crew[i].position };
             }
+            state.slot = 1;
+            state.entry = RunCheckpoint.AtEntry(5, 1, 15, state.crew);
+            state.runId = state.entry.runId;
+            state.finalArtifactTaken = true;
+            state.mimicChestIndex = 1;
+            state.openedChests = 3;
+            var kinds = new[] { EnemyKind.RatKing, EnemyKind.Mimic, EnemyKind.Golem, EnemyKind.Blind };
+            state.watchers = new WatcherState[kinds.Length];
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                var watcher = new WatcherState
+                {
+                    id = i + 1, kind = kinds[i], position = Vector(), yaw = Sample() * 90,
+                    deployed = true, mode = "Chase", victim = state.crew[i].id, clue = Vector(),
+                    corners = new Vector3[24], noticed = Array.ConvertAll(state.crew, member => member.id),
+                    attention = new float[state.crew.Length]
+                };
+                for (int j = 0; j < watcher.corners.Length; ++j) watcher.corners[j] = Vector();
+                if (kinds[i] == EnemyKind.RatKing)
+                {
+                    watcher.ratPositions = new[] { Vector(), Vector(), Vector() };
+                    watcher.markedPlayer = state.crew[i].id;
+                }
+                state.watchers[i] = watcher;
+            }
+            state.watcher = state.watchers[0];
             var packet=RadioLink.Snapshot(state);
             Assert.IsNull(packet.text);
             Assert.Less(packet.data.Length,RadioLink.MaxPackedWorld);
             var copy=RadioLink.UnpackWorld(packet.data);
             Assert.AreEqual(JsonUtility.ToJson(state),JsonUtility.ToJson(copy));
-            TestContext.WriteLine("6 crew / 6 relics, packed bytes: "+packet.data.Length);
+            Assert.True(RadioLink.ValidSnapshot(copy, state.crew[0].id));
+            TestContext.WriteLine("6 crew / 6 relics / 4 enemies + 3 rats, packed bytes: "+packet.data.Length);
         }
         [TestCase(false,false,true)]
         [TestCase(false,true,true)]
