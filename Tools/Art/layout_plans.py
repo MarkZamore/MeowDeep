@@ -5,9 +5,11 @@ import os
 import re
 from PIL import Image, ImageDraw, ImageFont
 
+from art_paths import artist_root
+
 ROOT = Path(__file__).resolve().parents[2]
 EDITOR = ROOT / "Game/Assets/KittenFall/Editor"
-OUT = ROOT / "ArtSource/Design"
+OUT = artist_root(ROOT) / "Design"
 OUT.mkdir(parents=True, exist_ok=True)
 LOBBY = (EDITOR / "WorldAuthor.cs").read_text(encoding="utf8")
 STAGE = (EDITOR / "StageKits.cs").read_text(encoding="utf8")

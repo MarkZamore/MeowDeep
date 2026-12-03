@@ -3,9 +3,11 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import os
 
+from art_paths import artist_root
+
 ROOT=Path(__file__).resolve().parents[2]
 SRC=ROOT/"Build/Checks/ArtStudies"
-DEST=ROOT/"ArtSource/Design"
+DEST=artist_root(ROOT)/"Design"
 DEST.mkdir(parents=True,exist_ok=True)
 FONTS=Path(os.environ.get("WINDIR","C:/Windows"))/"Fonts"
 def font(size,bold=False):

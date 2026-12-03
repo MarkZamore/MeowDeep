@@ -6,9 +6,11 @@ import sys
 from pathlib import Path
 from mathutils import Vector
 sys.path.insert(0,str(Path(__file__).resolve().parent))
+from art_paths import artist_root
+
 from geometry import Mesh,ROOT,clear,material,save_source
 
-SRC=ROOT/"ArtSource/Meowdeep"
+SRC=artist_root(ROOT)/"Meowdeep"
 OUT=ROOT/"Game/Assets/MeowArt/Resources/MeowCinema"
 OUT.mkdir(parents=True,exist_ok=True)
 

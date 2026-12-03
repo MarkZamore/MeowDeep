@@ -31,7 +31,7 @@ python Tools/Dependencies/InstallPhoton.py "$env:USERPROFILE/Desktop/photon-voic
 
 Перед любой 3D-правкой читай [blender-core](.agents/skills/blender-core/SKILL.md). Через его таблицу подбери профильный скилл, например по ригу или UV. В репозитории лежат все 28 готовых скиллов EL4CTEO. Их происхождение зафиксировано в [файле ревизии](.agents/skills/blender-skills.version), условия - в [лицензии MIT](.agents/skills/LICENSE.blender-skills).
 
-Для изменения собственных ресурсов игры используй [meowdeep-art](.agents/skills/meowdeep-art/SKILL.md), для импорта в Unity и проверки геометрии - [meowdeep-unity-export](.agents/skills/meowdeep-unity-export/SKILL.md). Сцены Blender 5.3 расположены в `ArtSource/Meowdeep`, а визуальные атласы в [ArtSource/Design](ArtSource/Design). Генераторы собственных материалов, ригов, реквизита и слайдов находятся в `Tools/Art`. Музыку и игровые звуки создаёт `Tools/Audio/compose.py`.
+Для изменения собственных ресурсов игры используй [meowdeep-art](.agents/skills/meowdeep-art/SKILL.md), для импорта в Unity и проверки геометрии - [meowdeep-unity-export](.agents/skills/meowdeep-unity-export/SKILL.md). Художники хранят сцены Blender и атласы вне Git. По умолчанию инструменты используют соседний каталог `../MeowDeep-ArtSource`; другой путь задаётся переменной `MEOWDEEP_ART_SOURCE`. Готовые ресурсы интегрируй прямо в `Game/Assets`, сохраняя GUID существующих ассетов. Генераторы собственных материалов, ригов, реквизита и слайдов находятся в `Tools/Art`. Музыку и игровые звуки создаёт `Tools/Audio/compose.py`.
 
 ```powershell
 ./Tools/Art/BuildArt.ps1 -Target Verify
