@@ -52,6 +52,7 @@ namespace MeowDeep
                         chests[i] = chest;
                     }
                 }
+                KeyChest.Prepare(gameObject.scene);
             }
             for (int i = 0; i < chests.Length; i++)
                 chests[i].Show((state.openedChests & (1 << i)) != 0, i == state.mimicChestIndex);

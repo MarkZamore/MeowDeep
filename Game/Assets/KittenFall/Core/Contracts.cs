@@ -210,6 +210,8 @@ namespace MeowDeep
         public WatcherState[] watchers = Array.Empty<WatcherState>();
         public bool finalArtifactTaken;
         public int keyChests, openDoors, reversedDoors;
+        // Key chests with the lid up and keys already put into the gate, by chest index. See KeyRules.
+        public int keyChestsOpen, gateKeys;
         public bool gateOpen;
         public int voiceSwitches; // VoiceSwitch.index bits flipped from their starting state by spoken commands.
         public int openedChests, mimicChestIndex = -1;

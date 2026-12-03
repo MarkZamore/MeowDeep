@@ -250,6 +250,7 @@ namespace MeowDeep
             State.finalArtifactTaken = false;
             State.mimicChestIndex = -1;
             State.openedChests = State.keyChests = State.openDoors = State.reversedDoors = State.voiceSwitches = 0;
+            State.keyChestsOpen = State.gateKeys = 0;
             State.gateOpen = false;
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
