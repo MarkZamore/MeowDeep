@@ -69,7 +69,7 @@ namespace MeowDeep
             arrival = shot;
             shot.Begin();
             tone = Color.black;
-            yield return Animate(3.2f, t => veil = shot.Sample(t));
+            yield return Animate(MenuArrival.Duration, t => veil = shot.Sample(t * MenuArrival.Duration));
             yield return SceneManager.LoadSceneAsync("Lobby");
             // ActorStage positions the player's camera in LateUpdate after the map has placed the crew.
             while (!ActorStage.PlayerCamera || Expedition.I.State.transitioning) yield return null;

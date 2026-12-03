@@ -103,8 +103,8 @@ namespace MeowDeep.EditorTools
         {
             var hall = WorldAuthor.GuildHall();
             var spawn = hall.Find("SpawnPoints/Spawn_Player_01");
-            var camera = CameraAt(spawn.position + new Vector3(.30f, 1.65f, -3.75f), spawn.position + Vector3.up);
-            camera.fieldOfView = 49f;
+            var camera = CameraAt(spawn.position + new Vector3(1.25f, 2.65f, -4.55f), spawn.position + Vector3.up);
+            camera.fieldOfView = 55f;
             var shot = camera.gameObject.AddComponent<MenuArrival>();
             shot.spawn = spawn;
 
@@ -116,12 +116,17 @@ namespace MeowDeep.EditorTools
                 cat.transform.rotation = Quaternion.Euler(0, yaw, 0);
                 return cat;
             }
-            shot.lead = Cat(1, spawn.position, ActorTuning.CatScale, spawn.eulerAngles.y).transform;
-            shot.left = Cat(2, spawn.position + new Vector3(-1.26f, 0, .78f), 1.65f, 166);
+            shot.lead = Cat(1, spawn.position, ActorTuning.CatScale, spawn.eulerAngles.y + 7).transform;
+            shot.left = Cat(2, spawn.position + new Vector3(-1.68f, 0, .12f), 1.68f, 165);
             // The right kitten stands on an existing cushion at the back of the hall.
             var cushion = hall.Find("Colliders/Cushion_01").GetComponent<BoxCollider>();
             var top = cushion.transform.TransformPoint(cushion.center + Vector3.up * (cushion.size.y * .5f));
             shot.right = Cat(3, top, 1.85f, 202);
+            shot.portraitLight = Lamp("Guild portrait light", LightType.Spot,
+                spawn.position + new Vector3(-.8f, 3.35f, -2.8f), new Color(1, .91f, .80f), 18f, 11f);
+            shot.portraitLight.transform.LookAt(spawn.position + new Vector3(.1f, .85f, .7f));
+            shot.portraitLight.spotAngle = 100;
+            shot.portraitLight.innerSpotAngle = 72;
             shot.Frame(camera, 16f / 9f);
         }
 
