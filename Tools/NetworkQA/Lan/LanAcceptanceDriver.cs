@@ -265,6 +265,17 @@ namespace MeowDeep.Acceptance
                         (.10f*GameSettings.Data.sensitivity);
                     InputSystem.QueueDeltaStateEvent(mouse.delta,delta);
                     break;
+                case "prepare-remote-drop":
+                case "prepare-migration-exit":
+                    RequireHost();
+                    var floor = session.State;
+                    var relic = Array.Find(floor.items, item => item.id == 1);
+                    var volunteer = floor.Find(c.target);
+                    if (floor.floor != 1 || floor.phase != "Dungeon" || floor.transitioning ||
+                        !RelicRules.Take(volunteer, relic) ||
+                        (c.op == "prepare-migration-exit" && !RelicRules.Offer(floor, volunteer, relic)))
+                        throw new InvalidOperationException("Expected the dropped artifact and a living recipient on Floor1");
+                    break;
                 case "exit-fixture":
                     RequireHost();
                     if(!session.State.exitOpen) throw new InvalidOperationException("Площадка закрыта");

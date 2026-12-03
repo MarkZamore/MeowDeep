@@ -13,6 +13,9 @@ namespace MeowDeep
 
         static readonly int JumpState = Animator.StringToHash("Jump");
         Transform visual;
+        internal Transform DrawRoot { get; private set; }
+        internal ActorPose DrawnPose { get; private set; }
+        internal readonly ActorPresentation Presentation = new ActorPresentation();
         Animator animator;
         ActorRagdoll ragdoll;
         CrewReaction displayedReaction;
@@ -39,7 +42,10 @@ namespace MeowDeep
             Controller.stepOffset = .20f;
             Controller.minMoveDistance = 0;
             Resize(member.height);
-            visual = AttachVisual(transform, "Cat");
+            DrawRoot = new GameObject("Drawn pose").transform;
+            DrawRoot.SetParent(transform, false);
+            DrawnPose = ActorPose.Of(member);
+            visual = AttachVisual(DrawRoot, "Cat");
             visual.localScale *= ActorTuning.CatScale;
             animator = visual.GetComponentInChildren<Animator>();
             Place(member.position);
@@ -103,12 +109,15 @@ namespace MeowDeep
             Controller.center = new Vector3(0, h * .5f, 0);
         }
 
-        internal Vector3 BodyCenter => ragdoll.Center;
+        internal Vector3 DrawnCenter => ragdoll.Center;
+        internal Vector3 BodyCenter => ragdoll.Active ? ragdoll.Center : transform.TransformPoint(DrawRoot.InverseTransformPoint(ragdoll.Center));
 
-        internal Vector3 FirstPersonEye(CrewMember actor, float recovery)
+        internal Vector3 FirstPersonEye(CrewMember actor, float recovery, float viewYaw)
         {
-            var normalEye = FaceEye(actor);
-            if (actor.reaction is CrewReaction.Normal or CrewReaction.Hit) return normalEye;
+            if (actor.reaction == CrewReaction.Normal)
+                return FaceEye(DrawnPose.Eye, DrawnPose.Face(viewYaw));
+            var normalEye = FaceEye(CrewMotion.Eyes(actor), CrewMotion.Face(actor));
+            if (actor.reaction == CrewReaction.Hit) return normalEye;
 
             Vector3 anchor = eyeAnchor.position;
             Vector3 offset = eyeAnchor.TransformPoint(eyeOffset) - anchor;
@@ -125,9 +134,8 @@ namespace MeowDeep
 
         // The camera on the cat's face. A face pressed to a wall stops short of it, so the view never
         // passes into the wall.
-        static Vector3 FaceEye(CrewMember actor)
+        static Vector3 FaceEye(Vector3 axis, Vector3 face)
         {
-            Vector3 axis = CrewMotion.Eyes(actor), face = CrewMotion.Face(actor);
             Vector3 ahead = face - axis;
             float length = ahead.magnitude;
             if (length > .001f && Physics.SphereCast(axis, .08f, ahead / length, out var wall, length,
@@ -181,6 +189,8 @@ namespace MeowDeep
 
         void StartPhysics(CrewMember actor, Vector3 direction, float speed, RagdollJointPose[] pose = null)
         {
+            DrawRoot.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            Presentation.Reset();
             if (actor.reaction != CrewReaction.GetUp) Place(actor.position);
             Controller.enabled = false;
             if (animator) animator.enabled = false;
@@ -335,9 +345,15 @@ namespace MeowDeep
         static bool Finite(Vector3 v) => float.IsFinite(v.x) && float.IsFinite(v.y) && float.IsFinite(v.z);
 
         // `facing` turns only the drawn body, for example towards the wardrobe camera; the cat keeps its heading.
-        internal void Present(CrewMember actor, bool firstPerson, bool simulated, float? facing = null)
+        internal void Present(CrewMember actor, bool firstPerson, bool simulated, float? facing = null, ActorPose? pose = null)
         {
             if (!initialized) return;
+            DrawnPose = pose ?? ActorPose.Of(actor);
+            if (pose == null)
+            {
+                Presentation.Reset();
+                DrawRoot.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+            }
             if (ragdoll.Active && (!simulated || actor.reaction != CrewReaction.Ragdoll)) ragdoll.End();
             bool observer = actor.hp <= 0 && !actor.participated && actor.reaction == CrewReaction.Normal;
             if (visual.gameObject.activeSelf == observer) visual.gameObject.SetActive(!observer);
@@ -383,6 +399,7 @@ namespace MeowDeep
             Place(actor.position);
             Controller.enabled = actor.reaction != CrewReaction.GetUp;
             transform.rotation = Quaternion.Euler(0, facing ?? actor.yaw, 0);
+            DrawRoot.SetPositionAndRotation(DrawnPose.feet, Quaternion.Euler(0, facing ?? DrawnPose.yaw, 0));
             if (actor.reaction != CrewReaction.Normal)
             {
                 PresentReaction(actor);
@@ -406,7 +423,7 @@ namespace MeowDeep
                 }
                 lastAnimation = hash;
             }
-            if (head && animator) head.localRotation = headRest * Quaternion.AngleAxis(actor.pitch * .37f, Vector3.right);
+            if (head && animator) head.localRotation = headRest * Quaternion.AngleAxis(DrawnPose.pitch * .37f, Vector3.right);
             Pose(actor);
             float distance = ActorTuning.Horizontal(actor.position - previousVisual).magnitude;
             previousVisual = actor.position;
@@ -490,7 +507,8 @@ namespace MeowDeep
         internal void PresentArms(CrewMember actor, bool local, float yaw, float pitch)
         {
             if (!initialized || !Arms) return;
-            Arms.Present(actor, local, yaw, pitch, Time.deltaTime);
+            var frame = new ArmFrame(DrawnPose.Eye, local ? yaw : DrawnPose.yaw, local ? pitch : DrawnPose.pitch, actor.id);
+            Arms.Present(actor, local, frame, Time.deltaTime);
             if (appearance)
             {
                 appearance.leftArm.enabled = !Arms.Shown(true);

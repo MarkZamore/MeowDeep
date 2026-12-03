@@ -489,11 +489,11 @@ class Session:
                 name = f"{form}-{mode}"
                 if form == "create":
                     labels = ("Название лобби", "Пароль", "Создать")
-                    if mode == "internet":
-                        labels += ("Код региона",)
                 else:
-                    labels = ("Найти лобби", "IPv4 хоста") if mode == "lan" else ("Найти лобби","Код региона")
+                    labels = ("Найти лобби", "IPv4 хоста") if mode == "lan" else ("Найти лобби","Обновить список")
                 self.until(name, (*labels, "Назад"))
+                if mode == "internet":
+                    self.check(name + "-no-region-field", not self.locate("Код региона"))
                 self.check(name, True, labels=[self.locate(text)[0] for text in labels])
                 self.click("Назад")
                 self.until("network-mode", (label,"Назад"))

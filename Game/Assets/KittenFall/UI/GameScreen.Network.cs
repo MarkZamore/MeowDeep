@@ -9,6 +9,7 @@ namespace MeowDeep
 {
     public sealed partial class GameScreen
     {
+        const string JamRegion = "eu";
         NetworkMode networkMode;
         LobbyInfo selectedRoom;
         string roomName = "", roomPassword = "", draftName = "", catalogLocation = "";
@@ -55,27 +56,20 @@ namespace MeowDeep
             selectedRoom = null;
             roomPassword = "";
             roomName = GameSettings.Data.playerName;
-            catalogLocation = mode == NetworkMode.Lan ? "" : GameSettings.Data.region;
+            catalogLocation = mode == NetworkMode.Lan ? "" : JamRegion;
             notice = "";
             lobbyPage = 0;
             Show(guest ? ScreenPage.Catalog : ScreenPage.Create);
             if (guest) RefreshCatalog();
         }
 
-        void Region()
-        {
-            Field("region", "Код региона", ref GameSettings.Data.region, 24);
-            Note("Оставьте поле пустым для автоматического выбора региона.", 31);
-        }
-
         void CreateForm()
         {
             bool internet = networkMode == NetworkMode.Internet;
-            Panel("Создать лобби · " + NetworkLabel(networkMode), internet ? 464 : 396);
+            Panel("Создать лобби · " + NetworkLabel(networkMode), 396);
             Field("roomName", "Название лобби", ref roomName, 256);
             Field("password", "Пароль", ref roomPassword, 128, true);
             Note("До 6 игроков. Оставьте пароль пустым для открытого лобби.", 42);
-            if (internet) Region();
             Note(FormStatus(), 45);
             ActionRow("create", "Создать", () =>
             {
@@ -85,7 +79,7 @@ namespace MeowDeep
                     return;
                 }
                 if (!PasswordFits()) return;
-                string location = internet ? NormalizeRegion() : null;
+                string location = internet ? JamRegion : null;
                 BeginConnection(() => RadioLink.Host(networkMode, name, roomPassword, location));
             });
             ActionRow("back", "Назад", Back);
@@ -96,12 +90,6 @@ namespace MeowDeep
             if (Encoding.UTF8.GetByteCount(roomPassword) <= 64) return true;
             Notify("Пароль слишком длинный. Максимум 64 байта в UTF-8.");
             return false;
-        }
-
-        string NormalizeRegion()
-        {
-            var prefs = GameSettings.Data;
-            return prefs.region = (prefs.region ?? "").Trim().ToLowerInvariant();
         }
 
         void RefreshCatalog()
@@ -168,7 +156,7 @@ namespace MeowDeep
         void Catalog()
         {
             bool lan = networkMode == NetworkMode.Lan;
-            Panel("Найти лобби · " + NetworkLabel(networkMode), 640);
+            Panel("Найти лобби · " + NetworkLabel(networkMode), lan ? 640 : 550);
             if (lan)
             {
                 Field("ipv4", "IPv4 хоста / VPN", ref GameSettings.Data.hostAddress, 15);
@@ -179,13 +167,7 @@ namespace MeowDeep
             }
             else
             {
-                Region();
-                ActionRow("refresh", "Обновить список", () =>
-                {
-                    catalogLocation = NormalizeRegion();
-                    GameSettings.Save();
-                    RefreshCatalog();
-                });
+                ActionRow("refresh", "Обновить список", RefreshCatalog);
             }
             var rooms = RadioLink.Rooms;
             int count = rooms?.Count ?? 0;

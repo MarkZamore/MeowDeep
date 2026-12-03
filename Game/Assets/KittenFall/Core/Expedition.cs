@@ -508,13 +508,17 @@ namespace MeowDeep
         {
             if (!IsHost || !RadioLink.CanAdvance) return;
             RecordLocalVictory();
-            if (IsSolo || Time.unscaledTimeAsDouble < nextBroadcast) return;
+            double now = Time.unscaledTimeAsDouble;
+            if (IsSolo || now < nextBroadcast) return;
             State.snapshot++;
             var map = WorldMap.Current;
             if (!waitingForMap && !State.transitioning && map && map.gameObject.scene.name == State.scene)
                 EncounterDirector.For(map)?.Capture(State);
             RadioLink.Broadcast(State);
-            nextBroadcast = Time.unscaledTimeAsDouble + 1d / 15;
+            const double interval = 1d / 15;
+            // Keep the cadence across render frames. After a stall start a fresh interval.
+            nextBroadcast = nextBroadcast <= 0 || now - nextBroadcast >= interval
+                ? now + interval : nextBroadcast + interval;
         }
 
         void BroadcastSoon() => nextBroadcast = 0;
