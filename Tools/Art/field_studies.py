@@ -5,12 +5,14 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bpy
 from mathutils import Vector
+from art_paths import artist_root
+
 from geometry import ROOT,clear
 destination=ROOT/"Build/Checks/ArtStudies"
 destination.mkdir(parents=True,exist_ok=True)
 
 def append_source(stem):
-    with bpy.data.libraries.load(str(ROOT/"ArtSource/Meowdeep"/(stem+".blend"))) as (src,dst):
+    with bpy.data.libraries.load(str(artist_root(ROOT)/"Meowdeep"/(stem+".blend"))) as (src,dst):
         dst.objects=src.objects
     return {ob.name.split(".")[0]:ob for ob in dst.objects if ob}
 
