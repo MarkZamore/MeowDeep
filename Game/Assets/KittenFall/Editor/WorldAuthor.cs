@@ -97,9 +97,10 @@ namespace MeowDeep.EditorTools
                 var fogProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Floor1Fog.asset");
                 if (!fogProfile) throw new System.IO.FileNotFoundException("Missing the Floor1 fog profile.");
                 atmosphere.useLegacyFog = false;
-                atmosphere.fogDensity = .122f;
+                atmosphere.fogDensity = 0.064f;
                 var atmosphereSettings = new SerializedObject(atmosphere);
                 atmosphereSettings.FindProperty("mistHeight").floatValue = 1.1f;
+                atmosphereSettings.FindProperty("mistColor").colorValue = new Color(.242991269f, .298993558f, .3160377f, 1f);
                 atmosphereSettings.ApplyModifiedPropertiesWithoutUndo();
                 var fog = new GameObject("Floor1 Fog").AddComponent<Volume>();
                 fog.transform.SetParent(root.transform, false);
@@ -146,8 +147,6 @@ namespace MeowDeep.EditorTools
             light.spotAngle = 45f;
             light.innerSpotAngle = 26f;
             light.shadows = LightShadows.Soft;
-            var scattering = light.gameObject.AddComponent<VolumetricAdditionalLight>();
-            scattering.Scattering = 2f;
         }
 
         internal static void Bake(GameObject root,string name)
