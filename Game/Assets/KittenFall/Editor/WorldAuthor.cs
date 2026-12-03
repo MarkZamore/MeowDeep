@@ -56,6 +56,7 @@ namespace MeowDeep.EditorTools
             Bake(root,"Lobby");
             // Crates move, so they stay out of the navigation bake.
             ReachAssets.Stock("Lobby");
+            PuzzleAssets.Stock("Lobby");
             JamProject.CameraAt(map.spawns[0]+Vector3.up, map.shop);
         }
 

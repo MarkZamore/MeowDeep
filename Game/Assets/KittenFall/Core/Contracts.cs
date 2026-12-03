@@ -215,6 +215,8 @@ namespace MeowDeep
         public CrewMember[] crew = Array.Empty<CrewMember>();
         public Relic[] items = Array.Empty<Relic>();
         public PropState[] props = Array.Empty<PropState>();
+        // On/off state of every plate, lever and door of the map, by mechanism id - 1.
+        public bool[] switches = Array.Empty<bool>();
         public Loot[] loot = Array.Empty<Loot>();
         public int nextLoot;
         public Vector3 enemyPosition;
@@ -229,6 +231,7 @@ namespace MeowDeep
                 float.IsNaN(defeatRemaining) || float.IsInfinity(defeatRemaining)) return false;
             if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || winners == null || winners.Length > 6) return false;
             if (items == null || Array.Exists(items, item => item == null || !item.ValidMotion())) return false;
+            if (switches == null || switches.Length > 1024) return false;
             if (loot == null || loot.Length > LootKinds.MaxLoose || nextLoot < 0) return false;
             var lootIds = new System.Collections.Generic.HashSet<int>();
             foreach (var entry in loot)
