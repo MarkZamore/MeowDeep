@@ -24,6 +24,19 @@ namespace MeowDeep.Tests
             if (Directory.Exists(temp)) Directory.Delete(temp, true);
         }
 
+        [TestCase(0), TestCase(1), TestCase(2), TestCase(3), TestCase(4), TestCase(5)]
+        public void CheckpointRestoresCoatAndLegacyEntryPreservesLobbyChoice(int color)
+        {
+            crew[0].color = color;
+            var entry = RunCheckpoint.AtEntry(1, 1, 0, crew);
+            disk.Save(disk.Read(1), entry);
+            var restored = new CrewMember { id = crew[0].id };
+            disk.Read(1).checkpoint.Restore(restored);
+            Assert.AreEqual(color, restored.color);
+            new EntryHealth { id = restored.id }.Restore(restored);
+            Assert.AreEqual(color, restored.color);
+        }
+
         [Test] public void EmptySlotAndSelectionWriteNothing()
         {
             Assert.AreEqual(SlotCondition.Empty, disk.Read(2).status);

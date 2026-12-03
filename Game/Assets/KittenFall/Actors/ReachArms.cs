@@ -114,16 +114,22 @@ namespace MeowDeep
             set => armLength = Mathf.Max(.2f, value);
         }
 
+        internal bool Shown(bool leftPaw) => (leftPaw ? left : right) is { IsShown: true };
+
         internal IEnumerable<Renderer> Surfaces()
         {
             foreach (var view in new[] { left, right })
                 if (view) foreach (var surface in view.Surfaces) yield return surface;
         }
 
-        internal static ReachArms Attach(Transform body)
+        Transform leftShoulder, rightShoulder;
+
+        internal static ReachArms Attach(Transform body, Transform leftShoulder = null, Transform rightShoulder = null)
         {
             var prefab = Resources.Load<ReachArms>("MeowDeep/ReachArms");
             var arms = prefab ? Instantiate(prefab, body, false) : Placeholder(body);
+            arms.leftShoulder = leftShoulder;
+            arms.rightShoulder = rightShoulder;
             arms.name = "Reach arms";
             arms.Hide();
             return arms;
@@ -549,7 +555,11 @@ namespace MeowDeep
             if (!view) return;
             bool visible = extend > .02f;
             view.Show(visible);
-            if (visible) view.Pose(ArmRules.Shoulder(frame, leftPaw, s), hand, state.grip);
+            if (visible)
+            {
+                var joint = leftPaw ? leftShoulder : rightShoulder;
+                view.Pose(joint ? joint.position : ArmRules.Shoulder(frame, leftPaw, s), hand, state.grip);
+            }
         }
 
         static bool Resolve(ArmState state, out Vector3 hand, out Vector3 normal)

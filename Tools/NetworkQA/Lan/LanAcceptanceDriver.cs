@@ -28,6 +28,7 @@ namespace MeowDeep.Acceptance
             public LobbyInfo[] rooms;
             public string[] avatars, captureDevices;
             public CrewMember[] crew;
+            public CatReading[] cats;
             public Relic[] relics;
             public WatcherState[] enemies;
             public int openedChests, mimicChestIndex;
@@ -35,6 +36,13 @@ namespace MeowDeep.Acceptance
             public ChatLine[] chat;
             public Voice[] voices;
             public Vector3 enemy;
+        }
+
+        [Serializable] sealed class CatReading
+        {
+            public string id, coat;
+            public Vector3 hips;
+            public bool controllable;
         }
 
         public static Action<string> SelectCloudMicrophone;
@@ -172,6 +180,14 @@ namespace MeowDeep.Acceptance
                     InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Back,c.value>0));
                     break;
                 case "volume": RadioLink.SetVolume(c.target,c.value); break;
+                case "wardrobe-position": RequireHost();
+                    var customer = session.State.Find(c.target);
+                    customer.position = WorldMap.Current.color + Vector3.up * .05f;
+                    customer.velocity = Vector3.zero;
+                    break;
+                case "coat": session.ChooseColor(c.index); break;
+                case "close-wardrobe": session.LeaveWardrobe(); break;
+                case "knockdown": RequireHost(); session.Damage(c.target, 8, Vector3.forward, 1.45f); break;
                 case "damage": RequireHost(); session.Damage(c.target,100); break;
                 case "protect-migration-actors":
                     RequireHost();
@@ -306,6 +322,7 @@ namespace MeowDeep.Acceptance
                     minDistance=src.minDistance,maxDistance=src.maxDistance,position=src.transform.position,
                     rms=Mathf.Sqrt(sum / samples.Length),decodedRms=CloudLevel?.Invoke(tone)??0});
             }
+            var views = FindObjectsByType<ActorView>(FindObjectsSortMode.None);
             var devices=Microphone.devices;
             var reading=new Reading{command=done,scene=SceneManager.GetActiveScene().name,phase=state.phase,id=game.LocalId,
                 host=game.IsHost,solo=game.IsSolo,connected=RadioLink.IsConnected,busy=RadioLink.Busy,test=state.test,
@@ -314,7 +331,10 @@ namespace MeowDeep.Acceptance
                     RadioLink.IsConnected ? RadioLink.TransportName : "",
                 lanStandby=RadioLink.LanStandby,runId=state.runId,hostEpoch=state.hostEpoch,snapshot=state.snapshot,unlocked=game.Unlocked,
                 rooms=RadioLink.Rooms.ToArray(),nameConfirmed=GameSettings.Data.nameConfirmed,
-                protocol=RadioLink.Protocol,avatars=FindObjectsByType<ActorView>(FindObjectsSortMode.None).Select(v=>v.Id).ToArray(),
+                protocol=RadioLink.Protocol,avatars=views.Select(v=>v.Id).ToArray(),
+                cats=views.Select(v => new CatReading { id=v.Id, controllable=v.Controller.enabled,
+                    hips=v.GetComponentInChildren<ActorRagdollRig>(true).hips.position,
+                    coat=v.GetComponentInChildren<CatAppearance>(true).leftArm.sharedMaterial.name }).ToArray(),
                 crew=state.crew,relics=state.items,chat=RadioLink.Chat.ToArray(),voices=voice.ToArray(),floor=state.floor,
                 enemies=state.watchers, openedChests=state.openedChests, mimicChestIndex=state.mimicChestIndex,
                 finalArtifactTaken=state.finalArtifactTaken,

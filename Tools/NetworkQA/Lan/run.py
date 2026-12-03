@@ -219,7 +219,47 @@ class Acceptance:
     def heard(player,text,sender):
         return player.until(lambda s: any(m["text"]==text and m["sender"]==sender for m in s["chat"]), "receive "+text)
 
+    def cats(self):
+        host, guest = self.launch("Host"), self.launch("Guest")
+        host.menu()
+        guest.menu()
+        host.command("host")
+        host.roster(1)
+        guest.command("join")
+        host_id, guest_id = host.roster(2)["id"], guest.roster(2)["id"]
+        for player, identity, index in ((host, host_id, 1), (guest, guest_id, 5)):
+            host.command("wardrobe-position", target=identity)
+            player.until(lambda s: s["panel"] == "Colors", "open wardrobe")
+            player.command("coat", index=index)
+            host.until(lambda s: self.at(s, identity)["color"] == index, "apply coat on host")
+            player.command("close-wardrobe")
+
+        def coats(state):
+            return {cat["id"]: cat["coat"] for cat in state["cats"]}
+
+        expected = {host_id: "M_Cat_Smoke", guest_id: "M_Cat_Siamese"}
+        for player in (host, guest):
+            player.until(lambda s: coats(s) == expected, "render both selected coats")
+        self.record("Both Players render the selected wardrobe materials", coats=expected)
+        host.command("choose-run")
+        for player in (host, guest):
+            player.until(lambda s: s["scene"] == "Floor1" and not s["cinema"] and coats(s) == expected,
+                         "retain both coats after departure", 60)
+        host.command("knockdown", target=host_id)
+        def fell(s):
+            pose = self.at(s, host_id).get("ragdollPose") or []
+            cat = next(c for c in s["cats"] if c["id"] == host_id)
+            return len(pose) == 11 and not cat["controllable"] and distance(cat["hips"], pose[0]["position"]) < .55
+        guest.until(fell, "render remote ragdoll at the replicated hips")
+        for player in (host, guest):
+            player.until(lambda s: self.at(s, host_id)["reaction"] == 0 and
+                         next(c for c in s["cats"] if c["id"] == host_id)["controllable"], "recover control")
+        self.record("Remote eleven-joint ragdoll and controller recovery", subject=host_id)
+
     def run(self):
+        if self.check_group == "cats":
+            self.cats()
+            return
         if self.check_group == "encounters":
             for after_pickup in (False, True):
                 self.encounters(after_pickup)
@@ -727,7 +767,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("player",type=Path)
     parser.add_argument("--mode",choices=("lan","internet"),default="lan")
-    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters"),default="network")
+    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters","cats"),default="network")
     parser.add_argument("--lan-ip",default="127.0.0.1",help="IPv4 for addressed LAN lookup, e.g. the host Radmin address")
     parser.add_argument("--full-route",action="store_true",help="also run the complete five-floor legacy gameplay route")
     args=parser.parse_args()

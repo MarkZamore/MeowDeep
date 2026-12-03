@@ -43,6 +43,43 @@ namespace MeowDeep.Tests
             yield return null;
         }
 
+        [Test]
+        public void ArtistLocomotionTracksMotionAndHoldsTheCrouchPose()
+        {
+            var view = View();
+            var animator = view.GetComponentInChildren<Animator>();
+            actor.grounded = true;
+            actor.velocity = Vector3.zero;
+            Check("Idle");
+            actor.velocity = Vector3.forward;
+            Check("Walk");
+            actor.sprinting = true;
+            Check("Run");
+            actor.sprinting = false;
+            actor.crouched = true;
+            Check("CrouchWalk");
+            actor.velocity = Vector3.zero;
+            Check("Crouch");
+            Assert.That(animator.GetCurrentAnimatorStateInfo(0).normalizedTime, Is.EqualTo(.5f).Within(.01f));
+            actor.crouched = false;
+            actor.grounded = false;
+            actor.velocity = Vector3.up;
+            Check("Jump");
+            actor.velocity = Vector3.down;
+            Check("Jump");
+            actor.grounded = true;
+            Check("Idle");
+
+            void Check(string name)
+            {
+                view.Present(actor, false, true);
+                animator.Update(0);
+                animator.Update(.15f);
+                animator.Update(0);
+                Assert.True(animator.GetCurrentAnimatorStateInfo(0).IsName("Base Layer." + name), name);
+            }
+        }
+
         [UnityTest]
         public IEnumerator WeakHitUsesTheControllerAndStopsAgainstAWall()
         {
@@ -256,7 +293,7 @@ namespace MeowDeep.Tests
         }
 
         static Transform Head(SkinnedMeshRenderer skin)
-            => System.Array.Find(skin.bones, bone => bone && bone.name == "head");
+            => skin.GetComponentInParent<ActorRagdollRig>().head;
 
         IEnumerator WaitFor(CrewReaction reaction)
         {

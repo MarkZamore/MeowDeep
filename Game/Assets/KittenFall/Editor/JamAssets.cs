@@ -62,7 +62,7 @@ namespace MeowDeep.EditorTools
             Directory.CreateDirectory(Fixtures);
             Directory.CreateDirectory("Assets/Artifacts");
             AssetDatabase.Refresh();
-            Character("Wayfarer","Cat");
+            CatAssets.Build();
             Character("Watcher","Enemy");
             var model = Asset<GameObject>("Assets/MeowArt/Models/Relics.fbx");
             for (int id=1; id<=6; id++)
