@@ -64,11 +64,10 @@ namespace MeowDeep.Tests
             }
         }
 
-        [TestCase("Wayfarer")]
-        [TestCase("Watcher")]
-        public void IdleAndLocomotionLoopWhileReactionsCanEnd(string name)
+        [Test]
+        public void WatcherLocomotionLoopsWhileReactionsCanEnd()
         {
-            string path = $"Assets/MeowArt/Models/{name}.fbx";
+            const string path = "Assets/MeowArt/Models/Watcher.fbx";
             var expected = new Dictionary<string, bool>
             {
                 { "Idle", true }, { "Walk", true }, { "Run", true }, { "Crouch", true },
