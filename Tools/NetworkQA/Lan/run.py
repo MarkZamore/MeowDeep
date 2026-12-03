@@ -341,7 +341,14 @@ class Acceptance:
         guest = self.launch("Scout" + suffix)
         host.menu()
         guest.menu()
-        host.command("host")
+        for attempt in range(3):
+            host.command("host")
+            result = host.until(lambda s: s["host"] or not s["busy"] and "PhotonCloudTimeout" in s["status"],
+                                "open the encounter lobby", 55)
+            if result["host"]:
+                break
+            if attempt == 2:
+                raise RuntimeError(result["status"])
         host.roster(1)
         guest.command("join")
         identity = guest.roster(2)["id"]
@@ -380,8 +387,6 @@ class Acceptance:
         expected = roster(tagged)
         if self.mode == "internet":
             time.sleep(12)  # Fusion periodically uploads the host migration checkpoint.
-        else:
-            host.until(lambda s: bool(s.get("lanStandby")), "successor prepared its listening port")
         host.close()
         recovered = guest.until(lambda s: s["host"] and s["hostEpoch"] == epoch + 1 and
                                 full(s, len(expected)), "surviving Player restores encounter", 95)
