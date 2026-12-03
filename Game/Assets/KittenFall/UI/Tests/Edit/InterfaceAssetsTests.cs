@@ -66,5 +66,31 @@ namespace MeowDeep.Tests
                 Assert.Greater(clip.length,.1f,path);
             }
         }
+        [TestCase(0f,0f,1f,0f,0f,0f)]
+        [TestCase(0f,180f,0f,0f,1f,0f)]
+        [TestCase(0f,90f,0f,1f,0f,0f)]
+        [TestCase(0f,-90f,0f,0f,0f,1f)]
+        [TestCase(90f,0f,0f,0f,0f,1f)]
+        [TestCase(90f,90f,1f,0f,0f,0f)]
+        public void DamageFrameLightsOnlyTheSideTheHitCameFrom(float yaw,float attackerBearing,float top,float right,float bottom,float left)
+        {
+            // The attacker stands at attackerBearing (world degrees) from the victim; the push points away from it.
+            var toAttacker=Quaternion.Euler(0,attackerBearing,0)*Vector3.forward;
+            var member=new CrewMember {yaw=yaw,hitDirection=-toAttacker};
+            var edges=GameScreen.HurtEdges(GameScreen.HitAngle(member));
+            Assert.AreEqual(top,edges.x,.001f,"top");
+            Assert.AreEqual(right,edges.y,.001f,"right");
+            Assert.AreEqual(bottom,edges.z,.001f,"bottom");
+            Assert.AreEqual(left,edges.w,.001f,"left");
+        }
+        [Test]
+        public void DiagonalHitFadesIntoTheTwoNeighbouringEdges()
+        {
+            var edges=GameScreen.HurtEdges(135);
+            Assert.AreEqual(0,edges.x,.001f);
+            Assert.AreEqual(1,edges.y,.001f);
+            Assert.AreEqual(1,edges.z,.001f);
+            Assert.AreEqual(0,edges.w,.001f);
+        }
     }
 }

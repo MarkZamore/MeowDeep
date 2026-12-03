@@ -46,20 +46,24 @@ namespace MeowDeep
             }
             if (local.hurt>0)
             {
-                Color red=new Color(.8f,.08f,.045f,Mathf.Clamp01(local.hurt*2)*.36f);
-                for(int i=0;i<5;i++)
+                bool directed=local.hitDirection.sqrMagnitude>.0001f;
+                float angle=directed?HitAngle(local):0;
+                var edges=directed?HurtEdges(angle):new Vector4(1,1,1,1);
+                float strength=Mathf.Clamp01(local.hurt*2)*(directed?.46f:.36f);
+                float band=directed?11:9;
+                Color red=new Color(.8f,.08f,.045f,strength);
+                for(int i=0;i<(directed?6:5);i++)
                 {
-                    float inset=i*9;
-                    Box(new Rect(inset,inset,w-2*inset,9),red);
-                    Box(new Rect(inset,h-inset-9,w-2*inset,9),red);
-                    Box(new Rect(inset,inset,9,h-2*inset),red);
-                    Box(new Rect(w-inset-9,inset,9,h-2*inset),red);
+                    float inset=i*band;
+                    // x = top (front), y = right, z = bottom (behind), w = left.
+                    if(edges.x>0) Box(new Rect(0,inset,w,band),Faded(red,edges.x));
+                    if(edges.y>0) Box(new Rect(w-inset-band,0,band,h),Faded(red,edges.y));
+                    if(edges.z>0) Box(new Rect(0,h-inset-band,w,band),Faded(red,edges.z));
+                    if(edges.w>0) Box(new Rect(inset,0,band,h),Faded(red,edges.w));
                     red.a*=.72f;
                 }
-                if(local.hitDirection.sqrMagnitude>.0001f)
+                if(directed)
                 {
-                    Vector3 from=-local.hitDirection;
-                    float angle=Mathf.Atan2(from.x,from.z)*Mathf.Rad2Deg-local.yaw;
                     var saved=GUI.matrix;
                     GUIUtility.RotateAroundPivot(angle,canvas.center);
                     Text(new Rect(canvas.center.x-20,canvas.center.y-85,40,40),"▲",27,new Color(1,.28f,.19f),TextAnchor.MiddleCenter,true);
@@ -122,6 +126,22 @@ namespace MeowDeep
             DrawMessages(page==ScreenPage.Chat ? 8 : 3);
             if(local.flash>0) Box(canvas,Color.white);
         }
+        // Where the hit came from relative to the view: 0 = ahead, 90 = right, ±180 = behind, -90 = left.
+        public static float HitAngle(CrewMember member)
+        {
+            Vector3 from=-member.hitDirection;
+            return Mathf.DeltaAngle(0,Mathf.Atan2(from.x,from.z)*Mathf.Rad2Deg-member.yaw);
+        }
+        // Per-edge strength of the damage frame (top, right, bottom, left). A straight hit lights one edge,
+        // a diagonal one fades into the two neighbouring edges.
+        public static Vector4 HurtEdges(float angle)
+        {
+            float rad=angle*Mathf.Deg2Rad, ahead=Mathf.Cos(rad), side=Mathf.Sin(rad);
+            float peak=Mathf.Max(Mathf.Abs(ahead),Mathf.Abs(side));
+            static float Edge(float value,float peak)=>Mathf.Clamp01((value/peak-.3f)/.7f);
+            return new Vector4(Edge(ahead,peak),Edge(side,peak),Edge(-ahead,peak),Edge(-side,peak));
+        }
+        static Color Faded(Color color,float amount){ color.a*=amount; return color; }
         static void Gauge(Rect rect,float normalized,Color fill)
         {
             Box(rect,new Color(.27f,.29f,.30f)); rect.width*=Mathf.Clamp01(normalized); Box(rect,fill);
