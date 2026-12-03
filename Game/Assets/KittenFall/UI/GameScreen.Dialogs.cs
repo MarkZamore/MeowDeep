@@ -67,8 +67,8 @@ namespace MeowDeep
             Note(Time.unscaledTime<notifyUntil?notice:"Выберите товар.",46);
             ActionRow("back","Закрыть",Back);
         }
-        // Placeholder wardrobe: the panel sits on the left, the cat is shown on the right.
-        static readonly string[] Furs={"Серый","Чёрный"};
+        // Wardrobe: the panel sits on the left, the cat is shown on the right.
+        static readonly string[] Furs={"Серо-белый","Дымчатый","Шоколадный","Трёхцветный","Рыжий полосатый","Сиамский"};
         void Wardrobe()
         {
             float width=Mathf.Min(460,canvas.width*.42f);

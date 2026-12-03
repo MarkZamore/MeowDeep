@@ -173,8 +173,7 @@ for n,palette in enumerate(KITS,1):
     clear()
     objects=[factory(n,*palette) for factory in (floor,wall,ceiling,prop,lantern,table)]
     name=f"Meowdeep_Stage{n:02d}"
-    # Display modules side by side in the editable library. FBX nodes share local pivots.
-    export(ROOT/'Game/Assets/Textures/Meowdeep'/(name+'.fbx'),objects)
+    # Keep the editable library used to render the cinematics outside Unity.
     for i,ob in enumerate(objects): ob.location.x=(i%3)*5; ob.location.y=(i//3)*5
     save_source(name)
     print(name, {o.name:len(o.data.polygons) for o in objects},flush=True)

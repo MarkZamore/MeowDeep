@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using static MeowDeep.EditorTools.JamAssets;
 
 namespace MeowDeep.EditorTools
@@ -50,9 +51,12 @@ namespace MeowDeep.EditorTools
             var swatch = Shape("Fur color",PrimitiveType.Cube,group,map.color,new Vector3(3,.08f,3),"Ink");
             swatch.AddComponent<Station>().kind = StationKind.Color;
             Shape("Spare platform",PrimitiveType.Cube,group,new Vector3(.3f,.11f,-4.6f),new Vector3(7,.22f,5),"Paper");
+            // A loose test cube to try picking up, dropping and throwing, ahead of the spawn pads.
+            map.testCube = new Vector3(-3.4f,0,4.7f);
             Bake(root,"Lobby");
             // Crates move, so they stay out of the navigation bake.
             ReachAssets.Stock("Lobby");
+            PuzzleAssets.Stock("Lobby");
             JamProject.CameraAt(map.spawns[0]+Vector3.up, map.shop);
         }
 
@@ -63,6 +67,8 @@ namespace MeowDeep.EditorTools
             go.transform.position = at;
             go.transform.rotation = Quaternion.Euler(0,90,0);
             var label=go.AddComponent<TextMesh>();
+            label.font = GameTypography.Font;
+            go.GetComponent<MeshRenderer>().sharedMaterial = label.font.material;
             label.text=value; label.fontSize=80; label.characterSize=scale;
             label.anchor=TextAnchor.MiddleCenter; label.alignment=TextAlignment.Center;
             label.color=new Color(.18f,.16f,.135f);
@@ -78,46 +84,30 @@ namespace MeowDeep.EditorTools
 
         internal static void Floor(int n)
         {
-            bool lab = n==6;
-            string name = lab ? "Lab" : "Floor"+n;
+            string name = "Floor"+n;
             var root = new GameObject(name+" interior");
             var map = root.AddComponent<WorldMap>();
             var visuals = root.AddComponent<WorldDisplay>();
             map.floor = n;
-            if (lab)
+            var layout = Place($"Assets/Rooms/Floor{n}/Layout.prefab",Vector3.zero,root.transform);
+            ArtistFloors.Configure(map,layout);
+            var atmosphere = root.AddComponent<FloorAtmosphere>();
+            if (n == 1)
             {
-                Place(StageLayouts.LabPath,Vector3.zero,root.transform);
-                map.spawns = StageKits.Spawns;
-                map.parts = Enumerable.Repeat(StageKits.LocalPart,5).ToArray();
-                map.handIn = StageKits.HandIn; map.exit = StageKits.Exit; map.key = StageKits.Key;
-                map.enemy = StageKits.Enemy; map.patrol = StageKits.Patrol;
-                map.sockets = StageKits.Sockets;
-                Array.Copy(StageKits.ReturnedParts,map.parts,4);
-                JamProject.Daylight();
+                var fogProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Floor1Fog.asset");
+                if (!fogProfile) throw new System.IO.FileNotFoundException("Missing the Floor1 fog profile.");
+                atmosphere.useLegacyFog = false;
+                atmosphere.useProceduralSky = false;
+                atmosphere.fogDensity = .122f;
+                var atmosphereSettings = new SerializedObject(atmosphere);
+                atmosphereSettings.FindProperty("mistHeight").floatValue = 1.1f;
+                atmosphereSettings.ApplyModifiedPropertiesWithoutUndo();
+                var fog = new GameObject("Floor1 Fog").AddComponent<Volume>();
+                fog.transform.SetParent(root.transform, false);
+                fog.isGlobal = true;
+                fog.sharedProfile = fogProfile;
             }
-            else
-            {
-                var layout = Place($"Assets/Rooms/Floor{n}/Layout.prefab",Vector3.zero,root.transform);
-                StageLayouts.Configure(map,layout.transform);
-                root.AddComponent<FloorAtmosphere>();
-            }
-            var fixtureRoot = new GameObject("Fixtures").transform;
-            fixtureRoot.SetParent(root.transform,false);
-            foreach (var p in map.parts.Distinct())
-                Place(Fixtures+"/Cradle.prefab",Ground(p),fixtureRoot);
-            Place(Fixtures+"/Receiver.prefab",Ground(map.handIn),fixtureRoot);
-            var lift=Place(Fixtures+"/Lift.prefab",Ground(map.exit),fixtureRoot);
-            visuals.exitLamp=lift.transform.Find("Indicator").GetComponent<Renderer>();
-            visuals.openMaterial=Mat("Glass"); visuals.closedMaterial=Mat("Brass");
-            visuals.socketLamps=new Renderer[map.sockets.Length];
-            for(int i=0;i<map.sockets.Length;i++)
-            {
-                var socket = Place(Fixtures+"/Socket.prefab",Ground(map.sockets[i]),fixtureRoot);
-                socket.GetComponent<Station>().index=i;
-                visuals.socketLamps[i]=socket.transform.Find("Indicator").GetComponent<Renderer>();
-            }
-            if (n>=5) Place(Fixtures+"/Cradle.prefab",Ground(map.key),fixtureRoot);
-            Bake(root,name);
+            visuals.socketLamps = Array.Empty<Renderer>();
             visuals.items = new GameObject[6];
             for(int id=1;id<=6;id++)
             {
@@ -125,24 +115,54 @@ namespace MeowDeep.EditorTools
                 visuals.items[id-1]=view;
                 view.SetActive(false);
             }
-            if (lab) { ReachAssets.Stock("Lab"); PuzzleAssets.Stock("Lab"); }
-            JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
+            var camera = JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
+            if (n == 1)
+            {
+                camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+                ConfigureFloor1Sky(camera);
+                AddFloor1Spotlight(root.transform, camera.transform);
+            }
         }
 
-        static Vector3 Ground(Vector3 p) => new Vector3(p.x,0,p.z);
+        static void ConfigureFloor1Sky(Camera camera)
+        {
+            const string folder = "Assets/MeowArt/Skyboxes/";
+            RenderSettings.skybox = Asset<Material>(folder + "Moonless Golf.mat");
+            RenderSettings.customReflectionTexture = Asset<Cubemap>(folder + "moonless_golf_1k.hdr");
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            camera.clearFlags = CameraClearFlags.Skybox;
+        }
+
+        static void AddFloor1Spotlight(Transform parent, Transform camera)
+        {
+            var forward = Vector3.ProjectOnPlane(camera.forward, Vector3.up).normalized;
+            var entrance = camera.position;
+            var light = JamProject.Lamp("Floor1 Passage Spotlight", LightType.Spot,
+                entrance + Vector3.up * 1.4f, new Color(.79f, .88f, 1f), 4f, 8f);
+            light.transform.SetParent(parent, true);
+            light.transform.rotation = Quaternion.LookRotation(forward * 4f - Vector3.up * 1.8f);
+            light.spotAngle = 45f;
+            light.innerSpotAngle = 26f;
+            light.shadows = LightShadows.Soft;
+            var scattering = light.gameObject.AddComponent<VolumetricAdditionalLight>();
+            scattering.Scattering = 2f;
+        }
 
         internal static void Bake(GameObject root,string name)
         {
             Physics.SyncTransforms();
             var shapes=new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(root.transform,Physics.AllLayers,NavMeshCollectGeometry.PhysicsColliders,0,new List<NavMeshBuildMarkup>(),shapes);
-            shapes.RemoveAll(s=>s.component is Collider hit && hit.isTrigger);
+            shapes.RemoveAll(s=>s.component is Collider hit && (hit.isTrigger || hit.GetComponentInParent<FloorDoor>() || hit.GetComponentInParent<PhysicsProp>()));
             int water=LayerMask.NameToLayer("Water");
             for(int i=0;i<shapes.Count;i++)
             {
                 var s=shapes[i];
-                if (!s.component || s.component.gameObject.layer!=water) continue;
-                s.area=NavMesh.GetAreaFromName("Not Walkable"); shapes[i]=s;
+                if (!s.component) continue;
+                var modifier = s.component.GetComponent<NavMeshModifier>();
+                if (modifier && modifier.overrideArea) s.area = modifier.area;
+                if (s.component.gameObject.layer == water) s.area = NavMesh.GetAreaFromName("Not Walkable");
+                shapes[i] = s;
             }
             var bounds=new Bounds(root.transform.position,Vector3.zero);
             foreach (var collider in root.GetComponentsInChildren<Collider>())

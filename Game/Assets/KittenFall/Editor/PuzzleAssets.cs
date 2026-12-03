@@ -17,12 +17,12 @@ namespace MeowDeep.EditorTools
         internal const string DoorPrefab = "Assets/Environment/Props/PuzzleDoor.prefab";
         const string OnLamp = "Viridian", OffLamp = "Ember";
 
-        // A sample puzzle in the south half of the lab's first room: three plates, a lever and a door that
-        // needs two of the plates and the lever.
-        const string LabGroup = "Lab";
-        static readonly Vector3[] LabPlates = { new Vector3(-9f, 0, -3.9f), new Vector3(-7.9f, 0, -3.9f), new Vector3(-6.8f, 0, -3.9f) };
-        static readonly (Vector3 spot, float yaw) LabLever = (new Vector3(-4.55f, 0, -3.1f), -90f);
-        static readonly (Vector3 spot, float yaw) LabDoor = (new Vector3(-5.7f, 0, -5.1f), 0f);
+        // A sample puzzle in the open east half of the lobby, beside the crates: three plates, a lever and a door
+        // that needs two of the plates and the lever.
+        const string SampleGroup = "Lobby";
+        static readonly Vector3[] SamplePlates = { new Vector3(3.5f, 0, 0), new Vector3(4.6f, 0, 0), new Vector3(5.7f, 0, 0) };
+        static readonly (Vector3 spot, float yaw) SampleLever = (new Vector3(5f, 0, 2.6f), 180f);
+        static readonly (Vector3 spot, float yaw) SampleDoor = (new Vector3(6.5f, 0, -2.4f), 0f);
 
         [MenuItem("MeowDeep/Create missing puzzle prefabs")]
         public static void EnsurePrefabs()
@@ -33,17 +33,17 @@ namespace MeowDeep.EditorTools
             if (!AssetDatabase.LoadAssetAtPath<GameObject>(DoorPrefab)) BuildDoor();
         }
 
-        // Batch entry: create the prefabs and add the sample puzzle to the saved lab once.
+        // Batch entry: create the prefabs and add the sample puzzle to the saved lobby once.
         public static void Install()
         {
             EnsurePrefabs();
-            var scene = EditorSceneManager.OpenScene(JamProject.ScenePath("Lab"), OpenSceneMode.Single);
+            var scene = EditorSceneManager.OpenScene(JamProject.ScenePath("Lobby"), OpenSceneMode.Single);
             if (Object.FindObjectsByType<Mechanism>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length > 0)
-                Debug.Log("MeowDeep puzzles: Lab already has mechanisms.");
+                Debug.Log("MeowDeep puzzles: Lobby already has mechanisms.");
             else
             {
-                Stock("Lab");
-                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save Lab");
+                Stock("Lobby");
+                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save Lobby");
             }
             AssetDatabase.SaveAssets();
         }
@@ -51,19 +51,19 @@ namespace MeowDeep.EditorTools
         // Adds the sample puzzle of a scene to the open scene. Blocked spots or spots without floor are skipped.
         internal static void Stock(string sceneName)
         {
-            if (sceneName != "Lab") return;
+            if (sceneName != "Lobby") return;
             Physics.SyncTransforms();
             var group = new GameObject("Puzzle sample").transform;
             int plates = 0;
-            foreach (var spot in LabPlates)
+            foreach (var spot in SamplePlates)
                 if (Put(PlatePrefab, spot, 0f, new Vector3(.45f, .05f, .45f), group, out var plate))
                 {
                     plate.name = "Pressure plate " + ++plates;
                     Configure(plate.GetComponent<Mechanism>(), null);
                 }
-            bool lever = Put(LeverPrefab, LabLever.spot, LabLever.yaw, new Vector3(.2f, .5f, .2f), group, out var leverPart);
+            bool lever = Put(LeverPrefab, SampleLever.spot, SampleLever.yaw, new Vector3(.2f, .5f, .2f), group, out var leverPart);
             if (lever) Configure(leverPart.GetComponent<Mechanism>(), null);
-            if (Put(DoorPrefab, LabDoor.spot, LabDoor.yaw, new Vector3(1f, 1.4f, .16f), group, out var door))
+            if (Put(DoorPrefab, SampleDoor.spot, SampleDoor.yaw, new Vector3(1f, 1.4f, .16f), group, out var door))
             {
                 Configure(door.GetComponent<Mechanism>(), settings =>
                 {
@@ -101,7 +101,7 @@ namespace MeowDeep.EditorTools
         static void Configure(Mechanism part, System.Action<SerializedObject> more)
         {
             var settings = new SerializedObject(part);
-            settings.FindProperty("group").stringValue = LabGroup;
+            settings.FindProperty("group").stringValue = SampleGroup;
             more?.Invoke(settings);
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -113,6 +113,8 @@ namespace MeowDeep.EditorTools
             sign.transform.localPosition = new Vector3(0, 3.05f, .16f);
             sign.transform.localRotation = Quaternion.Euler(0, 180, 0);
             var label = sign.AddComponent<TextMesh>();
+            label.font = GameTypography.Font;
+            sign.GetComponent<MeshRenderer>().sharedMaterial = label.font.material;
             label.text = text;
             label.fontSize = 80;
             label.characterSize = .045f;

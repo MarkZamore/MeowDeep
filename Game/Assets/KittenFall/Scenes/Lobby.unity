@@ -282,7 +282,7 @@ TextMesh:
   m_FontSize: 80
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 9120e96014844998996bb264723cb0f4, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280428846
@@ -311,7 +311,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 10100, guid: 0000000000000000e000000000000000, type: 0}
+  - {fileID: 2100000, guid: 9120e96014844998996bb264723cb0f4, type: 3}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -1303,7 +1303,7 @@ TextMesh:
   m_FontSize: 80
   m_FontStyle: 0
   m_RichText: 1
-  m_Font: {fileID: 0}
+  m_Font: {fileID: 12800000, guid: 9120e96014844998996bb264723cb0f4, type: 3}
   m_Color:
     serializedVersion: 2
     rgba: 4280428846
@@ -1332,7 +1332,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 10100, guid: 0000000000000000e000000000000000, type: 0}
+  - {fileID: 2100000, guid: 9120e96014844998996bb264723cb0f4, type: 3}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3610,6 +3610,7 @@ MonoBehaviour:
   slots: {x: 10, y: 0.65, z: -5.3}
   color: {x: -10, y: 0.02, z: -6}
   shop: {x: 9, y: 0.56, z: 5}
+  testCube: {x: -3.4, y: 0, z: 4.7}
 --- !u!4 &2117715934
 Transform:
   m_ObjectHideFlags: 0

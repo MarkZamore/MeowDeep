@@ -23,18 +23,27 @@ namespace MeowDeep.Acceptance
             public int hostEpoch, snapshot, unlocked, command, slot, difficulty, floor, sockets, delivered, victory, microphoneDevices;
             public bool connected, busy, host, solo, test, movingMap, cinema, microphone, speaking, exitOpen;
             public string scene, phase, id, status, message, error, transport, protocol, panel, enemyMode, captureDevice;
-            public string runId, lanStandby;
+            public string runId, lanStandby, version;
             public bool nameConfirmed;
             public LobbyInfo[] rooms;
             public string[] avatars, captureDevices;
             public CrewMember[] crew;
+            public CatReading[] cats;
             public Relic[] relics;
             public WatcherState[] enemies;
-            public int openedChests, mimicChestIndex;
+            public int openedChests, mimicChestIndex, keyChests, openDoors;
+            public bool gateOpen;
             public bool finalArtifactTaken;
             public ChatLine[] chat;
             public Voice[] voices;
             public Vector3 enemy;
+        }
+
+        [Serializable] sealed class CatReading
+        {
+            public string id, coat;
+            public Vector3 hips;
+            public bool controllable;
         }
 
         public static Action<string> SelectCloudMicrophone;
@@ -141,6 +150,10 @@ namespace MeowDeep.Acceptance
                     session.TestMode = c.op == "wrong-protocol";
                     RadioLink.Join(room, c.secret);
                     break;
+                case "join-direct":
+                    if (mode != NetworkMode.Lan) throw new InvalidOperationException("Direct IPv4 requires LAN.");
+                    RadioLink.JoinLan(GameSettings.Data.playerName, c.text, c.secret);
+                    break;
                 case "join-known":
                     if (mode != NetworkMode.Internet || c.listing == null || c.listing.mode != mode)
                         throw new InvalidOperationException("Missing previously discovered Fusion room");
@@ -172,6 +185,14 @@ namespace MeowDeep.Acceptance
                     InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Back,c.value>0));
                     break;
                 case "volume": RadioLink.SetVolume(c.target,c.value); break;
+                case "wardrobe-position": RequireHost();
+                    var customer = session.State.Find(c.target);
+                    customer.position = WorldMap.Current.color + Vector3.up * .05f;
+                    customer.velocity = Vector3.zero;
+                    break;
+                case "coat": session.ChooseColor(c.index); break;
+                case "close-wardrobe": session.LeaveWardrobe(); break;
+                case "knockdown": RequireHost(); session.Damage(c.target, 8, Vector3.forward, 1.45f); break;
                 case "damage": RequireHost(); session.Damage(c.target,100); break;
                 case "protect-migration-actors":
                     RequireHost();
@@ -259,7 +280,7 @@ namespace MeowDeep.Acceptance
         {
             var result=FindObjectsByType<Station>(FindObjectsSortMode.None)
                 .FirstOrDefault(s=>s.kind==kind && (kind!=StationKind.Part && kind!=StationKind.Socket &&
-                    kind!=StationKind.Chest || s.index==index));
+                    kind!=StationKind.Chest && kind!=StationKind.KeyChest && kind!=StationKind.Door || s.index==index));
             return result ? result : throw new InvalidOperationException("Станция отсутствует: "+kind+" "+index);
         }
         static void UseStation(StationKind kind,int index,string id,bool use)
@@ -306,6 +327,7 @@ namespace MeowDeep.Acceptance
                     minDistance=src.minDistance,maxDistance=src.maxDistance,position=src.transform.position,
                     rms=Mathf.Sqrt(sum / samples.Length),decodedRms=CloudLevel?.Invoke(tone)??0});
             }
+            var views = FindObjectsByType<ActorView>(FindObjectsSortMode.None);
             var devices=Microphone.devices;
             var reading=new Reading{command=done,scene=SceneManager.GetActiveScene().name,phase=state.phase,id=game.LocalId,
                 host=game.IsHost,solo=game.IsSolo,connected=RadioLink.IsConnected,busy=RadioLink.Busy,test=state.test,
@@ -314,9 +336,12 @@ namespace MeowDeep.Acceptance
                     RadioLink.IsConnected ? RadioLink.TransportName : "",
                 lanStandby=RadioLink.LanStandby,runId=state.runId,hostEpoch=state.hostEpoch,snapshot=state.snapshot,unlocked=game.Unlocked,
                 rooms=RadioLink.Rooms.ToArray(),nameConfirmed=GameSettings.Data.nameConfirmed,
-                protocol=RadioLink.Protocol,avatars=FindObjectsByType<ActorView>(FindObjectsSortMode.None).Select(v=>v.Id).ToArray(),
+                protocol=RadioLink.Protocol,version=Application.version,avatars=views.Select(v=>v.Id).ToArray(),
+                cats=views.Select(v => new CatReading { id=v.Id, controllable=v.Controller.enabled,
+                    hips=v.GetComponentInChildren<ActorRagdollRig>(true).hips.position,
+                    coat=v.GetComponentInChildren<CatAppearance>(true).leftArm.sharedMaterial.name }).ToArray(),
                 crew=state.crew,relics=state.items,chat=RadioLink.Chat.ToArray(),voices=voice.ToArray(),floor=state.floor,
-                enemies=state.watchers, openedChests=state.openedChests, mimicChestIndex=state.mimicChestIndex,
+                enemies=state.watchers, keyChests=state.keyChests, openDoors=state.openDoors, gateOpen=state.gateOpen, openedChests=state.openedChests, mimicChestIndex=state.mimicChestIndex,
                 finalArtifactTaken=state.finalArtifactTaken,
                 slot=state.slot,difficulty=state.difficulty,sockets=state.sockets,delivered=state.delivered,
                 exitOpen=state.exitOpen,victory=state.victory,microphone=Array.Exists(devices,Microphone.IsRecording),

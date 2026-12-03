@@ -130,7 +130,7 @@ namespace MeowDeep
 
         public bool Admit(string id, string name, out string reason)
         {
-            if (!active || !IsHost || !RadioLink.CanAdvance || IsSolo || (State.phase != "Lobby" && State.phase != "Dungeon" && State.phase != "Lab"))
+            if (!active || !IsHost || !RadioLink.CanAdvance || IsSolo || (State.phase != "Lobby" && State.phase != "Dungeon"))
                 reason = "Сессия недоступна.";
             else if (string.IsNullOrWhiteSpace(id) || id.Length > 128 || State.Find(id) != null)
                 reason = "Идентификатор участника занят или недействителен.";
@@ -177,7 +177,7 @@ namespace MeowDeep
             var member = State.Find(id);
             if (id == LocalId || member == null) return;
             DropHeldItem(member, Vector3.zero);
-            if (State.phase == "Dungeon" || State.phase == "Lab") SpillLoot(member, Vector3.zero);
+            if (State.phase == "Dungeon" || State.phase == "Lobby") SpillLoot(member, Vector3.zero);
             if (State.phase == "Dungeon" && member.participated)
             {
                 Array.Resize(ref State.absent, State.absent.Length + 1);
@@ -228,7 +228,6 @@ namespace MeowDeep
 
         static int FloorNumber(string scene)
         {
-            if (scene == "Lab") return 6;
             if (scene.Length == 6 && scene.StartsWith("Floor", StringComparison.Ordinal) &&
                 scene[5] >= '1' && scene[5] <= '5') return scene[5] - '0';
             return 0;
@@ -247,7 +246,8 @@ namespace MeowDeep
             State.watchers = Array.Empty<WatcherState>();
             State.finalArtifactTaken = false;
             State.mimicChestIndex = -1;
-            State.openedChests = 0;
+            State.openedChests = State.keyChests = State.openDoors = State.reversedDoors = 0;
+            State.gateOpen = false;
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
             State.props = Array.Empty<PropState>();
@@ -314,6 +314,7 @@ namespace MeowDeep
             State.enemyMode = State.floor == 0 ? "" : "Patrol";
             EncounterDirector.For(map)?.FillRoster(State);
             CreateItems(map);
+            if (State.phase == "Lobby") PlaceTestCube(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
             State.switches = Mechanism.Collect(map.gameObject.scene);
             State.transitioning = false;
@@ -323,7 +324,7 @@ namespace MeowDeep
         static void Place(CrewMember actor, WorldMap map)
         {
             if (map.spawns.Length > 0) actor.position = map.spawns[Mathf.Min(actor.index, map.spawns.Length - 1)];
-            actor.yaw = map.floor == 6 ? 0 : 90;
+            actor.yaw = 90;
             actor.pitch = actor.flash = actor.hurt = actor.crouchHold = actor.emoteTime = 0;
             actor.carryElapsed = actor.biteProtection = actor.noiseTravel = 0;
             actor.velocity = Vector3.zero;
@@ -457,7 +458,7 @@ namespace MeowDeep
                 ActorStage.Body(actor)?.Arms?.Simulate(actor, input, dt, feet);
                 ActorStage.Body(actor)?.NoteFooting(actor);
                 if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
-                if (input.colorSelection is 1 or 2 && State.phase == "Lobby" && NearColor(actor, map))
+                if (input.colorSelection is >= 1 and <= CrewMember.CoatCount && State.phase == "Lobby" && NearColor(actor, map))
                     actor.color = input.colorSelection - 1;
                 if (input.leaveWardrobe && State.phase == "Lobby" && NearColor(actor, map)) StepOffWardrobe(actor, map);
                 if (action.drop || action.interact || action.toss > 0)
@@ -566,7 +567,7 @@ namespace MeowDeep
 
         public void ChooseColor(int color)
         {
-            if (color < 0 || color > 1 || waitingForMap || State.transitioning || State.phase != "Lobby" ||
+            if (color < 0 || color >= CrewMember.CoatCount || waitingForMap || State.transitioning || State.phase != "Lobby" ||
                 IsHost && !RadioLink.CanAdvance) return;
             var actor = State.Find(LocalId);
             if (actor == null || !actor.CanAct || WorldMap.Current == null || !NearColor(actor, WorldMap.Current)) return;

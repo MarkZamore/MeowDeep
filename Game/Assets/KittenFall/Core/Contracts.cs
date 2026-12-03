@@ -33,6 +33,7 @@ namespace MeowDeep
     [Serializable]
     public sealed class CrewMember
     {
+        public const int CoatCount = 6;
         public string id, name;
         public int index, color, held, emote = -1, hp = 100, lastInput;
         public Vector3 position, velocity;
@@ -99,7 +100,7 @@ namespace MeowDeep
         public bool reachLeft, reachRight; // Held paw buttons: the matching arm stretches while pressed.
         public bool leaveWardrobe; // The fur colour panel closed: step off the wardrobe tile.
         public int emote; // 0 = none, 1..4 select a pose.
-        public float toss; // 0 = none, otherwise the throw charge in (0, 1] when the interact key was released.
+        public float toss; // 0 = none, otherwise the throw charge in (0, 1] when the throw key was released.
         public readonly bool HasAction => jump || drop || interact || emote != 0 || colorSelection != 0 || quickSlot != 0 ||
             leaveWardrobe || toss > 0;
     }
@@ -109,7 +110,8 @@ namespace MeowDeep
     [Serializable]
     public class PhysicalItem
     {
-        public Vector3 position, velocity, spin;
+        public Vector3 position, velocity, spin, safeFloor;
+        public bool hasSafeFloor;
         public Quaternion rotation = Quaternion.identity;
         public bool loose;  // false: resting in its cradle or carried; true: a physics body owns the pose.
         public int toss;    // Incremented by the host when it places the body again (drop, throw, reset).
@@ -117,7 +119,7 @@ namespace MeowDeep
 
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
-        internal bool ValidMotion() => Finite(position) && Finite(velocity) && Finite(spin) &&
+        internal bool ValidMotion() => Finite(safeFloor) && Finite(position) && Finite(velocity) && Finite(spin) &&
             Finite(rotation.x) && Finite(rotation.y) && Finite(rotation.z) && Finite(rotation.w);
     }
 
@@ -205,6 +207,8 @@ namespace MeowDeep
         public WatcherState watcher;
         public WatcherState[] watchers = Array.Empty<WatcherState>();
         public bool finalArtifactTaken;
+        public int keyChests, openDoors, reversedDoors;
+        public bool gateOpen;
         public int openedChests, mimicChestIndex = -1;
         public float defeatRemaining = -1f;
         public bool exitOpen, transitioning, test;
@@ -244,11 +248,13 @@ namespace MeowDeep
     }
 
     // Append only: scenes and prefabs store these as numbers.
-    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot }
+    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot, KeyChest, Door, Gate }
 
     public static class GameIdentity
     {
         public const string Name = "MeowDeep";
-        public static readonly string[] Floors = { "Лобби", "Служебный ход", "Библиотека", "Алхимические залы", "Затопленные стоки", "Казармы", "Полигон" };
+        public static bool IsPrereleaseTag(string tag) => tag != null &&
+            System.Text.RegularExpressions.Regex.IsMatch(tag, @"\Aprerelease-[1-9][0-9]*\z");
+        public static readonly string[] Floors = { "Лобби", "Служебный ход", "Библиотека", "Алхимические залы", "Затопленные стоки", "Казармы" };
     }
 }

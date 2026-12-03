@@ -18,6 +18,9 @@ namespace MeowDeep
             {
                 case StationKind.Slots: return host?"Выбрать забег":"Забег выбирает хост";
                 case StationKind.Shop: return "Открыть магазин";
+                case StationKind.KeyChest: return (Expedition.I.State.keyChests & (1 << target.index)) == 0 ? "Взять ключ от решётки" : "Ключ уже взят";
+                case StationKind.Gate: return Expedition.I.State.gateOpen ? "" : Expedition.I.State.keyChests == 3 ? "Открыть решётку" : "Найдите ключи в обоих сундуках";
+                case StationKind.Door: return (Expedition.I.State.openDoors & (1 << target.index)) == 0 ? "Открыть дверь" : "Закрыть дверь";
                 case StationKind.Chest:
                     return (Expedition.I.State.openedChests & (1 << target.index)) == 0 ? "Открыть сундук" : "";
                 case StationKind.Color: return "Цвет шерсти";
@@ -65,13 +68,10 @@ namespace MeowDeep
             if (state.floor is >=1 and <=5 && GameSettings.Data.signalNoise)
             {
                 if (!signalGrain) signalGrain = MakeSignalGrain();
-                int tick = Mathf.FloorToInt(Time.unscaledTime * 18);
+                const float pixelsPerTexel = 2f;
                 GUI.DrawTextureWithTexCoords(canvas, signalGrain,
-                    new Rect((tick * 17 & 63) / 64f, (tick * 29 & 63) / 64f, w / 96f, h / 96f));
-                float shift=Mathf.Floor(Time.unscaledTime*9)%6;
-                for (float y=shift;y<h;y+=6) Box(new Rect(0,y,w,1),new Color(0,0,0,.025f));
-                float sweep=Mathf.Repeat(Time.unscaledTime*23,h+90)-90;
-                Box(new Rect(0,sweep,w,12),new Color(.68f,.78f,.83f,.014f));
+                    new Rect(0f, 0f, Screen.width / (pixelsPerTexel * signalGrain.width),
+                        Screen.height / (pixelsPerTexel * signalGrain.height)));
             }
             if (local.hurt>0)
             {
@@ -105,7 +105,7 @@ namespace MeowDeep
                 float charge=ActorStage.TossCharge;
                 if (charge>=0)
                 {
-                    // The throw strength fills under the crosshair while the interact key is held.
+                    // The throw strength fills under the crosshair while the throw key is held.
                     var bar=new Rect(canvas.center.x-62,canvas.center.y+22,124,7);
                     Box(new Rect(bar.x-2,bar.y-2,bar.width+4,bar.height+4),new Color(.016f,.024f,.028f,.72f));
                     Gauge(bar,charge,Color.Lerp(new Color(.63f,.77f,.68f),new Color(.93f,.42f,.22f),charge*charge));
@@ -148,7 +148,7 @@ namespace MeowDeep
                 Box(item,Glass);
                 Text(new Rect(item.x,item.y+4,item.width,34),paws,20,Paper,TextAnchor.MiddleCenter);
                 Text(new Rect(item.x,item.y+36,item.width,28),"["+CrewControls.Label("drop")+"] уронить    [держать "+
-                    CrewControls.Label("interact")+"] бросить",15,Muted,TextAnchor.MiddleCenter);
+                    CrewControls.Label("throw")+"] бросить",15,Muted,TextAnchor.MiddleCenter);
             }
             if(game.IsSolo && local.rebirthPaid && local.hp>0)
                 Text(new Rect(meter.x,meter.y-30,meter.width,26),"Инкубатор оплачен",15,Brass,TextAnchor.MiddleLeft,true);

@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Meowdeep.LevelAssets;
+using Unity.AI.Navigation;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.AI;
+using Object = UnityEngine.Object;
+
+namespace MeowDeep.EditorTools
+{
+    public static class ArtistFloors
+    {
+        public static void Install()
+        {
+            for (int floor = 1; floor <= 5; floor++) BuildLayout(floor);
+            FloorCommands.RebuildFromLayouts();
+        }
+
+        internal static GameObject BuildLayout(int floor)
+        {
+            var root = new GameObject("Layout");
+            try
+            {
+                var art = JamAssets.Place($"Assets/MeowdeepLocations/Prefabs/Floor{floor:00}.prefab", Vector3.zero, root.transform);
+                foreach (var surface in art.GetComponentsInChildren<NavMeshSurface>()) surface.enabled = false;
+                var anchors = art.GetComponent<DungeonFloor>().anchors.OrderBy(a => a.id, StringComparer.Ordinal);
+                int key = 0, door = 0, socket = 0;
+                foreach (var a in anchors)
+                {
+                    switch (a.role)
+                    {
+                        case "chest": StationAt(a, StationKind.KeyChest, key++); break;
+                        case "door":
+                        case "locked_gate":
+                            bool gate = a.role == "locked_gate";
+                            var station = StationAt(a, gate ? StationKind.Gate : StationKind.Door, gate ? 0 : door++);
+                            var leaf = a.gameObject.AddComponent<FloorDoor>();
+                            leaf.gate = gate;
+                            leaf.index = station.index;
+                            leaf.motion = a.GetComponentInChildren<LocationMotion>();
+                            leaf.leaf = a.GetComponentInChildren<Collider>();
+                            foreach (var obstacle in a.GetComponentsInChildren<NavMeshObstacle>())
+                                obstacle.enabled = gate;
+                            break;
+                        case "carry_crate":
+                            a.GetComponent<Rigidbody>().isKinematic = false;
+                            a.gameObject.AddComponent<PhysicsProp>();
+                            break;
+                        case "altar_socket": StationAt(a, StationKind.Socket, socket++); break;
+                        case "portal":
+                        case "elevator_button":
+                            if ((a.role == "portal") == (floor == 5)) StationAt(a, StationKind.HandIn, 0);
+                            break;
+                    }
+                }
+                if (key != 2 || door > 31 || socket != (floor == 5 ? 5 : 0)) throw new InvalidOperationException(art.name);
+                if (floor == 3)
+                {
+                    // The control panel stands inside the enclosed lift bay. The receiver faces its approach.
+                    JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab", new Vector3(24.1f, 0, -12.85f), root.transform);
+                }
+                if (floor == 1)
+                {
+                    // Two floor tiles stop short of one another under the seventh doorway.
+                    var gap = anchors.Single(a => a.id == "F01_door_0448").GetComponent<Collider>().bounds;
+                    JamAssets.Shape("Stone threshold", PrimitiveType.Cube, root.transform,
+                        new Vector3(gap.center.x, -.05f, gap.center.z), new Vector3(2.1f, .10f, .65f), "Slate");
+                }
+                foreach (var component in art.GetComponentsInChildren<Component>(true))
+                    if (component) PrefabUtility.RecordPrefabInstancePropertyModifications(component);
+                return PrefabUtility.SaveAsPrefabAsset(root, $"Assets/Rooms/Floor{floor}/Layout.prefab");
+            }
+            finally { Object.DestroyImmediate(root); }
+        }
+
+        static Station StationAt(LocationAnchor anchor, StationKind kind, int index)
+        {
+            var station = anchor.gameObject.AddComponent<Station>();
+            station.kind = kind;
+            station.index = index;
+            if (!anchor.GetComponentInChildren<Collider>())
+            {
+                var trigger = anchor.gameObject.AddComponent<SphereCollider>();
+                trigger.radius = .45f / Mathf.Max(.001f, anchor.transform.lossyScale.magnitude / Mathf.Sqrt(3));
+                trigger.isTrigger = true;
+            }
+            return station;
+        }
+
+        internal static void Configure(WorldMap map, GameObject layout)
+        {
+            var floor = layout.GetComponentInChildren<DungeonFloor>();
+            var anchors = floor.anchors.OrderBy(a => a.id, StringComparer.Ordinal).ToArray();
+            Vector3 At(string role) => anchors.Single(a => a.role == role).transform.position;
+            var spawn = At("spawn");
+            map.pits = anchors.Where(a => a.role == "pit").Select(a => a.GetComponent<Collider>()).ToArray();
+            WorldAuthor.Bake(map.gameObject, "Floor" + map.floor);
+            Physics.SyncTransforms();
+            Vector3 Ground(Vector3 target, float radius)
+            {
+                if (!NavMesh.SamplePosition(target, out var hit, radius, NavMesh.AllAreas))
+                    throw new InvalidOperationException($"Floor {map.floor}: no navigation near {target}");
+                return hit.position;
+            }
+            var nav = NavMesh.CalculateTriangulation();
+            var nearSpawn = Enumerable.Range(0,nav.indices.Length/3).Select(i =>
+                (nav.vertices[nav.indices[3*i]] + nav.vertices[nav.indices[3*i+1]] + nav.vertices[nav.indices[3*i+2]]) / 3)
+                .Where(p => Mathf.Abs(p.y - spawn.y) < .6f).OrderBy(p => (p-spawn).sqrMagnitude).ToArray();
+            var probe = new NavMeshPath();
+            Vector3 start = Ground(spawn, 4);
+            foreach (var seed in nearSpawn.TakeWhile(p => Vector3.Distance(p,spawn)<10f).Prepend(start))
+            {
+                if (nearSpawn.Where(p => Vector3.Distance(p,seed)>8f).Take(80).Any(p =>
+                    NavMesh.CalculatePath(seed,p,NavMesh.AllAreas,probe) && probe.status == NavMeshPathStatus.PathComplete))
+                { start = seed; break; }
+            }
+            var path = new NavMeshPath();
+            bool Reachable(Vector3 p) => NavMesh.CalculatePath(start, p, NavMesh.AllAreas, path) &&
+                path.status == NavMeshPathStatus.PathComplete;
+            var pads = new List<Vector3>();
+            for (int r = 0; r <= 6 && pads.Count < 6; r++)
+                for (int i = 0; i < 12 && pads.Count < 6; i++)
+                {
+                    var near = start + Quaternion.Euler(0,i*30,0) * Vector3.forward * r;
+                    if (NavMesh.SamplePosition(near,out var hit,.8f,NavMesh.AllAreas) &&
+                        !pads.Any(p => Vector3.Distance(p,hit.position)<.95f) && Reachable(hit.position))
+                        pads.Add(hit.position);
+                }
+            if (pads.Count != 6) throw new InvalidOperationException("Insufficient spawn pads on " + map.floor);
+            map.spawns = pads.ToArray();
+            var sites = new List<Vector3>();
+            for (int i = 0; i < nav.indices.Length; i += 3)
+            {
+                var centre = (nav.vertices[nav.indices[i]] + nav.vertices[nav.indices[i+1]] + nav.vertices[nav.indices[i+2]]) / 3;
+                if (Mathf.Abs(centre.y - start.y) < 1.8f && !anchors.Any(a => Vector3.Distance(a.transform.position,centre)<2)
+                    && Reachable(centre)) sites.Add(centre);
+            }
+            var spread = new List<Vector3>{start};
+            for (int i=0; i<13; i++)
+            {
+                var next = sites.OrderByDescending(p => spread.Min(q => (p-q).sqrMagnitude)).First();
+                sites.Remove(next);
+                spread.Add(next);
+            }
+            map.enemySpawns = spread.Skip(1).Take(7).ToArray();
+            map.enemy = map.enemySpawns[0];
+            map.patrol = map.enemySpawns;
+            map.chestSpots = spread.Skip(8).ToArray();
+            map.handIn = At(map.floor == 5 ? "portal" : "elevator_button");
+            if (map.floor == 3)
+                map.handIn = layout.transform.Find("Receiver").position + Vector3.up * .9f;
+            var exitAnchor = map.floor == 5 ? map.handIn : At("elevator");
+            map.exit = Ground(exitAnchor,4);
+            if (map.floor == 5 || !Reachable(map.exit))
+            {
+                var approaches = new List<Vector3>();
+                for (int ring = 1; ring <= 10; ring++)
+                    for (int i = 0; i < 24; i++)
+                    {
+                        var point = exitAnchor + Quaternion.Euler(0,15*i,0)*Vector3.forward*(ring*.45f);
+                        point.y = spawn.y;
+                        if (NavMesh.SamplePosition(point,out var hit,.55f,NavMesh.AllAreas) && Reachable(hit.position))
+                            approaches.Add(hit.position);
+                    }
+                map.exit = approaches.OrderBy(p => (p-exitAnchor).sqrMagnitude).First();
+            }
+            map.guardPatrol = sites.OrderBy(p => (p-map.handIn).sqrMagnitude).Take(4).ToArray();
+            map.parts = Enumerable.Repeat(At("pedestal") + Vector3.up * .3f, 5).ToArray();
+            if (map.floor == 5)
+            {
+                map.sockets = anchors.Where(a => a.role == "altar_socket").Select(a=>a.transform.position).ToArray();
+                for (int i=0;i<4;i++) map.parts[i] = pads[i] + Vector3.up * .35f;
+                var altar = At("altar");
+                var nearestSocket = map.sockets.OrderBy(p=>(p-spawn).sqrMagnitude).First();
+                map.key = Vector3.Lerp(altar, nearestSocket, .76f) + Vector3.up * .88f;
+                map.GetComponent<WorldDisplay>().offerings = anchors.Where(a => a.role == "ritual_visual" &&
+                    a.sourceName.StartsWith("Подношение",StringComparison.Ordinal)).OrderBy(a=>a.sourceName,StringComparer.Ordinal)
+                    .Select(a=>a.gameObject).ToArray();
+            }
+        }
+    }
+}

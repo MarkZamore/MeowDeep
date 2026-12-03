@@ -82,7 +82,8 @@ class Player:
                 self.suite.record(label, requestedAddress=address or None, replyFrom=listing["location"],
                                   room=listing["id"], peerPid=self.proc.pid)
                 if not address:
-                    self.suite.case("broadcast-only UDP query answered by Windows host", self.suite.broadcast_reply)
+                    self.suite.case("broadcast-only UDP query answered by Windows host",
+                                    lambda: self.suite.broadcast_reply(browsed["protocol"]))
             fields["target"] = listing["id"]
             fields.setdefault("secret", self.suite.password)
         if operation == "host":
@@ -154,13 +155,13 @@ class Acceptance:
         target.write_text(json.dumps(self.data, indent=2, ensure_ascii=False)+"\n",encoding="utf-8")
         target.replace(self.report)
 
-    def launch(self, name, restart=False):
-        exe = self.exe
+    def launch(self, name, restart=False, source_exe=None):
+        source_exe = source_exe or self.exe
         if not restart:
             # Each guest has a writable installation. Hard-link only immutable build files.
             destination = self.root / ("install-"+name)
-            for source in self.exe.parent.rglob("*"):
-                relative = source.relative_to(self.exe.parent)
+            for source in source_exe.parent.rglob("*"):
+                relative = source.relative_to(source_exe.parent)
                 if relative.parts[0] == "UserData" or not source.is_file():
                     continue
                 target = destination / relative
@@ -169,18 +170,18 @@ class Acceptance:
                     os.link(source,target)
                 except OSError:
                     shutil.copy2(source,target)
-        exe=self.root/("install-"+name)/exe.name
+        exe=self.root/("install-"+name)/source_exe.name
         player=Player(name,exe,self.root,self)
         self.players.append(player)
         self.data["processes"].append(dict(name=name,pid=player.proc.pid,install=str(exe.parent)))
         return player
 
-    def broadcast_reply(self):
+    def broadcast_reply(self, protocol):
         # The ordinary browser also probes loopback on a single PC. Send this additional
         # broadcast-only query so its success cannot be attributed to that loopback probe.
         nonce = uuid.uuid4().hex
         prefix = b"MeowDeep:list:3 "
-        message = prefix + json.dumps({"protocol":"MeowDeep-6","nonce":nonce}).encode("utf-8")
+        message = prefix + json.dumps({"protocol":protocol,"nonce":nonce}).encode("utf-8")
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
             client.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
             client.settimeout(.5)
@@ -193,7 +194,8 @@ class Acceptance:
                 if not payload.startswith(prefix):
                     continue
                 reply = json.loads(payload[len(prefix):].decode("utf-8"))
-                if reply.get("nonce")==nonce and reply.get("response") and reply["room"]["id"]==self.last_listing["id"]:
+                if (reply.get("nonce") == nonce and reply.get("protocol") == protocol and
+                        reply.get("response") and reply["room"]["id"] == self.last_listing["id"]):
                     return {"destination":"255.255.255.255:7771","replyFrom":endpoint[0],"room":reply["room"]["id"]}
         raise TimeoutError("no matching answer to the broadcast-only query on this machine")
 
@@ -219,7 +221,93 @@ class Acceptance:
     def heard(player,text,sender):
         return player.until(lambda s: any(m["text"]==text and m["sender"]==sender for m in s["chat"]), "receive "+text)
 
+    def cats(self):
+        host, guest = self.launch("Host"), self.launch("Guest")
+        host.menu()
+        guest.menu()
+        host.command("host")
+        host.roster(1)
+        guest.command("join")
+        host_id, guest_id = host.roster(2)["id"], guest.roster(2)["id"]
+        for player, identity, index in ((host, host_id, 1), (guest, guest_id, 5)):
+            host.command("wardrobe-position", target=identity)
+            player.until(lambda s: s["panel"] == "Colors", "open wardrobe")
+            player.command("coat", index=index)
+            host.until(lambda s: self.at(s, identity)["color"] == index, "apply coat on host")
+            player.command("close-wardrobe")
+
+        def coats(state):
+            return {cat["id"]: cat["coat"] for cat in state["cats"]}
+
+        expected = {host_id: "M_Cat_Smoke", guest_id: "M_Cat_Siamese"}
+        for player in (host, guest):
+            player.until(lambda s: coats(s) == expected, "render both selected coats")
+        self.record("Both Players render the selected wardrobe materials", coats=expected)
+        host.command("choose-run")
+        for player in (host, guest):
+            player.until(lambda s: s["scene"] == "Floor1" and not s["cinema"] and coats(s) == expected,
+                         "retain both coats after departure", 60)
+        host.command("knockdown", target=host_id)
+        def fell(s):
+            pose = self.at(s, host_id).get("ragdollPose") or []
+            cat = next(c for c in s["cats"] if c["id"] == host_id)
+            return len(pose) == 11 and not cat["controllable"] and distance(cat["hips"], pose[0]["position"]) < .55
+        guest.until(fell, "render remote ragdoll at the replicated hips")
+        for player in (host, guest):
+            player.until(lambda s: self.at(s, host_id)["reaction"] == 0 and
+                         next(c for c in s["cats"] if c["id"] == host_id)["controllable"], "recover control")
+        self.record("Remote eleven-joint ragdoll and controller recovery", subject=host_id)
+
+    def compatibility(self, other_exe):
+        host = self.launch("Host")
+        guest = self.launch("Guest")
+        other = self.launch("OtherVersion", source_exe=other_exe)
+        host_menu, guest_menu, other_menu = (player.menu() for player in (host, guest, other))
+        assert host_menu["protocol"] == guest_menu["protocol"] != other_menu["protocol"]
+        assert host_menu["version"] == guest_menu["version"]
+        for state, exe in ((host_menu, self.exe), (other_menu, other_exe)):
+            stamp = exe.parent / (exe.stem + "_Data") / "MeowDeepVersion.txt"
+            if stamp.exists():
+                tag = stamp.read_text(encoding="utf-8").splitlines()[0]
+                assert state["version"] == state["protocol"] == tag, state["version"]
+
+        host.command("host")
+        host.roster(1)
+        if self.mode == "lan":
+            guest.command("wrong-protocol")
+            guest.until(lambda s: not s["busy"] and "несовместимая версия игры" in s["status"].lower(),
+                        "reject the same build in role dev")
+            assert guest.state()["protocol"] == host_menu["protocol"] + "-test"
+            self.record("Role dev is isolated", protocol=guest.state()["protocol"])
+
+        guest.command("join")
+        host.roster(2)
+        guest.roster(2)
+        self.record("Matching version joins", version=host_menu["version"], compatibility=host_menu["protocol"])
+
+        other.command("browse", text=self.lan_ip if self.mode == "lan" else "")
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            state = other.state()
+            assert not state["status"], state["status"]
+            assert not any(room["name"] == self.room for room in state["rooms"]), state["rooms"]
+            time.sleep(.2)
+        self.record("Other version cannot discover the room", version=other_menu["version"])
+        if self.mode == "lan":
+            other.command("join-direct", text=self.lan_ip, secret=self.password)
+        else:
+            other.command("join-known")
+        reason = "несовместимая версия игры" if self.mode == "lan" else "gamenotfound"
+        refused = other.until(lambda s: not s["busy"] and not s["connected"] and reason in s["status"].lower(),
+                              "reject the other version")
+        assert not refused["microphone"] and not refused["voices"]
+        assert len(host.state()["crew"]) == 2
+        self.record("Other version cannot join the room", version=other_menu["version"], reason=refused["status"])
+
     def run(self):
+        if self.check_group == "cats":
+            self.cats()
+            return
         if self.check_group == "encounters":
             for after_pickup in (False, True):
                 self.encounters(after_pickup)
@@ -273,7 +361,7 @@ class Acceptance:
                 assert not denied["microphone"] and not denied["voices"] and len(host.state()["crew"])==6
                 return {"reason":denied["status"],"hostCount":6}
             if self.mode == "lan":
-                self.case("incompatible protocol refused", lambda: refuse("wrong-protocol","протокол"))
+                self.case("incompatible protocol refused", lambda: refuse("wrong-protocol","несовместимая версия игры"))
             # Photon removes full rooms from its live list. A previous listing still
             # addresses the actual room, as when six peers join after a list was shown.
             self.case("seventh participant refused", lambda: refuse("join" if self.mode=="lan" else "join-known",
@@ -485,6 +573,15 @@ class Acceptance:
             original_slots[guest.name] = self.slot_hashes(guest)
             assert len(set(original_slots[guest.name])) == 3
         self.enter_dungeon(host, guests, extra, ids)
+        for index in (0, 1):
+            host.command("use-station", text="KeyChest", index=index)
+        host.command("use-station", text="Gate", index=0)
+        if not host.state()["openDoors"] & 1:
+            host.command("use-station", text="Door", index=0)
+        def floor_progress(st):
+            return st["keyChests"] == 3 and st["gateOpen"] and st["openDoors"] & 1
+        for peer in guests:
+            peer.until(floor_progress, "guests see both keys, unlocked gate and open door")
         inventory_player = guests[0]
         inventory_id = ids[inventory_player.name]
         inventory = ["QA battery", "QA lamp"]
@@ -533,6 +630,7 @@ class Acceptance:
         assert len(authorities) == 1
         authority = authorities[0]
         state = authority.state()
+        assert floor_progress(state)
         assert self.at(state,carrier_id)["held"]==1
         if timers:
             timer = self.at(state,carrier_id)["biteProtection"]
@@ -551,6 +649,7 @@ class Acceptance:
         restarted.command("join")
         restored = restarted.until(lambda st:st["connected"] and st["scene"]=="Floor1" and st["runId"]==run_id and
                                    st["id"]==ids[host.name], "old host rejoins as original player")
+        assert floor_progress(restored)
         assert self.at(restored,ids[host.name])["hp"] > 0
         assert sum(relic["owner"]==carrier_id for relic in restored["relics"])==1
         assert selected(state)
@@ -727,10 +826,13 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("player",type=Path)
     parser.add_argument("--mode",choices=("lan","internet"),default="lan")
-    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters"),default="network")
+    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters","cats","compatibility"),default="network")
     parser.add_argument("--lan-ip",default="127.0.0.1",help="IPv4 for addressed LAN lookup, e.g. the host Radmin address")
     parser.add_argument("--full-route",action="store_true",help="also run the complete five-floor legacy gameplay route")
+    parser.add_argument("--other-player", type=Path, help="QA Player with a different build version for compatibility checks")
     args=parser.parse_args()
+    if (args.checks == "compatibility") != (args.other_player is not None):
+        parser.error("--checks compatibility and --other-player are required together")
     exe=args.player.resolve(strict=True)
     CHECKS.mkdir(parents=True,exist_ok=True)
     # Keep large hard-linked installs in TEMP. Separate status paths make every run replayable.
@@ -748,7 +850,10 @@ def main():
                     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
                         sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
                         sock.bind(("0.0.0.0",port))
-            suite.run()
+            if args.other_player:
+                suite.compatibility(args.other_player.resolve(strict=True))
+            else:
+                suite.run()
         except Exception as exc:
             suite.record("acceptance runner","failed",reason=repr(exc))
             raise

@@ -155,7 +155,7 @@ namespace MeowDeep
             }
             if (!string.IsNullOrEmpty(title))
             {
-                text ??= new GUIStyle(GUI.skin.label) {font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"),alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
+                text ??= new GUIStyle(GUI.skin.label) {font=GameTypography.Font,alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
                 text.fontSize = Mathf.Clamp(Screen.height/18,18,84);
                 text.normal.textColor = Color.white;
                 GUI.color = new Color(1,1,1,Mathf.Clamp01(veil*2));

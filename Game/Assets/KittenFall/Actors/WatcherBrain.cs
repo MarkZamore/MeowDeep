@@ -129,28 +129,6 @@ namespace MeowDeep
             return new Sight(field, samples, sheltered, sees);
         }
 
-        public bool DeployInLab()
-        {
-            if (!map || map.floor != 6 || !Expedition.I || !Expedition.I.IsHost || !RadioLink.CanAdvance) return false;
-            var crew = Expedition.I.State.crew;
-            if (SafeSpawn(map.enemy, crew)) { Place(map.enemy); return true; }
-            foreach (var point in map.patrol)
-                if (SafeSpawn(point, crew)) { Place(point); return true; }
-            return false;
-        }
-
-        bool SafeSpawn(Vector3 point, CrewMember[] crew)
-        {
-            if (!NavMesh.SamplePosition(point, out var nav, 1f, NavMesh.AllAreas)) return false;
-            foreach (var member in crew)
-            {
-                if (member.hp <= 0) continue;
-                if (FlatDistance(point, member.position) < 4f) return false;
-                if (Clear(CrewMotion.Eyes(member), point + Vector3.up * 1.3f, member.id)) return false;
-            }
-            return true;
-        }
-
         void Place(Vector3 point)
         {
             EnsureSkin();
@@ -176,12 +154,7 @@ namespace MeowDeep
         internal void Tick(Expedition session, float dt)
         {
             if (!session.IsHost || !map || session.State.scene != gameObject.scene.name || session.State.transitioning) return;
-            if (!deployed)
-            {
-                if (map.floor != 6 || Time.time < spawnRetry) return;
-                spawnRetry = Time.time + .8f;
-                if (!DeployInLab()) return;
-            }
+            if (!deployed) return;
             Step(session.State, dt);
         }
 
@@ -564,6 +537,12 @@ namespace MeowDeep
             return progressTime < 1.1f;
         }
 
+        void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            var door = hit.collider.GetComponentInParent<FloorDoor>();
+            if (door && !door.gate) door.Push(transform.position);
+        }
+
         Vector3 Bypass(Vector3 direction)
         {
             foreach (float angle in detours)
@@ -576,6 +555,7 @@ namespace MeowDeep
                 bool blocked = false;
                 for (int i = 0; i < n; i++)
                     if (hits[i].collider != capsule && hits[i].normal.y < .6f &&
+                        !(hits[i].collider.GetComponentInParent<FloorDoor>() is FloorDoor door && !door.gate) &&
                         !(mode == Chase && CrewMotion.IsActor(hits[i].collider, victim))) { blocked = true; break; }
                 if (!blocked && !NavMesh.Raycast(transform.position, transform.position + ray * .35f, out _, NavMesh.AllAreas)) return ray;
             }

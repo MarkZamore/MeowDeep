@@ -7,49 +7,36 @@ using static MeowDeep.EditorTools.JamAssets;
 
 namespace MeowDeep.EditorTools
 {
-    // Placeholder prefabs for the stretching paws and the physics crate. They are created only when missing,
-    // so final art saved over them survives a full regeneration.
+    // Restore missing resources used by the reach mechanic and stock the test crates.
     public static class ReachAssets
     {
         internal const string ArmsPrefab = Cast + "/ReachArms.prefab";
         internal const string CratePrefab = "Assets/Environment/Props/Crate.prefab";
         const float CrateSize = .6f;
 
-        // Crates on the open floor of the lobby and the lab: light, a pair of paws, and only for dragging.
+        // Crates on the open floor of the lobby: light, a pair of paws, and only for dragging.
         static readonly (Vector3 spot, float weight, float scale)[] LobbyCrates =
         {
             (new Vector3(-2.6f, 0, 1.4f), 6f, 1f), (new Vector3(-1.8f, 0, 1.4f), 6f, 1f), (new Vector3(-1f, 0, 1.4f), 6f, 1f),
             (new Vector3(-2.2f, 0, 2.5f), 16f, 1f), (new Vector3(.6f, 0, 1.7f), 40f, 1.3f)
         };
-        static readonly (Vector3 spot, float weight, float scale)[] LabCrates =
-        {
-            (new Vector3(-11.2f, 0, 3.4f), 6f, 1f), (new Vector3(-10.4f, 0, 3.4f), 6f, 1f), (new Vector3(-9.6f, 0, 3.4f), 6f, 1f),
-            (new Vector3(-8.6f, 0, 3.6f), 16f, 1f), (new Vector3(-7f, 0, 3.6f), 40f, 1.3f),
-            // Alternatives in the spawn hall if a wall stands in front of the spawn rows.
-            (new Vector3(-6.8f, 0, -1.2f), 6f, 1f), (new Vector3(-6.8f, 0, 1.2f), 16f, 1f)
-        };
 
         [MenuItem("MeowDeep/Create missing paw and crate prefabs")]
         public static void EnsurePrefabs()
         {
-            if (!AssetDatabase.LoadAssetAtPath<GameObject>(ArmsPrefab)) BuildArms();
+            if (!AssetDatabase.LoadAssetAtPath<GameObject>(ArmsPrefab)) CatAssets.Build();
             if (!AssetDatabase.LoadAssetAtPath<GameObject>(CratePrefab)) BuildCrate();
         }
 
-        // Batch entry: create the prefabs and stock the saved lobby and lab once.
+        // Batch entry: create the prefabs and stock the saved lobby once.
         public static void Install()
         {
             EnsurePrefabs();
-            foreach (var name in new[] { "Lobby", "Lab" })
+            var scene = EditorSceneManager.OpenScene(JamProject.ScenePath("Lobby"), OpenSceneMode.Single);
+            if (Object.FindObjectsByType<PhysicsProp>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0)
             {
-                var scene = EditorSceneManager.OpenScene(JamProject.ScenePath(name), OpenSceneMode.Single);
-                if (Object.FindObjectsByType<PhysicsProp>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length > 0)
-                {
-                    Debug.Log($"MeowDeep crates: {name} already has props.");
-                    continue;
-                }
-                Stock(name);
-                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save " + name);
+                Stock("Lobby");
+                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save Lobby");
             }
             AssetDatabase.SaveAssets();
         }
@@ -57,14 +44,12 @@ namespace MeowDeep.EditorTools
         // Adds the crates of a scene to the open scene. Spots that are blocked or without floor are skipped.
         internal static void Stock(string sceneName)
         {
-            var spots = sceneName == "Lab" ? LabCrates : sceneName == "Lobby" ? LobbyCrates : null;
-            if (spots == null) return;
+            if (sceneName != "Lobby") return;
             Physics.SyncTransforms();
             var group = new GameObject("Physics props").transform;
-            int placed = 0, wanted = sceneName == "Lab" ? 5 : spots.Length;
-            foreach (var (spot, weight, scale) in spots)
+            int placed = 0;
+            foreach (var (spot, weight, scale) in LobbyCrates)
             {
-                if (placed >= wanted) break;
                 float half = CrateSize * scale * .5f;
                 if (!Physics.Raycast(spot + Vector3.up * 2.5f, Vector3.down, out var floor, 5f,
                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) || floor.normal.y < .8f)
@@ -90,35 +75,6 @@ namespace MeowDeep.EditorTools
                 Debug.Log($"MeowDeep crates: {crate.name} {weight} kg at {center} in {sceneName}.");
             }
             if (placed == 0) Object.DestroyImmediate(group.gameObject);
-        }
-
-        static void BuildArms()
-        {
-            var root = new GameObject("ReachArms");
-            var arms = root.AddComponent<ReachArms>();
-            var settings = new SerializedObject(arms);
-            settings.FindProperty("left").objectReferenceValue = Arm(root.transform, "Left paw");
-            settings.FindProperty("right").objectReferenceValue = Arm(root.transform, "Right paw");
-            settings.ApplyModifiedPropertiesWithoutUndo();
-            SavePrefab(root, ArmsPrefab);
-        }
-
-        // The sleeve's tube spans 0..1 along +Z so that scaling the sleeve stretches it from the shoulder.
-        static ReachArmView Arm(Transform parent, string name)
-        {
-            var arm = new GameObject(name);
-            arm.transform.SetParent(parent, false);
-            var view = arm.AddComponent<ReachArmView>();
-            var sleeve = new GameObject("Sleeve").transform;
-            sleeve.SetParent(arm.transform, false);
-            var tube = Shape("Tube", PrimitiveType.Cylinder, sleeve, new Vector3(0, 0, .5f), new Vector3(.075f, .5f, .075f), "Fur", false);
-            tube.transform.localRotation = Quaternion.Euler(90, 0, 0);
-            var paw = Shape("Paw", PrimitiveType.Sphere, arm.transform, Vector3.forward, new Vector3(.13f, .11f, .15f), "Cream", false);
-            var settings = new SerializedObject(view);
-            settings.FindProperty("sleeve").objectReferenceValue = sleeve;
-            settings.FindProperty("paw").objectReferenceValue = paw.transform;
-            settings.ApplyModifiedPropertiesWithoutUndo();
-            return view;
         }
 
         static void BuildCrate()

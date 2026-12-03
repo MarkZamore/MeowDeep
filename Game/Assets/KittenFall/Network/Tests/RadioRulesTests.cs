@@ -6,6 +6,17 @@ namespace MeowDeep.Tests
 {
     public class RadioRulesTests
     {
+        [TestCase("prerelease-10", "prerelease-10")]
+        [TestCase("prerelease-11", "prerelease-11")]
+        [TestCase("prerelease-01", "build-buildId")]
+        [TestCase("prerelease-0", "build-buildId")]
+        [TestCase("0.1.0", "build-buildId")]
+        public void CompatibilityUsesTheReleaseTagOrTheBuildId(string version, string expected)
+        {
+            Assert.AreEqual(expected, RadioLink.CompatibilityVersion(version, "buildId", false));
+            Assert.AreEqual("editor-" + version, RadioLink.CompatibilityVersion(version, "buildId", true));
+        }
+
         [Test]
         public void PackedSnapshotRoundTripsFullCrewRelicsAndFinalEncounter()
         {
@@ -43,6 +54,10 @@ namespace MeowDeep.Tests
             state.finalArtifactTaken = true;
             state.mimicChestIndex = 1;
             state.openedChests = 3;
+            state.keyChests = 3;
+            state.gateOpen = true;
+            state.openDoors = 5;
+            state.reversedDoors = 4;
             var kinds = new[] { EnemyKind.RatKing, EnemyKind.Mimic, EnemyKind.Golem, EnemyKind.Blind };
             state.watchers = new WatcherState[kinds.Length];
             for (int i = 0; i < kinds.Length; i++)
