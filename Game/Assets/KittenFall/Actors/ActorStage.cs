@@ -17,7 +17,9 @@ namespace MeowDeep
         Camera playerCamera;
         CrewMember lastSnapshot;
         int sequence, acknowledged = -1, spectator = -1, hostEpoch;
-        float yaw, pitch, pressStarted = -1f, chargeStarted = -1f, toss;
+        const float WardrobeTurnSpeed = 540f; // Degrees per second.
+        float yaw, pitch, pressStarted = -1f, chargeStarted = -1f, toss, wardrobeTurn;
+        bool wardrobeTurning;
         Quaternion impactLook;
         bool initializedLook, jump, use, drop, reachLeft, reachRight;
         public static bool DirectorActive { get; set; }
@@ -315,6 +317,16 @@ namespace MeowDeep
             else if (spectator < 0 && !local.participated && local.reaction == CrewReaction.Normal) spectator = 0;
             CrewMember watching = firstPerson || spectator < 0 ? local : Spectate(party) ?? local;
             bool wardrobe = GameScreen.WardrobeOpen && !DirectorActive && firstPerson && local.CanAct;
+            // In the wardrobe the own cat turns round to face the camera, which stands on the room side.
+            // Only the drawn body turns: the cat keeps facing the wardrobe, so choosing a coat still works.
+            if (wardrobe)
+            {
+                float turnTo = WardrobeFacing(local).eulerAngles.y;
+                if (!wardrobeTurning) wardrobeTurn = local.yaw;
+                wardrobeTurning = true;
+                wardrobeTurn = Mathf.MoveTowardsAngle(wardrobeTurn, turnTo, WardrobeTurnSpeed * Time.deltaTime);
+            }
+            else wardrobeTurning = false;
             foreach (var member in party)
             {
                 var body = Body(member);
@@ -322,7 +334,7 @@ namespace MeowDeep
                 var displayed = member;
                 if (member == local && usePrediction) displayed = predicted;
                 body.Present(displayed, !DirectorActive && firstPerson && member == local && !wardrobe,
-                    session.IsHost && RadioLink.CanAdvance);
+                    session.IsHost && RadioLink.CanAdvance, wardrobe && member == local ? wardrobeTurn : (float?)null);
             }
             // Paws can hold partners, so draw them once every body stands in its final place.
             foreach (var member in party)
@@ -390,11 +402,7 @@ namespace MeowDeep
         void WardrobeView(CrewMember local, ActorView model)
         {
             Vector3 center = model.BodyCenter + Vector3.up * .05f;
-            var map = WorldMap.Current;
-            var facing = map && map.floor == 0 && map.color.sqrMagnitude > .01f
-                ? Quaternion.LookRotation(Vector3.ProjectOnPlane(-map.color, Vector3.up).normalized)
-                : Quaternion.Euler(0, local.yaw, 0);
-            Vector3 offset = facing * new Vector3(0, .35f, 2.1f);
+            Vector3 offset = WardrobeFacing(local) * new Vector3(0, .35f, 2.1f);
             float distance = offset.magnitude;
             if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,
                 Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
@@ -404,6 +412,15 @@ namespace MeowDeep
             // Aim to the left of the cat so that it appears on the right side of the frame.
             Vector3 focus = center - toCat * Vector3.right * (.42f * offset.magnitude);
             playerCamera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye, Vector3.up));
+        }
+
+        // From the cat towards the wardrobe camera: towards the middle of the guild hall, away from the wardrobe.
+        static Quaternion WardrobeFacing(CrewMember local)
+        {
+            var map = WorldMap.Current;
+            return map && map.floor == 0 && map.color.sqrMagnitude > .01f
+                ? Quaternion.LookRotation(Vector3.ProjectOnPlane(-map.color, Vector3.up).normalized)
+                : Quaternion.Euler(0, local.yaw, 0);
         }
 
         CrewMember Spectate(CrewMember[] party)

@@ -40,7 +40,7 @@ python Tools/Dependencies/InstallVosk.py
 
 ### Ragdoll персонажа
 
-Игрок использует визуальный префаб `Resources/MeowDeep/Cat`. Игровой объект с `CharacterController` и состояние игрока создаются отдельно. Префаб использует модель из `Assets/MeowdeepCats`, Generic Avatar и игровой Animator Controller. `CatAssets.Build` собирает визуал, привязки ragdoll и вытягивающиеся лапы из сеток художника. Индексы окрасов гардероба по порядку - Original, Smoke, Chocolate, Calico, Tabby, Siamese.
+Игрок использует визуальный префаб `Resources/MeowDeep/Cat`. Игровой объект с `CharacterController` и состояние игрока создаются отдельно. Префаб использует модель из `Assets/MeowdeepCats`, Generic Avatar и игровой Animator Controller. `CatAssets.Build` собирает визуал, привязки ragdoll и вытягивающиеся лапы из сеток художника. Индексы окрасов гардероба по порядку - Original, Smoke, Chocolate, Calico, Tabby, Siamese. Атласы художника рисуют рукава и лапы одинаково во всех окрасах, поэтому руки разделены на подушечки с атласом и шерсть цвета `CatAppearance.furs`, снятого с ушей. После смены атласов или сеток рук выполни `MeowDeep/Rebuild cat arm colours`.
 
 - **Humanoid.** Кости берутся из валидного Avatar. Оставьте доступ к их Transform, если включаете Optimize Game Objects.
 - **Generic.** Для костей с другими именами добавьте `ActorRagdollRig` на визуальный префаб. Назначьте таз и грудь, затем голову и доступные сегменты рук и ног. У котов художника привязки заданы в префабе. Для нестандартной оси укажите `Chest Forward` в локальных координатах груди. При нулевом значении направление берётся из ориентации персонажа в исходной позе.

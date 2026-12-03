@@ -50,6 +50,9 @@ namespace MeowDeep.Tests
             var appearance = view.GetComponentInChildren<CatAppearance>();
             var block = new MaterialPropertyBlock();
             var map = Shader.PropertyToID("_BaseMap");
+            var tint = Shader.PropertyToID("_BaseColor");
+            Assert.AreEqual(CrewMember.CoatCount, appearance.furs.Length);
+            int arms = 0;
             for (int color = 0; color < CrewMember.CoatCount; color++)
             {
                 actor.color = color;
@@ -57,10 +60,15 @@ namespace MeowDeep.Tests
                 foreach (var skin in appearance.GetComponentsInChildren<SkinnedMeshRenderer>())
                 {
                     if (skin.name.StartsWith("Pupil")) Assert.AreEqual("M_Cat_Pupils", skin.sharedMaterial.name);
+                    else if (skin.name.StartsWith("Arm")) Arm(skin, color);
                     else Check(skin, appearance.coats[color]);
                 }
-                foreach (var paw in view.Arms.Surfaces()) Check(paw, appearance.coats[color]);
+                foreach (var paw in view.Arms.Surfaces()) Arm(paw, color);
             }
+            Assert.AreEqual(4 * CrewMember.CoatCount, arms);
+            // The atlases paint the arms alike, so the fur colours themselves must tell the coats apart.
+            Assert.Greater(Difference(appearance.furs[0], appearance.furs[2]), .1f);
+            Assert.Greater(Difference(appearance.furs[2], appearance.furs[4]), .1f);
 
             void Check(Renderer skin, Material coat)
             {
@@ -68,6 +76,51 @@ namespace MeowDeep.Tests
                 skin.GetPropertyBlock(block);
                 Assert.AreSame(coat.GetTexture(map), block.GetTexture(map));
             }
+
+            // The toe pads keep the coat atlas, the rest of the arm takes the coat's fur colour.
+            void Arm(Renderer skin, int color)
+            {
+                arms++;
+                var coat = appearance.coats[color];
+                Assert.AreEqual(2, skin.sharedMaterials.Length, skin.name);
+                Assert.AreSame(coat, skin.sharedMaterials[0]);
+                skin.GetPropertyBlock(block, 0);
+                Assert.AreSame(coat.GetTexture(map), block.GetTexture(map));
+                skin.GetPropertyBlock(block, 1);
+                Assert.AreSame(Texture2D.whiteTexture, block.GetTexture(map));
+                Assert.Less(Difference(appearance.furs[color], block.GetColor(tint)), .01f);
+            }
+
+            static float Difference(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b);
+        }
+
+        [UnityTest]
+        public IEnumerator FirstPersonBodyKeepsAnimatingForTheMirrorAndShadow()
+        {
+            yield return new WaitForSeconds(.1f);
+            var view = View();
+            var stage = Object.FindFirstObjectByType<ActorStage>();
+            stage.enabled = false;
+            try
+            {
+                Transform shin = null;
+                foreach (var bone in view.GetComponentsInChildren<Transform>()) if (bone.name == "Shin.L") shin = bone;
+                Assert.NotNull(shin);
+                float low = float.MaxValue, high = float.MinValue, until = Time.time + .8f;
+                while (Time.time < until)
+                {
+                    actor.sprinting = actor.grounded = true;
+                    actor.velocity = Vector3.forward * ActorTuning.WalkSpeed * ActorTuning.SprintMultiplier;
+                    view.Present(actor, true, true);
+                    yield return null;
+                    float angle = Mathf.DeltaAngle(0, shin.localEulerAngles.x);
+                    low = Mathf.Min(low, angle);
+                    high = Mathf.Max(high, angle);
+                }
+                Assert.AreEqual(ShadowCastingMode.ShadowsOnly, view.GetComponentInChildren<SkinnedMeshRenderer>().shadowCastingMode);
+                Assert.Greater(high - low, 10f, "The legs must keep running while the camera sees only the shadow.");
+            }
+            finally { stage.enabled = true; }
         }
 
         [UnityTest]
