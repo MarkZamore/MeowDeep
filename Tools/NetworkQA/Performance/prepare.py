@@ -36,6 +36,11 @@ def insert(path, before, after):
         raise ValueError(f"expected one instrumented site in {path}: {before}")
     path.write_text(text.replace(before, after), encoding="utf-8")
 
+insert(bridge / "PhotonRoom.cs", "args.StartGameCancellationToken = lifetime.Token;",
+       "PerformanceConditions.ConfigureRoute(ref args);\n                args.StartGameCancellationToken = lifetime.Token;")
+insert(bridge / "PhotonRoom.cs", "host = active.IsServer;",
+       "host = active.IsServer;\n                PerformanceConditions.RecordRoute(active);")
+
 stage = assets / "KittenFall/Actors/ActorStage.cs"
 insert(stage, "session.Submit(input);", "PerformanceProbe.Submitted = input.sequence;\n            session.Submit(input);")
 text = stage.read_text(encoding="utf-8")

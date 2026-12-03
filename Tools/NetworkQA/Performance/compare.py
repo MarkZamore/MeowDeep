@@ -56,7 +56,10 @@ def add_transport_details(payload, source):
     if payload["mode"] == "internet":
         with (source / "guest/player.log").open(encoding="utf-8-sig", errors="replace") as log:
             match = re.search(r"Connected to server as \[Player:\d+\]: ([A-Za-z]+)", log.read())
-        payload["connectionType"] = match[1] if match else "unknown"
+        if match:
+            payload["connectionType"] = match[1]
+        else:
+            payload.setdefault("connectionType", "unknown")
 
 
 def compare_run(source, target):
@@ -72,6 +75,10 @@ def compare_run(source, target):
             rows = list(csv.DictReader(frame_file))[1:]
         if role != "solo":
             stats["remoteMotion"] = motion(rows, "guest" if role == "host" else "host", "remoteView")
+        if role == "host":
+            revisions = int(rows[-1]["revision"]) - int(rows[0]["revision"])
+            duration = float(rows[-1]["t"]) - float(rows[0]["t"])
+            stats["authoritativeSnapshotHz"] = round(revisions / duration, 2)
         stats["ownCameraMotion"] = motion(rows, "guest" if role == "guest" else "host", "camera")
         backlog = [max(0, int(row["submitted"]) - int(row["lastInput"])) for row in rows]
         stats["inputBacklogMedian"] = statistics.median(backlog)
@@ -88,6 +95,7 @@ def main():
     parser.add_argument("--fixed-prefix", default="fixed", help="name prefix for the fixed runs")
     parser.add_argument("--scenarios", nargs="+", choices=("natural", "impaired", "solo"),
                         default=("natural", "impaired", "solo"))
+    parser.add_argument("--include-relay", action="store_true", help="include the final fixed-only Photon Relay run")
     args = parser.parse_args()
     args.report.mkdir(parents=True, exist_ok=True)
     comparison = {}
@@ -101,6 +109,12 @@ def main():
             print(scenario, revision, role, "FPS", stats["fps"], "p95 frame ms", stats["frameP95Ms"],
                   "RTT", stats["medianRttMs"], "snapshots/s", stats["snapshotHz"],
                   "still %", stats.get("remoteMotion", {}).get("stationaryPercent"))
+    if args.include_relay:
+        name = args.fixed_prefix + "-relay"
+        payload = compare_run(args.source / name, args.report / name)
+        if payload.get("connectionType") != "Relayed":
+            raise ValueError("The final run did not record a relayed gameplay connection")
+        comparison["relay"] = {"fixed": payload}
     (args.report / "comparison.json").write_text(json.dumps(comparison, indent=2), encoding="utf-8")
 
 

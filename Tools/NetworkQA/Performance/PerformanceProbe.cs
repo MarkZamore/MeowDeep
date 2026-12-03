@@ -18,7 +18,7 @@ namespace MeowDeep
         struct Sample
         {
             public double t, ms;
-            public int phase, revision, rtt, lastInput, submitted, replay, gc;
+            public int phase, revision, rtt, lastInput, remoteLastInput, submitted, replay, gc;
             public Vector3 localAuth, localView, remoteAuth, remoteView, camera;
         }
         struct Arrival { public double t; public int revision, bytes; }
@@ -138,6 +138,7 @@ namespace MeowDeep
             frames[count++] = new Sample {
                 t = now - start, ms = (now - previous) * 1000, phase = Phase(now-start),
                 revision = state.snapshot, rtt = RadioLink.Ping, lastInput = local?.lastInput ?? 0,
+                remoteLastInput = remote?.lastInput ?? 0,
                 submitted = Submitted, replay = Replays, gc = GC.CollectionCount(0),
                 localAuth = local?.position ?? default, localView = Shown(local), remoteAuth = remote?.position ?? default,
                 remoteView = Shown(remote), camera = ActorStage.PlayerCamera ? ActorStage.PlayerCamera.transform.position : default };
@@ -156,12 +157,12 @@ namespace MeowDeep
         {
             using (var writer = new StreamWriter(Path.Combine(directory, "frames.csv"), false, Encoding.UTF8))
             {
-                writer.WriteLine("t,ms,phase,revision,rtt,lastInput,submitted,replay,gc,localAuthX,localAuthZ,localViewX,localViewZ,remoteAuthX,remoteAuthZ,remoteViewX,remoteViewZ,cameraX,cameraZ");
+                writer.WriteLine("t,ms,phase,revision,rtt,lastInput,remoteLastInput,submitted,replay,gc,localAuthX,localAuthZ,localViewX,localViewZ,remoteAuthX,remoteAuthZ,remoteViewX,remoteViewZ,cameraX,cameraZ");
                 for (int i = 0; i < count; i++)
                 {
                     var f = frames[i];
                     writer.WriteLine(string.Join(",", F(f.t), F(f.ms), Names[f.phase], f.revision, f.rtt, f.lastInput,
-                        f.submitted, f.replay, f.gc, Xz(f.localAuth), Xz(f.localView), Xz(f.remoteAuth), Xz(f.remoteView), Xz(f.camera)));
+                        f.remoteLastInput, f.submitted, f.replay, f.gc, Xz(f.localAuth), Xz(f.localView), Xz(f.remoteAuth), Xz(f.remoteView), Xz(f.camera)));
                 }
             }
             using (var writer = new StreamWriter(Path.Combine(directory, "arrivals.csv"), false, Encoding.UTF8))

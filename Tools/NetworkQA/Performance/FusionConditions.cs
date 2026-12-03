@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Fusion;
 using UnityEngine;
 
@@ -6,6 +7,21 @@ namespace MeowDeep.Cloud
 {
     public static class PerformanceConditions
     {
+        public static void ConfigureRoute(ref StartGameArgs args)
+        {
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-meowFusionRelay") >= 0)
+                args.DisableNATPunchthrough = true;
+        }
+
+        public static void RecordRoute(NetworkRunner runner)
+        {
+            if (runner.IsServer) return;
+            var args = Environment.GetCommandLineArgs();
+            int index = Array.IndexOf(args, "-meowPerf");
+            if (index < 0 || index + 1 >= args.Length) return;
+            File.WriteAllText(Path.Combine(args[index + 1], "connection.txt"), runner.CurrentConnectionType.ToString());
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Configure()
         {

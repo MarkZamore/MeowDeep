@@ -21,6 +21,17 @@ foreach ($version in 'base','fixed') {
 python Tools/NetworkQA/Performance/compare.py $lab Build/Checks/NetworkPerformance
 ```
 
+Для проверки через европейский сервер-ретранслятор запустите дополнительную сессию и включите её в отчёт.
+
+```powershell
+$exe = Join-Path $lab 'fixed/Player/MeowDeep.exe'
+python Tools/NetworkQA/Performance/run.py $exe --mode internet --region eu --relay --output "$lab/fixed-relay"
+if ($LASTEXITCODE) { throw 'Ошибка проверки Photon Relay' }
+python Tools/NetworkQA/Performance/compare.py $lab Build/Checks/NetworkPerformance --include-relay
+```
+
+Оба тестовых процесса устанавливают `DisableNATPunchthrough`. Проверка принимает маршрут `Relayed`, подтверждённый клиентом Fusion. [Описание StartGameArgs в документации Photon](https://doc-api.photonengine.com/en/fusion/current/struct_fusion_1_1_start_game_args.html)
+
 `-Performance` копирует проект в новый каталог TEMP, добавляет туда измерители, выбирает официальные отладочные библиотеки Fusion и сверяет SHA256 библиотеки готового QA Player. Релизный экспорт выполняется обычной командой проекта. Для отдельного замера LAN передайте `--mode lan`.
 
 Хост создаёт комнату с одноразовым паролем в регионе `eu`. Оба процесса загружают Floor1 и рендерят Direct3D 11 в окнах 960×540 с ограничением 120 FPS. Сессия записи длится 33 секунды. Сначала игроки стоят 6 секунд, затем по 9 секунд ходят хост, гость и оба игрока. Рабочие каталоги и сохранения у процессов отдельные. При `--delay 150` SDK также добавляет джиттер до 18 мс и потери 1,5 %. Фактический RTT берётся из сессии.

@@ -9,6 +9,7 @@ import math
 import msvcrt
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import statistics
@@ -24,9 +25,12 @@ parser.add_argument("--delay", type=int, default=0, help="Fusion NetworkConditio
 parser.add_argument("--scene", choices=("Lobby","Floor1"), default="Floor1")
 parser.add_argument("--cap", type=int, default=120)
 parser.add_argument("--region", default="eu")
+parser.add_argument("--relay", action="store_true", help="force the Fusion session to use Photon Relay")
 a = parser.parse_args()
 if a.delay < 0 or (a.delay and a.mode != "internet"):
     parser.error("--delay requires Internet mode and a nonnegative duration")
+if a.relay and a.mode != "internet":
+    parser.error("--relay requires Internet mode")
 if not 1 <= a.cap <= 400:
     parser.error("--cap must be between 1 and 400 FPS for this recorder")
 exe = a.player.resolve(strict=True)
@@ -79,6 +83,7 @@ def launch(role):
     command = [str(install/exe.name), "-force-d3d11", "-screen-fullscreen","0","-screen-width","960","-screen-height","540",
                "-job-worker-count","2","-meowPerf",str(folder),"-logFile",str(folder/"player.log")]
     if a.delay: command.extend(["-meowFusionDelay",str(a.delay)])
+    if a.relay: command.append("-meowFusionRelay")
     processes[role] = subprocess.Popen(command,cwd=install,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
 def percentile(xs,p):
@@ -106,7 +111,7 @@ def summarize(folder):
     for phase in ("idle","host","guest","both"):
         dt=[float(r["ms"]) for r in rows if r["phase"]==phase]
         if dt: phase_fps[phase]=round(1000/statistics.mean(dt),2)
-    return dict(frames=len(rows),fps=round(1000/statistics.mean(frames),2),frameP95Ms=percentile(frames,.95),
+    stats = dict(frames=len(rows),fps=round(1000/statistics.mean(frames),2),frameP95Ms=percentile(frames,.95),
                 frameP99Ms=percentile(frames,.99),phaseFps=phase_fps,medianRttMs=statistics.median(int(r["rtt"]) for r in rows),
                 snapshots=len(arrivals),snapshotP95Ms=percentile(periods,.95),
                 snapshotHz=round(1000/statistics.mean(periods),2) if periods else None,
@@ -114,10 +119,18 @@ def summarize(folder):
                 stationaryRemoteFrameFraction=round(sum(v<.001 for v in rem_motion)/len(rem_motion),3) if rem_motion else None,
                 replays=sum(int(r["replay"]) for r in rows),gcCollections=int(rows[-1]["gc"])-int(rows[0]["gc"]),
                 graphics=(folder/"ready.txt").read_text(encoding="utf-8-sig"))
+    if folder.name == "host" and "remoteLastInput" in rows[0]:
+        changes = [float(b["t"]) for a, b in zip(rows, rows[1:])
+                   if int(b["remoteLastInput"]) > int(a["remoteLastInput"])]
+        gaps = [1000 * (b - a) for a, b in zip(changes, changes[1:])]
+        duration = float(rows[-1]["t"]) - float(rows[0]["t"])
+        stats["remoteInputUpdatesHz"] = round(len(changes) / duration, 2)
+        stats["remoteInputGapP95Ms"] = percentile(gaps, .95)
+    return stats
 
 report = dict(utc=datetime.now(timezone.utc).isoformat(),mode=a.mode,delayMs=a.delay,
               jitterMs=18 if a.delay else 0,lossPercent=1.5 if a.delay else 0,
-              region=a.region,scene=a.scene,cap=a.cap,display="960x540 windowed D3D11, VSync off",
+              region=a.region,scene=a.scene,cap=a.cap,relayRequested=a.relay,display="960x540 windowed D3D11, VSync off",
               player=str(exe),sha256=hashlib.sha256((exe.parent/"MeowDeep_Data/Managed/MeowDeep.dll").read_bytes()).hexdigest())
 managed = exe.parent / "MeowDeep_Data/Managed"
 report["assemblySha256"] = {file: hashlib.sha256((managed / file).read_bytes()).hexdigest()
@@ -141,6 +154,17 @@ with lockpath.open("a+b") as gate:
         wait_for(lambda: all((dest/role/"done.txt").exists() for role in roles),75,"records")
         report["processesAfter"]=observe_processes()
         report["measurements"]={role:summarize(dest/role) for role in roles}
+        if a.mode == "internet":
+            log = (dest / "guest/player.log").read_text(encoding="utf-8-sig", errors="replace")
+            match = re.search(r"Connected to server as \[Player:\d+\]: ([A-Za-z]+)", log)
+            report["connectionType"] = match[1] if match else "unknown"
+            observation = dest / "guest/connection.txt"
+            if observation.is_file():
+                report["runnerConnectionType"] = observation.read_text(encoding="utf-8-sig").strip()
+                if report["connectionType"] == "unknown":
+                    report["connectionType"] = report["runnerConnectionType"]
+            if a.relay and report["connectionType"] != "Relayed":
+                raise RuntimeError("Fusion did not confirm a relayed gameplay connection")
         if a.delay:
             for role in roles:
                 log = (dest / role / "player.log").read_text(encoding="utf-8-sig", errors="replace")
