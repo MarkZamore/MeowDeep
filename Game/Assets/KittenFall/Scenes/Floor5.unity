@@ -14,10 +14,10 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 0
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  m_Fog: 1
+  m_FogColor: {r: 0.0989, g: 0.092, b: 0.092, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.01
+  m_FogDensity: 0.019
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
@@ -221,10 +221,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 41e85ac896a7836488900bf8ba735588, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: MeowDeep::MeowDeep.FloorAtmosphere
-  fogDensity: 0.11
-  mistHeight: 0.68
-  mistColor: {r: 0.43, g: 0.40, b: 0.40, a: 1}
+  m_EditorClassIdentifier: MeowDeep::MeowDeep.DungeonLighting
 --- !u!114 &603993631
 MonoBehaviour:
   m_ObjectHideFlags: 0

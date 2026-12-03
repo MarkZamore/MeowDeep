@@ -83,17 +83,11 @@ namespace MeowDeep.EditorTools
             map.floor = n;
             var layout = Place($"Assets/Rooms/Floor{n}/Layout.prefab",Vector3.zero,root.transform);
             ArtistFloors.Configure(map,layout);
-            var atmosphere = root.AddComponent<FloorAtmosphere>();
+            root.AddComponent<DungeonLighting>();
             if (n == 1)
             {
                 var fogProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Floor1Fog.asset");
                 if (!fogProfile) throw new System.IO.FileNotFoundException("Missing the Floor1 fog profile.");
-                atmosphere.useLegacyFog = false;
-                atmosphere.fogDensity = 0.064f;
-                var atmosphereSettings = new SerializedObject(atmosphere);
-                atmosphereSettings.FindProperty("mistHeight").floatValue = 1.1f;
-                atmosphereSettings.FindProperty("mistColor").colorValue = new Color(.242991269f, .298993558f, .3160377f, 1f);
-                atmosphereSettings.ApplyModifiedPropertiesWithoutUndo();
                 var fog = new GameObject("Floor1 Fog").AddComponent<Volume>();
                 fog.transform.SetParent(root.transform, false);
                 fog.isGlobal = true;
@@ -108,7 +102,7 @@ namespace MeowDeep.EditorTools
                 view.SetActive(false);
             }
             var camera = JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
-            ConfigureFloorSky(camera);
+            ConfigureFloorEnvironment(n, camera);
             if (n == 1)
             {
                 camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
@@ -116,7 +110,7 @@ namespace MeowDeep.EditorTools
             }
         }
 
-        static void ConfigureFloorSky(Camera camera)
+        static void ConfigureFloorEnvironment(int floor, Camera camera)
         {
             const string folder = "Assets/MeowArt/Skyboxes/";
             RenderSettings.skybox = Asset<Material>(folder + "Moonless Golf.mat");
@@ -126,6 +120,19 @@ namespace MeowDeep.EditorTools
             RenderSettings.ambientIntensity = .35f;
             RenderSettings.reflectionIntensity = .35f;
             camera.clearFlags = CameraClearFlags.Skybox;
+            RenderSettings.fog = floor > 1;
+            if (RenderSettings.fog)
+            {
+                RenderSettings.fogMode = FogMode.ExponentialSquared;
+                RenderSettings.fogDensity = .019f;
+                RenderSettings.fogColor = floor switch
+                {
+                    2 => new Color(.0966f, .092f, .1081f),
+                    3 => new Color(.0805f, .1104f, .0989f),
+                    4 => new Color(.069f, .1035f, .1127f),
+                    _ => new Color(.0989f, .092f, .092f),
+                };
+            }
         }
 
         static void AddFloor1Spotlight(Transform parent, Transform camera)

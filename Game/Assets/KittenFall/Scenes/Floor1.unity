@@ -150,12 +150,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 41e85ac896a7836488900bf8ba735588, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: MeowDeep::MeowDeep.FloorAtmosphere
-  useLegacyFog: 0
-  useGroundMist: 1
-  fogDensity: 0.064
-  mistHeight: 1.1
-  mistColor: {r: 0.242991269, g: 0.298993558, b: 0.3160377, a: 1}
+  m_EditorClassIdentifier: MeowDeep::MeowDeep.DungeonLighting
 --- !u!114 &297432930
 MonoBehaviour:
   m_ObjectHideFlags: 0
