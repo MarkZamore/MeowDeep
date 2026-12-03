@@ -159,7 +159,7 @@ namespace MeowDeep
             protection.Remove(id);
             if (State.phase == "Dungeon" && !State.transitioning)
             {
-                if (NoSurvivors()) BackToLobby();
+                if (NoSurvivors()) BeginDefeat();
                 else CheckExit();
             }
             BroadcastSoon();
@@ -193,6 +193,7 @@ namespace MeowDeep
             protection.Clear();
             ForgetRun();
             lastSnapshot = -1;
+            defeatAt = 0;
             localColor = localSequence = 0;
         }
 
@@ -228,6 +229,7 @@ namespace MeowDeep
         {
             requestedScene = scene;
             waitingForMap = true;
+            defeatAt = 0;
             if (finale) ScreenCinema.Finale();
             else if (FloorNumber(scene) is >= 1 and <= 5) ScreenCinema.Travel(scene);
             else SceneManager.LoadScene(scene);
@@ -287,7 +289,8 @@ namespace MeowDeep
             actor.height = 1.55f;
             actor.emote = -1;
             actor.grounded = true;
-            actor.crouched = actor.sprinting = actor.exhausted = actor.directionalHit = false;
+            actor.crouched = actor.sprinting = actor.exhausted = false;
+            actor.ResetReaction();
         }
 
         public void ApplySnapshot(WorldState incoming)
@@ -344,7 +347,7 @@ namespace MeowDeep
             if (!IsHost || State.transitioning || input.sceneEpoch != State.sceneEpoch ||
                 !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch)) return;
             var actor = State.Find(id);
-            if (actor == null || actor.hp <= 0) return;
+            if (actor == null || !actor.CanAct) return;
             if (!controls.TryGetValue(id, out var control)) controls[id] = control = new Controls();
             input.move = Vector2.ClampMagnitude(input.move, 1);
             input.pitch = Mathf.Clamp(input.pitch, -78, 78);
@@ -368,7 +371,15 @@ namespace MeowDeep
                 actor.flash = Mathf.Max(0, actor.flash - dt);
                 actor.hurt = Mathf.Max(0, actor.hurt - dt);
                 actor.emoteTime = Mathf.Max(0, actor.emoteTime - dt);
+                if (actor.reaction != CrewReaction.Normal)
+                    ActorStage.Body(actor)?.AdvanceReaction(actor, dt);
                 if (actor.hp <= 0) continue;
+                if (!actor.CanAct)
+                {
+                    CrewMotion.Step(actor, default, dt);
+                    ApplyRelicEffect(actor, dt);
+                    continue;
+                }
                 var input = new PilotInput { yaw = actor.yaw, pitch = actor.pitch };
                 PilotInput action = default;
                 if (controls.TryGetValue(actor.id, out var control))
@@ -393,6 +404,11 @@ namespace MeowDeep
                 if (State.transitioning) return;
                 ApplyRelicEffect(actor, dt);
                 if (State.transitioning) return;
+            }
+            if (defeatAt > 0)
+            {
+                if (Time.timeAsDouble >= defeatAt) FinishDefeat();
+                return;
             }
             if (State.phase == "Dungeon") CheckExit();
         }

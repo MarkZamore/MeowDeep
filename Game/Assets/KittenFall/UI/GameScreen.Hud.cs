@@ -54,9 +54,9 @@ namespace MeowDeep
                     Box(new Rect(w-inset-9,inset,9,h-2*inset),red);
                     red.a*=.72f;
                 }
-                if(local.directionalHit)
+                if(local.hitDirection.sqrMagnitude>.0001f)
                 {
-                    Vector3 from=state.enemyPosition-local.position;
+                    Vector3 from=-local.hitDirection;
                     float angle=Mathf.Atan2(from.x,from.z)*Mathf.Rad2Deg-local.yaw;
                     var saved=GUI.matrix;
                     GUIUtility.RotateAroundPivot(angle,canvas.center);
