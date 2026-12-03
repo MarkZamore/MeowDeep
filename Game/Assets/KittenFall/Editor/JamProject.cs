@@ -30,6 +30,7 @@ namespace MeowDeep.EditorTools
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,NewSceneMode.Single);
             JamAssets.Build();
             ReachAssets.EnsurePrefabs();
+            PuzzleAssets.EnsurePrefabs();
             if (!EditorApplication.ExecuteMenuItem("MeowDeep/Build network prefab"))
                 throw new InvalidOperationException("Could not create the LAN network prefab.");
             for (int floor=1; floor<=5; floor++)

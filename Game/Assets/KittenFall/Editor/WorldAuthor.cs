@@ -125,7 +125,7 @@ namespace MeowDeep.EditorTools
                 visuals.items[id-1]=view;
                 view.SetActive(false);
             }
-            if (lab) ReachAssets.Stock("Lab");
+            if (lab) { ReachAssets.Stock("Lab"); PuzzleAssets.Stock("Lab"); }
             JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
         }
 

@@ -251,6 +251,7 @@ namespace MeowDeep
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
             State.props = Array.Empty<PropState>();
+            State.switches = Array.Empty<bool>();
             ForgetSouls();
             State.sockets = State.fusedParts = 0;
             State.exitOpen = false;
@@ -314,6 +315,7 @@ namespace MeowDeep
             EncounterDirector.For(map)?.FillRoster(State);
             CreateItems(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
+            State.switches = Mechanism.Collect(map.gameObject.scene);
             State.transitioning = false;
             BroadcastSoon();
         }
@@ -423,6 +425,7 @@ namespace MeowDeep
         {
             if (State.phase == "Dungeon" && NoSurvivors()) BeginDefeat();
             PhysicsProp.Capture(State);
+            Mechanism.Simulate(State, map.gameObject.scene, dt);
             var crew = State.crew;
             foreach (var actor in crew)
             {
