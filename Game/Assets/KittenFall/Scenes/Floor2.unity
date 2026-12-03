@@ -153,6 +153,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: MeowDeep::MeowDeep.FloorAtmosphere
   fogDensity: 0.11
   mistHeight: 0.68
+  mistColor: {r: 0.42, g: 0.40, b: 0.47, a: 1}
 --- !u!114 &297432930
 MonoBehaviour:
   m_ObjectHideFlags: 0

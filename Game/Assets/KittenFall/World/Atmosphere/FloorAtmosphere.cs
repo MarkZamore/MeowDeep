@@ -14,6 +14,7 @@ namespace MeowDeep
         public bool useGroundMist = true;
         [Tooltip("Extinction per metre in the low mist layer."), Range(.025f, .22f)] public float fogDensity = .11f;
         [SerializeField, Range(.35f, 1.1f)] float mistHeight = .68f;
+        [SerializeField, Tooltip("Tint of the ground mist.")] Color mistColor = Air[0];
         const float SceneLightIntensity = .19f;
         const float SceneLightRange = .58f;
         Material mist;
@@ -24,6 +25,8 @@ namespace MeowDeep
             new Color(.35f,.48f,.43f), new Color(.30f,.45f,.49f),
             new Color(.43f,.40f,.40f)
         };
+
+        void Reset() => mistColor = Air[FloorIndex(GetComponent<WorldMap>())];
 
         void Awake()
         {
@@ -106,7 +109,7 @@ namespace MeowDeep
             material.SetVector("_BoundsHigh",bounds.max);
             material.SetFloat("_Density",fogDensity);
             material.SetFloat("_Seed",floor*14.83f);
-            material.SetColor("_MistColor",Air[floor]);
+            material.SetColor("_MistColor",mistColor);
         }
 
         Bounds LevelBounds(WorldMap map)
