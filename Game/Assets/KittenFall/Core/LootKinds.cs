@@ -33,6 +33,7 @@ namespace MeowDeep
         public const string Soul = "soul";
         public const string TestCube = "cube";
         public const string GateKey = "key";
+        public const string Lantern = "lantern", Potion = "healing-potion", Club = "stun-club";
         public const int MaxLoose = 32;
 
         public static readonly LootKind[] All =
@@ -40,6 +41,9 @@ namespace MeowDeep
             new LootKind(Soul, "Душа", "Soul", .3f, .13f),
             new LootKind(TestCube, "Тестовый куб", "TestCube", 1f, .12f, true),
             new LootKind(GateKey, "Ключ от решётки", "GateKey", .25f, .06f, size: new Vector3(.25f, .024f, .085f), heldPitch: -55f),
+            new LootKind(Lantern, "Ручной фонарь", "ShopItems/Lantern", .6f, .14f, size: new Vector3(.19f, .35f, .18f)),
+            new LootKind(Potion, "Зелье лечения", "ShopItems/HealingPotion", .25f, .12f, size: new Vector3(.17f, .27f, .14f)),
+            new LootKind(Club, "Дубинка", "ShopItems/StunClub", .8f, .20f, size: new Vector3(.12f, .43f, .11f), heldPitch: -12f),
         };
 
         public static bool Known(string kind) => Array.Exists(All, entry => entry.id == kind);

@@ -101,6 +101,7 @@ namespace MeowDeep
         public const float AttackRange = .90f;
         public const float AttackWindup = .26f;
         public const float AttackDuration = .72f;
+        public const float ClubStun = 2.5f, ClubRecovery = 3.5f, ClubSwing = .28f;
         public const float HitProtection = 1.25f;
         public const int BiteDamage = 25;
         public const float BiteForce = 1.2f;          // About 3.5 m of flight and a 0.6 m peak.

@@ -1,12 +1,19 @@
 namespace MeowDeep
 {
-    // Placeholder lobby shop. To add goods, append a line to Items: new ShopItem("Name", price).
-    // Purchases are not wired to a currency yet; the panel lists the goods and their prices.
+    public enum ShopResult { None, Purchased, TooFar, NotEnoughCoins, InventoryFull }
+
     public readonly struct ShopItem
     {
-        public readonly string name;
+        public readonly string kind, description;
         public readonly int price;
-        public ShopItem(string name, int price) { this.name = name; this.price = price; }
+        public string Name => LootKinds.Find(kind).caption;
+
+        public ShopItem(string kind, string description, int price)
+        {
+            this.kind = kind;
+            this.description = description;
+            this.price = price;
+        }
     }
 
     public static class ShopCatalog
@@ -16,10 +23,20 @@ namespace MeowDeep
 
         public static readonly ShopItem[] Items =
         {
-            new ShopItem("Предмет 1", 10),
-            new ShopItem("Предмет 2", 25),
-            new ShopItem("Предмет 3", 50),
+            new ShopItem(LootKinds.Lantern, "Светит, пока в лапах", 1),
+            new ShopItem(LootKinds.Potion, "Восстанавливает до 40 HP", 1),
+            new ShopItem(LootKinds.Club, "Оглушает врага на 2,5 с", 1),
         };
+
+        internal static bool ValidOrder(int order) => order > 0 && order <= Items.Length;
+
+        internal static ShopResult Buy(CrewMember actor, ShopItem item)
+        {
+            if (actor.coins < item.price) return ShopResult.NotEnoughCoins;
+            if (!Hotbar.Put(actor, LootKinds.Slot(item.kind, ""))) return ShopResult.InventoryFull;
+            actor.coins -= item.price;
+            return ShopResult.Purchased;
+        }
 
         public static int Coins => Expedition.I ? Expedition.I.State.Find(Expedition.I.LocalId)?.coins ?? 0 : 0;
     }

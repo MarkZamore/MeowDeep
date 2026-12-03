@@ -343,16 +343,32 @@ namespace MeowDeep
                 seenPaws.Add(actor.id);
                 if (!pawViews.TryGetValue(actor.id, out var view) || !view || pawKinds[actor.id] != kind)
                 {
-                    if (view) Destroy(view);
+                    if (view) { view.SetActive(false); Destroy(view); }
                     pawViews[actor.id] = view = Visual(kind, false);
                     pawKinds[actor.id] = kind;
+                    if (kind == LootKinds.Lantern)
+                        Instantiate(Resources.Load<GameObject>("MeowDeep/ShopItems/LanternLight"), view.transform, false);
                 }
-                var tilt = Quaternion.Euler(LootKinds.Find(kind).heldPitch, 0, 0);
-                if (actor.id == game.LocalId && camera && !ActorStage.DirectorActive)
-                    view.transform.SetPositionAndRotation(camera.transform.TransformPoint(.2f, -.21f, .52f), camera.transform.rotation * tilt);
-                else
-                    view.transform.SetPositionAndRotation(CrewMotion.Face(actor) + CrewMotion.Look(actor) * new Vector3(.21f, -.24f, .52f),
-                        Quaternion.Euler(0, actor.yaw, 0) * tilt);
+                bool firstPerson = actor.id == game.LocalId && camera && !ActorStage.DirectorActive;
+                var position = firstPerson ? camera.transform.TransformPoint(.2f, -.21f, .52f) :
+                    CrewMotion.Face(actor) + CrewMotion.Look(actor) * new Vector3(.21f, -.24f, .52f);
+                var rotation = (firstPerson ? camera.transform.rotation : Quaternion.Euler(0, actor.yaw, 0)) *
+                    Quaternion.Euler(LootKinds.Find(kind).heldPitch, 0, 0);
+                if (kind == LootKinds.Lantern)
+                {
+                    var eyes = firstPerson ? camera.transform.position : CrewMotion.Eyes(actor);
+                    var reach = position - eyes;
+                    if (Physics.Raycast(eyes, reach.normalized, out var wall, reach.magnitude,
+                        Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                        position = eyes + reach.normalized * Mathf.Max(0, wall.distance - .08f);
+                }
+                if (kind == LootKinds.Club && actor.clubRecovery > ActorTuning.ClubRecovery - ActorTuning.ClubSwing)
+                {
+                    float progress = (ActorTuning.ClubRecovery - actor.clubRecovery) / ActorTuning.ClubSwing;
+                    float swing = Mathf.Sin(Mathf.PI * progress);
+                    rotation *= Quaternion.Euler(82f * swing, 0f, -35f * swing);
+                }
+                view.transform.SetPositionAndRotation(position, rotation);
             }
             staleNames.Clear();
             foreach (var pair in pawViews)

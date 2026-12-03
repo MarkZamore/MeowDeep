@@ -53,18 +53,38 @@ namespace MeowDeep
                     ActionRow("leave","Выйти в главное меню",()=>{ Expedition.I.Leave(); }); break;
             }
         }
+        int shownShopReceipt;
+        Texture2D[] shopIcons;
+
         void Shop()
         {
             var goods=ShopCatalog.Items;
-            Panel(ShopCatalog.Title,71+48+goods.Length*48+52+48+22);
+            if (shopIcons==null)
+                shopIcons=System.Array.ConvertAll(goods,item=>Resources.Load<Texture2D>("MeowDeep/"+LootKinds.Find(item.kind).visual+"Icon"));
+            var local=Local;
+            if (local!=null && local.shopReceipt!=shownShopReceipt)
+            {
+                shownShopReceipt=local.shopReceipt;
+                var result=local.shopResult switch
+                {
+                    ShopResult.Purchased => "Покупка в быстрой ячейке.",
+                    ShopResult.NotEnoughCoins => "Не хватает монет.",
+                    ShopResult.InventoryFull => "Все быстрые ячейки заняты.",
+                    ShopResult.TooFar => "Подойдите к лавке и наведите на неё прицел.",
+                    _ => ""
+                };
+                if (result.Length>0) Notify(result);
+            }
+            Panel(ShopCatalog.Title,71+48+goods.Length*68+52+48+22);
             Note("Монеты:  "+ShopCatalog.Coins,42);
             for(int i=0;i<goods.Length;i++)
             {
                 var item=goods[i];
-                ActionRow("item"+i,item.name+"     "+item.price+" "+ShopCatalog.Currency,
-                    ()=>Notify(ShopCatalog.Coins>=item.price?"Покупки пока не подключены.":"Не хватает монет."));
+                int order=i+1;
+                Button(Row(62),"item"+i,item.Name+"     "+item.price+" монета",()=>Expedition.I.OrderFromShop(order),
+                    icon:shopIcons[i],detail:item.description);
             }
-            Note(Time.unscaledTime<notifyUntil?notice:"Выберите товар.",46);
+            Note(Time.unscaledTime<notifyUntil?notice:ShopCatalog.Coins==0?"Монеты можно найти в сундуках на этажах.":"",46);
             ActionRow("back","Закрыть",Back);
         }
         // Wardrobe: the panel sits on the left, the cat is shown on the right.

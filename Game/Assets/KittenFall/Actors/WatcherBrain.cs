@@ -18,6 +18,7 @@ namespace MeowDeep
         public float AttentionFor(string id) => attention.TryGetValue(id, out float value) ? value : 0f;
 
         const string Patrol = "Patrol", Chase = "Chase", Investigate = "Investigate", Search = "Search", Attack = "Attack";
+        const string Stunned = "Stunned";
         readonly Dictionary<string, float> attention = new Dictionary<string, float>();
         readonly HashSet<Hideout> remembered = new HashSet<Hideout>();
         readonly Dictionary<int, float> visited = new Dictionary<int, float>();
@@ -38,7 +39,7 @@ namespace MeowDeep
         Vector3[] PatrolPoints => !map ? Array.Empty<Vector3>()
             : Kind == EnemyKind.Golem && map.guardPatrol.Length > 0 ? map.guardPatrol : map.patrol;
         int corner, node = -1;
-        float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, pursuitRetry;
+        float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, pursuitRetry, stunRemaining;
         bool struck, deployed, inspectedCover, forcefulStrike;
 
         void Awake()
@@ -148,7 +149,24 @@ namespace MeowDeep
             mode = Patrol;
             victim = "";
             pause = 4f;
+            stunRemaining = 0;
             ResetProgress();
+        }
+
+        internal static void StunInFrontOf(CrewMember actor)
+        {
+            var direction = CrewMotion.Look(actor) * Vector3.forward;
+            if (Physics.SphereCast(CrewMotion.Eyes(actor), .16f, direction, out var hit, 1.65f,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore) &&
+                hit.collider.TryGetComponent<WatcherBrain>(out var watcher)) watcher.Stun(actor.position);
+        }
+
+        void Stun(Vector3 source)
+        {
+            if (!deployed || Disguised || stunRemaining > 0) return;
+            InvestigateClue(source);
+            mode = Stunned;
+            stunRemaining = ActorTuning.ClubStun;
         }
 
         internal void Tick(Expedition session, float dt)
@@ -161,6 +179,12 @@ namespace MeowDeep
         internal void Step(WorldState state, float dt)
         {
             if (!deployed || Disguised) return;
+            if (stunRemaining > 0)
+            {
+                stunRemaining = Mathf.Max(0, stunRemaining - dt);
+                if (stunRemaining == 0) InvestigateClue(clue);
+                return;
+            }
             Decide(state, dt);
             if (Kind == EnemyKind.RatKing && !state.transitioning)
             {
@@ -180,6 +204,7 @@ namespace MeowDeep
             state.disguised = Disguised;
             state.pause = pause;
             state.strikeTime = strikeTime;
+            state.stunRemaining = stunRemaining;
             state.markedPlayer = markedPlayer;
             if (Kind == EnemyKind.RatKing)
             {
@@ -243,6 +268,7 @@ namespace MeowDeep
             mode = string.IsNullOrEmpty(saved.mode) ? Patrol : saved.mode;
             pause = saved.pause;
             strikeTime = saved.strikeTime;
+            stunRemaining = saved.stunRemaining;
             markedPlayer = saved.markedPlayer ?? "";
             if (Kind == EnemyKind.RatKing)
             {
@@ -376,7 +402,7 @@ namespace MeowDeep
 
         internal void Hear(Vector3 source, float radius, bool escaping)
         {
-            if (!deployed || Disguised || mode == Chase || mode == Attack) return;
+            if (!deployed || Disguised || stunRemaining > 0 || mode == Chase || mode == Attack) return;
             radius *= ActorTuning.HearingMultiplier(Kind, escaping);
             if (FlatDistance(transform.position, source) <= radius) InvestigateClue(source);
         }
@@ -614,6 +640,8 @@ namespace MeowDeep
             if (!skin || !skin.gameObject.activeSelf) return;
             if (lastVisualMode != displayed)
             {
+                if (displayed == Stunned) animator.ResetTrigger("Attack");
+                animator.speed = displayed == Stunned ? 0f : 1f;
                 if (displayed == Chase) Soundscape.Alert(transform.position);
                 if (displayed == Attack) animator.SetTrigger("Attack");
                 if (displayed == Search) animator.SetTrigger("LookAround");

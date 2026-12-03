@@ -88,6 +88,44 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void ClubOnlyStunsAnEnemyInReachAndCarriesTheTimerThroughAHostChange()
+        {
+            var brain = Add(EnemyKind.Blind);
+            var actor = new CrewMember { id = "guard", position = Field + Vector3.back * 3f };
+            var state = new WorldState { crew = new[] { actor } };
+            WatcherBrain.StunInFrontOf(actor);
+            Assert.AreEqual("Patrol", brain.Mode);
+
+            actor.position = Field + Vector3.back * 1.55f;
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.SetParent(root.transform);
+            wall.transform.position = Field + new Vector3(0f, .7f, -.8f);
+            wall.transform.localScale = new Vector3(2f, 2f, .1f);
+            Physics.SyncTransforms();
+            WatcherBrain.StunInFrontOf(actor);
+            Assert.AreEqual("Patrol", brain.Mode);
+
+            wall.SetActive(false);
+            WatcherBrain.StunInFrontOf(actor);
+            Assert.AreEqual("Stunned", brain.Mode);
+            var position = brain.transform.position;
+            brain.Hear(Field, 99f, true);
+            brain.Step(state, 1f);
+            var saved = brain.Capture();
+            Assert.AreEqual("Stunned", saved.mode);
+            Assert.That(saved.stunRemaining, Is.EqualTo(1.5f).Within(.01f));
+            Assert.AreEqual(position, brain.transform.position);
+
+            brain.Step(state, 2f);
+            Assert.AreEqual("Investigate", brain.Mode);
+            brain.Restore(saved);
+            brain.Step(state, 1f);
+            Assert.AreEqual("Stunned", brain.Mode);
+            brain.Step(state, .6f);
+            Assert.AreEqual("Investigate", brain.Mode);
+        }
+
+        [Test]
         public void BlindIgnoresSightAndKeyButTracksAudibleNoiseAndUnobstructedProximity()
         {
             var brain = Add(EnemyKind.Blind);

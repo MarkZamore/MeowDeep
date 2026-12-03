@@ -33,15 +33,18 @@ namespace MeowDeep
     [Serializable]
     public sealed class CrewMember
     {
-        public const int CoatCount = 6;
+        public const int CoatCount = 6, MaxHealth = 100;
         public string id, name;
-        public int index, color, held, emote = -1, hp = 100, lastInput;
+        public int index, color, held, emote = -1, hp = MaxHealth, lastInput;
         public Vector3 position, velocity;
         public float height = 1.55f, crouchHold;
         public float carryElapsed, biteProtection, noiseTravel, ragdollStillTime;
         public bool participated;
         public string[] quickSlots = new string[Hotbar.Size];
         public int selectedSlot, coins;
+        public int shopReceipt;
+        public ShopResult shopResult;
+        public float clubRecovery;
         public float yaw, pitch, stamina = 4f, flash, hurt, emoteTime;
         public bool crouched, grounded, sprinting, dev, exhausted;
         public CrewReaction reaction;
@@ -63,6 +66,8 @@ namespace MeowDeep
         internal bool ValidEquipmentAndReaction()
         {
             if (!Hotbar.Valid(quickSlots, selectedSlot, coins) || held != 0 && selectedSlot != Hotbar.Hands ||
+                shopReceipt < 0 || (int)shopResult is < 0 or > (int)ShopResult.InventoryFull ||
+                !Finite(clubRecovery) || clubRecovery < 0 ||
                 (int)reaction < 0 || (int)reaction > (int)CrewReaction.GetUp ||
                 (int)recoveryPose < 0 || (int)recoveryPose > (int)RagdollBodyPose.SideDown ||
                 !Finite(reactionTime) || !Finite(reactionDuration) || !Finite(ragdollStillTime) ||
@@ -93,10 +98,10 @@ namespace MeowDeep
     [Serializable]
     public struct PilotInput
     {
-        public int sequence, colorSelection, quickSlot, sceneEpoch, hostEpoch;
+        public int sequence, colorSelection, quickSlot, sceneEpoch, hostEpoch, shopOrder;
         public Vector2 move;
         public float yaw, pitch;
-        public bool sprint, crouch, jump, interact, drop;
+        public bool sprint, crouch, jump, interact, drop, useItem;
         public bool reachLeft, reachRight; // Held paw buttons: the matching arm stretches while pressed.
         public bool leaveWardrobe; // The fur colour panel closed: step off the wardrobe tile.
         public int emote; // 0 = none, 1..4 select a pose.
@@ -104,7 +109,7 @@ namespace MeowDeep
         public float voice; // Microphone loudness in [0, 1] while the radio key keeps it on; enemies hear it.
         public int voiceCommand; // VoiceCommand recognized from the player's speech, 0 = none.
         public readonly bool HasAction => jump || drop || interact || emote != 0 || colorSelection != 0 || quickSlot != 0 ||
-            leaveWardrobe || toss > 0 || voiceCommand != 0;
+            leaveWardrobe || toss > 0 || voiceCommand != 0 || useItem || shopOrder != 0;
     }
 
     // Anything a cat can drop or throw. The host simulates loose items with rigid bodies and
@@ -143,7 +148,7 @@ namespace MeowDeep
         public Quaternion rotation = Quaternion.identity;
     }
 
-    // A loose item that is not an artifact: for now only the soul of a fallen cat. Items in a
+    // A loose item that is not an artifact. Items in a
     // quick slot are not loot; they return to the world when a cat drops or throws them.
     [Serializable]
     public sealed class Loot : PhysicalItem
@@ -159,7 +164,7 @@ namespace MeowDeep
         public int id;
         public EnemyKind kind;
         public Vector3 position;
-        public float yaw, pursuitRetry;
+        public float yaw, pursuitRetry, stunRemaining;
         public string mode, markedPlayer;
         public bool disguised;
         public Vector3[] ratPositions = Array.Empty<Vector3>();
@@ -179,7 +184,7 @@ namespace MeowDeep
 
         internal bool Valid()
         {
-            return Finite(position) && Finite(yaw) && Finite(pursuitRetry) &&
+            return Finite(position) && Finite(yaw) && Finite(pursuitRetry) && Finite(stunRemaining) && stunRemaining >= 0 &&
                 (markedPlayer == null || markedPlayer.Length <= 128) &&
                 (ratPositions == null || ratPositions.Length <= 3 && Array.TrueForAll(ratPositions, Finite)) &&
                 noticed != null && attention != null && noticed.Length == attention.Length &&

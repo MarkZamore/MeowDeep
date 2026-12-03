@@ -89,7 +89,12 @@ namespace MeowDeep
             if (!WorldMap.Current || ScreenCinema.BlocksInput) return;
             if (which=="Slots") { difficulty=1; unlocked=Mathf.Max(1,Expedition.I.Unlocked); Show(ScreenPage.Slots); }
             else if (which=="Colors") Show(ScreenPage.Colors);
-            else if (which=="Shop") Show(ScreenPage.Shop);
+            else if (which=="Shop")
+            {
+                shownShopReceipt=Local?.shopReceipt??0;
+                notifyUntil=0;
+                Show(ScreenPage.Shop);
+            }
         }
         void Show(ScreenPage next)
         {
@@ -363,7 +368,7 @@ namespace MeowDeep
             if (capture==null && rect.Contains(current.mousePosition) && (current.type==EventType.MouseDown || current.type==EventType.MouseMove))
                 Focus(id,isField);
         }
-        void Button(Rect rect,string id,string value,Action action,bool home=false)
+        void Button(Rect rect,string id,string value,Action action,bool home=false,Texture2D icon=null,string detail=null)
         {
             Register(id,rect,action);
             bool active=focused==id;
@@ -371,7 +376,13 @@ namespace MeowDeep
             var inside=new Rect(rect.x+2,rect.y+2,rect.width-4,rect.height-4);
             Box(inside,home?(active?Paper:new Color(.74f,.75f,.74f)):(active?new Color(.21f,.22f,.22f):new Color(.15f,.17f,.18f)));
             if (active) Box(new Rect(inside.x,inside.y,4,inside.height),Brass);
-            Text(inside,value,home?Mathf.RoundToInt(rect.height*.48f):20,home?Ink:Paper,TextAnchor.MiddleCenter);
+            if (detail!=null)
+            {
+                if (icon) GUI.DrawTexture(new Rect(inside.x+12,inside.y+5,48,48),icon,ScaleMode.ScaleToFit);
+                Text(new Rect(inside.x+72,inside.y+4,inside.width-84,27),value,20,Paper);
+                Text(new Rect(inside.x+72,inside.y+29,inside.width-84,22),detail,16,Muted);
+            }
+            else Text(inside,value,home?Mathf.RoundToInt(rect.height*.48f):20,home?Ink:Paper,TextAnchor.MiddleCenter);
             if (GUI.Button(rect,GUIContent.none,GUIStyle.none) && capture==null) Click(action);
         }
         void MainMenu()

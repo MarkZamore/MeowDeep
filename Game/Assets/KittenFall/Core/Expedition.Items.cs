@@ -57,6 +57,25 @@ namespace MeowDeep
     {
         static readonly string[] relicNames = { "", "hot", "noisy", "voice", "heavy", "flash", "key" };
 
+        void UseItemInPaws(CrewMember actor)
+        {
+            if (!LootKinds.Parse(LootKinds.InPaws(actor), out var kind, out _)) return;
+            if (kind == LootKinds.Potion && actor.hp < CrewMember.MaxHealth)
+            {
+                actor.hp = Mathf.Min(CrewMember.MaxHealth, actor.hp + 40);
+                actor.quickSlots[actor.selectedSlot - 1] = null;
+                actor.selectedSlot = Hotbar.Hands;
+                BroadcastSoon();
+            }
+            if (kind == LootKinds.Club && actor.clubRecovery <= 0)
+            {
+                actor.clubRecovery = ActorTuning.ClubRecovery;
+                WatcherBrain.StunInFrontOf(actor);
+                CrewMotion.Noise(actor.position, 3f);
+                BroadcastSoon();
+            }
+        }
+
         void CreateItems(WorldMap map)
         {
             State.fusedParts = 0;

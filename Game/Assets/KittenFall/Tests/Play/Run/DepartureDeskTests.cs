@@ -46,8 +46,9 @@ namespace MeowDeep.Tests
 
         // These targeted cases prepare the actor just in front of the actual station collider.
         // The raycast, the panel request, and the revision checks all use the live game handlers.
-        bool AimAt(StationKind kind)
+        bool AimAt(StationKind kind, CrewMember actor = null)
         {
+            actor ??= Local;
             var all = UnityEngine.Object.FindObjectsByType<Station>(FindObjectsSortMode.None);
             var target = Array.Find(all, station => station.kind == kind);
             Assert.NotNull(target);
@@ -55,12 +56,12 @@ namespace MeowDeep.Tests
             Assert.NotNull(collider);
             Physics.SyncTransforms();
             var map = WorldMap.Current;
-            Local.position = kind == StationKind.Shop ? map.shop :
+            actor.position = kind == StationKind.Shop ? map.shop :
                 kind == StationKind.Departure ? map.exit : map.slots;
-            var look = Quaternion.LookRotation(collider.bounds.center - CrewMotion.Eyes(Local)).eulerAngles;
-            Local.yaw = look.y;
-            Local.pitch = Mathf.DeltaAngle(0, look.x);
-            return CrewMotion.Aim(Local) == target;
+            var look = Quaternion.LookRotation(collider.bounds.center - CrewMotion.Eyes(actor)).eulerAngles;
+            actor.yaw = look.y;
+            actor.pitch = Mathf.DeltaAngle(0, look.x);
+            return CrewMotion.Aim(actor) == target;
         }
 
         [UnityTest] public IEnumerator ShopStandOpensTheShopPanel()
@@ -70,6 +71,96 @@ namespace MeowDeep.Tests
             yield return Until(() => GameScreen.CurrentPage == "Shop");
             Assert.AreEqual("Lobby", Session.State.scene);
             Assert.That(ShopCatalog.Items, Is.Not.Empty);
+        }
+
+        [UnityTest] public IEnumerator ShopFillsTheExistingHotbarAndPurchasedItemsWorkOnTheFloor()
+        {
+            IEnumerator Order(int order, ShopResult result)
+            {
+                Assert.True(AimAt(StationKind.Shop));
+                int receiptBefore = Local.shopReceipt;
+                Assert.True(Session.OrderFromShop(order));
+                Session.Submit(new PilotInput { yaw = Local.yaw, pitch = Local.pitch });
+                yield return Until(() => Local.shopReceipt != receiptBefore);
+                Assert.AreEqual(result, Local.shopResult);
+            }
+
+            yield return Order(1, ShopResult.NotEnoughCoins);
+            Local.coins = 4;
+            yield return Order(1, ShopResult.Purchased);
+            yield return Order(2, ShopResult.Purchased);
+            yield return Order(3, ShopResult.Purchased);
+            yield return Order(2, ShopResult.InventoryFull);
+            Assert.AreEqual(1, Local.coins);
+            CollectionAssert.AreEqual(new[] { LootKinds.Slot(LootKinds.Lantern, ""),
+                LootKinds.Slot(LootKinds.Potion, ""), LootKinds.Slot(LootKinds.Club, "") }, Local.quickSlots);
+            foreach (var item in ShopCatalog.Items)
+            {
+                string resource = "MeowDeep/" + LootKinds.Find(item.kind).visual;
+                var visual = Resources.Load<GameObject>(resource);
+                Assert.NotNull(visual, resource);
+                Assert.NotNull(Resources.Load<Texture2D>(resource + "Icon"));
+                foreach (var material in visual.GetComponentInChildren<MeshRenderer>().sharedMaterials)
+                    Assert.NotNull(material.GetTexture("_BaseMap"), material.name);
+            }
+            Assert.True(Hotbar.Select(1, Local));
+            Light HandLight() => Array.Find(LooseItems.Current.GetComponentsInChildren<Light>(),
+                value => value.type == LightType.Point && value.range >= 7f);
+            yield return Until(() => LooseItems.Current && HandLight());
+            Assert.True(Hotbar.Select(2, Local));
+            yield return Until(() => !HandLight());
+
+            Assert.True(Session.SelectSlot(1, 1, false, false));
+            Assert.True(Session.Depart(), Session.Message);
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
+            Assert.AreEqual(LootKinds.Slot(LootKinds.Potion, ""), LootKinds.InPaws(Local));
+            Assert.False(KeyRules.Take(Session.State, Local, 0, false), "The purchased gear occupies all three slots.");
+            int previous = Local.lastInput;
+            Session.Submit(new PilotInput { useItem = true, yaw = Local.yaw, pitch = Local.pitch });
+            yield return Until(() => Local.lastInput > previous);
+            Assert.AreEqual(LootKinds.Slot(LootKinds.Potion, ""), LootKinds.InPaws(Local));
+
+            Local.hp = 35;
+            Session.Submit(new PilotInput { useItem = true, yaw = Local.yaw, pitch = Local.pitch });
+            yield return Until(() => Local.hp == 75);
+            Assert.IsNull(Local.quickSlots[1]);
+            Assert.AreEqual(Hotbar.Hands, Local.selectedSlot);
+            Assert.True(KeyRules.Take(Session.State, Local, 0, false));
+            Assert.AreEqual(KeyRules.Key(0), LootKinds.InPaws(Local));
+            Assert.AreEqual(1, KeyRules.Insert(Session.State, Local));
+            Assert.AreEqual(LootKinds.Slot(LootKinds.Lantern, ""), Local.quickSlots[0]);
+
+            Assert.True(Hotbar.Select(3, Local));
+            Session.Submit(new PilotInput { useItem = true, yaw = Local.yaw, pitch = Local.pitch });
+            yield return Until(() => Local.clubRecovery > 0);
+            Assert.AreEqual(LootKinds.Slot(LootKinds.Club, ""), LootKinds.InPaws(Local));
+        }
+
+        [UnityTest] public IEnumerator HostChargesOnlyTheGuestWhoIsAimingAtTheShop()
+        {
+            Assert.True(Session.Admit("shop-guest", "Уголёк", out var reason), reason);
+            var guest = Session.State.Find("shop-guest");
+            guest.coins = 2;
+            Assert.True(AimAt(StationKind.Shop, guest));
+            var request = new PilotInput { sequence = 1, shopOrder = 1, yaw = guest.yaw + 180f, pitch = guest.pitch,
+                sceneEpoch = Session.State.sceneEpoch, hostEpoch = Session.State.hostEpoch };
+            Session.HostInput(guest.id, request);
+            yield return Until(() => guest.shopReceipt == 1);
+            Assert.AreEqual(ShopResult.TooFar, guest.shopResult);
+            Assert.AreEqual(2, guest.coins);
+
+            Assert.True(AimAt(StationKind.Shop, guest));
+            request.sequence = 2;
+            request.yaw = guest.yaw;
+            request.pitch = guest.pitch;
+            Session.HostInput(guest.id, request);
+            Session.HostInput(guest.id, request);
+            yield return Until(() => guest.shopReceipt == 2);
+            Assert.AreEqual(ShopResult.Purchased, guest.shopResult);
+            Assert.AreEqual(1, guest.coins);
+            Assert.AreEqual(LootKinds.Slot(LootKinds.Lantern, ""), guest.quickSlots[0]);
+            Assert.IsNull(guest.quickSlots[1]);
+            CollectionAssert.AreEqual(new string[Hotbar.Size], Local.quickSlots);
         }
 
         [UnityTest] public IEnumerator WardrobeTilePreviewsFurAndStepsOffOnClose()
