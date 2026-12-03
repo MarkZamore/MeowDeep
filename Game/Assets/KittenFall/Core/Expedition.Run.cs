@@ -268,29 +268,30 @@ namespace MeowDeep
                 actor.biteProtection = ActorTuning.HitProtection;
             }
             bool wasControllable = actor.CanAct;
-            var direction = hitDirection.normalized;
-            var horizontal = ActorTuning.Horizontal(direction).normalized;
+            var horizontal = ActorTuning.Horizontal(hitDirection).normalized;
+            force = Mathf.Clamp(force, 0f, ActorTuning.MaxKnockbackForce);
+            bool impact = force > 0f && horizontal.sqrMagnitude > .01f;
+            float lift = Mathf.Min(force * ActorTuning.KnockbackLiftPerForce, ActorTuning.MaxKnockbackLift);
             actor.hitDirection = horizontal;
             actor.hurt = .55f;
             actor.hp = Math.Max(0, actor.hp - amount);
             BroadcastSoon();
             if (actor.hp > 0)
             {
-                if (!wasControllable || horizontal.sqrMagnitude < .01f || force <= 0f) return;
-                force = Mathf.Min(force, ActorTuning.MaxKnockbackForce);
+                if (!wasControllable || !impact) return;
                 actor.reaction = force >= ActorTuning.KnockdownThreshold ? CrewReaction.Fall : CrewReaction.Hit;
                 actor.reactionTime = 0;
                 actor.reactionDirection = horizontal;
                 actor.fallForward = Vector3.Dot(Quaternion.Euler(0, actor.yaw, 0) * Vector3.forward, horizontal) > 0;
                 actor.knockback = horizontal * Mathf.Min(force * ActorTuning.KnockbackPerForce, ActorTuning.MaxKnockbackSpeed);
-                float lift = Mathf.Min(direction.y * force, ActorTuning.MaxKnockbackLift);
-                if (lift > 0f) actor.velocity.y = Mathf.Max(actor.velocity.y, lift);
+                actor.velocity.y = Mathf.Max(actor.velocity.y, lift);
                 actor.emoteTime = 0;
                 controls.Remove(id);
                 return;
             }
             Drop(id);
             controls.Remove(id);
+            if (impact) actor.velocity.y = Mathf.Max(actor.velocity.y, lift);
             ActorStage.Body(actor)?.StartDeath(actor, horizontal);
             if (NoSurvivors()) BeginDefeat();
             else if (State.phase == "Dungeon") CheckExit();

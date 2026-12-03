@@ -83,7 +83,7 @@ namespace MeowDeep
             ++State.hostEpoch;
             IsHost = true;
             controls.Clear();
-            quickSelections.Clear();
+            ClearLocalActions();
             shown.Clear();
             entryOnDisk = null;
             try { RebindRun(); }

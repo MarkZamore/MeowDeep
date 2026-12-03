@@ -181,8 +181,7 @@ namespace MeowDeep
         public static void Send(PilotInput input)
         {
             if (!IsConnected || self.host) return;
-            bool action = input.jump || input.interact || input.drop || input.colorSelection != 0 || input.emote != 0 || input.quickSlot != 0;
-            self.wire.ToServer(Message(RadioOp.Input, JsonUtility.ToJson(input)), action);
+            self.wire.ToServer(Message(RadioOp.Input, JsonUtility.ToJson(input)), input.HasAction);
         }
 
         public static void SendConsoleCommand(string command)

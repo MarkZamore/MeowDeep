@@ -38,8 +38,7 @@ namespace MeowDeep
                     motion = input;
                     received = now;
                 }
-                if (input.sequence <= lastAction ||
-                    !(input.jump || input.drop || input.interact || input.emote != 0 || input.colorSelection != 0 || input.quickSlot != 0))
+                if (input.sequence <= lastAction || !input.HasAction)
                     return;
                 // Actions arrive in order on a reliable channel. Motion can overtake them.
                 lastAction = input.sequence;
@@ -56,6 +55,7 @@ namespace MeowDeep
                 input.emote = action.emote;
                 input.colorSelection = action.colorSelection;
                 input.quickSlot = action.quickSlot;
+                input.leaveWardrobe = action.leaveWardrobe;
                 return input;
             }
         }
@@ -65,6 +65,7 @@ namespace MeowDeep
         string requestedScene;
         readonly Queue<int> quickSelections = new Queue<int>();
         int lastSnapshot = -1, localColor, localSequence;
+        bool localLeaveWardrobe;
         double nextBroadcast;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -219,8 +220,8 @@ namespace MeowDeep
             ForgetRun();
             Hotbar.Clear();
             lastSnapshot = -1;
-            quickSelections.Clear();
-            localColor = localSequence = 0;
+            ClearLocalActions();
+            localSequence = 0;
         }
 
         static int FloorNumber(string scene)
@@ -238,7 +239,7 @@ namespace MeowDeep
             State.phase = State.floor >= 1 && State.floor <= 5 ? "Dungeon" : scene;
             State.sceneEpoch++;
             State.transitioning = true;
-            quickSelections.Clear();
+            ClearLocalActions();
             State.finale = finale;
             State.watcher = null;
             State.defeatRemaining = -1;
@@ -327,7 +328,7 @@ namespace MeowDeep
             if (!active || IsHost || incoming == null || incoming.hostEpoch < State.hostEpoch ||
                 (incoming.hostEpoch == State.hostEpoch && (incoming.snapshot <= lastSnapshot || incoming.sceneEpoch < State.sceneEpoch))) return;
             bool changedScene = incoming.sceneEpoch != State.sceneEpoch;
-            if (changedScene || incoming.hostEpoch != State.hostEpoch) quickSelections.Clear();
+            if (changedScene || incoming.hostEpoch != State.hostEpoch) ClearLocalActions();
             bool finale = lastSnapshot >= 0 && incoming.victory > State.victory && incoming.scene == "Lobby";
             if (!waitingForMap && incoming.sceneEpoch == State.sceneEpoch)
             {
@@ -356,6 +357,7 @@ namespace MeowDeep
             input.hostEpoch = State.hostEpoch;
             if (quickSelections.Count != 0) input.quickSlot = quickSelections.Dequeue();
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
+            if (localLeaveWardrobe) { input.leaveWardrobe = true; localLeaveWardrobe = false; }
             if (input.interact && State.phase == "Lobby") OpenShopIfAimed(input);
             if (IsHost) HostInput(LocalId, input);
             else RadioLink.Send(input);
@@ -436,6 +438,7 @@ namespace MeowDeep
                 if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
                 if (input.colorSelection is 1 or 2 && State.phase == "Lobby" && NearColor(actor, map))
                     actor.color = input.colorSelection - 1;
+                if (input.leaveWardrobe && State.phase == "Lobby" && NearColor(actor, map)) StepOffWardrobe(actor, map);
                 if (action.drop || action.interact)
                 {
                     float yaw = actor.yaw, pitch = actor.pitch;
@@ -480,6 +483,13 @@ namespace MeowDeep
             return Mathf.Abs(delta.y) < 2 && delta.x * delta.x + delta.z * delta.z < 2.25f;
         }
 
+        void ClearLocalActions()
+        {
+            quickSelections.Clear();
+            localColor = 0;
+            localLeaveWardrobe = false;
+        }
+
         internal bool ChooseQuickSlot(int slot)
         {
             var actor = State.Find(LocalId);
@@ -491,12 +501,53 @@ namespace MeowDeep
             return true;
         }
 
+        // The fur tile is a placeholder wardrobe. Closing its panel moves the cat beside the tile,
+        // facing the room, so the panel does not reopen at once.
+        public void LeaveWardrobe()
+        {
+            var actor = State.Find(LocalId);
+            var map = WorldMap.Current;
+            if (waitingForMap || State.transitioning || actor == null || !actor.CanAct || map == null ||
+                State.phase != "Lobby" || IsHost && !RadioLink.CanAdvance || !NearColor(actor, map)) return;
+            ActorStage.Face(WardrobeExitYaw(map));
+            localLeaveWardrobe = true;
+        }
+
+        static float WardrobeExitYaw(WorldMap map)
+        {
+            Vector3 away = -map.color; away.y = 0;
+            if (away.sqrMagnitude < .01f) away = Vector3.forward;
+            return Quaternion.LookRotation(away).eulerAngles.y;
+        }
+
+        internal static Vector3 WardrobeExit(WorldMap map)
+        {
+            Vector3 away = -map.color; away.y = 0;
+            away = away.sqrMagnitude < .01f ? Vector3.forward : away.normalized;
+            Vector3 spot = map.color + away * 2.6f;
+            spot.y = map.color.y + .02f;
+            if (Physics.Raycast(spot + Vector3.up * 3f, Vector3.down, out var ground, 6f,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                spot.y = ground.point.y + .02f;
+            return spot;
+        }
+
+        void StepOffWardrobe(CrewMember actor, WorldMap map)
+        {
+            actor.position = WardrobeExit(map);
+            actor.velocity = Vector3.zero;
+            actor.yaw = WardrobeExitYaw(map);
+            actor.pitch = 0;
+            BroadcastSoon();
+        }
+
         public void ChooseColor(int color)
         {
-            if (color < 0 || color > 1 || State.phase != "Lobby") return;
+            if (color < 0 || color > 1 || waitingForMap || State.transitioning || State.phase != "Lobby" ||
+                IsHost && !RadioLink.CanAdvance) return;
             var actor = State.Find(LocalId);
-            if (actor == null || WorldMap.Current == null || !NearColor(actor, WorldMap.Current)) return;
-            if (IsHost && RadioLink.CanAdvance) actor.color = color;
+            if (actor == null || !actor.CanAct || WorldMap.Current == null || !NearColor(actor, WorldMap.Current)) return;
+            if (IsHost) actor.color = color;
             else localColor = color + 1;
         }
     }

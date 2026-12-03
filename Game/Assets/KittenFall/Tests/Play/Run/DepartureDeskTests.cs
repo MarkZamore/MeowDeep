@@ -74,6 +74,43 @@ namespace MeowDeep.Tests
             Assert.That(ShopCatalog.Items, Is.Not.Empty);
         }
 
+        [UnityTest] public IEnumerator WardrobeTilePreviewsFurAndStepsOffOnClose()
+        {
+            var map = WorldMap.Current;
+            Local.position = map.color + Vector3.up * .05f;
+            Local.velocity = Vector3.zero;
+            yield return Until(() => GameScreen.CurrentPage == "Colors");
+            Assert.True(GameScreen.WardrobeOpen);
+            Session.ChooseColor(1);
+            Assert.AreEqual(1, Local.color);
+            Session.LeaveWardrobe();
+            yield return Until(() => new Vector2(Local.position.x - map.color.x, Local.position.z - map.color.z).magnitude > 2f);
+            Assert.AreEqual(1, Local.color);
+            Assert.AreEqual("Lobby", Session.State.scene);
+        }
+
+        [UnityTest] public IEnumerator WardrobeCommandsApplyOnlyToTheGuestInTheCurrentEpoch()
+        {
+            Assert.True(Session.Admit("guest", "Рысь", out var reason), reason);
+            var map = WorldMap.Current;
+            var guest = Session.State.Find("guest");
+            guest.position = map.color + Vector3.up * .05f;
+            guest.velocity = Vector3.zero;
+            int originalHostColor = Local.color;
+            var action = new PilotInput { sequence = 1, sceneEpoch = Session.State.sceneEpoch,
+                hostEpoch = Session.State.hostEpoch - 1, colorSelection = 2, leaveWardrobe = true, quickSlot = 3 };
+            Session.HostInput(guest.id, action);
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(0, guest.color);
+            Assert.AreEqual(0, guest.selectedSlot);
+            action.hostEpoch = Session.State.hostEpoch;
+            Session.HostInput(guest.id, action);
+            yield return Until(() => guest.color == 1 && guest.selectedSlot == 3);
+            Assert.Greater(new Vector2(guest.position.x - map.color.x, guest.position.z - map.color.z).magnitude, 2);
+            Assert.AreEqual(originalHostColor, Local.color);
+            Assert.AreEqual(0, Local.selectedSlot);
+        }
+
         [UnityTest] public IEnumerator StaleReplacementPreservesSavedSlot()
         {
             var old = disk.Save(disk.Read(1), RunCheckpoint.AtEntry(2, 1, 1, Session.State.crew));

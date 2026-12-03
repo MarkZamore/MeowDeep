@@ -57,6 +57,28 @@ namespace MeowDeep.Tests
             Assert.False(input.sprint || input.jump || input.interact || input.drop);
         }
 
+        [Test] public void WardrobeAndQuickSlotEdgesSurviveNewerMotionAndAreConsumedOnce()
+        {
+            var controls = new Expedition.Controls();
+            var actor = new CrewMember();
+            var close = new PilotInput { sequence = 4, leaveWardrobe = true };
+            var select = new PilotInput { sequence = 5, quickSlot = 2 };
+            var motion = new PilotInput { sequence = 6, yaw = 35 };
+            Assert.True(close.HasAction && select.HasAction);
+            Assert.False(motion.HasAction);
+            controls.Receive(motion, 1);
+            controls.Receive(close, 1);
+            controls.Receive(close, 1);
+            controls.Receive(select, 1);
+            var first = controls.Read(1, actor, out _);
+            Assert.True(first.leaveWardrobe);
+            Assert.AreEqual(35, first.yaw);
+            var second = controls.Read(1, actor, out _);
+            Assert.False(second.leaveWardrobe);
+            Assert.AreEqual(2, second.quickSlot);
+            Assert.False(controls.Read(1, actor, out _).HasAction);
+        }
+
         [Test] public void TwoPlayersKeepHealthByIdentityAcrossReopen()
         {
             var saved = RunCheckpoint.AtEntry(3, 2, 3, crew);

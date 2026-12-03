@@ -74,7 +74,9 @@ namespace MeowDeep
         public Vector2 move;
         public float yaw, pitch;
         public bool sprint, crouch, jump, interact, drop;
+        public bool leaveWardrobe; // The fur colour panel closed: step off the wardrobe tile.
         public int emote; // 0 = none, 1..4 select a pose.
+        public readonly bool HasAction => jump || drop || interact || emote != 0 || colorSelection != 0 || quickSlot != 0 || leaveWardrobe;
     }
 
     [Serializable]

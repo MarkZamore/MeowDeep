@@ -114,10 +114,12 @@ namespace MeowDeep
             float vertical = actor.grounded && actor.velocity.y < 0 ? -1f : actor.velocity.y;
             if (input.jump && actor.grounded) vertical = ActorTuning.JumpSpeed(HasBoost(actor));
             float nextVertical = vertical - ActorTuning.Gravity * dt;
-            Vector3 push = Vector3.MoveTowards(actor.knockback, Vector3.zero, ActorTuning.KnockbackDeceleration * dt);
+            // Keep the horizontal impulse through the flight and brake when the capsule lands.
+            Vector3 push = actor.grounded && vertical <= 0f
+                ? Vector3.MoveTowards(actor.knockback, Vector3.zero, ActorTuning.KnockbackDeceleration * dt)
+                : actor.knockback;
             Vector3 displacement = (velocity + (actor.knockback + push) * .5f +
                 Vector3.up * ((vertical + nextVertical) * .5f)) * dt;
-            actor.knockback = push;
             Vector3 previous = controller.transform.position;
             var result = controller.Move(displacement);
             bool grounded = (result & CollisionFlags.Below) != 0;
@@ -125,6 +127,8 @@ namespace MeowDeep
             actor.grounded = grounded;
             actor.position = controller.transform.position;
             actor.velocity = ActorTuning.Horizontal(actor.position - previous) / dt;
+            actor.knockback = (result & CollisionFlags.Sides) != 0
+                ? Vector3.ClampMagnitude(actor.velocity, push.magnitude) : push;
             actor.velocity.y = grounded ? -1f : (result & CollisionFlags.Above) != 0 && nextVertical > 0f ? 0f : nextVertical;
             if (grounded && !crouch && actor.CanAct)
             {
