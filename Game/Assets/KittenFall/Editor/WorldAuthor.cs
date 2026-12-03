@@ -84,16 +84,23 @@ namespace MeowDeep.EditorTools
             var map = root.AddComponent<WorldMap>();
             var visuals = root.AddComponent<WorldDisplay>();
             map.floor = n;
-            map.spawns = StageKits.Spawns;
-            map.parts = Enumerable.Repeat(StageKits.LocalPart,5).ToArray();
-            map.handIn = StageKits.HandIn; map.exit = StageKits.Exit; map.key = StageKits.Key;
-            map.enemy = StageKits.Enemy; map.patrol = StageKits.Patrol;
-            map.sockets = n>=5 ? StageKits.Sockets : Array.Empty<Vector3>();
-            if (n>=5) Array.Copy(StageKits.ReturnedParts,map.parts,4);
-            int kit = lab ? 1 : n;
-            Place("Assets/Rooms/Floor"+kit+"/Layout.prefab",Vector3.zero,root.transform);
-            if (lab) JamProject.Daylight();
-            else root.AddComponent<FloorAtmosphere>();
+            if (lab)
+            {
+                Place(StageLayouts.LabPath,Vector3.zero,root.transform);
+                map.spawns = StageKits.Spawns;
+                map.parts = Enumerable.Repeat(StageKits.LocalPart,5).ToArray();
+                map.handIn = StageKits.HandIn; map.exit = StageKits.Exit; map.key = StageKits.Key;
+                map.enemy = StageKits.Enemy; map.patrol = StageKits.Patrol;
+                map.sockets = StageKits.Sockets;
+                Array.Copy(StageKits.ReturnedParts,map.parts,4);
+                JamProject.Daylight();
+            }
+            else
+            {
+                var layout = Place($"Assets/Rooms/Floor{n}/Layout.prefab",Vector3.zero,root.transform);
+                StageLayouts.Configure(map,layout.transform);
+                root.AddComponent<FloorAtmosphere>();
+            }
             var fixtureRoot = new GameObject("Fixtures").transform;
             fixtureRoot.SetParent(root.transform,false);
             foreach (var p in map.parts.Distinct())

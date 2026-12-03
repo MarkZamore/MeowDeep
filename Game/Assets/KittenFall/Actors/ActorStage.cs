@@ -97,13 +97,7 @@ namespace MeowDeep
             if (!FindFirstObjectByType<AudioListener>()) playerCamera.gameObject.AddComponent<AudioListener>();
             playerCamera.nearClipPlane = .035f;
             playerCamera.fieldOfView = 72;
-            if (map.floor > 0)
-            {
-                var watcher = new GameObject("Одержимый");
-                watcher.transform.SetParent(map.transform, false);
-                watcher.transform.position = map.enemy;
-                watcher.AddComponent<WatcherBrain>();
-            }
+            EncounterDirector.For(map);
         }
 
         bool GetActor(out Expedition session, out CrewMember actor)

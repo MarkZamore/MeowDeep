@@ -98,7 +98,8 @@ namespace MeowDeep.Tests
             cat.position = crate.transform.position + new Vector3(0, -crate.transform.position.y + floor + .03f, -.95f);
             var eye = cat.position + Vector3.up * ActorTuning.StandingEye;
             float pitch = Mathf.Atan2(eye.y - crate.transform.position.y, .95f) * Mathf.Rad2Deg;
-            yield return null;
+            yield return Until(() => cat.lastInput > 0 && !GameScreen.BlocksInput, 10,
+                "The local controller did not start submitting lab input.");
             ActorStage.Face(0, pitch);
             yield return Wait(.2f);
             Assert.False(ActorStage.Body(cat).Arms.Visible(true), "The paws are hidden before a button is pressed.");

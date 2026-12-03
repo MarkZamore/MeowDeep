@@ -29,6 +29,9 @@ namespace MeowDeep.Acceptance
             public string[] avatars, captureDevices;
             public CrewMember[] crew;
             public Relic[] relics;
+            public WatcherState[] enemies;
+            public int openedChests, mimicChestIndex;
+            public bool finalArtifactTaken;
             public ChatLine[] chat;
             public Voice[] voices;
             public Vector3 enemy;
@@ -39,6 +42,7 @@ namespace MeowDeep.Acceptance
         static string channel;
         NetworkMode mode;
         string peerName, error="";
+        string touchedRatPlayer;
         int done;
         float next, stopKeys;
         readonly float[] samples = new float[512];
@@ -68,6 +72,22 @@ namespace MeowDeep.Acceptance
         {
             keyboard=InputSystem.AddDevice<Keyboard>();
             mouse=InputSystem.AddDevice<Mouse>();
+        }
+
+        // Give the real rat contact a full physics tick. Then move the marked QA actor
+        // to a remote room so the cloud checkpoint can capture the long-distance hunt.
+        void FixedUpdate()
+        {
+            var session = Expedition.I;
+            if (string.IsNullOrEmpty(touchedRatPlayer) || !session || !session.IsHost) return;
+            var king = Array.Find(session.State.watchers, enemy => enemy.kind == EnemyKind.RatKing);
+            if (king?.markedPlayer != touchedRatPlayer) return;
+            var target = session.State.Find(touchedRatPlayer);
+            if (target != null && Vector3.Distance(target.position, king.position) < 14f)
+            {
+                target.position = WorldMap.Current.patrol.OrderByDescending(p => (p - king.position).sqrMagnitude).First();
+                target.velocity = Vector3.zero;
+            }
         }
 
         void Update()
@@ -162,6 +182,31 @@ namespace MeowDeep.Acceptance
                 case "choose-run": RequireHost();
                     if(!session.SelectSlot(1,1,false,true)) throw new InvalidOperationException(session.Message);
                     break;
+                case "encounter-checkpoint":
+                    RequireHost();
+                    if (session.State.phase != "Lobby") throw new InvalidOperationException("Expected lobby");
+                    var prepared = new WorldState { floor = 5 };
+                    for (int attempt = 0; attempt < 100; attempt++)
+                    {
+                        prepared.runId = Guid.NewGuid().ToString("N");
+                        prepared.watchers = Array.Empty<WatcherState>();
+                        EncounterRules.Fill(prepared, 4);
+                        if (prepared.watchers.Any(e => e.kind == EnemyKind.RatKing) &&
+                            prepared.watchers.Any(e => e.kind == EnemyKind.Mimic)) break;
+                    }
+                    var checkpointStore = new RunStore(GameSettings.UserData, session.State.test);
+                    checkpointStore.Save(checkpointStore.Read(1),
+                        RunCheckpoint.AtEntry(5, 1, 15, session.State.crew, prepared.runId));
+                    if (!session.SelectSlot(1, 1, true, false)) throw new InvalidOperationException(session.Message);
+                    break;
+                case "touch-rat":
+                    RequireHost();
+                    var king = session.State.watchers.Single(e => e.kind == EnemyKind.RatKing);
+                    var toucher = session.State.Find(c.target);
+                    toucher.position = king.ratPositions[c.index] + Vector3.up*.02f;
+                    toucher.velocity = Vector3.zero;
+                    touchedRatPlayer = toucher.id;
+                    break;
                 case "fill-personal-run-slots":
                     if (session.IsHost || !RadioLink.IsConnected)
                         throw new InvalidOperationException("Expected a guest test profile");
@@ -213,7 +258,8 @@ namespace MeowDeep.Acceptance
         static Station FindStation(StationKind kind,int index)
         {
             var result=FindObjectsByType<Station>(FindObjectsSortMode.None)
-                .FirstOrDefault(s=>s.kind==kind && (kind!=StationKind.Part && kind!=StationKind.Socket || s.index==index));
+                .FirstOrDefault(s=>s.kind==kind && (kind!=StationKind.Part && kind!=StationKind.Socket &&
+                    kind!=StationKind.Chest || s.index==index));
             return result ? result : throw new InvalidOperationException("Станция отсутствует: "+kind+" "+index);
         }
         static void UseStation(StationKind kind,int index,string id,bool use)
@@ -270,6 +316,8 @@ namespace MeowDeep.Acceptance
                 rooms=RadioLink.Rooms.ToArray(),nameConfirmed=GameSettings.Data.nameConfirmed,
                 protocol=RadioLink.Protocol,avatars=FindObjectsByType<ActorView>(FindObjectsSortMode.None).Select(v=>v.Id).ToArray(),
                 crew=state.crew,relics=state.items,chat=RadioLink.Chat.ToArray(),voices=voice.ToArray(),floor=state.floor,
+                enemies=state.watchers, openedChests=state.openedChests, mimicChestIndex=state.mimicChestIndex,
+                finalArtifactTaken=state.finalArtifactTaken,
                 slot=state.slot,difficulty=state.difficulty,sockets=state.sockets,delivered=state.delivered,
                 exitOpen=state.exitOpen,victory=state.victory,microphone=Array.Exists(devices,Microphone.IsRecording),
                 microphoneDevices=devices.Length,captureDevices=devices,captureDevice=Array.Find(devices,Microphone.IsRecording)??"",speaking=RadioLink.SendingVoice,panel=GameScreen.CurrentPage,
