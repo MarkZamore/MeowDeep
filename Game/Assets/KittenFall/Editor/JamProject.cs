@@ -18,12 +18,12 @@ namespace MeowDeep.EditorTools
     public static class JamProject
     {
         const string ProfilePath = Root + "/Windows x64.asset";
-        static readonly string[] Scenes = { "Intro", "Menu", "Lobby", "Floor1", "Floor2", "Floor3", "Floor4", "Floor5" };
+        static readonly string[] Scenes = { "Intro", "Menu", "Lobby", "Floor1", "Floor2", "Floor3", "Floor4", "Floor5", VoiceRoom.Scene };
 
         [MenuItem("MeowDeep/Rebuild authored scenes and prefabs")]
         public static void Generate()
         {
-            if (!Application.isBatchMode && (!EditorUtility.DisplayDialog("MeowDeep", "Перестроить восемь сцен и игровые префабы из исходников?", "Перестроить","Отмена")
+            if (!Application.isBatchMode && (!EditorUtility.DisplayDialog("MeowDeep", "Перестроить девять сцен и игровые префабы из исходников?", "Перестроить","Отмена")
                 || !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())) return;
             Directory.CreateDirectory(Root+"/Scenes");
             Directory.CreateDirectory(Root+"/Navigation");
@@ -43,6 +43,7 @@ namespace MeowDeep.EditorTools
                     case "Intro": CameraAt(new Vector3(0,1,-5),Vector3.up); break;
                     case "Menu": MenuStudio(); break;
                     case "Lobby": WorldAuthor.Lobby(); break;
+                    case VoiceRoom.Scene: VoiceRoomAuthor.Build(); break;
                     default: WorldAuthor.Floor(name[5]-'0'); break;
                 }
                 if (!EditorSceneManager.SaveScene(scene,ScenePath(name)))
@@ -129,6 +130,12 @@ namespace MeowDeep.EditorTools
             }
             PlayerSettings.defaultCursor = Asset<Texture2D>("Assets/MeowArt/Interface/Cursor.png");
             PlayerSettings.cursorHotspot = new Vector2(2,2);
+            ApplySceneList();
+        }
+
+        // Lists the authored scenes in the build settings and in the Windows profile.
+        internal static void ApplySceneList()
+        {
             var scenes = Scenes.Select(n=>new EditorBuildSettingsScene(ScenePath(n),true)).ToArray();
             EditorBuildSettings.scenes = scenes;
             var profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(ProfilePath);

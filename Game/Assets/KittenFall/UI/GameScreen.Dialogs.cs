@@ -292,6 +292,7 @@ namespace MeowDeep
                 Slider("ui","Интерфейс",p.uiVolume,0,1,v=>{p.uiVolume=v;Soundscape.ApplyLevels();},true);
                 string[] modes={"По голосу","По нажатию","При удержании"};
                 ActionRow("radio","Рация     "+modes[p.radioMode],()=>p.radioMode=(p.radioMode+1)%3);
+                Toggle("voicecommands","Голосовые команды",p.voiceCommands,v=>p.voiceCommands=v);
             }
             else if(tab==2)
             {
@@ -309,6 +310,8 @@ namespace MeowDeep
             {
                 Note("Имя игрока   "+GameSettings.Data.playerName);
                 ActionRow("rename","Сменить имя",OpenName);
+                ActionRow("language","Язык     "+VoiceLexicon.LanguageName(GameSettings.Language),()=>p.language=VoiceLexicon.Next(p.language));
+                Note("Язык голосовых команд. Перевод интерфейса появится позже.");
                 Note("Победы   "+profileWins);
                 Note("Открытая сложность   "+profileDifficulty);
             }

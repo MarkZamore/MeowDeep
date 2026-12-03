@@ -28,9 +28,8 @@ namespace MeowDeep
         readonly string localId;
         MetaVc microphone;
         double lastSpeech;
-        int previousMode = -1, lastSceneEpoch = -1;
+        int lastSceneEpoch = -1;
         bool listenerObserved;
-        bool toggle;
         public bool IsLocalPlayerDeafened => false;
         public bool Talking => lastSpeech > 0 && LanDiscovery.Now - lastSpeech < .2;
 
@@ -69,7 +68,10 @@ namespace MeowDeep
             {
                 var input = go.AddComponent<VcMicAudioInput>();
                 input.metaVc = vc;
-                input.optionalFirstInputFilter = go.AddComponent<LanVoiceGate>();
+                // Voice commands and enemy hearing tap every microphone frame before the silence gate drops it.
+                var tap = go.AddComponent<LanVoiceTap>();
+                tap.optionalNextInputFilter = go.AddComponent<LanVoiceGate>();
+                input.optionalFirstInputFilter = tap;
                 vc.audioInput = input;
                 source.mute = true;
             }
@@ -123,10 +125,7 @@ namespace MeowDeep
         public void Tick()
         {
             ResetChangedChannel();
-            int mode = GameSettings.Data.radioMode;
-            if (mode != previousMode) { previousMode = mode; toggle = false; }
-            if (mode == 1 && CrewControls.Pressed("radio") && !GameScreen.BlocksInput) toggle = !toggle;
-            microphone.isInputMuted.Value = mode == 1 ? !toggle : mode != 0 && (GameScreen.BlocksInput || !CrewControls.Held("radio"));
+            microphone.isInputMuted.Value = !RadioKey.Open;
             remove.Clear();
             foreach (var pair in speakers)
                 if (RadioLink.CanHear(pair.Key, localId)) Place(pair.Key, pair.Value);
@@ -157,6 +156,14 @@ namespace MeowDeep
             Close(microphone);
             foreach (var speaker in speakers.Values) Close(speaker);
             speakers.Clear();
+        }
+    }
+
+    internal sealed class LanVoiceTap : VcInputFilter
+    {
+        protected override void Filter(int index, ref float[] samples)
+        {
+            if (samples != null) VoiceEar.Feed(samples, samples.Length, VcConfig.SamplesPerSecond);
         }
     }
 

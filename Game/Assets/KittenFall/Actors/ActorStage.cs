@@ -214,7 +214,7 @@ namespace MeowDeep
                 pitch = actor.pitch;
                 return;
             }
-            var input = new PilotInput { sequence = ++sequence, yaw = yaw, pitch = pitch };
+            var input = new PilotInput { sequence = ++sequence, yaw = yaw, pitch = pitch, voice = VoiceEar.NoiseLevel };
             reachLeft = reachRight = false;
             if (!GameScreen.BlocksInput && !DirectorActive)
             {

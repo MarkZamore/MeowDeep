@@ -23,7 +23,7 @@ namespace MeowDeep
         static int consumed = -1;
         static readonly Color Ink = new Color(.065f,.077f,.083f), Paper = new Color(.91f,.90f,.86f);
         static readonly Color Brass = new Color(.95f,.72f,.39f), Muted = new Color(.69f,.71f,.70f);
-        static readonly string[] Homes = {"Создать игру","Присоединиться к игре","Играть одному","Настройки","Выход"};
+        static readonly string[] Homes = {"Создать игру","Присоединиться к игре","Играть одному","Проверка голоса","Настройки","Выход"};
         readonly List<Control> controls = new List<Control>();
         ScreenPage page, settingsFrom, quitFrom, connectionFrom;
         string scene, focused, pendingField, capture, notice = "", chatDraft = "";
@@ -321,7 +321,7 @@ namespace MeowDeep
                 if (page==ScreenPage.Main) MainMenu();
                 else if (page==ScreenPage.Play || page==ScreenPage.Chat || page==ScreenPage.Emotes)
                 {
-                    if (WorldMap.Current && !DirectorConsole.HideHud) Hud();
+                    if (WorldMap.Current && !DirectorConsole.HideHud) { Hud(); VoiceHud(); }
                     if (page==ScreenPage.Chat) Chat();
                     if (page==ScreenPage.Emotes) Wheel();
                 }
@@ -383,7 +383,7 @@ namespace MeowDeep
             for(int i=0;i<Homes.Length;i++)
             {
                 int index=i;
-                Button(new Rect(x,h*(.304f+i*.106f),width,h*.088f),"home"+i,Homes[i],()=>Home(index),true);
+                Button(new Rect(x,h*(.29f+i*.093f),width,h*.078f),"home"+i,Homes[i],()=>Home(index),true);
             }
             if (Time.unscaledTime<notifyUntil)
                 Text(new Rect(x,.85f*h,width,.13f*h),notice,16,Paper,TextAnchor.UpperLeft,false,true);
@@ -394,8 +394,9 @@ namespace MeowDeep
             {
                 case 0: case 1: guest=index==1; Show(ScreenPage.Transport); break;
                 case 2: Expedition.I.Solo(); break;
-                case 3: OpenSettings(); break;
-                case 4: quitFrom=page; Show(ScreenPage.Quit); break;
+                case 3: Expedition.I.EnterVoiceRoom(); break;
+                case 4: OpenSettings(); break;
+                case 5: quitFrom=page; Show(ScreenPage.Quit); break;
             }
         }
         void OpenSettings() { settingsFrom=page; tab=0; Show(ScreenPage.Settings); }

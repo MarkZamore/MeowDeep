@@ -1,0 +1,14 @@
+{
+  "name": "MeowDeep.Voice.EditTests",
+  "rootNamespace": "MeowDeep.Tests",
+  "references": [
+    "MeowDeep"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}

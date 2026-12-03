@@ -164,7 +164,7 @@ namespace MeowDeep
             string metrics=(GameSettings.Data.showFps?Mathf.RoundToInt(fps)+" FPS   ":"")+
                            (GameSettings.Data.showPing?RadioLink.Ping+" мс":"");
             if(!string.IsNullOrEmpty(metrics)) Text(new Rect(w-pad-210,78,210,30),metrics,16,Muted,TextAnchor.MiddleRight);
-            if(RadioLink.SendingVoice) VoiceIndicator(w-pad-96,h-pad-70-14-46);
+            if(RadioLink.SendingVoice || game.IsSolo && VoiceEar.MicOpen && VoiceEar.Hearing) VoiceIndicator(w-pad-96,h-pad-70-14-46);
             Hotbar.Sync(local);
             if(local.hp>0) QuickSlots(w,h,pad);
             DrawMessages(page==ScreenPage.Chat ? 8 : 3);

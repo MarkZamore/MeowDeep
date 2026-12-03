@@ -55,6 +55,9 @@ namespace MeowDeep
             const string voice = "Assets/MetaVoiceChat/Runtime";
             File.Copy(Path.Combine(voice, "LICENSE"), Path.Combine(notices, "MetaVoiceChat-LICENSE.txt"), true);
             File.Copy(Path.Combine(voice, "Concentus.2.2.2/LICENSE"), Path.Combine(notices, "Concentus-LICENSE.txt"), true);
+            // Speech recognition: Vosk, its MinGW runtime and the models (Tools/Dependencies/InstallVosk.py).
+            const string speech = "Assets/StreamingAssets/Vosk/NOTICE.txt";
+            if (File.Exists(speech)) File.Copy(speech, Path.Combine(notices, "Vosk-NOTICE.txt"), true);
             const string photon = "Assets/Photon";
             if (!Directory.Exists(photon)) return;
             foreach (string name in new[] { "libnanosockets_LICENSE.txt", "opus-COPYING", "WebRTC-LICENSE.txt" })

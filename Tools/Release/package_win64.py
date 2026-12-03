@@ -36,12 +36,14 @@ EXPECTED = ROOT_FILES | {
     )),
     *(f"{DATA}/Plugins/x86_64/{dll}" for dll in (
         "MeowDeepFootage.dll",
+        "libvosk.dll", "libstdc++-6.dll", "libgcc_s_seh-1.dll", "libwinpthread-1.dll",
         "lib_burst_generated.dll", "nanosockets.dll", "opus_egpv.dll"
     )),
     *(f"{DATA}/ThirdParty/{notice}" for notice in (
         "MetaVoiceChat-LICENSE.txt", "Concentus-LICENSE.txt", "libnanosockets_LICENSE.txt",
-        "opus-COPYING", "WebRTC-LICENSE.txt"
+        "opus-COPYING", "WebRTC-LICENSE.txt", "Vosk-NOTICE.txt"
     )),
+    *(f"{DATA}/StreamingAssets/Vosk/{language}/am/final.mdl" for language in ("ru", "en", "kk")),
 }
 
 

@@ -9,9 +9,8 @@ namespace MeowDeep.Cloud
     {
         Recorder mic;
         string roomName, identity;
-        int previousMode = -1;
         byte group;
-        bool toggle, closing;
+        bool closing;
         public bool Talking => mic && mic.IsCurrentlyTransmitting;
 
         public void Open(string localId, string secretRoom)
@@ -29,6 +28,7 @@ namespace MeowDeep.Cloud
             mic.RecordWhenJoined = true;
             mic.VoiceDetectionThreshold = .009f;
             mic.MicrophoneType = Recorder.MicType.Unity;
+            input.AddComponent<CrewVoiceTap>();
             PrimaryRecorder = mic;
             AddRecorder(mic);
         }
@@ -72,11 +72,8 @@ namespace MeowDeep.Cloud
                 group = target;
                 mic.InterestGroup = group;
             }
-            int mode = GameSettings.Data.radioMode;
-            if (mode != previousMode) { previousMode = mode; toggle = false; }
-            if (mode == 1 && !GameScreen.BlocksInput && CrewControls.Pressed("radio")) toggle = !toggle;
-            mic.VoiceDetection = mode == 0;
-            mic.TransmitEnabled = mode == 0 || (mode == 1 ? toggle : !GameScreen.BlocksInput && CrewControls.Held("radio"));
+            mic.VoiceDetection = GameSettings.Data.radioMode == RadioKey.VoiceActivation;
+            mic.TransmitEnabled = RadioKey.Open;
         }
 
         protected override Speaker InstantiateSpeakerForRemoteVoice(int playerId, byte voiceId, object userData)

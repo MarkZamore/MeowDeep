@@ -101,8 +101,10 @@ namespace MeowDeep
         public bool leaveWardrobe; // The fur colour panel closed: step off the wardrobe tile.
         public int emote; // 0 = none, 1..4 select a pose.
         public float toss; // 0 = none, otherwise the throw charge in (0, 1] when the throw key was released.
+        public float voice; // Microphone loudness in [0, 1] while the radio key keeps it on; enemies hear it.
+        public int voiceCommand; // VoiceCommand recognized from the player's speech, 0 = none.
         public readonly bool HasAction => jump || drop || interact || emote != 0 || colorSelection != 0 || quickSlot != 0 ||
-            leaveWardrobe || toss > 0;
+            leaveWardrobe || toss > 0 || voiceCommand != 0;
     }
 
     // Anything a cat can drop or throw. The host simulates loose items with rigid bodies and
@@ -209,6 +211,7 @@ namespace MeowDeep
         public bool finalArtifactTaken;
         public int keyChests, openDoors, reversedDoors;
         public bool gateOpen;
+        public int voiceSwitches; // VoiceSwitch.index bits flipped from their starting state by spoken commands.
         public int openedChests, mimicChestIndex = -1;
         public float defeatRemaining = -1f;
         public bool exitOpen, transitioning, test;
