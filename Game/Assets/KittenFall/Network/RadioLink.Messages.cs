@@ -70,13 +70,19 @@ namespace MeowDeep
             if (!ids.Contains(localId)) return false;
             foreach (var actor in state.absent)
                 if (actor == null || string.IsNullOrEmpty(actor.id) || !ids.Add(actor.id)) return false;
-            int relics = 0;
+            int relics = 0, carried = 0;
             foreach (var item in state.items)
             {
                 if (item == null || item.id is < 1 or > 6 || (relics & (1 << item.id)) != 0 ||
                     !Finite(item.position)) return false;
                 relics |= 1 << item.id;
+                if (string.IsNullOrEmpty(item.owner)) continue;
+                var owner = state.Find(item.owner);
+                if (!item.active || owner == null || owner.held != item.id || owner.hp <= 0) return false;
+                carried |= 1 << owner.index;
             }
+            foreach (var actor in state.crew)
+                if ((actor.held != 0) != ((carried & (1 << actor.index)) != 0)) return false;
             return state.MigrationDataValid();
         }
 
@@ -175,7 +181,7 @@ namespace MeowDeep
         public static void Send(PilotInput input)
         {
             if (!IsConnected || self.host) return;
-            bool action = input.jump || input.interact || input.drop || input.colorSelection != 0 || input.emote != 0;
+            bool action = input.jump || input.interact || input.drop || input.colorSelection != 0 || input.emote != 0 || input.quickSlot != 0;
             self.wire.ToServer(Message(RadioOp.Input, JsonUtility.ToJson(input)), action);
         }
 

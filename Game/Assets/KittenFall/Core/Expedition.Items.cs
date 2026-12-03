@@ -10,6 +10,7 @@ namespace MeowDeep
             if (actor == null || actor.hp <= 0 || actor.held != 0 || item == null ||
                 !item.active || !string.IsNullOrEmpty(item.owner)) return false;
             actor.held = item.id;
+            actor.selectedSlot = Hotbar.Hands;
             item.owner = actor.id;
             return true;
         }
@@ -131,12 +132,13 @@ namespace MeowDeep
 
         bool Pass(CrewMember from, CrewMember to)
         {
-            if (State.phase != "Lab" || to == null || from.hp <= 0 || to.hp <= 0 ||
+            if (State.phase != "Lab" || to == null || !from.CanAct || !to.CanAct ||
                 to.held != 0 || from.held == 0 || CrewMotion.AimedPartner(from) != to) return false;
             var item = Item(from.held);
             if (item == null || !item.active || item.owner != from.id) return false;
             from.held = 0;
             to.held = item.id;
+            to.selectedSlot = Hotbar.Hands;
             item.owner = to.id;
             item.position = InHands(to);
             from.carryElapsed = 0;
@@ -150,7 +152,7 @@ namespace MeowDeep
         {
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning) return;
             var actor = State.Find(id);
-            if (actor == null || actor.hp == 0) return;
+            if (actor == null || !actor.CanAct) return;
             var target = CrewMotion.Aim(actor);
             if (!target)
             {
@@ -164,7 +166,6 @@ namespace MeowDeep
                     shown.Clear();
                     PanelRequested?.Invoke("Slots");
                 }
-                else if (id == LocalId && target.kind == StationKind.Cube) ToggleCountdown();
                 else if (id == LocalId && target.kind == StationKind.Color) PanelRequested?.Invoke("Colors");
                 return;
             }

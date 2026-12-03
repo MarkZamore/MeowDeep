@@ -35,11 +35,11 @@ namespace MeowDeep.EditorTools
                 Shape("Spawn pad "+(i+1),PrimitiveType.Cube,group,p,new Vector3(2.25f,.20f,2.25f),"Paper");
                 Shape("Brass roundel",PrimitiveType.Cylinder,group,p+Vector3.up*.102f,new Vector3(.75f,.004f,.75f),"Brass",false);
             }
-            Shape("Assembly platform",PrimitiveType.Cube,group,new Vector3(8,.09f,5),new Vector3(8,.18f,5),"Mica");
-            map.cube = new Vector3(9,.77f,5);
-            var cube = Shape("Launch cube",PrimitiveType.Cube,group,map.cube,Vector3.one*1.12f,"Brass");
-            cube.AddComponent<Station>().kind = StationKind.Cube;
-            Inscription(group,new Vector3(9,1.60f,5),"СПУСК", .12f);
+            // Placeholder shop stand. The run starts from the desk with everyone in the lobby.
+            map.shop = new Vector3(9,.56f,5);
+            var shop = Shape("Shop stand",PrimitiveType.Cube,group,map.shop,Vector3.one*1.12f,"Brass");
+            shop.AddComponent<Station>().kind = StationKind.Shop;
+            Inscription(group,new Vector3(9,1.39f,5),"МАГАЗИН", .12f);
             map.slots = new Vector3(10,.65f,-5.3f);
             var desk = Shape("Run desk",PrimitiveType.Cube,group,map.slots,new Vector3(1.9f,1.28f,1.05f),"Slate");
             desk.AddComponent<Station>().kind=StationKind.Slots;
@@ -51,7 +51,7 @@ namespace MeowDeep.EditorTools
             swatch.AddComponent<Station>().kind = StationKind.Color;
             Shape("Spare platform",PrimitiveType.Cube,group,new Vector3(.3f,.11f,-4.6f),new Vector3(7,.22f,5),"Paper");
             Bake(root,"Lobby");
-            JamProject.CameraAt(map.spawns[0]+Vector3.up, map.cube);
+            JamProject.CameraAt(map.spawns[0]+Vector3.up, map.shop);
         }
 
         static void Inscription(Transform group,Vector3 at,string value,float scale)

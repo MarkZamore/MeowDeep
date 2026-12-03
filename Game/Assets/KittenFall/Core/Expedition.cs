@@ -39,7 +39,7 @@ namespace MeowDeep
                     received = now;
                 }
                 if (input.sequence <= lastAction ||
-                    !(input.jump || input.drop || input.interact || input.emote != 0 || input.colorSelection != 0))
+                    !(input.jump || input.drop || input.interact || input.emote != 0 || input.colorSelection != 0 || input.quickSlot != 0))
                     return;
                 // Actions arrive in order on a reliable channel. Motion can overtake them.
                 lastAction = input.sequence;
@@ -55,6 +55,7 @@ namespace MeowDeep
                 input.interact = action.interact;
                 input.emote = action.emote;
                 input.colorSelection = action.colorSelection;
+                input.quickSlot = action.quickSlot;
                 return input;
             }
         }
@@ -62,6 +63,7 @@ namespace MeowDeep
         readonly Dictionary<string, Controls> controls = new Dictionary<string, Controls>();
         bool active, directPreview, waitingForMap, returningToMenu, colorContact;
         string requestedScene;
+        readonly Queue<int> quickSelections = new Queue<int>();
         int lastSnapshot = -1, localColor, localSequence;
         double nextBroadcast;
 
@@ -155,6 +157,7 @@ namespace MeowDeep
                 }
                 var crew = new List<CrewMember>(State.crew) { newcomer };
                 State.crew = crew.ToArray();
+                if (newcomer.hp > 0) State.defeatRemaining = -1;
                 reason = "";
                 BroadcastSoon();
                 return true;
@@ -183,7 +186,7 @@ namespace MeowDeep
             controls.Remove(id);
             if (State.phase == "Dungeon" && !waitingForMap && !State.transitioning)
             {
-                if (NoSurvivors()) BackToLobby();
+                if (NoSurvivors()) BeginDefeat();
                 else CheckExit();
             }
             BroadcastSoon();
@@ -214,7 +217,9 @@ namespace MeowDeep
             LocalId = Message = "";
             controls.Clear();
             ForgetRun();
+            Hotbar.Clear();
             lastSnapshot = -1;
+            quickSelections.Clear();
             localColor = localSequence = 0;
         }
 
@@ -233,9 +238,10 @@ namespace MeowDeep
             State.phase = State.floor >= 1 && State.floor <= 5 ? "Dungeon" : scene;
             State.sceneEpoch++;
             State.transitioning = true;
+            quickSelections.Clear();
             State.finale = finale;
             State.watcher = null;
-            State.countdown = -1;
+            State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
             State.sockets = State.fusedParts = 0;
             State.exitOpen = false;
@@ -312,7 +318,8 @@ namespace MeowDeep
             actor.height = 1.55f;
             actor.emote = -1;
             actor.grounded = true;
-            actor.crouched = actor.sprinting = actor.exhausted = actor.directionalHit = false;
+            actor.crouched = actor.sprinting = actor.exhausted = false;
+            actor.ResetReaction();
         }
 
         public void ApplySnapshot(WorldState incoming)
@@ -320,6 +327,7 @@ namespace MeowDeep
             if (!active || IsHost || incoming == null || incoming.hostEpoch < State.hostEpoch ||
                 (incoming.hostEpoch == State.hostEpoch && (incoming.snapshot <= lastSnapshot || incoming.sceneEpoch < State.sceneEpoch))) return;
             bool changedScene = incoming.sceneEpoch != State.sceneEpoch;
+            if (changedScene || incoming.hostEpoch != State.hostEpoch) quickSelections.Clear();
             bool finale = lastSnapshot >= 0 && incoming.victory > State.victory && incoming.scene == "Lobby";
             if (!waitingForMap && incoming.sceneEpoch == State.sceneEpoch)
             {
@@ -346,9 +354,25 @@ namespace MeowDeep
             else localSequence = input.sequence;
             input.sceneEpoch = State.sceneEpoch;
             input.hostEpoch = State.hostEpoch;
+            if (quickSelections.Count != 0) input.quickSlot = quickSelections.Dequeue();
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
+            if (input.interact && State.phase == "Lobby") OpenShopIfAimed(input);
             if (IsHost) HostInput(LocalId, input);
             else RadioLink.Send(input);
+        }
+
+        // Every player browses the shop on their own screen, so the panel opens locally and not on the host.
+        void OpenShopIfAimed(PilotInput input)
+        {
+            var actor = State.Find(LocalId);
+            if (actor == null || actor.hp <= 0) return;
+            float yaw = actor.yaw, pitch = actor.pitch;
+            actor.yaw = input.yaw;
+            actor.pitch = input.pitch;
+            var target = CrewMotion.Aim(actor);
+            actor.yaw = yaw;
+            actor.pitch = pitch;
+            if (target && target.kind == StationKind.Shop) PanelRequested?.Invoke("Shop");
         }
 
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -359,7 +383,7 @@ namespace MeowDeep
                 input.sequence <= 0 ||
                 !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch)) return;
             var actor = State.Find(id);
-            if (actor == null || actor.hp <= 0) return;
+            if (actor == null || !actor.CanAct) return;
             if (!controls.TryGetValue(id, out var control)) controls[id] = control = new Controls();
             input.move = Vector2.ClampMagnitude(input.move, 1);
             input.pitch = Mathf.Clamp(input.pitch, -78, 78);
@@ -383,7 +407,7 @@ namespace MeowDeep
 
         void Simulate(WorldMap map, float dt)
         {
-            if (State.phase == "Dungeon" && NoSurvivors()) { BackToLobby(); return; }
+            if (State.phase == "Dungeon" && NoSurvivors()) BeginDefeat();
             var crew = State.crew;
             foreach (var actor in crew)
             {
@@ -391,7 +415,15 @@ namespace MeowDeep
                 actor.hurt = Mathf.Max(0, actor.hurt - dt);
                 actor.biteProtection = Mathf.Max(0, actor.biteProtection - dt);
                 actor.emoteTime = Mathf.Max(0, actor.emoteTime - dt);
+                if (actor.reaction != CrewReaction.Normal)
+                    ActorStage.Body(actor)?.AdvanceReaction(actor, dt);
                 if (actor.hp <= 0) continue;
+                if (!actor.CanAct)
+                {
+                    CrewMotion.Step(actor, default, dt);
+                    ApplyRelicEffect(actor, dt);
+                    continue;
+                }
                 var input = new PilotInput { yaw = actor.yaw, pitch = actor.pitch };
                 PilotInput action = default;
                 if (controls.TryGetValue(actor.id, out var control))
@@ -399,6 +431,7 @@ namespace MeowDeep
                     input = control.Read(Time.realtimeSinceStartupAsDouble, actor, out action);
                     actor.lastInput = control.Sequence;
                 }
+                if (input.quickSlot != 0) Hotbar.Toggle(actor, input.quickSlot);
                 CrewMotion.Step(actor, input, dt);
                 if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
                 if (input.colorSelection is 1 or 2 && State.phase == "Lobby" && NearColor(actor, map))
@@ -417,12 +450,13 @@ namespace MeowDeep
                 ApplyRelicEffect(actor, dt);
                 if (State.transitioning) return;
             }
-            if (State.phase == "Lobby" && State.countdown >= 0)
+            if (State.defeatRemaining >= 0)
             {
-                State.countdown -= dt;
-                if (State.countdown <= 0) BeginRun();
+                State.defeatRemaining -= dt;
+                if (State.defeatRemaining <= 0) FinishDefeat();
+                return;
             }
-            else if (State.phase == "Dungeon") CheckExit();
+            if (State.phase == "Dungeon") CheckExit();
             if (!State.transitioning && WatcherBrain.Current) WatcherBrain.Current.Tick(this, dt);
         }
 
@@ -444,6 +478,17 @@ namespace MeowDeep
         {
             Vector3 delta = actor.position - map.color;
             return Mathf.Abs(delta.y) < 2 && delta.x * delta.x + delta.z * delta.z < 2.25f;
+        }
+
+        internal bool ChooseQuickSlot(int slot)
+        {
+            var actor = State.Find(LocalId);
+            if (!active || waitingForMap || State.transitioning || actor == null || !actor.CanAct ||
+                actor.held != 0 || slot is < 1 or > Hotbar.Size) return false;
+            if (IsHost && RadioLink.CanAdvance) return Hotbar.Toggle(actor, slot);
+            if (IsHost) return false;
+            quickSelections.Enqueue(slot);
+            return true;
         }
 
         public void ChooseColor(int color)

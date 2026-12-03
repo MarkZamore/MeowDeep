@@ -25,16 +25,8 @@ namespace MeowDeep
             try
             {
                 var source = Disk.Recovery(runId).Read(1);
-                if (source.status != SlotCondition.Active || source.checkpoint.runId != runId ||
-                    !SelectSlot(slot, 1, false, replace)) return false;
-                chosen.resume = true;
-                chosen.difficulty = source.difficulty;
-                chosen.recovered = source;
-                State.resumeSelected = true;
-                State.runId = runId;
-                State.difficulty = source.difficulty;
-                State.entry = source.checkpoint;
-                return true;
+                return source.status == SlotCondition.Active && source.RunId == runId &&
+                    Launch(slot, source.difficulty, false, replace, source);
             }
             catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); return false; }
         }
@@ -76,9 +68,7 @@ namespace MeowDeep
             if (State.slot is < 1 or > 3 || !Guid.TryParseExact(State.runId, "N", out _)) return;
             transferred = true;
             var slot = MigrationSlot();
-            if (State.phase == "Lobby")
-                chosen = new LaunchChoice { viewed = slot, resume = State.resumeSelected, difficulty = State.difficulty };
-            else if (State.phase == "Dungeon" && State.entry != null && State.entry.Valid())
+            if (State.phase == "Dungeon" && State.entry != null && State.entry.Valid())
                 entryOnDisk = SaveEntry(slot, State.entry);
         }
 
@@ -93,8 +83,8 @@ namespace MeowDeep
             ++State.hostEpoch;
             IsHost = true;
             controls.Clear();
+            quickSelections.Clear();
             shown.Clear();
-            chosen = null;
             entryOnDisk = null;
             try { RebindRun(); }
             catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); }

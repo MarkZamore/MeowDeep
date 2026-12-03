@@ -1,0 +1,57 @@
+namespace MeowDeep
+{
+    public static class Hotbar
+    {
+        public const int Size = 3, Hands = 0;
+        static CrewMember preview = new CrewMember();
+        static CrewMember Local => Expedition.I ? Expedition.I.State.Find(Expedition.I.LocalId) : preview;
+
+        public static int Selected => Local?.selectedSlot ?? Hands;
+        public static string Item(int slot) => slot is >= 1 and <= Size ? Local?.quickSlots[slot - 1] : null;
+
+        public static bool Put(string item) => Put(Local, item);
+
+        public static bool Put(CrewMember actor, string item)
+        {
+            if (actor == null || string.IsNullOrWhiteSpace(item) || item.Length > 64 ||
+                Expedition.I && (!Expedition.I.IsHost || !RadioLink.CanAdvance ||
+                Expedition.I.State.Find(actor.id) != actor)) return false;
+            for (int i = 0; i < Size; i++)
+            {
+                if (!string.IsNullOrEmpty(actor.quickSlots[i])) continue;
+                actor.quickSlots[i] = item;
+                return true;
+            }
+            return false;
+        }
+
+        public static bool Select(int slot, CrewMember local)
+        {
+            if (Expedition.I) return Local == local && Expedition.I.ChooseQuickSlot(slot);
+            if (local != null) preview = local;
+            return Toggle(local, slot);
+        }
+
+        internal static bool Toggle(CrewMember actor, int slot)
+        {
+            if (slot is < 1 or > Size || actor == null || !actor.CanAct) return false;
+            if (actor.held != 0) { actor.selectedSlot = Hands; return false; }
+            actor.selectedSlot = actor.selectedSlot == slot ? Hands : slot;
+            return true;
+        }
+
+        public static void Sync(CrewMember local)
+        {
+            if (!Expedition.I && local != null) preview = local;
+            if (local != null && local.held != 0) local.selectedSlot = Hands;
+        }
+
+        public static void Clear() => preview = new CrewMember();
+
+        internal static bool Valid(string[] slots, int selection, int coins)
+        {
+            if (slots == null || slots.Length != Size || selection < Hands || selection > Size || coins < 0) return false;
+            return System.Array.TrueForAll(slots, item => item == null || item.Length <= 64);
+        }
+    }
+}

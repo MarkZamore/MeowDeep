@@ -3,6 +3,17 @@ using UnityEngine;
 
 namespace MeowDeep
 {
+    public enum CrewReaction { Normal, Hit, Fall, Ragdoll, GetUp }
+    public enum RagdollBodyPose { FaceUp, FaceDown, SideUp, SideDown }
+
+    [Serializable]
+    public struct RagdollJointPose
+    {
+        public Vector3 position;
+        public Quaternion rotation;
+        public Vector3 linearVelocity, angularVelocity;
+    }
+
     [Serializable]
     public sealed class CrewMember
     {
@@ -10,15 +21,56 @@ namespace MeowDeep
         public int index, color, held, emote = -1, hp = 100, lastInput;
         public Vector3 position, velocity;
         public float height = 1.55f, crouchHold;
-        public float yaw, pitch, stamina = 4f, flash, hurt, emoteTime, carryElapsed, biteProtection, noiseTravel;
+        public float carryElapsed, biteProtection, noiseTravel, ragdollStillTime;
         public bool participated;
-        public bool crouched, grounded, sprinting, dev, exhausted, directionalHit;
+        public string[] quickSlots = new string[Hotbar.Size];
+        public int selectedSlot, coins;
+        public float yaw, pitch, stamina = 4f, flash, hurt, emoteTime;
+        public bool crouched, grounded, sprinting, dev, exhausted;
+        public CrewReaction reaction;
+        public RagdollBodyPose recoveryPose;
+        public RagdollJointPose[] ragdollPose;
+        public Vector3 hitDirection, reactionDirection, knockback;
+        public float reactionTime, reactionDuration;
+        public bool fallForward;
+        public bool CanAct => hp > 0 && reaction == CrewReaction.Normal;
+
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
+
+        internal bool ValidEquipmentAndReaction()
+        {
+            if (!Hotbar.Valid(quickSlots, selectedSlot, coins) || held != 0 && selectedSlot != Hotbar.Hands ||
+                (int)reaction < 0 || (int)reaction > (int)CrewReaction.GetUp ||
+                (int)recoveryPose < 0 || (int)recoveryPose > (int)RagdollBodyPose.SideDown ||
+                !Finite(reactionTime) || !Finite(reactionDuration) || !Finite(ragdollStillTime) ||
+                !Finite(hitDirection) || !Finite(reactionDirection) || !Finite(knockback)) return false;
+            if (ragdollPose == null) return true;
+            if (ragdollPose.Length > 32) return false;
+            foreach (var joint in ragdollPose)
+            {
+                var q = joint.rotation;
+                if (!Finite(joint.position) || !Finite(joint.linearVelocity) || !Finite(joint.angularVelocity) ||
+                    !Finite(q.x) || !Finite(q.y) || !Finite(q.z) || !Finite(q.w)) return false;
+            }
+            return true;
+        }
+
+        internal void ResetReaction()
+        {
+            reaction = CrewReaction.Normal;
+            recoveryPose = default;
+            reactionTime = reactionDuration = ragdollStillTime = 0;
+            hitDirection = reactionDirection = knockback = Vector3.zero;
+            ragdollPose = null;
+            fallForward = false;
+        }
     }
 
     [Serializable]
     public struct PilotInput
     {
-        public int sequence, colorSelection, sceneEpoch, hostEpoch;
+        public int sequence, colorSelection, quickSlot, sceneEpoch, hostEpoch;
         public Vector2 move;
         public float yaw, pitch;
         public bool sprint, crouch, jump, interact, drop;
@@ -38,7 +90,7 @@ namespace MeowDeep
     [Serializable]
     public sealed class WatcherState
     {
-        public bool deployed, struck, inspectedCover;
+        public bool deployed, struck, inspectedCover, forcefulStrike;
         public string victim;
         public Vector3 clue, destination, lastProgress;
         public Vector3[] corners = Array.Empty<Vector3>(), rememberedCover = Array.Empty<Vector3>();
@@ -77,9 +129,9 @@ namespace MeowDeep
         public string[] winners = Array.Empty<string>();
         public CrewMember[] absent = Array.Empty<CrewMember>();
         public RunCheckpoint entry;
-        public bool resumeSelected, finale;
+        public bool finale;
         public WatcherState watcher;
-        public float countdown = -1f;
+        public float defeatRemaining = -1f;
         public bool exitOpen, transitioning, test;
         public CrewMember[] crew = Array.Empty<CrewMember>();
         public Relic[] items = Array.Empty<Relic>();
@@ -90,18 +142,21 @@ namespace MeowDeep
 
         internal bool MigrationDataValid()
         {
+            if (crew == null || absent == null || Array.Exists(crew, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
+                Array.Exists(absent, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
+                float.IsNaN(defeatRemaining) || float.IsInfinity(defeatRemaining)) return false;
             if (watcher != null && !watcher.Valid() || winners == null || winners.Length > 6) return false;
             if (winners.Length != 0 && (!Guid.TryParseExact(lastWinId, "N", out _) ||
                 lastWinDifficulty < 1 || lastWinDifficulty == int.MaxValue)) return false;
             if (slot == 0) return phase != "Dungeon";
             if (slot is < 1 or > 3 || !Guid.TryParseExact(runId, "N", out _)) return false;
-            if (phase != "Dungeon" && !resumeSelected) return true;
+            if (phase != "Dungeon") return true;
             return entry != null && entry.Valid() && entry.runId == runId && entry.difficulty == difficulty &&
                 (phase != "Dungeon" || entry.floor == floor);
         }
     }
 
-    public enum StationKind { Slots, Cube, Color, Part, Socket, HandIn, Exit, Key }
+    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key }
 
     public static class GameIdentity
     {

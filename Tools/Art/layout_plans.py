@@ -158,16 +158,14 @@ def lobby():
         g.box(x,z,pad_dims[0],pad_dims[2],"#e2e1cd",MUTED,2)
         g.circle(x,z,.35,None,BRASS,2)
         g.badge(x,z,str(i+1),TEAL,11)
-    platform,ps=lobby_shape("Assembly platform")
-    g.box(*xz(platform),ps[0],ps[2],"#c3c9c2",SLATE,3)
     spare,ss=lobby_shape("Spare platform")
     g.box(*xz(spare),ss[0],ss[2],"#e0dfd0",MUTED,2)
-    cube=lobby_point("cube");desk=lobby_point("slots");fur=lobby_point("color")
-    cube_w=values(match(LOBBY,rf'"Launch cube"[^\n]*Vector3.one\*({NUMBER})').groups())[0]
+    shop=lobby_point("shop");desk=lobby_point("slots");fur=lobby_point("color")
+    shop_w=values(match(LOBBY,rf'"Shop stand"[^\n]*Vector3.one\*({NUMBER})').groups())[0]
     desk_dims=values(match(LOBBY,rf'"Run desk"[^\n]*?'+VECTOR).groups())
     fur_dims=values(match(LOBBY,rf'"Fur color"[^\n]*?'+VECTOR).groups())
-    g.box(*xz(cube),cube_w,cube_w,"#c09a5d",BRASS,2)
-    g.badge(*xz(cube),"B",BRASS,13)
+    g.box(*xz(shop),shop_w,shop_w,"#c09a5d",BRASS,2)
+    g.badge(*xz(shop),"B",BRASS,13)
     g.box(*xz(desk),desk_dims[0],desk_dims[2],SLATE,INK,2)
     g.badge(*xz(desk),"C",GREEN)
     g.box(*xz(fur),fur_dims[0],fur_dims[2],"#a5b8ad",INK,2)
@@ -175,11 +173,11 @@ def lobby():
     g.badge(*xz(spare),"E",SLATE)
     g.badge(start_x+.5*step_x*(n-1),start_z-step_z-2,"A",TEAL)
     g.legend([("A","Старт отряда","Шесть персональных площадок",TEAL),
-              ("B","Куб спуска",coords(cube),BRASS),
+              ("B","Магазин",coords(shop),BRASS),
               ("C","Журнал забегов",coords(desk),GREEN),
               ("D","Выбор окраса",coords(fur),GREEN),
               ("E","Свободная платформа",coords(spare),SLATE)])
-    g.footer([("Граница лобби",INK),("Площадки",MUTED),("Куб запуска",BRASS)])
+    g.footer([("Граница лобби",INK),("Площадки",MUTED),("Магазин",BRASS)])
     g.save("lobby.png")
 
 def dungeon(fifth):

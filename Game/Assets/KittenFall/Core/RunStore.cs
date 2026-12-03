@@ -15,7 +15,17 @@ namespace MeowDeep
     public sealed class EntryHealth
     {
         public string id;
-        public int hp;
+        public int hp, selectedSlot, coins;
+        public string[] quickSlots;
+
+        public void Restore(CrewMember member)
+        {
+            member.hp = hp;
+            member.quickSlots = quickSlots != null && quickSlots.Length == Hotbar.Size
+                ? (string[])quickSlots.Clone() : new string[Hotbar.Size];
+            member.selectedSlot = selectedSlot;
+            member.coins = coins;
+        }
     }
 
     [Serializable]
@@ -32,20 +42,31 @@ namespace MeowDeep
             return member == null ? 100 : member.hp;
         }
 
+        public void Restore(CrewMember member)
+        {
+            var saved = Array.Find(health, entry => entry.id == member.id);
+            if (saved == null) member.hp = 100;
+            else saved.Restore(member);
+        }
+
         public static RunCheckpoint AtEntry(int floor, int difficulty, int delivered, CrewMember[] crew, string runId = null)
         {
             return new RunCheckpoint
             {
-                version = 1, floor = floor, difficulty = difficulty, delivered = delivered,
+                version = 2, floor = floor, difficulty = difficulty, delivered = delivered,
                 runId = runId ?? Guid.NewGuid().ToString("N"),
                 savedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
-                health = Array.ConvertAll(crew, member => new EntryHealth { id = member.id, hp = member.hp })
+                health = Array.ConvertAll(crew, member => new EntryHealth
+                {
+                    id = member.id, hp = member.hp, selectedSlot = member.selectedSlot, coins = member.coins,
+                    quickSlots = (string[])member.quickSlots.Clone()
+                })
             };
         }
 
         internal bool Valid()
         {
-            if (version != 1 || (!string.IsNullOrEmpty(runId) && !Guid.TryParseExact(runId, "N", out _)) ||
+            if ((version != 1 && version != 2) || (!string.IsNullOrEmpty(runId) && !Guid.TryParseExact(runId, "N", out _)) ||
                 floor < 1 || floor > 5 || difficulty < 1 || difficulty == int.MaxValue ||
                 delivered != (1 << (floor - 1)) - 1 || (finished && floor != 5) ||
                 health == null || health.Length == 0 || health.Length > 256 ||
@@ -55,7 +76,9 @@ namespace MeowDeep
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var member in health)
                 if (member == null || string.IsNullOrWhiteSpace(member.id) || !ids.Add(member.id) ||
-                    member.hp < 0 || member.hp > 100)
+                    member.hp < 0 || member.hp > 100 ||
+                    (version == 2 || member.quickSlots?.Length > 0 || member.selectedSlot != 0 || member.coins != 0) &&
+                    !Hotbar.Valid(member.quickSlots, member.selectedSlot, member.coins))
                     return false;
             return true;
         }

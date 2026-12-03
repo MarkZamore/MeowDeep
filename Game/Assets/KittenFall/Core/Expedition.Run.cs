@@ -7,20 +7,11 @@ namespace MeowDeep
 {
     public sealed partial class Expedition
     {
-        sealed class LaunchChoice
-        {
-            public SlotInfo viewed;
-            public int difficulty;
-            public bool resume;
-            public SlotInfo recovered;
-        }
-
         RunStore disk, runDisk;
         string creditedVictory;
         double nextAwardRetry;
         bool storeTest, labFromMenu, transferred;
         SlotInfo entryOnDisk;
-        LaunchChoice chosen;
         readonly Dictionary<int, SlotInfo> shown = new Dictionary<int, SlotInfo>();
 
         RunStore Disk
@@ -92,7 +83,6 @@ namespace MeowDeep
             nextAwardRetry = 0;
             entryOnDisk = null;
             shown.Clear();
-            chosen = null;
             labFromMenu = false;
         }
 
@@ -112,10 +102,13 @@ namespace MeowDeep
             return result;
         }
 
-        public bool SelectSlot(int slot, int difficulty, bool resume, bool replace)
+        public bool SelectSlot(int slot, int difficulty, bool resume, bool replace) =>
+            Launch(slot, difficulty, resume, replace, null);
+
+        bool Launch(int slot, int difficulty, bool resume, bool replace, SlotInfo recovery)
         {
-            if (!IsHost || !RadioLink.CanAdvance || State.phase != "Lobby" || State.transitioning || slot is < 1 or > 3) return false;
-            if (State.countdown >= 0) { Message = "Сначала отмените отсчёт у куба."; return false; }
+            if (!IsHost || !RadioLink.CanAdvance || State.phase != "Lobby" || State.transitioning || slot is < 1 or > 3)
+                return false;
             try
             {
                 var viewed = Slot(slot);
@@ -123,8 +116,6 @@ namespace MeowDeep
                 if (!current.SameVersion(viewed))
                 {
                     shown[slot] = current;
-                    chosen = null;
-                    State.slot = 0;
                     Message = "Слот изменился. Проверьте его и выберите заново.";
                     return false;
                 }
@@ -138,82 +129,61 @@ namespace MeowDeep
                     Message = "Подтвердите замену сохранения.";
                     return false;
                 }
-                int selected = resume ? current.difficulty : difficulty;
-                if (selected < 1 || (!resume && selected > Disk.Unlocked))
+
+                var source = recovery ?? (resume ? current : null);
+                RunCheckpoint entry;
+                if (source == null)
                 {
-                    Message = "Эта сложность ещё закрыта.";
-                    return false;
+                    if (difficulty < 1 || difficulty > Disk.Unlocked)
+                    {
+                        Message = "Эта сложность ещё закрыта.";
+                        return false;
+                    }
+                    entry = RunCheckpoint.AtEntry(1, difficulty, 0, State.crew);
                 }
-                chosen = new LaunchChoice { viewed = current, resume = resume, difficulty = selected };
+                else
+                {
+                    entry = JsonUtility.FromJson<RunCheckpoint>(JsonUtility.ToJson(source.checkpoint));
+                    entry.runId = source.RunId;
+                    BindLocalCheckpointIdentity(entry);
+                    if (Array.TrueForAll(State.crew, actor => entry.HealthFor(actor.id) == 0))
+                    {
+                        Message = "У подключённых участников нет живого персонажа в этой контрольной точке.";
+                        return false;
+                    }
+                }
+                entryOnDisk = Disk.Save(current, entry);
                 runDisk = Disk;
                 transferred = false;
-                State.runId = resume ? current.RunId : Guid.NewGuid().ToString("N");
-                State.entry = resume ? JsonUtility.FromJson<RunCheckpoint>(JsonUtility.ToJson(current.checkpoint)) : null;
-                if (resume) BindLocalCheckpointIdentity(State.entry);
-                State.resumeSelected = resume;
+                if (recovery != null) FinishRecoveryCopy(recovery, entry.runId);
                 State.slot = slot;
-                State.difficulty = selected;
-                Message = "Слот " + slot + " выбран. Активируйте куб запуска.";
-                return true;
-            }
-            catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); return false; }
-        }
-
-        void ToggleCountdown()
-        {
-            if (State.countdown >= 0) { State.countdown = -1; Message = "Отсчёт отменён."; return; }
-            if (chosen == null) { Message = "Сначала выберите забег у стойки."; return; }
-            State.countdown = 20;
-            Message = "";
-            BroadcastSoon();
-        }
-
-        void BeginRun()
-        {
-            State.countdown = -1;
-            var launch = chosen;
-            if (launch == null) return;
-            try
-            {
-                SlotInfo current = runDisk.Read(launch.viewed.number);
-                if (!launch.viewed.SameVersion(current))
-                    throw new IOException("Слот изменился. Выберите его заново.");
-                var entry = launch.resume ? State.entry :
-                    RunCheckpoint.AtEntry(1, launch.difficulty, 0, State.crew, State.runId);
-                if (launch.resume) BindLocalCheckpointIdentity(entry);
-                if (launch.resume && Array.TrueForAll(State.crew, actor => entry.HealthFor(actor.id) == 0))
-                {
-                    Message = "У подключённых участников нет живого персонажа в этой контрольной точке.";
-                    chosen = null;
-                    State.slot = 0;
-                    return;
-                }
-                entryOnDisk = SaveEntry(current, entry);
-                if (launch.recovered != null) FinishRecoveryCopy(launch.recovered, entry.runId);
+                State.runId = entry.runId;
                 State.entry = entry;
                 State.difficulty = entry.difficulty;
                 State.delivered = entry.delivered;
                 foreach (var actor in State.crew)
                 {
-                    actor.hp = entry.HealthFor(actor.id);
+                    entry.Restore(actor);
                     actor.participated = true;
                 }
                 var absent = new List<CrewMember>();
                 foreach (var previous in entry.health)
-                    if (State.Find(previous.id) == null)
-                        absent.Add(new CrewMember { id = previous.id, hp = previous.hp, participated = true });
+                {
+                    if (State.Find(previous.id) != null) continue;
+                    var member = new CrewMember { id = previous.id, participated = true };
+                    previous.Restore(member);
+                    absent.Add(member);
+                }
                 State.absent = absent.ToArray();
-                chosen = null;
                 Message = "";
                 MoveTo("Floor" + entry.floor);
+                return true;
             }
             catch (Exception error) when (StorageFailure(error))
             {
-                StorageMessage(error);
                 shown.Clear();
-                entryOnDisk = null;
-                chosen = null;
-                State.slot = 0;
+                StorageMessage(error);
+                return false;
             }
         }
 
@@ -225,7 +195,7 @@ namespace MeowDeep
                 if (actor.hp == 0) continue;
                 any = true;
                 var offset = actor.position - exit;
-                if (!actor.grounded || Mathf.Abs(offset.x) > 1.35f || Mathf.Abs(offset.z) > 1.35f ||
+                if (!actor.CanAct || !actor.grounded || Mathf.Abs(offset.x) > 1.35f || Mathf.Abs(offset.z) > 1.35f ||
                     Mathf.Abs(offset.y) > .30f)
                     return false;
             }
@@ -234,7 +204,6 @@ namespace MeowDeep
 
         void BindLocalCheckpointIdentity(RunCheckpoint entry)
         {
-            if (string.IsNullOrEmpty(entry.runId)) entry.runId = State.runId;
             string legacyId = RadioLink.LegacyInstallationId;
             if (LocalId == legacyId || Array.Exists(entry.health, actor => actor.id == LocalId)) return;
             var own = Array.Find(entry.health, actor => actor.id == legacyId);
@@ -284,24 +253,56 @@ namespace MeowDeep
 
         bool NoSurvivors() => Array.TrueForAll(State.crew, member => member.hp == 0);
 
-        public void Damage(string id, int amount)
+        public void Damage(string id, int amount) => Damage(id, amount, Vector3.zero, 0f);
+
+        public void Damage(string id, int amount, Vector3 hitDirection, float force)
         {
-            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || amount <= 0 ||
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || amount <= 0 || !Finite(force) ||
+                !Finite(hitDirection.x) || !Finite(hitDirection.y) || !Finite(hitDirection.z) ||
                 (State.phase != "Dungeon" && State.phase != "Lab")) return;
             var actor = State.Find(id);
             if (actor == null || actor.hp == 0) return;
             if (amount == 25)
             {
                 if (actor.biteProtection > 0) return;
-                actor.biteProtection = 1.25f;
+                actor.biteProtection = ActorTuning.HitProtection;
             }
-            actor.directionalHit = amount == 25 && State.enemyMode == "Attack";
+            bool wasControllable = actor.CanAct;
+            var direction = hitDirection.normalized;
+            var horizontal = ActorTuning.Horizontal(direction).normalized;
+            actor.hitDirection = horizontal;
             actor.hurt = .55f;
             actor.hp = Math.Max(0, actor.hp - amount);
-            if (actor.hp > 0) return;
+            BroadcastSoon();
+            if (actor.hp > 0)
+            {
+                if (!wasControllable || horizontal.sqrMagnitude < .01f || force <= 0f) return;
+                force = Mathf.Min(force, ActorTuning.MaxKnockbackForce);
+                actor.reaction = force >= ActorTuning.KnockdownThreshold ? CrewReaction.Fall : CrewReaction.Hit;
+                actor.reactionTime = 0;
+                actor.reactionDirection = horizontal;
+                actor.fallForward = Vector3.Dot(Quaternion.Euler(0, actor.yaw, 0) * Vector3.forward, horizontal) > 0;
+                actor.knockback = horizontal * Mathf.Min(force * ActorTuning.KnockbackPerForce, ActorTuning.MaxKnockbackSpeed);
+                float lift = Mathf.Min(direction.y * force, ActorTuning.MaxKnockbackLift);
+                if (lift > 0f) actor.velocity.y = Mathf.Max(actor.velocity.y, lift);
+                actor.emoteTime = 0;
+                controls.Remove(id);
+                return;
+            }
             Drop(id);
             controls.Remove(id);
-            if (!NoSurvivors()) { if (State.phase == "Dungeon") CheckExit(); return; }
+            ActorStage.Body(actor)?.StartDeath(actor, horizontal);
+            if (NoSurvivors()) BeginDefeat();
+            else if (State.phase == "Dungeon") CheckExit();
+        }
+
+        void BeginDefeat()
+        {
+            if (State.defeatRemaining < 0) State.defeatRemaining = ActorTuning.DefeatDelay;
+        }
+
+        void FinishDefeat()
+        {
             if (State.phase == "Lab") { ResetLab(); return; }
             try { if (entryOnDisk != null) runDisk.LoseAtFloor(entryOnDisk, State.floor); }
             catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); }
@@ -313,12 +314,10 @@ namespace MeowDeep
             foreach (var actor in State.crew) { actor.hp = 100; actor.participated = false; }
             State.absent = Array.Empty<CrewMember>();
             State.runId = "";
-            State.resumeSelected = false;
             State.entry = null;
             State.slot = State.delivered = 0;
             State.difficulty = 1;
             entryOnDisk = null;
-            chosen = null;
             shown.Clear();
             MoveTo("Lobby", finale);
         }

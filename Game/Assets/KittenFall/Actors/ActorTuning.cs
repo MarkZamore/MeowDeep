@@ -33,6 +33,25 @@ namespace MeowDeep
         public const float DropNoise = 9f;
         public const float BellNoise = 12f;
 
+        public const float HitTime = .24f;
+        public const float FallTime = .16f;
+        public const float KnockbackPerForce = 2f;
+        public const float MaxKnockbackForce = 2f;
+        public const float MaxKnockbackSpeed = 3f;
+        public const float MaxKnockbackLift = .75f;
+        public const float KnockbackDeceleration = 10f;
+        public const float KnockdownThreshold = 1f;
+        public const float DeathImpulse = 1.5f;
+        public const float MaxRagdollSpeed = 4f;
+        public const float RagdollTime = .55f;
+        public const float RagdollLinearStability = .22f;
+        public const float RagdollAngularStability = .8f;
+        public const float RagdollStabilityTime = .24f;
+        public const float RagdollOrientationThreshold = .44f;
+        public const float GetUpTime = 1f;
+        public const float GetUpBlend = .22f;
+        public const float DefeatDelay = 2.3f;
+
         public const float EnemyRadius = .5f;
         public const float EnemyEye = 1.90f;
         public const float PatrolSpeed = 1.6f;
@@ -46,6 +65,8 @@ namespace MeowDeep
         public const float AttackDuration = .72f;
         public const float HitProtection = 1.25f;
         public const int BiteDamage = 25;
+        public const float BiteForce = .8f;
+        public const float LungingBiteForce = 1.45f;
         public const float HideMargin = .35f;
 
         public readonly struct Vision

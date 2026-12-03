@@ -9,7 +9,7 @@ namespace MeowDeep
     [DefaultExecutionOrder(-400)]
     public sealed partial class GameScreen : MonoBehaviour
     {
-        enum ScreenPage { Play, Name, Main, Transport, Create, Catalog, Password, Connecting, Settings, Pause, Peers, Addresses, Slots, Run, Recovered, Overwrite, Colors, Quit, Leave, Chat, Emotes }
+        enum ScreenPage { Play, Name, Main, Transport, Create, Catalog, Password, Connecting, Settings, Pause, Peers, Addresses, Slots, Run, Recovered, Overwrite, Colors, Shop, Quit, Leave, Chat, Emotes }
         struct Control
         {
             public string id;
@@ -83,6 +83,7 @@ namespace MeowDeep
             if (!WorldMap.Current || ScreenCinema.BlocksInput) return;
             if (which=="Slots") { difficulty=1; unlocked=Mathf.Max(1,Expedition.I.Unlocked); Show(ScreenPage.Slots); }
             else if (which=="Colors") Show(ScreenPage.Colors);
+            else if (which=="Shop") Show(ScreenPage.Shop);
         }
         void Show(ScreenPage next)
         {
@@ -158,6 +159,10 @@ namespace MeowDeep
             {
                 if (!WorldMap.Current) return;
                 if (enter) { chatDraft=""; Show(ScreenPage.Chat); pendingField="draft"; }
+                else if (QuickSlotPressed(kb) > 0)
+                {
+                    if (!Hotbar.Select(QuickSlotPressed(kb),Local) && Local?.held>0) Notify("Артефакт нельзя убрать в инвентарь.");
+                }
                 else if (CrewControls.Pressed("emote") && Local?.hp>0)
                 {
                     Show(ScreenPage.Emotes); emote=-1;
@@ -214,6 +219,14 @@ namespace MeowDeep
                     Soundscape.Pickup(player.position);
                 carried[player.id]=player.held;
             }
+        }
+        static int QuickSlotPressed(Keyboard kb)
+        {
+            if (kb==null) return 0;
+            if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) return 1;
+            if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) return 2;
+            if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) return 3;
+            return 0;
         }
         CrewMember Local => Expedition.I?.State?.Find(Expedition.I.LocalId);
         void Click(Action call) { Soundscape.Click(); call?.Invoke(); }

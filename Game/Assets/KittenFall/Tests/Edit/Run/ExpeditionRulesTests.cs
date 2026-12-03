@@ -83,6 +83,29 @@ namespace MeowDeep.Tests
             Assert.True(newer.SameVersion(disk.Read(1)));
         }
 
+        [Test] public void EntryGearAndWalletRoundTripByIdentityAndLegacySavesUseEmptySlots()
+        {
+            var player = new CrewMember { id = "owner", coins = 42, selectedSlot = 2,
+                quickSlots = new[] { "Фонарь", "Бинт", "Карта" } };
+            var entry = RunCheckpoint.AtEntry(2, 1, 1, new[] { player });
+            var slot = disk.Save(disk.Read(1), entry);
+            player.quickSlots[0] = "";
+            slot.checkpoint.Restore(player);
+            Assert.AreEqual("Фонарь", player.quickSlots[0]);
+            Assert.AreEqual(42, player.coins);
+            Assert.AreEqual(2, player.selectedSlot);
+            var old = RunCheckpoint.AtEntry(2, 1, 1, crew);
+            old.version = 1;
+            foreach (var member in old.health) member.quickSlots = null;
+            var legacy = disk.Save(disk.Read(2), old);
+            var returned = new CrewMember { id = "first", coins = 7 };
+            legacy.checkpoint.Restore(returned);
+            Assert.AreEqual(75, returned.hp);
+            Assert.AreEqual(0, returned.coins);
+            Assert.That(returned.quickSlots, Has.Length.EqualTo(3));
+            Assert.That(returned.quickSlots, Is.All.Null.Or.Empty);
+        }
+
         [Test] public void CorruptSaveNeedsItsOwnRevisionToReplace()
         {
             var first = disk.Save(disk.Read(3), RunCheckpoint.AtEntry(1, 1, 0, crew));

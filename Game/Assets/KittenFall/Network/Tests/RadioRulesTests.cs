@@ -9,6 +9,9 @@ namespace MeowDeep.Tests
         [Test]
         public void PackedSnapshotRoundTripsAllCrewAndRelics()
         {
+            var entropy = new System.Random(109);
+            float Sample() => (float)(entropy.NextDouble() * 4 - 2);
+            Vector3 Vector() => new Vector3(Sample(), Sample(), Sample());
             var state=new WorldState { floor=5, phase="Dungeon", scene="Floor5",
                 sceneEpoch=777, snapshot=4096, crew=new CrewMember[6], items=new Relic[6] };
             for (int i=0;i<6;i++)
@@ -18,6 +21,20 @@ namespace MeowDeep.Tests
                     hp=41+i, grounded=true, emoteTime=1.234567f, stamina=.5234852f, held=i+1,
                     yaw=167.5678f, pitch=-76.9876f, lastInput=int.MaxValue-i, dev=true,
                     position=new Vector3(23.1345f+i,62.23456f,-45.5678f*i), velocity=new Vector3(-1.255455f,0,1.83737f) };
+                state.crew[i].quickSlots = new[] { "Предмет 1", "Предмет 2", "Предмет 3" };
+                state.crew[i].coins = 27 + i;
+                state.crew[i].reaction = CrewReaction.Ragdoll;
+                state.crew[i].reactionTime = .43f;
+                state.crew[i].reactionDirection = Vector3.forward;
+                state.crew[i].ragdollPose = new RagdollJointPose[32];
+                for (int j = 0; j < state.crew[i].ragdollPose.Length; j++)
+                    state.crew[i].ragdollPose[j] = new RagdollJointPose
+                    {
+                        position = state.crew[i].position + Vector(),
+                        rotation = Quaternion.Euler(Vector() * 90),
+                        linearVelocity = Vector(),
+                        angularVelocity = Vector()
+                    };
                 state.items[i]=new Relic { id=i+1, owner=id, active=true, position=state.crew[i].position };
             }
             var packet=RadioLink.Snapshot(state);
@@ -45,6 +62,12 @@ namespace MeowDeep.Tests
             state.crew = new[] { actor, new CrewMember { id = "other", index = 2 } };
             Assert.IsFalse(RadioLink.ValidSnapshot(state, actor.id));
             state.crew = new[] { actor };
+            state.items = new[] { new Relic { id = 1, active = true, owner = actor.id } };
+            Assert.IsFalse(RadioLink.ValidSnapshot(state, actor.id));
+            actor.held = 1;
+            Assert.IsTrue(RadioLink.ValidSnapshot(state, actor.id));
+            state.items[0].owner = "unknown";
+            Assert.IsFalse(RadioLink.ValidSnapshot(state, actor.id));
             state.items = new Relic[] { null };
             Assert.IsFalse(RadioLink.ValidSnapshot(state, actor.id));
             Assert.IsNull(RadioLink.UnpackWorld(new byte[] { 0xff, 0xff, 0xff, 0xff }));

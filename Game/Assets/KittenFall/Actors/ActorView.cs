@@ -11,6 +11,8 @@ namespace MeowDeep
 
         Transform visual;
         Animator animator;
+        ActorRagdoll ragdoll;
+        CrewReaction displayedReaction;
         Transform head, leftArm, rightArm;
         Vector3 restPosition;
         Quaternion restRotation, headRest, leftRest, rightRest;
@@ -32,12 +34,13 @@ namespace MeowDeep
             Resize(member.height);
             visual = AttachVisual(transform, "Cat");
             animator = visual.GetComponentInChildren<Animator>();
-            foreach (Transform bone in visual.GetComponentsInChildren<Transform>())
-            {
-                if (bone.name.Equals("head", System.StringComparison.OrdinalIgnoreCase)) head = bone;
-                else if (bone.name == "arm.L") leftArm = bone;
-                else if (bone.name == "arm.R") rightArm = bone;
-            }
+            Place(member.position);
+            transform.rotation = Quaternion.Euler(0, member.yaw, 0);
+            if (animator) animator.applyRootMotion = false;
+            ragdoll = new ActorRagdoll(transform, visual, animator);
+            head = ragdoll.Head;
+            leftArm = ragdoll.LeftArm;
+            rightArm = ragdoll.RightArm;
             if (leftArm) leftRest = leftArm.localRotation;
             if (rightArm) rightRest = rightArm.localRotation;
             restPosition = visual.localPosition;
@@ -45,7 +48,6 @@ namespace MeowDeep
             if (head) headRest = head.localRotation;
             surfaces = visual.GetComponentsInChildren<Renderer>();
             ink = new MaterialPropertyBlock();
-            Place(member.position);
             previousVisual = member.position;
             initialized = true;
         }
@@ -83,21 +85,87 @@ namespace MeowDeep
             Controller.center = new Vector3(0, h * .5f, 0);
         }
 
-        internal void Present(CrewMember actor, bool firstPerson)
+        internal Vector3 BodyCenter => ragdoll.Center;
+
+        internal void StartDeath(CrewMember actor, Vector3 direction)
+        {
+            if (!ragdoll.Active && actor.reaction == CrewReaction.Ragdoll)
+                StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
+            if (ragdoll.Active)
+            {
+                if (direction.sqrMagnitude > 0f) ragdoll.DeathImpulse(direction * ActorTuning.DeathImpulse);
+            }
+            else StartPhysics(actor, direction, ActorTuning.DeathImpulse);
+            actor.reaction = CrewReaction.Ragdoll;
+            actor.reactionTime = 0;
+            actor.ragdollStillTime = 0;
+            actor.ragdollPose = ragdoll.Capture();
+        }
+
+        void StartPhysics(CrewMember actor, Vector3 direction, float speed, RagdollJointPose[] pose = null)
+        {
+            if (actor.reaction != CrewReaction.GetUp) Place(actor.position);
+            Controller.enabled = false;
+            if (animator) animator.enabled = false;
+            var velocity = actor.velocity + direction * speed;
+            velocity.y = Mathf.Clamp(velocity.y, -ActorTuning.MaxRagdollSpeed, ActorTuning.MaxKnockbackLift);
+            ragdoll.Begin(Vector3.ClampMagnitude(velocity, ActorTuning.MaxRagdollSpeed), direction, 5f, pose);
+            actor.grounded = actor.sprinting = false;
+            actor.velocity = actor.knockback = Vector3.zero;
+        }
+
+        internal void AdvanceReaction(CrewMember actor, float dt)
+        {
+            actor.reactionTime += dt;
+            switch (actor.reaction)
+            {
+                case CrewReaction.Hit when actor.reactionTime >= ActorTuning.HitTime:
+                    actor.reaction = CrewReaction.Normal;
+                    actor.knockback = Vector3.zero;
+                    actor.velocity = Vector3.up * actor.velocity.y;
+                    break;
+                case CrewReaction.Fall when actor.reactionTime >= ActorTuning.FallTime:
+                    StartPhysics(actor, actor.reactionDirection, .75f);
+                    actor.reaction = CrewReaction.Ragdoll;
+                    actor.reactionTime = 0;
+                    actor.ragdollPose = ragdoll.Capture();
+                    break;
+                case CrewReaction.Ragdoll:
+                    if (!ragdoll.Active) StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
+                    actor.ragdollPose = ragdoll.Capture();
+                    actor.position = ragdoll.FeetEstimate;
+                    if (actor.hp > 0 && actor.reactionTime >= ActorTuning.RagdollTime &&
+                        ragdoll.TryStand(Controller, actor.yaw, dt, ref actor.ragdollStillTime, out var feet, out var yaw, out var pose))
+                    {
+                        ragdoll.Present(null, true);
+                        ragdoll.End();
+                        actor.reaction = CrewReaction.GetUp;
+                        actor.recoveryPose = pose;
+                        actor.reactionTime = 0;
+                        actor.reactionDuration = GetUpDuration(pose);
+                        actor.position = feet;
+                        actor.yaw = yaw;
+                        actor.height = ActorTuning.StandingHeight;
+                        actor.crouched = false;
+                        actor.crouchHold = 0;
+                    }
+                    break;
+                case CrewReaction.GetUp when actor.reactionTime >= actor.reactionDuration:
+                    if (!ActorRagdoll.HasStandingRoom(Controller, actor.position)) break;
+                    actor.ResetReaction();
+                    actor.grounded = true;
+                    break;
+            }
+        }
+
+        internal void Present(CrewMember actor, bool firstPerson, bool simulated)
         {
             if (!initialized) return;
-            if (actor.hp <= 0)
-            {
-                Controller.enabled = false;
-                visual.gameObject.SetActive(false);
-                previousVisual = actor.position;
-                return;
-            }
-            Resize(actor.height);
-            Place(actor.position);
-            Controller.enabled = true;
-            visual.gameObject.SetActive(true);
-            transform.rotation = Quaternion.Euler(0, actor.yaw, 0);
+            if (ragdoll.Active && (!simulated || actor.reaction != CrewReaction.Ragdoll)) ragdoll.End();
+            bool observer = actor.hp <= 0 && !actor.participated && actor.reaction == CrewReaction.Normal;
+            if (visual.gameObject.activeSelf == observer) visual.gameObject.SetActive(!observer);
+            if (observer) { Controller.enabled = false; return; }
+            firstPerson &= actor.CanAct || actor.reaction == CrewReaction.Hit;
             if (wasHidden != firstPerson)
             {
                 foreach (var surface in surfaces)
@@ -109,8 +177,46 @@ namespace MeowDeep
                 lastColor = actor.color;
                 ApplyFur(actor.color);
             }
-            if (animator)
+            if (actor.reaction == CrewReaction.Ragdoll || actor.hp <= 0)
             {
+                Controller.enabled = false;
+                if (animator) animator.enabled = false;
+                if (simulated && !ragdoll.Active)
+                {
+                    if (actor.reaction == CrewReaction.Ragdoll) StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
+                    else StartDeath(actor, Vector3.zero);
+                }
+                ragdoll.Present(actor.ragdollPose, ragdoll.Active);
+                displayedReaction = CrewReaction.Ragdoll;
+                return;
+            }
+
+            if (actor.reaction == CrewReaction.GetUp && displayedReaction != CrewReaction.GetUp)
+            {
+                if (displayedReaction != CrewReaction.Ragdoll && actor.ragdollPose?.Length > 0)
+                    ragdoll.Present(actor.ragdollPose, false);
+                ragdoll.SaveBlendPose();
+            }
+            if (actor.reaction == CrewReaction.Normal && displayedReaction != CrewReaction.Normal)
+            {
+                ragdoll.RestoreReferencePose();
+                lastAnimation = 0;
+            }
+            displayedReaction = actor.reaction;
+            Resize(actor.height);
+            Place(actor.position);
+            Controller.enabled = actor.reaction != CrewReaction.GetUp;
+            transform.rotation = Quaternion.Euler(0, actor.yaw, 0);
+            if (actor.reaction != CrewReaction.Normal)
+            {
+                PresentReaction(actor);
+                previousVisual = actor.position;
+                return;
+            }
+
+            if (animator && animator.runtimeAnimatorController)
+            {
+                animator.enabled = true;
                 string state = actor.crouched ? "Crouch" : actor.sprinting ? "Run" :
                     ActorTuning.Horizontal(actor.velocity).sqrMagnitude > .12f ? "Walk" : actor.held != 0 ? "Hold" : "Idle";
                 int hash = Animator.StringToHash(state);
@@ -130,6 +236,71 @@ namespace MeowDeep
                     Soundscape.Step(actor.position, foot++ % 3);
                 }
             }
+        }
+
+        void PresentReaction(CrewMember actor)
+        {
+            visual.SetLocalPositionAndRotation(restPosition, restRotation);
+            if (actor.reaction == CrewReaction.GetUp)
+            {
+                float progress = Mathf.Clamp01(actor.reactionTime / actor.reactionDuration);
+                ragdoll.RestoreReferencePose();
+                bool animated = Sample(GetUpState(actor.recoveryPose), progress);
+                // The placeholder rig rises through a lowered pose and keeps the body's original heading.
+                if (!animated)
+                {
+                    float rise = Mathf.Sin(progress * Mathf.PI);
+                    float lean = actor.recoveryPose is RagdollBodyPose.FaceDown or RagdollBodyPose.SideDown ? 26f : -18f;
+                    visual.localPosition = restPosition - Vector3.up * (.28f * rise);
+                    visual.localRotation = restRotation * Quaternion.Euler(lean * rise, 0, 0);
+                }
+                float blend = animated ? Mathf.Clamp01(actor.reactionTime / ActorTuning.GetUpBlend) : progress;
+                ragdoll.BlendToAnimation(Mathf.SmoothStep(0f, 1f, blend));
+                return;
+            }
+
+            bool falling = actor.reaction == CrewReaction.Fall;
+            float phase = Mathf.Clamp01(actor.reactionTime / (falling ? ActorTuning.FallTime : ActorTuning.HitTime));
+            string name = falling ? actor.fallForward ? "FallForward" : "FallBackward" : "HitReaction";
+            if (Sample(name, phase)) return;
+            float tilt = falling ? Mathf.SmoothStep(0, 28f, phase) : 11f * Mathf.Sin(phase * Mathf.PI);
+            var direction = transform.InverseTransformDirection(actor.reactionDirection);
+            visual.localRotation = restRotation * Quaternion.Euler(direction.z * tilt, 0, -direction.x * tilt);
+        }
+
+        bool Sample(string state, float progress)
+        {
+            if (!animator) return false;
+            int hash = StateHash(state);
+            animator.enabled = hash != 0;
+            if (hash == 0) return false;
+            animator.Play(hash, 0, Mathf.Min(progress, .9999f));
+            animator.Update(0);
+            return true;
+        }
+
+        int StateHash(string name)
+        {
+            if (!animator || !animator.runtimeAnimatorController || animator.layerCount == 0) return 0;
+            int hash = Animator.StringToHash(animator.GetLayerName(0) + "." + name);
+            return animator.HasState(0, hash) ? hash : 0;
+        }
+
+        string GetUpState(RagdollBodyPose pose)
+        {
+            if ((pose == RagdollBodyPose.SideUp || pose == RagdollBodyPose.SideDown) &&
+                StateHash("GetUpFromSide") != 0) return "GetUpFromSide";
+            return pose is RagdollBodyPose.FaceUp or RagdollBodyPose.SideUp ? "GetUpFromBack" : "GetUpFromFront";
+        }
+
+        float GetUpDuration(RagdollBodyPose pose)
+        {
+            string state = GetUpState(pose);
+            if (StateHash(state) != 0)
+                foreach (var clip in animator.runtimeAnimatorController.animationClips)
+                    if (clip.name == state || clip.name.EndsWith("|" + state, System.StringComparison.Ordinal))
+                        return Mathf.Max(ActorTuning.GetUpBlend, clip.length);
+            return ActorTuning.GetUpTime;
         }
 
         void ApplyFur(int color)

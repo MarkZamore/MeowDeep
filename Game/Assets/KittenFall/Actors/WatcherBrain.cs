@@ -29,7 +29,7 @@ namespace MeowDeep
         Vector3[] corners = Array.Empty<Vector3>();
         int corner, node = -1, animationState, authorityEpoch;
         float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, visualTime, checkKeyAfter;
-        bool struck, deployed, inspectedCover;
+        bool struck, deployed, inspectedCover, forcefulStrike;
 
         void Awake()
         {
@@ -158,7 +158,7 @@ namespace MeowDeep
             // Snapshot relative durations because each Player has its own Unity clock.
             var state = new WatcherState
             {
-                deployed = deployed, struck = struck, inspectedCover = inspectedCover, victim = victim,
+                deployed = deployed, struck = struck, inspectedCover = inspectedCover, forcefulStrike = forcefulStrike, victim = victim,
                 clue = clue, destination = destination, lastProgress = lastProgress, corners = corners,
                 corner = corner, node = node, pause = pause, remainingSearch = remainingSearch,
                 strikeTime = strikeTime, pathRefresh = pathRefresh, progressTime = progressTime,
@@ -211,6 +211,7 @@ namespace MeowDeep
             spawnRetry = Time.time + saved.spawnRetry;
             checkKeyAfter = Time.time + saved.checkKeyAfter;
             struck = saved.struck;
+            forcefulStrike = saved.forcefulStrike;
             inspectedCover = saved.inspectedCover;
             attention.Clear();
             visited.Clear();
@@ -252,7 +253,10 @@ namespace MeowDeep
                     struck = true;
                     var target = state.Find(victim);
                     if (target != null && target.hp > 0 && InReach(target, true))
-                        Expedition.I.Damage(target.id, ActorTuning.BiteDamage);
+                    {
+                        float force = forcefulStrike ? ActorTuning.LungingBiteForce : ActorTuning.BiteForce;
+                        Expedition.I.Damage(target.id, ActorTuning.BiteDamage, target.position - transform.position, force);
+                    }
                 }
                 if (strikeTime >= ActorTuning.AttackDuration) InvestigateClue(clue);
                 return;
@@ -260,6 +264,7 @@ namespace MeowDeep
             if (close != null)
             {
                 Face(close.position - transform.position, 360);
+                forcefulStrike = mode == Chase;
                 mode = Attack;
                 state.enemyMode = Attack;
                 victim = close.id;

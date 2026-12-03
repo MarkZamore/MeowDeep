@@ -535,18 +535,6 @@ class Session:
             self.until("menu", ("MeowDeep", *MENU))
             sampler.phase = "menu"
             time.sleep(1)
-            self.home(2)
-            self.until("solo", ("Здоровье",), 20)
-            sampler.phase = "solo"
-            time.sleep(2)
-            self.key("esc")
-            self.until("pause", ("Пауза", "Выйти в главное меню"))
-            self.click("Выйти в главное меню")
-            self.until("leave", ("Покинуть экспедицию", "Выйти в главное меню"))
-            self.click("Выйти в главное меню")
-            self.until("returned-menu", ("MeowDeep", *MENU))
-            sampler.phase = "returned-menu"
-            time.sleep(1)
             self.home(1)
             self.until("transport", ("Локальная сеть / VPN", "Интернет"))
             sampler.phase = "transport-choice"
@@ -561,10 +549,18 @@ class Session:
             self.until("cancelled", ("Локальная сеть / VPN", "Интернет"))
             sampler.phase = "cancelled"
             time.sleep(2)
+            self.click("Назад")
+            self.until("returned-menu", ("MeowDeep", *MENU))
+            sampler.phase = "returned-menu"
+            time.sleep(1)
+            self.home(2)
+            self.until("solo", ("Здоровье",), 20)
+            sampler.phase = "solo"
+            time.sleep(2)
         finally:
             sampler.stop()
         samples = [json.loads(line) for line in sampler.path.read_text(encoding="utf8").splitlines()]
-        phases = ("startup","first-name","menu","solo","returned-menu","transport-choice","lan-catalog","cancelled")
+        phases = ("startup","first-name","menu","transport-choice","lan-catalog","cancelled","returned-menu","solo")
         # Keep all stages in the report, including those after an unexpected early socket.
         failures = []
         for phase in phases:
@@ -589,11 +585,7 @@ class Session:
         self.choose("Слот 1",0)
         self.until("choose-run", ("Новый забег",))
         self.choose("Новый забег",2)
-        self.until("run-chosen", ("Здоровье",))
-        self.key("s",.3); self.key("a",2.8)
-        self.until("aim-at-cube", ("Запустить отсчёт",),3)
-        self.key("e")
-        self.until("countdown", ("Спуск через",),5)
+        # The run starts at once with everyone in the lobby. There is no launch cube or countdown.
         save_dir = self.exe.parent/"UserData/runs"
         end = time.monotonic()+40
         while time.monotonic()<end:
