@@ -10,7 +10,7 @@ namespace MeowDeep
     [Serializable]
     public sealed class Preferences
     {
-        public string installationId, playerName = "", hostAddress = "127.0.0.1", region = "";
+        public string installationId, playerName = "", hostAddress = "127.0.0.1";
         public bool nameConfirmed;
         public bool fullscreen = true, vSync = true, showFps, showPing, signalNoise = true;
         public int windowWidth = 1280, windowHeight = 720;

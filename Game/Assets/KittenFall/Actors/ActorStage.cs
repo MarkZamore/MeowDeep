@@ -16,7 +16,7 @@ namespace MeowDeep
         WorldMap map;
         Camera playerCamera;
         CrewMember lastSnapshot;
-        int sequence, acknowledged = -1, spectator = -1, hostEpoch;
+        int sequence, acknowledged = -1, spectator = -1, hostEpoch, sceneEpoch;
         const float WardrobeTurnSpeed = 540f; // Degrees per second.
         float yaw, pitch, pressStarted = -1f, chargeStarted = -1f, toss, wardrobeTurn;
         bool wardrobeTurning;
@@ -27,6 +27,24 @@ namespace MeowDeep
         // The throw charge in [0, 1] while the drop key is held long enough with an item in the paws, otherwise -1.
         // It grows only as far as the local cat's stamina pays for.
         public static float TossCharge => instance && instance.chargeStarted >= 0 ? instance.Charge() : -1f;
+
+        public static bool TryGetPresentation(string id, out Vector3 feet)
+        {
+            feet = default;
+            if (!instance || !instance.bodies.TryGetValue(id, out var body) || !body) return false;
+            feet = body.DrawnPose.feet;
+            return true;
+        }
+
+        internal static Vector3 DrawCarried(Transform item, CrewMember carrier, Quaternion tilt)
+        {
+            var pose = instance && instance.bodies.TryGetValue(carrier.id, out var body) && body
+                ? body.DrawnPose : ActorPose.Of(carrier);
+            var look = Quaternion.Euler(pose.pitch, pose.yaw, 0);
+            item.SetPositionAndRotation(pose.Face(pose.yaw) + look * new Vector3(.21f, -.24f, .52f),
+                Quaternion.Euler(0, pose.yaw, 0) * tilt);
+            return pose.Eye;
+        }
 
         float Charge()
         {
@@ -206,20 +224,28 @@ namespace MeowDeep
             }
         }
 
+        void CheckGeneration(WorldState world, CrewMember actor)
+        {
+            if (hostEpoch == world.hostEpoch && sceneEpoch == world.sceneEpoch) return;
+            hostEpoch = world.hostEpoch;
+            sceneEpoch = world.sceneEpoch;
+            unconfirmed.Clear();
+            lastSnapshot = null;
+            acknowledged = -1;
+            yaw = actor.yaw;
+            pitch = actor.pitch;
+            impactLook = CrewMotion.Look(actor);
+            foreach (var body in bodies.Values) if (body) body.Presentation.Reset();
+            ClearActions();
+        }
+
         void FixedUpdate()
         {
             if (!GetActor(out var session, out var actor) || !initializedLook || session.State.transitioning) return;
-            if (hostEpoch != session.State.hostEpoch)
-            {
-                hostEpoch = session.State.hostEpoch;
-                unconfirmed.Clear();
-                lastSnapshot = null;
-                acknowledged = -1;
-                yaw = actor.yaw;
-                pitch = actor.pitch;
-                impactLook = CrewMotion.Look(actor);
-                ClearActions();
-            }
+            CheckGeneration(session.State, actor);
+            if (session.IsHost && RadioLink.CanAdvance)
+                foreach (var member in session.State.crew)
+                    if (member.CanAct) Body(member).Presentation.BeforeStep(member);
             sequence = Mathf.Max(sequence, actor.lastInput);
             if (!actor.CanAct || !RadioLink.CanAdvance)
             {
@@ -252,14 +278,19 @@ namespace MeowDeep
             session.Submit(input);
             if (session.IsHost) return;
             // The host acknowledges a sequence in each snapshot. Reapply only newer inputs.
+            var presentation = Body(actor).Presentation;
             if (!ReferenceEquals(lastSnapshot, actor) || acknowledged != actor.lastInput)
             {
+                var oldFeet = predicted.position;
+                bool wasPredicting = acknowledged >= 0 && predicted.id == actor.id;
                 Restore(actor);
                 acknowledged = actor.lastInput;
                 lastSnapshot = actor;
                 unconfirmed.RemoveAll(p => p.sequence <= acknowledged);
                 foreach (var pending in unconfirmed) Predict(pending);
+                if (wasPredicting) presentation.Reconcile(oldFeet - predicted.position);
             }
+            presentation.BeforeStep(predicted);
             if (unconfirmed.Count == 64) unconfirmed.RemoveAt(0);
             unconfirmed.Add(input);
             Predict(input);
@@ -312,8 +343,10 @@ namespace MeowDeep
         void LateUpdate()
         {
             if (!GetActor(out var session, out var local)) return;
+            CheckGeneration(session.State, local);
             var party = session.State.crew;
-            bool usePrediction = !session.IsHost && RadioLink.CanAdvance && local.CanAct && acknowledged >= 0 &&
+            bool running = RadioLink.CanAdvance && !session.State.transitioning;
+            bool usePrediction = !session.IsHost && running && local.CanAct && acknowledged >= 0 &&
                 hostEpoch == session.State.hostEpoch && predicted.id == local.id;
             bool firstPerson = local.hp > 0;
             if (firstPerson) spectator = -1;
@@ -336,16 +369,23 @@ namespace MeowDeep
                 if (!body) continue;
                 var displayed = member;
                 if (member == local && usePrediction) displayed = predicted;
+                ActorPose? pose = null;
+                if (running && displayed.CanAct)
+                {
+                    if (session.IsHost || member == local && usePrediction)
+                        pose = body.Presentation.Local(displayed);
+                    else if (member != local)
+                        pose = body.Presentation.Remote(displayed);
+                }
                 body.Present(displayed, !DirectorActive && firstPerson && member == local && !wardrobe,
-                    session.IsHost && RadioLink.CanAdvance, wardrobe && member == local ? wardrobeTurn : (float?)null);
+                    session.IsHost && RadioLink.CanAdvance, wardrobe && member == local ? wardrobeTurn : (float?)null, pose);
             }
             // Paws can hold partners, so draw them once every body stands in its final place.
             foreach (var member in party)
             {
                 if (!bodies.TryGetValue(member.id, out var body) || !body) continue;
                 bool own = member == local && local.CanAct && !DirectorActive;
-                var displayed = member == local && !session.IsHost && predicted.id == local.id && local.CanAct && acknowledged >= 0
-                    ? predicted : member;
+                var displayed = member == local && usePrediction ? predicted : member;
                 // The own paws use the arm states from the snapshot and the current mouse angles.
                 if (displayed != member) { predicted.leftArm = member.leftArm; predicted.rightArm = member.rightArm; }
                 body.PresentArms(displayed, own, own ? yaw : member.yaw, own ? pitch : member.pitch);
@@ -368,8 +408,8 @@ namespace MeowDeep
             if (!firstPerson)
             {
                 if (session.IsSolo && session.State.defeatRemaining == 0) return;
-                Vector3 center = (bodyView ? bodyView.BodyCenter : CrewMotion.Eyes(watching)) + Vector3.up * .12f;
-                var offset = Quaternion.Euler(0, watching.yaw, 0) * new Vector3(0, .80f, -1.55f) * ActorTuning.CatScale;
+                Vector3 center = (bodyView ? bodyView.DrawnCenter : CrewMotion.Eyes(watching)) + Vector3.up * .12f;
+                var offset = Quaternion.Euler(0, bodyView ? bodyView.DrawnPose.yaw : watching.yaw, 0) * new Vector3(0, .80f, -1.55f) * ActorTuning.CatScale;
                 float distance = offset.magnitude;
                 if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,
                     Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
@@ -396,7 +436,7 @@ namespace MeowDeep
                 aim *= Quaternion.Euler((Mathf.PerlinNoise(t * .8f, 2.1f) - .5f) * .7f * amount, 0,
                     (Mathf.PerlinNoise(3.3f, t * .8f) - .5f) * .9f * amount);
             }
-            Vector3 eye = bodyView ? bodyView.FirstPersonEye(target, recovery) : CrewMotion.Eyes(target);
+            Vector3 eye = bodyView ? bodyView.FirstPersonEye(target, recovery, yaw) : CrewMotion.Eyes(target);
             playerCamera.transform.SetPositionAndRotation(eye + recoil, aim);
         }
 
@@ -404,7 +444,7 @@ namespace MeowDeep
         // half of the screen; the panel takes the left half.
         void WardrobeView(CrewMember local, ActorView model)
         {
-            Vector3 center = model.BodyCenter + Vector3.up * .05f;
+            Vector3 center = model.DrawnCenter + Vector3.up * .05f;
             Vector3 offset = WardrobeFacing(local) * new Vector3(0, .35f, 2.1f) * ActorTuning.CatScale;
             float distance = offset.magnitude;
             if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,

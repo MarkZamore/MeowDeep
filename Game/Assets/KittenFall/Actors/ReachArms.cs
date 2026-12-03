@@ -517,7 +517,7 @@ namespace MeowDeep
         }
 
         // Every machine: draw both paws. The local cat predicts its open paws from its own buttons and view.
-        internal void Present(CrewMember actor, bool local, float yaw, float pitch, float dt)
+        internal void Present(CrewMember actor, bool local, in ArmFrame frame, float dt)
         {
             if (!actor.CanAct || !LootKinds.PawsEmpty(actor))
             {
@@ -525,7 +525,6 @@ namespace MeowDeep
                 return;
             }
             var settings = Settings;
-            var frame = local ? ArmFrame.Of(actor, yaw, pitch) : ArmFrame.Of(actor);
             Draw(left, 0, actor.leftArm, local, ActorStage.Reaching(true), frame, settings, dt);
             Draw(right, 1, actor.rightArm, local, ActorStage.Reaching(false), frame, settings, dt);
         }
@@ -536,7 +535,7 @@ namespace MeowDeep
             bool leftPaw = side == 0;
             float extend;
             Vector3 hand;
-            if (state.grip != ArmGrip.None && Resolve(state, out var anchor, out var normal))
+            if (state.grip != ArmGrip.None && Resolve(state, out var anchor, out var normal, true))
             {
                 extend = 1f;
                 // The grip lies on the surface; the drawn paw rests on it from the outside.
@@ -570,7 +569,7 @@ namespace MeowDeep
             }
         }
 
-        static bool Resolve(ArmState state, out Vector3 hand, out Vector3 normal)
+        static bool Resolve(ArmState state, out Vector3 hand, out Vector3 normal, bool drawn = false)
         {
             hand = state.hand;
             normal = state.normal;
@@ -587,7 +586,7 @@ namespace MeowDeep
                     if (member.index == state.target - 1)
                     {
                         var body = ActorStage.Body(member);
-                        if (body) frame = body.transform;
+                        if (body) frame = drawn ? body.DrawRoot : body.transform;
                         break;
                     }
             }
