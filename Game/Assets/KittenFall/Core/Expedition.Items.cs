@@ -130,7 +130,7 @@ namespace MeowDeep
             else ReleaseFromPaws(actor, Vector3.zero, false);
         }
 
-        // G held and released: the longer the charge, the faster and farther the throw and the more stamina
+        // Q held and released: the longer the charge, the faster and farther the throw and the more stamina
         // it takes. A tired cat throws only as hard as its stamina pays for.
         public void Toss(string id, float charge)
         {

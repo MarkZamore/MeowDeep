@@ -51,35 +51,42 @@ namespace MeowDeep.Tests
             Assert.AreEqual("V",bindings[Array.IndexOf(CrewControls.Actions,"radio")]);
         }
         [Test]
-        public void ThrowHasItsOwnGKeyAndEKeepsInteracting()
+        public void QDropsAndThrowsAndEKeepsInteracting()
         {
             var bindings=CrewControls.Repair(null);
-            Assert.AreEqual("G",bindings[Array.IndexOf(CrewControls.Actions,"throw")]);
+            Assert.AreEqual("Q",bindings[Array.IndexOf(CrewControls.Actions,"drop")]);
+            Assert.AreEqual(-1,Array.IndexOf(CrewControls.Actions,"throw"),"The throw shares the drop key.");
+            CollectionAssert.DoesNotContain(bindings,"G");
             Assert.AreEqual("E",bindings[Array.IndexOf(CrewControls.Actions,"interact")]);
             Assert.AreEqual("B",bindings[Array.IndexOf(CrewControls.Actions,"emote")]);
             Assert.AreEqual(CrewControls.Actions.Length,CrewControls.Captions.Length);
         }
         [Test]
-        public void SavedBindingsFromBeforeTheThrowKeyHandGToTheThrow()
+        public void SavedBindingsLoseTheSeparateThrowKey()
         {
+            // Version 2 kept the throw on G after the paws.
+            string[] second={"W","S","A","D","LeftShift","LeftCtrl","Space","E","Q","V","B","Mouse1","Mouse2","G"};
+            var upgraded=CrewControls.Repair(CrewControls.Upgrade(second,2));
+            Assert.AreEqual(CrewControls.Actions.Length,upgraded.Length);
+            Assert.AreEqual("Q",upgraded[Array.IndexOf(CrewControls.Actions,"drop")]);
+            CollectionAssert.DoesNotContain(upgraded,"G");
+
+            // Version 1 opened the emotes with G: they move to B, and nothing takes G.
             string[] old={"W","S","A","D","LeftShift","LeftCtrl","Space","E","Q","V","G","Mouse1","Mouse2"};
-            var upgraded=CrewControls.Repair(CrewControls.Upgrade(old,0));
-            Assert.AreEqual("G",upgraded[Array.IndexOf(CrewControls.Actions,"throw")]);
+            upgraded=CrewControls.Repair(CrewControls.Upgrade(old,0));
             Assert.AreEqual("B",upgraded[Array.IndexOf(CrewControls.Actions,"emote")]);
             Assert.AreEqual("E",upgraded[Array.IndexOf(CrewControls.Actions,"interact")]);
             Assert.AreEqual(upgraded.Length,new HashSet<string>(upgraded).Count);
 
-            // Emotes the player had moved stay where they are; the throw still takes the free G.
+            // Emotes the player had moved stay where they are.
             var moved=(string[])old.Clone();
             moved[Array.IndexOf(CrewControls.Actions,"emote")]="T";
             upgraded=CrewControls.Repair(CrewControls.Upgrade(moved,0));
             Assert.AreEqual("T",upgraded[Array.IndexOf(CrewControls.Actions,"emote")]);
-            Assert.AreEqual("G",upgraded[Array.IndexOf(CrewControls.Actions,"throw")]);
 
             // Current bindings are left alone, even with the emotes on G.
             var current=CrewControls.Repair(null);
             current[Array.IndexOf(CrewControls.Actions,"emote")]="G";
-            current[Array.IndexOf(CrewControls.Actions,"throw")]="T";
             CollectionAssert.AreEqual(current,CrewControls.Upgrade(current,CrewControls.Version));
         }
         [Test]

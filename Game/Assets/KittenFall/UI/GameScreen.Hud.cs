@@ -108,10 +108,14 @@ namespace MeowDeep
                 float charge=ActorStage.TossCharge;
                 if (charge>=0)
                 {
-                    // The throw strength fills under the crosshair while the throw key is held.
+                    // The throw strength fills under the crosshair while the drop key is held. The part that
+                    // the remaining stamina cannot pay for is shaded out.
                     var bar=new Rect(canvas.center.x-62,canvas.center.y+22,124,7);
                     Box(new Rect(bar.x-2,bar.y-2,bar.width+4,bar.height+4),new Color(.016f,.024f,.028f,.72f));
+                    float limit=ActorTuning.AffordableToss(1f,local.stamina,local.held==4);
                     Gauge(bar,charge,Color.Lerp(new Color(.63f,.77f,.68f),new Color(.93f,.42f,.22f),charge*charge));
+                    if (limit<1f)
+                        Box(new Rect(bar.x+bar.width*limit,bar.y,bar.width*(1f-limit),bar.height),new Color(.45f,.12f,.08f,.75f));
                 }
                 var target=CrewMotion.Aim(local);
                 string action=Hint(target,local);
@@ -151,7 +155,7 @@ namespace MeowDeep
                 Box(item,Glass);
                 Text(new Rect(item.x,item.y+4,item.width,34),paws,20,Paper,TextAnchor.MiddleCenter);
                 Text(new Rect(item.x,item.y+36,item.width,28),"["+CrewControls.Label("drop")+"] уронить    [держать "+
-                    CrewControls.Label("throw")+"] бросить",15,Muted,TextAnchor.MiddleCenter);
+                    CrewControls.Label("drop")+"] бросить",15,Muted,TextAnchor.MiddleCenter);
             }
             if(game.IsSolo && local.rebirthPaid && local.hp>0)
                 Text(new Rect(meter.x,meter.y-30,meter.width,26),"Инкубатор оплачен",15,Brass,TextAnchor.MiddleLeft,true);

@@ -17,12 +17,12 @@ namespace MeowDeep
         Camera playerCamera;
         CrewMember lastSnapshot;
         int sequence, acknowledged = -1, spectator = -1, hostEpoch;
-        float yaw, pitch, chargeStarted = -1f, toss;
+        float yaw, pitch, pressStarted = -1f, chargeStarted = -1f, toss;
         Quaternion impactLook;
         bool initializedLook, jump, use, drop, reachLeft, reachRight;
         public static bool DirectorActive { get; set; }
         public static Camera PlayerCamera => instance ? instance.playerCamera : null;
-        // The throw charge in [0, 1] while the throw key is held with an item in the paws, otherwise -1.
+        // The throw charge in [0, 1] while the drop key is held long enough with an item in the paws, otherwise -1.
         // It grows only as far as the local cat's stamina pays for.
         public static float TossCharge => instance && instance.chargeStarted >= 0 ? instance.Charge() : -1f;
 
@@ -83,7 +83,7 @@ namespace MeowDeep
         void ClearActions()
         {
             jump = use = drop = reachLeft = reachRight = false;
-            chargeStarted = -1f;
+            pressStarted = chargeStarted = -1f;
             toss = 0;
             CrewMotion.SelectedEmote = 0;
         }
@@ -155,7 +155,7 @@ namespace MeowDeep
             }
             if (actor.hp <= 0)
             {
-                chargeStarted = -1f;
+                pressStarted = chargeStarted = -1f;
                 if (!session.IsSolo && (Mouse.current?.leftButton.wasPressedThisFrame == true || CrewControls.Pressed("jump")))
                     spectator++;
                 return;
@@ -175,18 +175,29 @@ namespace MeowDeep
                 pitch = Mathf.Clamp(pitch - delta.y, -ActorTuning.MaxPitch, ActorTuning.MaxPitch);
             }
             jump |= CrewControls.Pressed("jump");
-            drop |= CrewControls.Pressed("drop");
             use |= CrewControls.Pressed("interact");
             bool holding = !LootKinds.PawsEmpty(actor);
-            // With something in the paws, holding the throw key charges a throw; releasing it throws.
-            if (holding && CrewControls.Pressed("throw")) chargeStarted = Time.time;
-            if (chargeStarted >= 0)
+            // Q with something in the paws: a tap drops it; held past TossHoldDelay it charges a throw,
+            // and releasing the key throws.
+            if (CrewControls.Pressed("drop"))
             {
-                if (!holding || drop) chargeStarted = -1f;
-                else if (!CrewControls.Held("throw"))
+                if (holding) pressStarted = Time.time;
+                else drop = true;
+            }
+            if (pressStarted >= 0)
+            {
+                if (!holding)
+                    pressStarted = chargeStarted = -1f;
+                else
                 {
-                    toss = Mathf.Max(.01f, TossCharge);
-                    chargeStarted = -1f;
+                    if (chargeStarted < 0 && Time.time - pressStarted >= ActorTuning.TossHoldDelay)
+                        chargeStarted = pressStarted + ActorTuning.TossHoldDelay;
+                    if (!CrewControls.Held("drop"))
+                    {
+                        if (chargeStarted >= 0) toss = Mathf.Max(.01f, TossCharge);
+                        else drop = true;
+                        pressStarted = chargeStarted = -1f;
+                    }
                 }
             }
         }

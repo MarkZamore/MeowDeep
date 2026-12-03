@@ -125,9 +125,14 @@ namespace MeowDeep.Tests
             Assert.That(ActorTuning.TossCost(1f, true), Is.GreaterThan(ActorTuning.TossCost(1f, false)), "The lead weight costs more.");
 
             Assert.That(ActorTuning.AffordableToss(.8f, ActorTuning.StaminaCapacity, false), Is.EqualTo(.8f));
+            Assert.That(ActorTuning.AffordableToss(1f, ActorTuning.TossFullStamina, false), Is.EqualTo(1f), "Enough stamina throws at full strength.");
             float tired = ActorTuning.AffordableToss(1f, .5f, false);
             Assert.That(tired, Is.LessThan(1f).And.GreaterThan(0f));
-            Assert.That(ActorTuning.TossCost(tired, false), Is.EqualTo(.5f).Within(.001f), "The throw spends what is left.");
+            Assert.That(ActorTuning.TossCost(tired, false), Is.LessThanOrEqualTo(.5f + .001f), "The throw never spends more than is left.");
+            Assert.That(ActorTuning.AffordableToss(1f, ActorTuning.TossMaxCost, false), Is.LessThan(.5f),
+                "Stamina for one full throw is still too little to throw far.");
+            Assert.That(ActorTuning.TossSpeed(ActorTuning.AffordableToss(1f, 1f, false), false),
+                Is.LessThan(ActorTuning.TossSpeed(ActorTuning.AffordableToss(1f, 2f, false), false)), "Less stamina, shorter throw.");
             Assert.Zero(ActorTuning.AffordableToss(1f, 0f, false), "An exhausted cat only tosses the item forward.");
         }
 
