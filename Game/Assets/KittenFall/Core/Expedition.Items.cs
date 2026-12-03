@@ -102,7 +102,8 @@ namespace MeowDeep
 
         static Vector3 InHands(CrewMember actor)
         {
-            return CrewMotion.Eyes(actor) + CrewMotion.Look(actor) * new Vector3(.21f, -.24f, .52f);
+            // In front of the face, where the first-person camera shows the paws.
+            return CrewMotion.Face(actor) + CrewMotion.Look(actor) * new Vector3(.21f, -.24f, .52f);
         }
 
         bool InScene => !waitingForMap && WorldMap.Current && WorldMap.Current.floor == State.floor;

@@ -366,7 +366,7 @@ namespace MeowDeep
             {
                 if (session.IsSolo && session.State.defeatRemaining == 0) return;
                 Vector3 center = (bodyView ? bodyView.BodyCenter : CrewMotion.Eyes(watching)) + Vector3.up * .12f;
-                var offset = Quaternion.Euler(0, watching.yaw, 0) * new Vector3(0, .80f, -1.55f);
+                var offset = Quaternion.Euler(0, watching.yaw, 0) * new Vector3(0, .80f, -1.55f) * ActorTuning.CatScale;
                 float distance = offset.magnitude;
                 if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,
                     Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
@@ -402,7 +402,7 @@ namespace MeowDeep
         void WardrobeView(CrewMember local, ActorView model)
         {
             Vector3 center = model.BodyCenter + Vector3.up * .05f;
-            Vector3 offset = WardrobeFacing(local) * new Vector3(0, .35f, 2.1f);
+            Vector3 offset = WardrobeFacing(local) * new Vector3(0, .35f, 2.1f) * ActorTuning.CatScale;
             float distance = offset.magnitude;
             if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,
                 Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
