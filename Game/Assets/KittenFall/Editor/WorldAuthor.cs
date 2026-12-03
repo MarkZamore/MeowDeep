@@ -51,6 +51,8 @@ namespace MeowDeep.EditorTools
             swatch.AddComponent<Station>().kind = StationKind.Color;
             Shape("Spare platform",PrimitiveType.Cube,group,new Vector3(.3f,.11f,-4.6f),new Vector3(7,.22f,5),"Paper");
             Bake(root,"Lobby");
+            // Crates move, so they stay out of the navigation bake.
+            ReachAssets.Stock("Lobby");
             JamProject.CameraAt(map.spawns[0]+Vector3.up, map.shop);
         }
 
@@ -116,6 +118,7 @@ namespace MeowDeep.EditorTools
                 visuals.items[id-1]=view;
                 view.SetActive(false);
             }
+            if (lab) ReachAssets.Stock("Lab");
             JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
         }
 

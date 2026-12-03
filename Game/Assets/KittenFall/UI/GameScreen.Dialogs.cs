@@ -256,7 +256,7 @@ namespace MeowDeep
         void SettingsPanel()
         {
             var p=GameSettings.Data;
-            Panel("Настройки",tab==2?719:580);
+            Panel("Настройки",tab==2?747:580);
             string[] titles={"Графика","Звук","Управление","Профиль"};
             var tabs=Row(39);
             for(int i=0;i<titles.Length;i++)
@@ -299,7 +299,7 @@ namespace MeowDeep
                 for(int i=0;i<CrewControls.Actions.Length;i++)
                 {
                     string action=CrewControls.Actions[i];
-                    var rect=Row(34);
+                    var rect=Row(30);
                     Button(rect,"bind/"+action,CrewControls.Captions[i]+"     "+(capture==action?"Нажмите кнопку...":CrewControls.Label(action)),()=>{
                         capture=action;captureFrame=Time.frameCount;
                     });

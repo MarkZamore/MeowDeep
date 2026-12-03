@@ -1,0 +1,144 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace MeowDeep
+{
+    // A loose object that the paws can drag: a crate now, later a door on a hinge or other props.
+    // The host simulates the rigid body. Guests receive its pose in snapshots and follow it kinematically.
+    // Put the component on the rigid body root. The art can replace the child meshes and colliders.
+    [DisallowMultipleComponent]
+    [RequireComponent(typeof(Rigidbody))]
+    public sealed class PhysicsProp : MonoBehaviour
+    {
+        [Tooltip("Масса предмета в килограммах. Одна лапа поднимает до 18 кг, две - до 36 кг. Более тяжёлый предмет можно только тащить по полу.")]
+        [SerializeField, Min(.1f)] float weight = 6f;
+
+        static readonly List<PhysicsProp> live = new List<PhysicsProp>();
+        static readonly List<PhysicsProp> indexed = new List<PhysicsProp>();
+        static Scene indexedScene;
+
+        Rigidbody body;
+        Vector3 spawnPosition;
+        Quaternion spawnRotation;
+        bool authoredKinematic, followed;
+
+        public int Id { get; private set; }
+        public Rigidbody Body => body ? body : body = GetComponent<Rigidbody>();
+        public float Weight
+        {
+            get => weight;
+            set { weight = Mathf.Max(.1f, value); Body.mass = weight; }
+        }
+
+        static bool Simulated => !Expedition.I || Expedition.I.IsHost;
+
+        void Awake()
+        {
+            spawnPosition = transform.position;
+            spawnRotation = transform.rotation;
+            authoredKinematic = Body.isKinematic;
+            Body.mass = weight;
+        }
+
+        void OnEnable() => live.Add(this);
+        void OnDisable() => live.Remove(this);
+
+        void OnDestroy()
+        {
+            if (indexed.Contains(this)) indexed.Clear();
+        }
+
+        void OnValidate()
+        {
+            var rigid = GetComponent<Rigidbody>();
+            if (rigid) rigid.mass = Mathf.Max(.1f, weight);
+        }
+
+        void FixedUpdate()
+        {
+            bool host = Simulated;
+            bool kinematic = !host || authoredKinematic;
+            if (Body.isKinematic != kinematic)
+            {
+                Body.isKinematic = kinematic;
+                Body.interpolation = host ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
+            }
+            if (host && Body.position.y < spawnPosition.y - 60f) Respawn();
+        }
+
+        void LateUpdate()
+        {
+            if (Simulated) return;
+            var state = Expedition.I.State;
+            if (state.scene != gameObject.scene.name) return;
+            Ensure(gameObject.scene);
+            PropState pose = null;
+            foreach (var entry in state.props)
+                if (entry.id == Id) { pose = entry; break; }
+            if (pose == null) return;
+            float blend = followed ? 1f - Mathf.Exp(-18f * Time.deltaTime) : 1f;
+            transform.SetPositionAndRotation(Vector3.Lerp(transform.position, pose.position, blend),
+                Quaternion.Slerp(transform.rotation, pose.rotation, blend));
+            followed = true;
+        }
+
+        void Respawn()
+        {
+            Body.linearVelocity = Body.angularVelocity = Vector3.zero;
+            Body.position = spawnPosition;
+            Body.rotation = spawnRotation;
+            transform.SetPositionAndRotation(spawnPosition, spawnRotation);
+        }
+
+        // Host and guests load the same scene, so the authored poses number the props identically.
+        static void Ensure(Scene scene)
+        {
+            if (indexedScene == scene && indexed.Count > 0 && indexed[0]) return;
+            indexed.Clear();
+            foreach (var prop in live)
+                if (prop.gameObject.scene == scene) indexed.Add(prop);
+            indexed.Sort((a, b) =>
+            {
+                int order = a.spawnPosition.x.CompareTo(b.spawnPosition.x);
+                if (order == 0) order = a.spawnPosition.z.CompareTo(b.spawnPosition.z);
+                if (order == 0) order = a.spawnPosition.y.CompareTo(b.spawnPosition.y);
+                return order != 0 ? order : string.CompareOrdinal(a.name, b.name);
+            });
+            for (int i = 0; i < indexed.Count; i++) indexed[i].Id = i + 1;
+            indexedScene = scene;
+        }
+
+        public static PhysicsProp Find(int id)
+        {
+            if (id <= 0) return null;
+            Ensure(SceneManager.GetActiveScene());
+            foreach (var prop in indexed)
+                if (prop && prop.Id == id) return prop;
+            return null;
+        }
+
+        // Host: the props of a freshly loaded map.
+        public static PropState[] Collect(Scene scene)
+        {
+            indexed.Clear();
+            Ensure(scene);
+            var states = new PropState[indexed.Count];
+            for (int i = 0; i < states.Length; i++)
+                states[i] = new PropState { id = indexed[i].Id, position = indexed[i].spawnPosition, rotation = indexed[i].spawnRotation };
+            return states;
+        }
+
+        // Host: copy the simulated poses into the snapshot.
+        public static void Capture(WorldState state)
+        {
+            foreach (var entry in state.props)
+            {
+                var prop = Find(entry.id);
+                if (!prop) continue;
+                entry.position = prop.Body.position;
+                entry.rotation = prop.Body.rotation;
+            }
+        }
+    }
+}

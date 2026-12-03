@@ -1,0 +1,164 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace MeowDeep.Tests
+{
+    public sealed class ReachArmsTests
+    {
+        const float Step = .02f;
+        static readonly Vector3 Field = new Vector3(-700, 120, -700);
+        readonly List<Object> created = new List<Object>();
+        CrewMember[] savedCrew;
+        WorldMap previousMap;
+        SimulationMode savedMode;
+
+        [SetUp]
+        public void Prepare()
+        {
+            savedCrew = Expedition.I.State.crew;
+            previousMap = WorldMap.Current;
+            savedMode = Physics.simulationMode;
+            Physics.simulationMode = SimulationMode.Script;
+            Make(new GameObject("Reach fixture")).AddComponent<WorldMap>();
+            var floor = Make(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            floor.transform.position = Field + Vector3.down * .1f;
+            floor.transform.localScale = new Vector3(12, .2f, 12);
+            Physics.SyncTransforms();
+        }
+
+        [TearDown]
+        public void Restore()
+        {
+            Physics.simulationMode = savedMode;
+            Expedition.I.State.crew = savedCrew;
+            foreach (var item in created) if (item) Object.DestroyImmediate(item);
+            created.Clear();
+            if (previousMap) { previousMap.enabled = false; previousMap.enabled = true; }
+        }
+
+        GameObject Make(GameObject item)
+        {
+            created.Add(item);
+            return item;
+        }
+
+        static CrewMember Cat(string id, int index, Vector3 feet, float pitch = 0) =>
+            new CrewMember { id = id, index = index, position = feet, grounded = true, pitch = pitch };
+
+        static ReachArms Arms(CrewMember member)
+        {
+            var body = ActorStage.Body(member);
+            Assert.NotNull(body, "The test map did not create a body.");
+            Assert.NotNull(body.Arms, "The body has no paws.");
+            return body.Arms;
+        }
+
+        PhysicsProp Crate(Vector3 center, float weight)
+        {
+            var crate = Make(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            crate.transform.position = center;
+            crate.transform.localScale = Vector3.one * .6f;
+            crate.AddComponent<Rigidbody>();
+            var prop = crate.AddComponent<PhysicsProp>();
+            prop.Weight = weight;
+            Physics.SyncTransforms();
+            return prop;
+        }
+
+        static void Run(ReachArms arms, CrewMember actor, PilotInput input, int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                arms.Simulate(actor, input, Step);
+                Physics.Simulate(Step);
+            }
+        }
+
+        [Test]
+        public void OnePawLiftsALightCrateButOnlyDragsAHeavyOne()
+        {
+            float Lift(float weight)
+            {
+                var actor = Cat("lifter" + weight, 0, Field, 42f);
+                Expedition.I.State.crew = new[] { actor };
+                var arms = Arms(actor);
+                var crate = Crate(Field + new Vector3(0, .3f, .85f), weight);
+                var shape = crate.GetComponent<Collider>();
+                var reach = new PilotInput { reachRight = true, pitch = 42f };
+                Run(arms, actor, reach, 15);
+                Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.Prop), $"The right paw did not grip the {weight} kg crate.");
+                Assert.That(actor.rightArm.grip, Is.EqualTo(ArmGrip.Prop));
+                Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.None), "The left paw stayed folded.");
+                actor.pitch = -5f;
+                Run(arms, actor, reach, 75);
+                // A paw may tilt a heavy crate by its edge, but the crate must not leave the floor.
+                float lift = shape.bounds.min.y - Field.y;
+                Run(arms, actor, default, 2);
+                Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.None), "Releasing the button lets go.");
+                Object.DestroyImmediate(crate.gameObject);
+                ActorStage.Body(actor).Controller.enabled = false;
+                return lift;
+            }
+
+            Assert.That(Lift(6f), Is.GreaterThan(.2f), "A light crate is lifted clear of the floor.");
+            Assert.That(Lift(40f), Is.LessThan(.03f), "A heavy crate keeps touching the floor.");
+        }
+
+        [Test]
+        public void PawAnchorsOnWallsAndPartnersWithoutMovingThemAndLetsGoWhenStretched()
+        {
+            var actor = Cat("climber", 0, Field);
+            var mate = Cat("mate", 1, Field + new Vector3(4, 0, .8f));
+            Expedition.I.State.crew = new[] { actor, mate };
+            var arms = Arms(actor);
+            var wall = Make(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            wall.transform.position = Field + new Vector3(0, 1, .95f);
+            wall.transform.localScale = new Vector3(2, 2, .1f);
+            Physics.SyncTransforms();
+
+            var reach = new PilotInput { reachLeft = true };
+            Run(arms, actor, reach, 15);
+            Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.Surface));
+            Assert.That(actor.leftArm.target, Is.Zero);
+            Assert.That(actor.leftArm.hand.z - Field.z, Is.EqualTo(.9f).Within(.12f), "The paw rests on the wall.");
+            Vector3 feet = actor.position;
+            Run(arms, actor, reach, 30);
+            Assert.That(actor.position, Is.EqualTo(feet), "Holding a wall does not pull the cat.");
+            actor.position = Field + Vector3.back * 1.2f;
+            Run(arms, actor, reach, 1);
+            Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.None), "Overstretching breaks the grip.");
+            Run(arms, actor, default, 10);
+
+            wall.SetActive(false);
+            actor.position = Field + new Vector3(4, 0, 0);
+            var partner = ActorStage.Body(mate).transform;
+            Physics.SyncTransforms();
+            Vector3 before = partner.position;
+            Run(arms, actor, reach, 15);
+            Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.Crew));
+            Assert.That(actor.leftArm.target, Is.EqualTo(mate.index + 1));
+            Run(arms, actor, reach, 30);
+            Assert.That(partner.position, Is.EqualTo(before), "A partner is held, not lifted.");
+            Assert.That(mate.position, Is.EqualTo(Field + new Vector3(4, 0, .8f)));
+        }
+
+        [Test]
+        public void PawsAreHiddenUntilTheirButtonStretchesThem()
+        {
+            var actor = Cat("viewer", 0, Field);
+            Expedition.I.State.crew = new[] { actor };
+            var arms = Arms(actor);
+            arms.Present(actor, false, 0, 0, Step);
+            Assert.False(arms.Visible(true));
+            Assert.False(arms.Visible(false));
+            Run(arms, actor, new PilotInput { reachLeft = true }, 6);
+            arms.Present(actor, false, 0, 0, Step);
+            Assert.True(arms.Visible(true), "The left button shows the left paw.");
+            Assert.False(arms.Visible(false), "The right paw stays hidden.");
+            Run(arms, actor, default, 12);
+            for (int i = 0; i < 30; i++) arms.Present(actor, false, 0, 0, Step);
+            Assert.False(arms.Visible(true), "The folded paw hides again.");
+        }
+    }
+}
