@@ -14,6 +14,7 @@ namespace MeowDeep
         {
             new Vector3(-.55f, 0, -.86f), new Vector3(.57f, 0, -1.12f), new Vector3(-.12f, 0, -1.6f)
         };
+        readonly Animator[] animators = new Animator[Count];
         readonly Transform king;
         readonly Transform[] rats = new Transform[Count];
         readonly Vector3[] positions = new Vector3[Count];
@@ -31,48 +32,14 @@ namespace MeowDeep
             this.king = king;
             for (int i = 0; i < Count; ++i)
             {
-                rats[i] = MakeRat(king);
+                animators[i] = EnemyAppearance.CreateFollower(king);
+                rats[i] = animators[i].transform;
                 rats[i].name = "Крыса " + (i + 1);
                 headings[i] = king.rotation;
                 positions[i] = king.position;
                 corners[i] = Array.Empty<Vector3>();
                 paths[i] = new NavMeshPath();
             }
-        }
-
-        static Transform MakeRat(Transform parent)
-        {
-            var rat = new GameObject("Крыса").transform;
-            rat.SetParent(parent, false);
-            var fur = new Color(.33f, .27f, .25f);
-            var pink = new Color(.68f, .43f, .40f);
-            var ink = new MaterialPropertyBlock();
-            void Part(string name, Vector3 position, Vector3 size, Color color, float yaw = 0)
-            {
-                var part = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                part.name = name;
-                part.transform.SetParent(rat, false);
-                part.transform.SetLocalPositionAndRotation(position, Quaternion.Euler(0, yaw, 0));
-                part.transform.localScale = size;
-                var collider = part.GetComponent<Collider>();
-                collider.enabled = false;
-                var renderer = part.GetComponent<MeshRenderer>();
-                ink.SetColor("_BaseColor", color);
-                ink.SetColor("_Color", color);
-                renderer.SetPropertyBlock(ink);
-            }
-            Part("Туловище", new Vector3(0, .095f, -.035f), new Vector3(.18f, .17f, .32f), fur);
-            Part("Мордочка", new Vector3(0, .10f, .13f), new Vector3(.128f, .11f, .22f), fur);
-            Part("Нос", new Vector3(0, .093f, .233f), new Vector3(.044f, .038f, .04f), pink);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Part("Ухо", new Vector3(.058f * side, .17f, .087f), new Vector3(.044f, .081f, .062f), pink);
-                Part("Глаз", new Vector3(.052f * side, .125f, .168f), Vector3.one * .026f, Color.black);
-                Part("Лапка", new Vector3(.072f * side, .024f, -.072f), new Vector3(.064f, .043f, .11f), pink);
-            }
-            Part("Хвост", new Vector3(.031f, .04f, -.238f), new Vector3(.037f, .041f, .225f), pink, -18);
-            Part("Кончик хвоста", new Vector3(.053f, .029f, -.414f), new Vector3(.026f, .028f, .17f), pink, 7);
-            return rat;
         }
 
         Vector3 FollowPoint(Vector3 origin, int i)
@@ -127,6 +94,7 @@ namespace MeowDeep
         {
             var direction = ActorTuning.Horizontal(point - positions[i]);
             if (direction.sqrMagnitude > .000001f) headings[i] = Quaternion.LookRotation(direction);
+            animators[i].SetFloat("Speed", direction.sqrMagnitude > .000001f ? 2f : 0f);
             positions[i] = point;
             rats[i].SetPositionAndRotation(point, headings[i]);
         }
