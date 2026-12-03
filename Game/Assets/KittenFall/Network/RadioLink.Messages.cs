@@ -16,7 +16,7 @@ namespace MeowDeep
         {
             var data = Encoding.UTF8.GetBytes(JsonUtility.ToJson(state));
             using var buffer = new MemoryStream();
-            using (var compressed = new DeflateStream(buffer, CompressionLevel.Fastest, true))
+            using (var compressed = new DeflateStream(buffer, System.IO.Compression.CompressionLevel.Fastest, true))
                 compressed.Write(data, 0, data.Length);
             return new RadioPacket(RadioOp.Snapshot, null, buffer.ToArray())
             { hostEpoch = state.hostEpoch, sceneEpoch = state.sceneEpoch };
@@ -25,6 +25,14 @@ namespace MeowDeep
         internal static WorldState UnpackWorld(byte[] bytes)
         {
             if (bytes == null || bytes.Length == 0 || bytes.Length > MaxPackedWorld) return null;
+            try { return ReadWorld(bytes); }
+            catch (IOException) { return null; }
+            catch (InvalidDataException) { return null; }
+            catch (ArgumentException) { return null; }
+        }
+
+        static WorldState ReadWorld(byte[] bytes)
+        {
             using var source = new MemoryStream(bytes);
             using var stream = new DeflateStream(source, CompressionMode.Decompress);
             using var reader = new StreamReader(stream, Encoding.UTF8);
@@ -37,6 +45,39 @@ namespace MeowDeep
                 text.Append(chunk, 0, length);
             }
             return JsonUtility.FromJson<WorldState>(text.ToString());
+        }
+
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
+
+        internal static bool ValidSnapshot(WorldState state, string localId)
+        {
+            if (state == null || state.crew == null || state.crew.Length < 1 || state.crew.Length > Capacity ||
+                state.absent == null || state.items == null || state.items.Length > 6 ||
+                state.hostEpoch < 1 || state.sceneEpoch < 1 || state.floor < 0 || state.floor > 6) return false;
+            string expectedScene = state.floor == 0 ? "Lobby" : state.floor == 6 ? "Lab" : "Floor" + state.floor;
+            if (state.scene != expectedScene || state.phase != (state.floor is >= 1 and <= 5 ? "Dungeon" : expectedScene))
+                return false;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            int seats = 0;
+            foreach (var actor in state.crew)
+            {
+                if (actor == null || string.IsNullOrEmpty(actor.id) || !ids.Add(actor.id) ||
+                    actor.index < 0 || actor.index >= Capacity || (seats & (1 << actor.index)) != 0 ||
+                    actor.hp < 0 || actor.hp > 100 || !Finite(actor.position) || !Finite(actor.velocity)) return false;
+                seats |= 1 << actor.index;
+            }
+            if (!ids.Contains(localId)) return false;
+            foreach (var actor in state.absent)
+                if (actor == null || string.IsNullOrEmpty(actor.id) || !ids.Add(actor.id)) return false;
+            int relics = 0;
+            foreach (var item in state.items)
+            {
+                if (item == null || item.id is < 1 or > 6 || (relics & (1 << item.id)) != 0 ||
+                    !Finite(item.position)) return false;
+                relics |= 1 << item.id;
+            }
+            return state.MigrationDataValid();
         }
 
         public static void Broadcast(WorldState state)
@@ -118,14 +159,9 @@ namespace MeowDeep
                 if (packet.op == RadioOp.Snapshot)
                 {
                     var state = UnpackWorld(packet.data);
-                    if (state == null || state.crew == null || state.crew.Length > Capacity ||
-                        state.items == null || state.Find(LocalId) == null || !Current(packet, state)) return;
+                    if (!ValidSnapshot(state, LocalId) || !Current(packet, state)) return;
                     game.ApplySnapshot(state);
-                    if (!self.voiceStarted)
-                    {
-                        self.voiceStarted = true;
-                        self.wire.EnableVoice();
-                    }
+                    self.StartVoice();
                     return;
                 }
                 if (!Current(packet, game.State) || packet.text == null || packet.text.Length > 4096) return;

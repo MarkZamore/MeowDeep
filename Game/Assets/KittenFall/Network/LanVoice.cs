@@ -28,7 +28,8 @@ namespace MeowDeep
         readonly string localId;
         MetaVc microphone;
         double lastSpeech;
-        int previousMode = -1;
+        int previousMode = -1, lastSceneEpoch = -1;
+        bool listenerObserved;
         bool toggle;
         public bool IsLocalPlayerDeafened => false;
         public bool Talking => lastSpeech > 0 && LanDiscovery.Now - lastSpeech < .2;
@@ -63,7 +64,7 @@ namespace MeowDeep
             output.metaVc = vc;
             output.audioSource = source;
             vc.audioOutput = output;
-            go.AddComponent<RadioTone>().Owner = id;
+            if (!local) go.AddComponent<RadioTone>().Owner = id;
             if (local)
             {
                 var input = go.AddComponent<VcMicAudioInput>();
@@ -101,6 +102,7 @@ namespace MeowDeep
         public void Receive(LanVoiceFrame frame)
         {
             if (!Valid(frame, frame.sender) || !RadioLink.CanHear(frame.sender, localId)) return;
+            ResetChangedChannel();
             if (!speakers.TryGetValue(frame.sender, out var vc)) speakers.Add(frame.sender, vc = Create(frame.sender, false));
             Place(frame.sender, vc);
             try { vc.ReceiveFrame(frame.index, frame.timestamp, 0, frame.opus); }
@@ -119,6 +121,7 @@ namespace MeowDeep
         }
         public void Tick()
         {
+            ResetChangedChannel();
             int mode = GameSettings.Data.radioMode;
             if (mode != previousMode) { previousMode = mode; toggle = false; }
             if (mode == 1 && CrewControls.Pressed("radio") && !GameScreen.BlocksInput) toggle = !toggle;
@@ -128,6 +131,17 @@ namespace MeowDeep
                 if (RadioLink.CanHear(pair.Key, localId)) Place(pair.Key, pair.Value);
                 else remove.Add(pair.Key);
             foreach (var id in remove) { Close(speakers[id]); speakers.Remove(id); }
+        }
+
+        void ResetChangedChannel()
+        {
+            var state = Expedition.I.State;
+            bool observer = state.Find(localId)?.hp <= 0;
+            if (lastSceneEpoch == state.sceneEpoch && listenerObserved == observer) return;
+            lastSceneEpoch = state.sceneEpoch;
+            listenerObserved = observer;
+            foreach (var speaker in speakers.Values) Close(speaker);
+            speakers.Clear();
         }
 
         static void Close(MetaVc vc)

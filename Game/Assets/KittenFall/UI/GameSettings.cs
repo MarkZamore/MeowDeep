@@ -99,6 +99,24 @@ namespace MeowDeep
             return true;
         }
 
+        public static bool ConfirmPlayerName(string raw)
+        {
+            if (!TryPlayerName(raw, out var name)) return false;
+            var prefs = Data;
+            string previousName = prefs.playerName;
+            bool confirmed = prefs.nameConfirmed;
+            prefs.playerName = name;
+            prefs.nameConfirmed = true;
+            try { Save(); }
+            catch
+            {
+                prefs.playerName = previousName;
+                prefs.nameConfirmed = confirmed;
+                throw;
+            }
+            return true;
+        }
+
         static Preferences Load()
         {
             // Several LAN players can open the same unpacked build for the first time.

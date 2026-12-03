@@ -16,14 +16,14 @@ namespace MeowDeep
         [Serializable]
         sealed class Welcome
         {
-            public string guest, host, voice;
+            public string guest, host, voice, modulus, signature;
             public LobbyInfo room;
         }
 
         readonly Dictionary<int, PendingPeer> waiting = new Dictionary<int, PendingPeer>();
         readonly HashSet<string> bindings = new HashSet<string>();
         readonly List<int> due = new List<int>();
-        string salt, answerNonce;
+        string salt, answerNonce, clientNonce, expectedHost;
         RadioPacket answer;
         byte[] roomKey;
         double rebindUntil;
@@ -74,7 +74,7 @@ namespace MeowDeep
 
         void Reject(int peer, string message)
         {
-            waiting.Remove(peer);
+            PeerLeft(peer);
             wire.ToPeer(peer, new RadioPacket(RadioOp.Refused, message), true);
             wire.DisconnectPeer(peer);
         }
@@ -105,7 +105,11 @@ namespace MeowDeep
 
             waiting.Remove(peer);
             roster.Add(peer, proof.id);
-            var welcome = new Welcome { guest = proof.id, host = hostId, voice = voiceRoom, room = room };
+            var welcome = new Welcome
+            {
+                guest = proof.id, host = hostId, voice = voiceRoom, room = room, modulus = identity.modulus,
+                signature = identity.SignWelcome(proof, room.id, room.locked, voiceRoom)
+            };
             wire.ToPeer(peer, new RadioPacket(RadioOp.Welcome, JsonUtility.ToJson(welcome)), true);
             wire.ToPeer(peer, Snapshot(game.State), true);
         }
@@ -123,6 +127,7 @@ namespace MeowDeep
                 var proof = identity.Answer(challenge, localName, password);
                 answer = new RadioPacket(RadioOp.Hello, JsonUtility.ToJson(proof));
                 answerNonce = challenge.nonce;
+                clientNonce = proof.clientNonce;
             }
             wire.ToServer(answer, true);
         }
@@ -133,7 +138,12 @@ namespace MeowDeep
             var welcome = JsonUtility.FromJson<Welcome>(packet.text);
             if (welcome == null || welcome.guest != LocalId || !Guid.TryParseExact(welcome.host, "D", out _) ||
                 !NetworkIdentity.ValidToken(welcome.voice) || welcome.room == null ||
-                welcome.room.mode != mode) { QueueFailure("Некорректное подтверждение хоста."); return; }
+                welcome.room.mode != mode || !Guid.TryParseExact(welcome.room.id, "N", out _) ||
+                (expectedHost != null && expectedHost != welcome.host) ||
+                (migrating && Expedition.I.State.Find(welcome.host) == null) ||
+                !NetworkIdentity.VerifyHost(welcome.host, welcome.modulus, welcome.signature, LocalId, clientNonce,
+                    welcome.room.id, welcome.room.locked, welcome.voice))
+            { QueueFailure("Не удалось подтвердить личность хоста."); return; }
             hostId = welcome.host;
             voiceRoom = welcome.voice;
             // The directory gets a reachable LAN address from the discovery response's source.
@@ -185,7 +195,8 @@ namespace MeowDeep
             try
             {
                 var state = UnpackWorld(checkpoint.data);
-                if (state == null || state.Find(LocalId) == null) return false;
+                if (!ValidSnapshot(state, LocalId) || !Current(checkpoint, state) ||
+                    state.Find(departedHostId) == null) return false;
                 if (!Expedition.I.PromoteHost(state, departedHostId)) return false;
                 self.host = true;
                 self.PrepareAdmission();
@@ -195,16 +206,16 @@ namespace MeowDeep
                     if (actor.id != LocalId) self.bindings.Add(actor.id);
                 self.rebindUntil = Now + 25;
                 Status = "";
-                self.wire.EnableVoice();
-                self.voiceStarted = true;
+                self.StartVoice();
                 return true;
             }
             catch (Exception ex) { QueueFailure(ex.Message); return false; }
         }
 
-        public static void ResumeClient()
+        public static void ResumeClient(string expectedHostId = null)
         {
             if (!self || !self.migrating) return;
+            self.expectedHost = expectedHostId;
             self.host = false;
             self.pending = true;
             self.deadline = Now + 45;

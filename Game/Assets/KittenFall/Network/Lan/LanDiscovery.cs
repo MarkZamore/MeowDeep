@@ -28,6 +28,7 @@ namespace MeowDeep
         sealed class Listing
         {
             public string nonce, protocol;
+            public bool response;
             public LobbyInfo room;
         }
 
@@ -90,14 +91,15 @@ namespace MeowDeep
                 try { packet = JsonUtility.FromJson<Listing>(text.Substring(Prefix.Length)); }
                 catch (ArgumentException) { continue; }
                 if (packet == null || packet.protocol != RadioLink.Protocol || !Guid.TryParseExact(packet.nonce, "N", out _)) continue;
-                if (advertised != null && packet.room == null)
+                if (advertised != null && !packet.response)
                 {
+                    packet.response = true;
                     packet.room = advertised;
                     Send(socket, from, Prefix + JsonUtility.ToJson(packet));
                     continue;
                 }
                 LobbyInfo room = packet.room;
-                if (packet.nonce != nonce || room == null || room.mode != NetworkMode.Lan || !Guid.TryParse(room.id, out _) ||
+                if (!packet.response || packet.nonce != nonce || room == null || room.mode != NetworkMode.Lan || !Guid.TryParse(room.id, out _) ||
                     room.players < 0 || room.capacity != 6 || room.players > room.capacity || room.port < 1 || room.port > 65535 ||
                     !GameSettings.TryPlayerName(room.name, out _) || room.stage == null || room.stage.Length > 80) continue;
                 room.location = from.Address.ToString();
@@ -127,7 +129,7 @@ namespace MeowDeep
             endpoint = new IPEndPoint(IPAddress.Any, 0);
             try
             {
-                if (socket.Available == 0) return false;
+                if (!socket.Client.Poll(0, SelectMode.SelectRead)) return false;
                 var bytes = socket.Receive(ref endpoint);
                 text = bytes.Length <= 1536 ? Encoding.UTF8.GetString(bytes) : "";
                 return true;

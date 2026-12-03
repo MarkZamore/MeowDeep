@@ -1,4 +1,4 @@
 {
   "name": "MeowDeep.Photon",
-  "references": ["MeowDeep", "PhotonRealtime", "PhotonVoice", "PhotonVoice.API"]
+  "references": ["MeowDeep", "FishNet.Runtime", "Fusion.Unity", "Photon.Realtime", "PhotonVoice", "PhotonVoice.API", "PhotonVoice.Fusion"]
 }

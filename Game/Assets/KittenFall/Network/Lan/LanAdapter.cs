@@ -17,22 +17,24 @@ namespace MeowDeep
         static void Register() => NetworkAdapters.Lan = () => new LanAdapter();
 
         readonly List<int> admitted = new List<int>(5);
+        readonly HashSet<int> deferredLeaves = new HashSet<int>();
         readonly Dictionary<int, VoiceBudget> voiceBudgets = new Dictionary<int, VoiceBudget>();
         sealed class VoiceBudget { public double window; public int frames; }
         NetworkManager manager;
         Tugboat tugboat;
         LanDiscovery discovery;
-        LanSuccession succession;
+        LanSuccession succession, retiring;
         LanVoice voice;
         LobbyInfo room;
-        string localId, departed;
+        string localId, departed, successor;
         IPEndPoint destination;
         RadioPacket confirmed;
-        double restartAt, retryDiscovery;
-        bool server, closing, migrating, promoting, armed, connectionFailed;
+        double restartAt, retryDiscovery, recoveryDeadline;
+        bool server, closing, migrating, promoting, armed, connectionFailed, resumeStarted;
 
         public int Ping => manager && manager.TimeManager ? (int)manager.TimeManager.RoundTripTime : 0;
         public bool Talking => voice?.Talking == true;
+        public string WitnessedStandby => server && succession?.Witnessed == true ? succession.Candidate : null;
         public bool HasAuthorityLease => !server || (!migrating && (succession?.HasLease ?? false));
         public IReadOnlyList<LobbyInfo> Rooms => discovery?.Rooms ?? Array.Empty<LobbyInfo>();
 
@@ -120,8 +122,13 @@ namespace MeowDeep
         }
         void PeerState(NetworkConnection connection, RemoteConnectionStateArgs state)
         {
-            if (closing || !server || !HasAuthorityLease) return;
+            if (closing || !server) return;
             int peer = connection.ClientId;
+            if (!HasAuthorityLease)
+            {
+                if (state.ConnectionState == RemoteConnectionState.Stopped) deferredLeaves.Add(peer);
+                return;
+            }
             if (state.ConnectionState == RemoteConnectionState.Started) RadioLink.PeerArrived(peer);
             else if (state.ConnectionState == RemoteConnectionState.Stopped)
             {
@@ -144,14 +151,14 @@ namespace MeowDeep
             if (packet.op == RadioOp.Snapshot && RadioLink.IsConnected && !ReferenceEquals(previous, Expedition.I.State))
             {
                 confirmed = packet;
-                if (migrating) migrating = false;
+                if (migrating) { migrating = false; retiring?.Dispose(); retiring = null; }
                 armed = true;
                 room = RadioLink.CurrentRoom;
             }
         }
         void ControlFromPeer(NetworkConnection connection, LanControl control, Channel channel)
         {
-            if (!closing && server && HasAuthorityLease && RadioLink.PeerId(connection.ClientId) != null)
+            if (!closing && server && RadioLink.PeerId(connection.ClientId) != null)
                 succession.FromPeer(connection.ClientId, tugboat.GetConnectionAddress(connection.ClientId), control);
         }
         void ControlFromHost(LanControl control, Channel channel)
@@ -218,20 +225,38 @@ namespace MeowDeep
 
         public void Tick()
         {
-            discovery?.Tick();
+            if (!server || HasAuthorityLease) discovery?.Tick();
+            if (migrating) retiring?.TickOffline();
             if (migrating && !manager)
             {
-                if (LanDiscovery.Now < restartAt) return;
+                if (LanDiscovery.Now >= recoveryDeadline)
+                {
+                    RadioLink.QueueFailure("Не удалось восстановить соединение с выбранным преемником.");
+                    return;
+                }
+                if (LanDiscovery.Now < restartAt || (promoting && retiring?.CanPromote != true)) return;
+                if (promoting) { retiring.Dispose(); retiring = null; }
                 try
                 {
-                    if (!promoting) RadioLink.ResumeClient();
+                    if (!promoting && !resumeStarted)
+                    {
+                        room.location = destination.Address.ToString();
+                        room.port = destination.Port;
+                        resumeStarted = true;
+                        RadioLink.ResumeClient(successor);
+                    }
                     StartWire(promoting, destination);
                 }
                 catch (Exception ex) { RadioLink.QueueFailure(ex.Message); }
                 return;
             }
             if (!manager) return;
-            if (server && !migrating && !HasAuthorityLease) { LoseHost(); return; }
+            if (server && !migrating && !HasAuthorityLease)
+            {
+                if (succession.CanWaitForWitness) succession.Tick(admitted);
+                else LoseHost();
+                return;
+            }
             if (connectionFailed)
             {
                 if (migrating && !promoting && destination != null)
@@ -243,7 +268,17 @@ namespace MeowDeep
                 return;
             }
             if (!RadioLink.IsConnected) return;
-            if (server) PublishDirectory();
+            if (server)
+            {
+                foreach (int peer in deferredLeaves)
+                {
+                    succession.PeerLeft(peer);
+                    voiceBudgets.Remove(peer);
+                    RadioLink.PeerLeft(peer);
+                }
+                deferredLeaves.Clear();
+                PublishDirectory();
+            }
             admitted.Clear();
             if (server)
                 foreach (int peer in manager.ServerManager.Clients.Keys)
@@ -260,12 +295,17 @@ namespace MeowDeep
                 return;
             }
             departed = RadioLink.HostId;
+            successor = succession.Candidate;
+            recoveryDeadline = LanDiscovery.Now + 45;
+            resumeStarted = false;
             destination = succession.Destination;
             promoting = !server && succession.Candidate == localId;
             restartAt = promoting ? succession.PromotionTime : LanDiscovery.Now + .8;
             if (!promoting && !server) restartAt = Math.Max(restartAt, succession.PromotionTime + .5);
             migrating = true;
             RadioLink.BeginMigration();
+            retiring = succession;
+            succession = null;
             StopWire();
         }
 
@@ -295,7 +335,7 @@ namespace MeowDeep
             voice?.Dispose(); voice = null;
             succession?.Dispose(); succession = null;
             discovery?.Dispose(); discovery = null;
-            voiceBudgets.Clear(); admitted.Clear();
+            voiceBudgets.Clear(); admitted.Clear(); deferredLeaves.Clear();
             armed = connectionFailed = false;
             if (manager)
             {
@@ -315,6 +355,6 @@ namespace MeowDeep
             }
             closing = false;
         }
-        public void Dispose() { succession?.Relinquish(); StopWire(); }
+        public void Dispose() { succession?.Relinquish(); retiring?.Dispose(); retiring = null; StopWire(); }
     }
 }

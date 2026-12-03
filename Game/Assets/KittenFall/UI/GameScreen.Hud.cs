@@ -83,17 +83,32 @@ namespace MeowDeep
             float left=meter.x+14, right=meter.xMax-14;
             Text(new Rect(left,meter.y+4,141,32),local.hp>0?"Здоровье":"Наблюдение",19,Paper,TextAnchor.MiddleLeft,true);
             if(local.hp>0)
+            {
                 Text(new Rect(right-108,meter.y+4,108,32),local.hp+" / 100",19,Paper,TextAnchor.MiddleRight,true);
-            Gauge(new Rect(left,meter.y+37,right-left,6),local.hp/100f,new Color(.78f,.35f,.27f));
-            Text(new Rect(left,meter.y+44,145,26),"Выносливость",15,Muted);
-            Gauge(new Rect(left+151,meter.y+56,right-left-151,5),local.stamina/4,new Color(.63f,.77f,.68f));
+                Gauge(new Rect(left,meter.y+37,right-left,6),local.hp/100f,new Color(.78f,.35f,.27f));
+                Text(new Rect(left,meter.y+44,145,26),"Выносливость",15,Muted);
+                Gauge(new Rect(left+151,meter.y+56,right-left-151,5),local.stamina/4,new Color(.63f,.77f,.68f));
+            }
+            else
+            {
+                string spectator = state.phase=="Dungeon" && !local.participated
+                    ? (state.floor<5 ? "Вы войдёте в игру на следующем этаже." : "Вы войдёте в игру после возврата в лобби.")
+                    : "Вы наблюдаете за отрядом.";
+                Text(new Rect(left,meter.y+34,right-left,41),spectator,16,Muted,TextAnchor.MiddleLeft,false,true);
+            }
             if(local.held>0 && local.held<Relics.Length)
             {
                 var item=new Rect(w-pad-280,h-pad-49,280,49);
                 Box(item,Glass);
                 Text(item,Relics[local.held]+"    ["+CrewControls.Label("drop")+"]",20,Paper,TextAnchor.MiddleCenter);
             }
-            if (state.countdown>=0)
+            if (RadioLink.Migrating)
+            {
+                var rect=new Rect(canvas.center.x-200,24,400,54);
+                Box(rect,Glass);
+                Text(rect,"Передача хоста…",23,Brass,TextAnchor.MiddleCenter,true);
+            }
+            else if (state.countdown>=0)
             {
                 var rect=new Rect(canvas.center.x-140,24,280,54);
                 Box(rect,Glass);
@@ -122,7 +137,7 @@ namespace MeowDeep
             for(int i=history.Count-1;i>=start;i--)
             {
                 var line=history[i];
-                string value=(line.dead?"[Мёртвые] ":"")+RadioLink.Clean(line.name)+": "+RadioLink.Clean(line.text);
+                string value=(line.dead?"[Наблюдатели] ":"")+RadioLink.Clean(line.name)+": "+RadioLink.Clean(line.text);
                 var rect=new Rect(28,bottom-25,Mathf.Min(630,canvas.width*.55f),25);
                 plain.fontSize=17; plain.wordWrap=true; plain.padding=new RectOffset();
                 float height=Mathf.Clamp(plain.CalcHeight(new GUIContent(value),rect.width-14)+6,25,116);

@@ -68,6 +68,8 @@ namespace MeowDeep
         public int floor => checkpoint?.floor ?? 0;
         public int difficulty => checkpoint?.difficulty ?? 0;
         public string savedUtc => checkpoint?.savedUtc ?? "";
+        internal string RunId => checkpoint == null ? null : string.IsNullOrEmpty(checkpoint.runId)
+            ? revision.Substring(0, 32).ToLowerInvariant() : checkpoint.runId;
         internal readonly string revision;
         internal readonly RunCheckpoint checkpoint;
 
@@ -94,7 +96,7 @@ namespace MeowDeep
 
         readonly string directory;
         readonly string mutexName;
-        public static string UserData => GameSettings.UserData;
+        public static string UserData => RadioLink.ProfileUserData;
 #if UNITY_EDITOR
         public static string TestUserDataOverride { get; set; }
 #endif
@@ -256,7 +258,25 @@ namespace MeowDeep
             return Change(expected, () => AtomicWrite(SlotPath(expected.number), JsonUtility.ToJson(entry, true)));
         }
 
-        public SlotInfo Complete(SlotInfo expected, bool award = true)
+        internal SlotInfo SaveTransferred(SlotInfo expected, RunCheckpoint entry)
+        {
+            if (expected.status == SlotCondition.Empty) return Save(expected, entry);
+            if (expected.RunId != entry.runId)
+                throw new IOException("Файл для переданного забега уже занят.");
+            if (expected.status == SlotCondition.Active && expected.floor <= entry.floor)
+                return Save(expected, entry);
+            // The successor can have a newer disk entry than the last snapshot committed by the network.
+            var current = Read(expected.number);
+            if (!expected.SameVersion(current)) throw new IOException("Слот изменился.");
+            return current;
+        }
+
+        internal void LoseAtFloor(SlotInfo entry, int floor)
+        {
+            if (entry.status == SlotCondition.Active && entry.floor <= floor) Wipe(entry);
+        }
+
+        public SlotInfo Complete(SlotInfo expected, bool award = true, RunStore personalProgress = null)
         {
             if (expected.status == SlotCondition.Finished) return expected;
             if (expected.status != SlotCondition.Active || expected.floor != 5)
@@ -264,8 +284,13 @@ namespace MeowDeep
             return Change(expected, () =>
             {
                 var entry = expected.checkpoint;
-                if (award) AddVictory(string.IsNullOrEmpty(entry.runId) ? expected.revision.Substring(0, 32).ToLowerInvariant() : entry.runId,
-                    entry.difficulty);
+                if (award)
+                {
+                    string runId = string.IsNullOrEmpty(entry.runId)
+                        ? expected.revision.Substring(0, 32).ToLowerInvariant() : entry.runId;
+                    if (personalProgress == null || personalProgress == this) AddVictory(runId, entry.difficulty);
+                    else personalProgress.RecordVictory(runId, entry.difficulty);
+                }
                 var completed = JsonUtility.FromJson<RunCheckpoint>(JsonUtility.ToJson(entry));
                 completed.finished = true;
                 completed.savedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);

@@ -107,7 +107,7 @@ namespace MeowDeep
         public void Solo()
         {
             RadioLink.Stop();
-            StartHost(GameSettings.Data.installationId, GameSettings.Data.playerName, true);
+            StartHost(RadioLink.InstallationId, GameSettings.Data.playerName, true);
             MoveTo("Lobby");
         }
 
@@ -164,9 +164,14 @@ namespace MeowDeep
 
         public void Depart(string id)
         {
+            if (IsHost && RadioLink.CanAdvance) RemoveParticipant(id);
+        }
+
+        void RemoveParticipant(string id)
+        {
             var member = State.Find(id);
-            if (!IsHost || id == LocalId || member == null) return;
-            Drop(id);
+            if (id == LocalId || member == null) return;
+            DropHeldItem(member);
             if (State.phase == "Dungeon" && member.participated)
             {
                 Array.Resize(ref State.absent, State.absent.Length + 1);
@@ -269,9 +274,9 @@ namespace MeowDeep
                     return;
                 }
                 if (WorldMap.Current == null) return;
-                StartHost(GameSettings.Data.installationId, GameSettings.Data.playerName, true);
-                directPreview = true;
                 State.test = true;
+                StartHost(RadioLink.InstallationId, GameSettings.Data.playerName, true);
+                directPreview = true;
                 State.floor = FloorNumber(name);
                 State.phase = State.floor is >= 1 and <= 5 ? "Dungeon" : name;
                 State.scene = name;
@@ -313,7 +318,7 @@ namespace MeowDeep
         public void ApplySnapshot(WorldState incoming)
         {
             if (!active || IsHost || incoming == null || incoming.hostEpoch < State.hostEpoch ||
-                (incoming.hostEpoch == State.hostEpoch && incoming.snapshot <= lastSnapshot)) return;
+                (incoming.hostEpoch == State.hostEpoch && (incoming.snapshot <= lastSnapshot || incoming.sceneEpoch < State.sceneEpoch))) return;
             bool changedScene = incoming.sceneEpoch != State.sceneEpoch;
             bool finale = lastSnapshot >= 0 && incoming.victory > State.victory && incoming.scene == "Lobby";
             if (!waitingForMap && incoming.sceneEpoch == State.sceneEpoch)
@@ -378,6 +383,7 @@ namespace MeowDeep
 
         void Simulate(WorldMap map, float dt)
         {
+            if (State.phase == "Dungeon" && NoSurvivors()) { BackToLobby(); return; }
             var crew = State.crew;
             foreach (var actor in crew)
             {
@@ -426,7 +432,7 @@ namespace MeowDeep
             RecordLocalVictory();
             if (IsSolo || Time.unscaledTimeAsDouble < nextBroadcast) return;
             State.snapshot++;
-            if (WatcherBrain.Current && WatcherBrain.Current.gameObject.scene.name == State.scene && !State.transitioning)
+            if (!waitingForMap && WatcherBrain.Current && WatcherBrain.Current.gameObject.scene.name == State.scene && !State.transitioning)
                 State.watcher = WatcherBrain.Current.Capture();
             RadioLink.Broadcast(State);
             nextBroadcast = Time.unscaledTimeAsDouble + 1d / 15;

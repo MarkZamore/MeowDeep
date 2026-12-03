@@ -35,6 +35,22 @@ namespace MeowDeep.Tests
             => Assert.AreEqual(visible,RadioLink.ChatAudience(fromDead,toDead));
 
         [Test]
+        public void SnapshotValidationPreservesTheCurrentWorldOnCorruptData()
+        {
+            var actor = new CrewMember { id = "guest", index = 2 };
+            var state = new WorldState { scene = "Lobby", phase = "Lobby", sceneEpoch = 4, crew = new[] { actor } };
+            Assert.IsTrue(RadioLink.ValidSnapshot(state, actor.id));
+            state.crew = new CrewMember[] { actor, null };
+            Assert.IsFalse(RadioLink.ValidSnapshot(state, actor.id));
+            state.crew = new[] { actor, new CrewMember { id = "other", index = 2 } };
+            Assert.IsFalse(RadioLink.ValidSnapshot(state, actor.id));
+            state.crew = new[] { actor };
+            state.items = new Relic[] { null };
+            Assert.IsFalse(RadioLink.ValidSnapshot(state, actor.id));
+            Assert.IsNull(RadioLink.UnpackWorld(new byte[] { 0xff, 0xff, 0xff, 0xff }));
+        }
+
+        [Test]
         public void CommandsMatchBothHostAndSceneGeneration()
         {
             var state = new WorldState { sceneEpoch = 7, hostEpoch = 2 };
@@ -63,6 +79,12 @@ namespace MeowDeep.Tests
                     firstId = player.Id;
                     var correct = player.Answer(challenge, "Кот", "kitten");
                     Assert.IsTrue(NetworkIdentity.Verify(challenge, correct, key));
+                    var voice = NetworkIdentity.RandomToken();
+                    string welcome = player.SignWelcome(correct, "room", true, voice);
+                    Assert.IsTrue(NetworkIdentity.VerifyHost(player.Id, player.modulus, welcome, firstId,
+                        correct.clientNonce, "room", true, voice));
+                    Assert.IsFalse(NetworkIdentity.VerifyHost(player.Id, player.modulus, welcome, firstId,
+                        NetworkIdentity.RandomToken(), "room", true, voice));
                     var wrong = player.Answer(challenge, "Кот", "другой");
                     Assert.IsFalse(NetworkIdentity.Verify(challenge, wrong, key));
                     correct.id = Guid.NewGuid().ToString("D");

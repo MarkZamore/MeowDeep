@@ -17,7 +17,7 @@ namespace MeowDeep
 
     public enum RadioOp : byte
     {
-        Challenge = 1, Hello, Welcome, Refused, Snapshot, Input, Chat, Command, Output, Rename, Voice
+        Challenge = 1, Hello, Welcome, Refused, Snapshot, Input, Chat, Command, Output, Rename
     }
 
     public struct RadioPacket : IBroadcast
@@ -39,6 +39,7 @@ namespace MeowDeep
     public interface IAuthorityLease
     {
         bool HasAuthorityLease { get; }
+        string WitnessedStandby { get; }
     }
 
     public interface INetworkAdapter : IDisposable

@@ -1,17 +1,18 @@
 using System;
 using System.Collections.Generic;
-
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
 using FishNet.Broadcast;
 
 namespace MeowDeep
 {
-    public enum LanControlKind : byte { Endpoint, Probe, Ready, Lease, Ack, Retire }
+    public enum LanControlKind : byte { Endpoint, Probe, Ready, Lease, Ack, Retire, Fence, Fenced, Rotate, Released }
     public struct LanControl : IBroadcast
     {
         public LanControlKind kind;
-        public string token, candidate, address;
+        public string token, candidate, address, witness, seal, ballot;
         public int port, sequence;
     }
 
@@ -26,9 +27,16 @@ namespace MeowDeep
         readonly Dictionary<int, double> grants = new Dictionary<int, double>();
         readonly HashSet<int> attempted = new HashSet<int>();
         readonly string localId, hostAddress;
+        int witnessPeer = -1;
+        string witnessId, ballotKey, ballotSeal;
+        bool coSigned, burned, voted, voteReceived;
+        double nextFence, nextVote, unverifiedSince = -1;
+        string retiredToken;
         readonly bool server;
         readonly Action<int, LanControl> toPeer;
         readonly Action<LanControl> toHost;
+        readonly Func<double> clock;
+        readonly Func<int, string> peerId;
         LanControl proposal;
         IPEndPoint probeTarget;
         string proof;
@@ -36,14 +44,20 @@ namespace MeowDeep
         double nextProbe, nextGrant, started, deadline = double.PositiveInfinity, lastGrant;
         bool verified, granted, releasing;
 
-        public bool HasLease => !server || LanDiscovery.Now < deadline;
+        public bool HasLease => !server || clock() < deadline;
         public bool HasPlan => granted;
+        internal bool Witnessed => granted && coSigned;
+        public bool CanPromote => granted && clock() >= PromotionTime && localId == proposal.candidate && (string.IsNullOrEmpty(witnessId) || voteReceived);
+        public bool CanWaitForWitness => coSigned && clock() < deadline + 2;
         public double PromotionTime => lastGrant + StandbyWait;
         public IPEndPoint Destination => probeTarget;
         public string Candidate => proposal.candidate;
 
-        public LanSuccession(bool host, string id, string address, Action<int, LanControl> sendToPeer, Action<LanControl> sendToHost)
+        public LanSuccession(bool host, string id, string address, Action<int, LanControl> sendToPeer, Action<LanControl> sendToHost,
+            Func<int, string> peerId = null, Func<double> clock = null)
         {
+            this.peerId = peerId ?? RadioLink.PeerId;
+            this.clock = clock ?? (() => LanDiscovery.Now);
             server = host;
             localId = id;
             hostAddress = address;
@@ -66,7 +80,16 @@ namespace MeowDeep
 
         public void FromPeer(int peer, string observedAddress, LanControl control)
         {
-            if (!server || !HasLease || RadioLink.PeerId(peer) == null) return;
+            if (!server || peerId(peer) == null) return;
+            if (control.kind == LanControlKind.Fenced && coSigned && peer == witnessPeer &&
+                control.token == proposal.token && control.seal == ballotSeal)
+            {
+                // Only this witness could enable the previous candidate. It has destroyed its ballot.
+                endpoints.Remove(candidatePeer);
+                ClearCandidate();
+                return;
+            }
+            if (!HasLease) return;
             if (control.kind == LanControlKind.Endpoint && control.port >= 1024 && control.port <= 65535 &&
                 IPAddress.TryParse(observedAddress, out var ip))
             {
@@ -82,22 +105,33 @@ namespace MeowDeep
                     break;
                 case LanControlKind.Ack:
                     if (peer == candidatePeer && granted && grants.TryGetValue(control.sequence, out double issued))
+                    {
                         deadline = Math.Max(deadline, issued + HostLease);
+                        if (ballotSeal != null && control.seal == ballotSeal) coSigned = true;
+                    }
+                    break;
+                case LanControlKind.Released:
+                    if (peer == candidatePeer) ClearCandidate();
                     break;
                 case LanControlKind.Retire:
-                    if (peer == candidatePeer) ClearCandidate();
+                    if (peer == candidatePeer)
+                    {
+                        endpoints.Remove(peer);
+                        ClearCandidate();
+                    }
                     break;
             }
         }
 
-        public void FromHost(LanControl control)
+        void FromHost(LanControl control)
         {
             if (server || releasing) return;
             if (control.kind == LanControlKind.Probe && !string.IsNullOrEmpty(control.candidate) &&
                 Guid.TryParseExact(control.token, "N", out _) && control.port >= 1024 && control.port <= 65535)
             {
-                if (control.token == proposal.token) return;
+                if (control.token == proposal.token || control.token == retiredToken) return;
                 proposal = control;
+                ClearWitness();
                 granted = verified = false;
                 proof = Guid.NewGuid().ToString("N");
                 // A co-located standby's observed loopback address belongs to the original host machine.
@@ -106,20 +140,45 @@ namespace MeowDeep
                 probeTarget = new IPEndPoint(ip, control.port);
                 nextProbe = 0;
             }
-            else if (control.kind == LanControlKind.Lease && control.token != null && control.token == proposal.token)
+            else if (control.kind == LanControlKind.Rotate && localId == proposal.candidate && control.token == proposal.token)
+            {
+                retiredToken = proposal.token;
+                granted = false;
+                toHost(new LanControl { kind = LanControlKind.Released, token = retiredToken });
+            }
+            else if (control.kind == LanControlKind.Fence && !voted && localId == witnessId &&
+                control.token == proposal.token && control.seal == ballotSeal)
+            {
+                burned = true;
+                ballotKey = null;
+                toHost(new LanControl { kind = LanControlKind.Fenced, token = proposal.token, seal = ballotSeal });
+            }
+            else if (control.kind == LanControlKind.Lease && control.token != null && control.token != retiredToken && control.token == proposal.token)
             {
                 if (control.sequence <= sequence && granted) return;
+                if (control.seal != ballotSeal)
+                {
+                    ClearWitness();
+                    witnessId = control.witness;
+                    ballotSeal = control.seal;
+                }
+                if (localId == witnessId && !burned && !voted) ballotKey = control.ballot;
                 granted = true;
                 sequence = control.sequence;
-                lastGrant = LanDiscovery.Now;
+                lastGrant = clock();
                 if (proposal.candidate == localId)
-                    toHost(new LanControl { kind = LanControlKind.Ack, token = proposal.token, sequence = sequence });
+                    toHost(new LanControl { kind = LanControlKind.Ack, token = proposal.token, sequence = sequence, seal = ballotSeal });
             }
         }
 
         public void Tick(IReadOnlyCollection<int> admitted)
         {
-            double now = LanDiscovery.Now;
+            double now = clock();
+            if (server && coSigned && now >= deadline - HostLease / 2 && now >= nextFence)
+            {
+                nextFence = now + .25;
+                toPeer(witnessPeer, new LanControl { kind = LanControlKind.Fence, token = proposal.token, seal = ballotSeal });
+            }
             if (server && !HasLease) return;
             if (server && !granted && (candidatePeer < 0 || now > started + 3))
             {
@@ -131,7 +190,7 @@ namespace MeowDeep
                     probeTarget = endpoint.Value;
                     proof = Guid.NewGuid().ToString("N");
                     proposal = new LanControl {
-                        kind = LanControlKind.Probe, token = Guid.NewGuid().ToString("N"), candidate = RadioLink.PeerId(candidatePeer),
+                        kind = LanControlKind.Probe, token = Guid.NewGuid().ToString("N"), candidate = peerId(candidatePeer),
                         address = probeTarget.Address.ToString(), port = probeTarget.Port
                     };
                     started = now;
@@ -152,7 +211,10 @@ namespace MeowDeep
                     if (!server) toHost(new LanControl { kind = LanControlKind.Ready, token = proposal.token });
                 }
                 else if (server && granted && fields[2] == "retire" && fields[3] == retireKey && from.Equals(probeTarget))
+                {
+                    endpoints.Remove(candidatePeer);
                     ClearCandidate();
+                }
             }
             if (probeTarget != null && !verified && now >= nextProbe)
             {
@@ -160,20 +222,79 @@ namespace MeowDeep
                 LanDiscovery.Send(socket, probeTarget, "MD3 " + proposal.token + " probe " + proof);
             }
             if (!server || candidatePeer < 0 || now < nextGrant) return;
+            bool everyoneReady = true;
+            foreach (int peer in admitted) if (!ready.Contains(peer)) everyoneReady = false;
             if (!granted)
             {
-                if (!verified || !ready.Contains(candidatePeer)) return;
-                foreach (int peer in admitted) if (!ready.Contains(peer)) return;
+                if (!verified || !ready.Contains(candidatePeer) || !everyoneReady) return;
                 granted = true;
                 deadline = now + HostLease;
                 retireKey = Guid.NewGuid().ToString("N");
+            }
+            // A new arrival can use a different LAN/VPN route. Rotate only after the active
+            // standby has relinquished its capability, then probe the other candidates.
+            if (everyoneReady) unverifiedSince = -1;
+            else if (unverifiedSince < 0) unverifiedSince = now;
+            else if (now - unverifiedSince > 5)
+            {
+                nextGrant = now + .4;
+                toPeer(candidatePeer, new LanControl { kind = LanControlKind.Rotate, token = proposal.token });
+                return;
+            }
+            if (witnessPeer != -1 && !endpoints.ContainsKey(witnessPeer)) ClearWitness();
+            if (witnessPeer == -1)
+            {
+                foreach (int peer in admitted)
+                {
+                    if (peer == candidatePeer || !ready.Contains(peer)) continue;
+                    witnessPeer = peer;
+                    witnessId = peerId(peer);
+                    ballotKey = Guid.NewGuid().ToString("N");
+                    ballotSeal = Seal(ballotKey);
+                    break;
+                }
             }
             nextGrant = now + .4;
             grants[++sequence] = now;
             grants.Remove(sequence - 16);
             foreach (int peer in admitted)
                 toPeer(peer, new LanControl { kind = LanControlKind.Lease, token = proposal.token, sequence = sequence,
+                    witness = witnessId, seal = ballotSeal, ballot = peer == witnessPeer ? ballotKey : null,
                     address = peer == candidatePeer ? retireKey : null, port = ((IPEndPoint)socket.Client.LocalEndPoint).Port });
+        }
+
+        static string Seal(string key)
+        {
+            using var hash = SHA256.Create();
+            return Convert.ToBase64String(hash.ComputeHash(Encoding.ASCII.GetBytes(key)));
+        }
+
+        // Once the old transport is gone a witness can spend its one-use ballot on this
+        // candidate. Burning and voting are mutually exclusive for a given configuration.
+        public void TickOffline()
+        {
+            if (server || !granted || probeTarget == null || clock() < PromotionTime) return;
+            if (localId == witnessId && !burned && ballotKey != null && clock() >= nextVote)
+            {
+                voted = true;
+                nextVote = clock() + .1;
+                LanDiscovery.Send(socket, probeTarget, "MD3 " + proposal.token + " vote " + ballotKey);
+            }
+            if (localId != proposal.candidate || ballotSeal == null || voteReceived) return;
+            for (int i = 0; i < 32 && LanDiscovery.TryReceive(socket, out var text, out _); i++)
+            {
+                var fields = text.Split(' ');
+                if (fields.Length == 4 && fields[0] == "MD3" && fields[1] == proposal.token &&
+                    fields[2] == "vote" && Guid.TryParseExact(fields[3], "N", out _) && Seal(fields[3]) == ballotSeal)
+                    voteReceived = true;
+            }
+        }
+
+        void ClearWitness()
+        {
+            witnessPeer = -1;
+            witnessId = ballotKey = ballotSeal = null;
+            burned = voted = voteReceived = coSigned = false;
         }
 
         string retireKey;
@@ -190,8 +311,10 @@ namespace MeowDeep
         }
         void ClearCandidate()
         {
+            ClearWitness();
             candidatePeer = -1;
             verified = granted = false;
+            unverifiedSince = -1;
             deadline = double.PositiveInfinity;
             proposal = default;
             probeTarget = null;

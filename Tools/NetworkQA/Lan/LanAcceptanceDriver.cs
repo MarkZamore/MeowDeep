@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using FishNet.Managing;
+using MetaVoiceChat.Input.Mic;
 using MeowDeep;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -15,14 +16,17 @@ namespace MeowDeep.Acceptance
     [DefaultExecutionOrder(600)]
     public sealed class LanAcceptanceDriver : MonoBehaviour
     {
-        [Serializable] sealed class Command { public int seq, index, mode; public string op, text, target; public float value; }
-        [Serializable] sealed class Voice { public string id; public float spatial, volume, minDistance, maxDistance; public bool muted; public Vector3 position; }
+        [Serializable] sealed class Command { public int seq, index, mode; public string op, text, target, secret; public float value; public LobbyInfo listing; }
+        [Serializable] sealed class Voice { public string id; public float spatial, volume, minDistance, maxDistance, rms; public bool muted; public Vector3 position; }
         [Serializable] sealed class Reading
         {
-            public int command, slot, difficulty, floor, sockets, delivered, victory, microphoneDevices;
+            public int hostEpoch, snapshot, unlocked, command, slot, difficulty, floor, sockets, delivered, victory, microphoneDevices;
             public bool connected, busy, host, solo, test, movingMap, cinema, microphone, speaking, exitOpen;
             public string scene, phase, id, status, message, error, transport, protocol, panel, enemyMode, captureDevice;
-            public string[] avatars;
+            public string runId, lanStandby;
+            public bool nameConfirmed;
+            public LobbyInfo[] rooms;
+            public string[] avatars, captureDevices;
             public CrewMember[] crew;
             public Relic[] relics;
             public ChatLine[] chat;
@@ -32,9 +36,11 @@ namespace MeowDeep.Acceptance
         }
 
         static string channel;
+        NetworkMode mode;
         string peerName, error="";
         int done;
         float next, stopKeys;
+        readonly float[] samples = new float[512];
         Key? down;
         Keyboard keyboard;
         Mouse mouse;
@@ -51,6 +57,7 @@ namespace MeowDeep.Acceptance
             DontDestroyOnLoad(root);
             var driver=root.AddComponent<LanAcceptanceDriver>();
             driver.peerName=args[index+2];
+            driver.mode=Array.IndexOf(args,"-meowInternetProbe")>=0 ? NetworkMode.Internet : NetworkMode.Lan;
             Application.runInBackground=true;
             Application.targetFrameRate=24;
             QualitySettings.vSyncCount=0;
@@ -95,14 +102,43 @@ namespace MeowDeep.Acceptance
             switch(c.op)
             {
                 case "solo": session.Solo(); break;
-                case "host": session.TestMode=false; RadioLink.HostLan(peerName); break;
-                case "join": session.TestMode=false; RadioLink.JoinLan(peerName,"127.0.0.1"); break;
-                case "wrong-protocol": session.TestMode=true; RadioLink.JoinLan(peerName,"127.0.0.1"); break;
+                case "name":
+                    if (!GameSettings.ConfirmPlayerName(peerName)) throw new ArgumentException("Invalid player name");
+                    break;
+                case "host":
+                    session.TestMode = false;
+                    RadioLink.Host(mode, c.text, c.secret, mode == NetworkMode.Internet ? "eu" : null);
+                    break;
+                case "browse":
+                    session.TestMode = false;
+                    RadioLink.Browse(mode, mode == NetworkMode.Internet ? "eu" : c.text);
+                    break;
+                case "wrong-protocol":
+                case "join":
+                    var room = RadioLink.Rooms.FirstOrDefault(entry => entry.id == c.target);
+                    if (room == null) throw new InvalidOperationException("Room disappeared from catalog");
+                    session.TestMode = c.op == "wrong-protocol";
+                    RadioLink.Join(room, c.secret);
+                    break;
+                case "join-known":
+                    if (mode != NetworkMode.Internet || c.listing == null || c.listing.mode != mode)
+                        throw new InvalidOperationException("Missing previously discovered Fusion room");
+                    RadioLink.Join(c.listing, c.secret);
+                    break;
                 case "leave": session.Leave(); break;
                 case "say": RadioLink.SendChat(c.text); break;
                 case "move": Tap(Key.W,Mathf.Clamp(c.value,.15f,1.2f)); break;
                 case "interact": Tap(Key.E); break;
                 case "drop": Tap(Key.Q); break;
+                case "calibration-device":
+                    if (mode != NetworkMode.Lan || string.IsNullOrEmpty(c.target) ||
+                        !c.target.StartsWith("CABLE Output (VB-Audio", StringComparison.OrdinalIgnoreCase) ||
+                        !Microphone.devices.Contains(c.target))
+                        throw new ArgumentException("Select an installed VB-CABLE loopback for this LAN probe");
+                    var input = FindFirstObjectByType<VcMicAudioInput>();
+                    if (!input || !input.IsInitialized) throw new InvalidOperationException("LAN capture not active");
+                    input.SetSelectedDevice(c.target);
+                    break;
                 case "radio":
                     GameSettings.Data.radioMode=c.mode;
                     CrewControls.Bind("radio","Mouse4");
@@ -181,19 +217,27 @@ namespace MeowDeep.Acceptance
             foreach(var tone in FindObjectsByType<RadioTone>(FindObjectsSortMode.None))
             {
                 var src=tone.GetComponent<AudioSource>();
-                if(src) voice.Add(new Voice{id=tone.Owner,spatial=src.spatialBlend,volume=src.volume,muted=src.mute,
-                    minDistance=src.minDistance,maxDistance=src.maxDistance,position=src.transform.position});
+                if(!src) continue;
+                src.GetOutputData(samples, 0);
+                float sum = 0;
+                foreach (float sample in samples) sum += sample * sample;
+                voice.Add(new Voice{id=tone.Owner,spatial=src.spatialBlend,volume=src.volume,muted=src.mute,
+                    minDistance=src.minDistance,maxDistance=src.maxDistance,position=src.transform.position,
+                    rms=Mathf.Sqrt(sum / samples.Length)});
             }
             var devices=Microphone.devices;
             var reading=new Reading{command=done,scene=SceneManager.GetActiveScene().name,phase=state.phase,id=game.LocalId,
                 host=game.IsHost,solo=game.IsSolo,connected=RadioLink.IsConnected,busy=RadioLink.Busy,test=state.test,
                 status=RadioLink.Status,message=game.Message,error=error,movingMap=state.transitioning,cinema=ScreenCinema.BlocksInput,
-                transport=net && net.TransportManager.Transport ? net.TransportManager.Transport.GetType().Name : "",
+                transport=net && net.TransportManager.Transport ? net.TransportManager.Transport.GetType().Name :
+                    RadioLink.IsConnected ? RadioLink.TransportName : "",
+                lanStandby=RadioLink.LanStandby,runId=state.runId,hostEpoch=state.hostEpoch,snapshot=state.snapshot,unlocked=game.Unlocked,
+                rooms=RadioLink.Rooms.ToArray(),nameConfirmed=GameSettings.Data.nameConfirmed,
                 protocol=RadioLink.Protocol,avatars=FindObjectsByType<ActorView>(FindObjectsSortMode.None).Select(v=>v.Id).ToArray(),
                 crew=state.crew,relics=state.items,chat=RadioLink.Chat.ToArray(),voices=voice.ToArray(),floor=state.floor,
                 countdown=state.countdown,slot=state.slot,difficulty=state.difficulty,sockets=state.sockets,delivered=state.delivered,
                 exitOpen=state.exitOpen,victory=state.victory,microphone=Array.Exists(devices,Microphone.IsRecording),
-                microphoneDevices=devices.Length,captureDevice=devices.Length>0?devices[0]:"",speaking=RadioLink.SendingVoice,panel=GameScreen.CurrentPage,
+                microphoneDevices=devices.Length,captureDevices=devices,captureDevice=Array.Find(devices,Microphone.IsRecording)??"",speaking=RadioLink.SendingVoice,panel=GameScreen.CurrentPage,
                 enemy=state.enemyPosition,enemyMode=state.enemyMode};
             string path=Path.Combine(channel,"state.json"), temp=path+".writing";
             try

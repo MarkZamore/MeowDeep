@@ -6,8 +6,8 @@ namespace MeowDeep
 {
     public sealed partial class Expedition
     {
-        static string CheckpointId(SlotInfo slot) => string.IsNullOrEmpty(slot.checkpoint.runId)
-            ? slot.revision.Substring(0, 32).ToLowerInvariant() : slot.checkpoint.runId;
+        SlotInfo SaveEntry(SlotInfo slot, RunCheckpoint checkpoint) =>
+            transferred ? runDisk.SaveTransferred(slot, checkpoint) : runDisk.Save(slot, checkpoint);
 
         public RunCheckpoint[] RecoveredRuns()
         {
@@ -54,8 +54,7 @@ namespace MeowDeep
             {
                 int number = (State.slot - 1 + offset) % 3 + 1;
                 var existing = runDisk.Read(number);
-                if (existing.status == SlotCondition.Active && CheckpointId(existing) == State.runId &&
-                    State.entry != null && existing.floor <= State.entry.floor)
+                if (existing.RunId == State.runId)
                 {
                     State.slot = number;
                     return existing;
@@ -75,17 +74,18 @@ namespace MeowDeep
         void RebindRun()
         {
             if (State.slot is < 1 or > 3 || !Guid.TryParseExact(State.runId, "N", out _)) return;
+            transferred = true;
             var slot = MigrationSlot();
             if (State.phase == "Lobby")
                 chosen = new LaunchChoice { viewed = slot, resume = State.resumeSelected, difficulty = State.difficulty };
             else if (State.phase == "Dungeon" && State.entry != null && State.entry.Valid())
-                entryOnDisk = runDisk.Save(slot, State.entry);
+                entryOnDisk = SaveEntry(slot, State.entry);
         }
 
         public bool PromoteHost(WorldState checkpoint, string departedHostId)
         {
             if (!active || IsSolo || IsHost || checkpoint == null || checkpoint.crew == null ||
-                checkpoint.Find(LocalId) == null || checkpoint.hostEpoch < State.hostEpoch ||
+                !checkpoint.MigrationDataValid() || checkpoint.Find(LocalId) == null || checkpoint.hostEpoch < State.hostEpoch ||
                 checkpoint.hostEpoch == int.MaxValue || departedHostId == LocalId) return false;
             int previousSceneEpoch = State.sceneEpoch;
             // Transport retains its immutable copy until the next generation commits a new snapshot.
@@ -107,7 +107,7 @@ namespace MeowDeep
                 if (State.transitioning) FillMap(WorldMap.Current);
                 else if (WatcherBrain.Current) WatcherBrain.Current.Restore(State);
             }
-            Depart(departedHostId);
+            RemoveParticipant(departedHostId);
             RecordLocalVictory();
             BroadcastSoon();
             return true;

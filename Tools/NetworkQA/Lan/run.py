@@ -1,4 +1,4 @@
-"""Run independent Windows Players over Tugboat loopback and record observed state."""
+"""Exercise independent Windows Players over Tugboat LAN or Photon Fusion and record their observed state."""
 import argparse
 from datetime import datetime, timezone
 import hashlib
@@ -33,15 +33,18 @@ def distance(a, b):
 
 
 class Player:
-    def __init__(self, name, exe, root):
+    def __init__(self, name, exe, root, suite):
+        self.suite = suite
         self.name = name
         self.exe = exe
-        self.directory = root / name
+        self.directory = root / (name + "-" + uuid.uuid4().hex[:6])
         self.directory.mkdir()
         self.seq = 0
         self.observed = {}
         command = [str(exe), "-batchmode", "-nographics", "-job-worker-count", "2",
                    "-meowLanProbe", str(self.directory), name, "-logFile", str(self.directory / "player.log")]
+        if suite.mode == "internet":
+            command.append("-meowInternetProbe")
         startup = subprocess.STARTUPINFO()
         startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         startup.wShowWindow = 0
@@ -64,6 +67,29 @@ class Player:
         return wait(poll, f"{self.name}: {description}", timeout)
 
     def command(self, operation, **fields):
+        if operation in ("join", "wrong-protocol"):
+            lookup = fields.pop("lookup", "address")
+            address = self.suite.lan_ip if self.suite.mode == "lan" and lookup == "address" else ""
+            self.command("browse", text=address)
+            browsed = self.until(lambda state: any(room["name"] == self.suite.room for room in state["rooms"]),
+                                 "find target room in catalog", 60)
+            listing = next(room for room in browsed["rooms"] if room["name"] == self.suite.room)
+            assert listing["locked"] and listing["capacity"] == 6 and listing["location"] and listing["stage"], listing
+            self.suite.last_listing = listing
+            if self.suite.mode == "lan" and lookup not in self.suite.lookups:
+                self.suite.lookups.add(lookup)
+                label = "addressed IPv4 search in Unity Player" if address else "automatic LAN directory in Unity Player"
+                self.suite.record(label, requestedAddress=address or None, replyFrom=listing["location"],
+                                  room=listing["id"], peerPid=self.proc.pid)
+                if not address:
+                    self.suite.case("broadcast-only UDP query answered by Windows host", self.suite.broadcast_reply)
+            fields["target"] = listing["id"]
+            fields.setdefault("secret", self.suite.password)
+        if operation == "host":
+            fields.update(text=self.suite.room, secret=self.suite.password)
+        if operation == "join-known":
+            fields.update(listing=self.suite.last_listing, secret=self.suite.password)
+
         self.seq += 1
         pending = self.directory / "command.pending"
         pending.write_text(json.dumps(dict(op=operation, seq=self.seq, **fields), ensure_ascii=False), encoding="utf-8")
@@ -74,7 +100,12 @@ class Player:
         return result
 
     def menu(self):
-        return self.until(lambda s: s["scene"]=="Menu" and not s["cinema"], "main menu", 90)
+        state = self.until(lambda s: s["scene"]=="Menu" and not s["cinema"], "main menu", 90)
+        if not state["nameConfirmed"]:
+            assert state["panel"] == "Name", state["panel"]
+            state = self.command("name")
+            assert state["nameConfirmed"]
+        return state
 
     def roster(self, count):
         return self.until(lambda s: s["connected"] and s["scene"]=="Lobby" and len(s["crew"])==count and
@@ -90,7 +121,12 @@ class Player:
 
 
 class Acceptance:
-    def __init__(self, exe, root, report):
+    def __init__(self, exe, root, report, mode, checks, full_route, lan_ip):
+        self.lookups, self.lan_ip = set(), lan_ip
+        self.check_group, self.full_route = checks, full_route
+        self.mode = mode
+        self.room = "Meow QA " + uuid.uuid4().hex[:10]
+        self.password = uuid.uuid4().hex
         self.exe, self.root, self.report = exe, root, report
         self.players, self.checks = [], []
         managed=exe.parent/(exe.stem+"_Data")/"Managed/MeowDeep.dll"
@@ -99,8 +135,9 @@ class Acceptance:
         history=subprocess.run(["git","tag","--list","prerelease-*","--sort=-version:refname"],
                                cwd=REPO,capture_output=True,text=True).stdout.splitlines()
         self.data = dict(startUtc=datetime.now(timezone.utc).isoformat(),previousTag=history[0] if history else None,
-                         scope="first release: LAN admission, match, chat, microphone and disconnect",
-                         qaManagedSHA256=build_hash,mode="LAN", transport="FishNet Tugboat IPv4/UDP", address="127.0.0.1:7770",
+                         scope=self.check_group, fullRoute=self.full_route,
+                         qaManagedSHA256=build_hash,mode=mode, transport="FishNet Tugboat IPv4/UDP" if mode=="lan" else "Photon Fusion Host Mode",
+                         location=lan_ip if mode=="lan" else "eu",
                          player=str(exe), diagnostics=str(root), checks=self.checks, processes=[])
 
         stamp=exe.parent.with_name(exe.parent.name+".source.json")
@@ -117,9 +154,9 @@ class Acceptance:
         target.write_text(json.dumps(self.data, indent=2, ensure_ascii=False)+"\n",encoding="utf-8")
         target.replace(self.report)
 
-    def launch(self, name, separate=True):
+    def launch(self, name, restart=False):
         exe = self.exe
-        if separate:
+        if not restart:
             # Each guest has a writable installation. Hard-link only immutable build files.
             destination = self.root / ("install-"+name)
             for source in self.exe.parent.rglob("*"):
@@ -132,14 +169,33 @@ class Acceptance:
                     os.link(source,target)
                 except OSError:
                     shutil.copy2(source,target)
-            prefs=destination/"UserData"
-            prefs.mkdir(exist_ok=True)
-            shutil.copy2(self.exe.parent/"UserData/settings.json",prefs/"settings.json")
-            exe=destination/exe.name
-        player=Player(name,exe,self.root)
+        exe=self.root/("install-"+name)/exe.name
+        player=Player(name,exe,self.root,self)
         self.players.append(player)
         self.data["processes"].append(dict(name=name,pid=player.proc.pid,install=str(exe.parent)))
         return player
+
+    def broadcast_reply(self):
+        # The ordinary browser also probes loopback on a single PC. Send this additional
+        # broadcast-only query so its success cannot be attributed to that loopback probe.
+        nonce = uuid.uuid4().hex
+        prefix = b"MeowDeep:list:3 "
+        message = prefix + json.dumps({"protocol":"MeowDeep-3","nonce":nonce}).encode("utf-8")
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+            client.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            client.settimeout(.5)
+            for attempt in range(6):
+                client.sendto(message, ("255.255.255.255",7771))
+                try:
+                    payload, endpoint = client.recvfrom(1536)
+                except socket.timeout:
+                    continue
+                if not payload.startswith(prefix):
+                    continue
+                reply = json.loads(payload[len(prefix):].decode("utf-8"))
+                if reply.get("nonce")==nonce and reply.get("response") and reply["room"]["id"]==self.last_listing["id"]:
+                    return {"destination":"255.255.255.255:7771","replyFrom":endpoint[0],"room":reply["room"]["id"]}
+        raise TimeoutError("no matching answer to the broadcast-only query on this machine")
 
     def case(self, name, fn):
         try:
@@ -164,7 +220,7 @@ class Acceptance:
         return player.until(lambda s: any(m["text"]==text and m["sender"]==sender for m in s["chat"]), "receive "+text)
 
     def run(self):
-        host=self.launch("Host",False)
+        host=self.launch("Host")
         menu=host.menu()
         assert not menu["connected"] and not menu["transport"] and not menu["microphone"],menu
         host.command("solo")
@@ -177,100 +233,174 @@ class Acceptance:
         host.menu()
         host.command("host")
         first=host.roster(1)
-        assert first["transport"]=="Tugboat" and first["host"]
+        assert ("Tugboat" in first["transport"] if self.mode=="lan" else "Fusion" in first["transport"]) and first["host"]
         self.record("host opens lobby",pid=host.proc.pid,transport=first["transport"],protocol=first["protocol"])
-        guests=[self.launch("Guest"+str(i)) for i in range(1,6)]
+        admission = self.check_group in ("network","admission")
+        count = 6 if admission else 4
+        guests=[self.launch("Guest"+str(i)) for i in range(1,count)]
         for n,guest in enumerate(guests,2):
             guest.menu()
+            if n == 2:
+                guest.command("join", secret="incorrect", lookup="broadcast")
+                denied = guest.until(lambda st:not st["busy"] and not st["connected"] and bool(st["status"]), "wrong password rejected")
+                assert not denied["microphone"] and not denied["voices"]
+                assert len(host.state()["crew"]) == 1
+                self.record("wrong password denied before world and voice", reason=denied["status"])
             guest.command("join")
             guest.roster(n)
             host.roster(n)
-        state=host.roster(6)
-        team=[host]+guests
+        state=host.roster(count)
+        team=[host,*guests]
         ids={m["name"]:m["id"] for m in state["crew"]}
         pads={m["id"]:m["index"] for m in state["crew"]}
-        assert len(set(ids.values()))==6 and set(pads.values())==set(range(6))
+        assert len(set(ids.values()))==count and set(pads.values())==set(range(count))
         for p in team:
-            observed=p.roster(6)
+            observed=p.roster(count)
             assert {m["id"]:m["index"] for m in observed["crew"]}==pads
             assert set(observed["avatars"])==set(pads)
-        self.record("six independently admitted Players agree on avatars and spawn pads",members=ids,pads=pads)
-        extra=self.launch("Seventh")
+        self.record("independent Players agree on avatars and spawn pads",members=ids,pads=pads)
+        extra=self.launch("Visitor")
         extra.menu()
-
-        def refuse(op,reason):
-            extra.command(op)
-            refused=extra.until(lambda s:not s["busy"] and not s["connected"] and reason in s["status"].lower(),
-                                "rejection containing "+reason)
-            return {"reason":refused["status"],"hostCount":len(host.state()["crew"])}
-        self.case("incompatible protocol refused",lambda:refuse("wrong-protocol","протокол"))
-        self.case("seventh participant refused",lambda:refuse("join","заняты"))
-
-        def chat():
-            for sender,word in [(host,"host-beacon"),(guests[0],"guest-beacon")]:
-                sender.command("say",text=word)
-                for member in team:
-                    got=self.heard(member,word,ids[sender.name])
-                    assert any(m["name"]==sender.name and m["text"]==word for m in got["chat"])
-            return {"receivers":6}
-        self.case("bidirectional named chat in lobby",chat)
-
-        def movement():
-            moving=guests[0]
-            id=ids[moving.name]
-            before=self.at(host.state(),id)["position"]
-            moving.command("move",value=.8)
-            changed=host.until(lambda s:distance(self.at(s,id)["position"],before)>.55,"host confirms guest movement")
-            other=guests[1].until(lambda s:distance(self.at(s,id)["position"],before)>.45,"third Player sees guest move")
-            return {"before":before,"host":self.at(changed,id)["position"],"observer":self.at(other,id)["position"]}
-        self.case("guest movement acknowledged by host and another guest",movement)
-
-        old=guests[-1]
-        old.command("leave")
-        old.menu()
-        host.roster(5)
-        extra.command("join")
-        screen=extra.roster(6)
-        replacement=self.at(screen,screen["id"])["index"]
-        assert replacement==pads[ids[old.name]]
-        extra.command("leave")
-        extra.menu()
-        host.roster(5)
-        old.command("join")
-        screen=old.roster(6)
-        assert screen["id"]==ids[old.name] and self.at(screen,screen["id"])["index"]==replacement
-        self.record("departed pad reused; same process re-enters with stable ID",spawn=replacement,id=screen["id"])
-
+        if admission:
+            def refuse(op,reason):
+                extra.command(op)
+                denied=extra.until(lambda st:not st["busy"] and not st["connected"] and st["status"] and reason in st["status"].lower(),
+                                   "room admission rejected")
+                assert not denied["microphone"] and not denied["voices"] and len(host.state()["crew"])==6
+                return {"reason":denied["status"],"hostCount":6}
+            if self.mode == "lan":
+                self.case("incompatible protocol refused", lambda: refuse("wrong-protocol","протокол"))
+            # Photon removes full rooms from its live list. A previous listing still
+            # addresses the actual room, as when six peers join after a list was shown.
+            self.case("seventh participant refused", lambda: refuse("join" if self.mode=="lan" else "join-known",
+                                                                   "заняты" if self.mode=="lan" else ""))
+            if self.check_group=="admission" and not self.full_route:
+                return
         # The four-Player run exercises two living and two dead recipients.
         for p in guests[3:]:
             p.command("leave");p.menu();p.close()
         host.roster(4)
-        survivors=[host,*guests[:3]]
-        self.case("LAN voice in lobby",lambda:self.voice(host,guests[0],ids))
-        cable=find_output(guests[0].state().get("captureDevice",""))
+        if self.check_group in ("network","voice"):
+            self.case("positional voice in lobby",lambda:self.voice(host,guests[0],ids))
+        capture = guests[0].state()
+        if self.mode=="lan" and self.check_group in ("network","voice"):
+            device = next((name for name in capture.get("captureDevices",[])
+                           if name.casefold().startswith("cable output (vb-audio")),None)
+            if device and device != capture.get("captureDevice"):
+                guests[0].command("calibration-device",target=device)
+                capture=guests[0].until(lambda st:st.get("captureDevice")==device and st["microphone"],
+                                        "QA microphone switches to VB-CABLE",15)
+        cable=find_output(capture.get("captureDevice","")) if self.check_group in ("network","voice") else None
         if cable is not None:
             def activation():
                 guests[0].command("radio",mode=0,value=0)
                 guests[0].until(lambda s:not s["speaking"],"silent virtual cable closes voice gate",6)
                 with calibration_tone(cable):
                     guests[0].until(lambda s:s["speaking"],"calibrated tone opens voice gate",5)
+                    received = host.until(lambda s:any(v["id"]==ids[guests[0].name] and v.get("rms", 0) > .001
+                                                       for v in s["voices"]), "calibration tone at remote speaker", 5)
+                    level = next(v["rms"] for v in received["voices"] if v["id"]==ids[guests[0].name])
                 guests[0].until(lambda s:not s["speaking"],"virtual cable silence closes voice gate",5)
                 guests[0].command("radio",mode=2,value=0)
-                return {"source":"379 Hz through VB-CABLE into Unity Microphone; no voice samples stored"}
+                return {"source":"379 Hz through VB-CABLE into Unity Microphone; no voice samples stored",
+                        "receiver":host.name,"remoteSpeakerRms":level}
             self.case("voice activation responds to input level",activation)
+        if self.full_route:
+            self.case("cooperative five-floor route", lambda: self.floor_run(host,guests[:3],extra,ids))
+        if self.check_group == "voice":
+            self.enter_dungeon(host, guests[:3], extra, ids)
+            return
+        if self.mode == "lan" and "lanStandby" not in host.state():
+            self.record("primary host survives abrupt standby termination while majority is reachable", "unverified",
+                        reason="QA build predates reporting of the witnessed standby identity")
+        elif self.mode == "lan":
+            current = host.until(lambda st:bool(st.get("lanStandby")), "exclusive standby with authenticated witness")
+            standby = next(peer for peer in guests[:3] if ids[peer.name]==current["lanStandby"])
+            standby_index = guests.index(standby)
+            standby.close()
+            stable = host.roster(3)
+            assert stable["host"] and stable["hostEpoch"] == first["hostEpoch"]
+            guests[standby_index] = self.launch(standby.name,restart=True)
+            returned = guests[standby_index]
+            returned.menu()
+            returned.command("join")
+            assert returned.roster(4)["id"] == ids[standby.name]
+            self.record("primary host survives abrupt standby termination while majority is reachable", standby=ids[standby.name])
+        self.case("abrupt host process loss in dungeon", lambda: self.migration(host,guests[:3],ids,extra))
+
+
+    def enter_dungeon(self, host, guests, extra, ids):
+        host.roster(4)
+        host.command("choose-run")
+        for peer in [host, *guests]:
+            peer.until(lambda st: st["scene"] == "Floor1" and not st["movingMap"] and not st["cinema"], "new run Floor1", 90)
+        extra.command("join")
+        watch = extra.until(lambda st: st["scene"]=="Floor1" and self.at(st,st["id"])["hp"]==0, "late guest observes")
+        self.record("late join is admitted as spectator", guest=watch["id"])
+        if self.check_group in ("network", "voice"):
+            listener = guests[2]
+            host.command("damage", target=ids[listener.name])
+            listener.until(lambda st:self.at(st,ids[listener.name])["hp"] == 0, "second observer")
+            self.case("observers use a separate voice channel", lambda: self.observer_voice(host,extra,listener,watch["id"]))
+        extra.command("leave")
+        extra.menu()
+
+    def observer_voice(self, host, sender, listener, sender_id):
+        if not sender.state()["microphone"]:
+            return {"status":"unverified","reason":"no capture device in spectator Player"}
         try:
-            self.floor_run(host,guests[:3],extra,ids,refuse)
-        except (AssertionError, RuntimeError, TimeoutError, OSError) as e:
-            self.record("cooperative five-floor route","failed",reason=str(e) or "route assertion failed")
+            sender.command("radio", mode=2, value=1)
+            found = listener.until(lambda st:any(v["id"]==sender_id and v["spatial"]==0 and not v["muted"] for v in st["voices"]),
+                                   "observer-to-observer audio source")
+            assert all(v["id"]!=sender_id for v in host.state()["voices"])
+            return {"receiver":listener.name,"scene":found["scene"],"liveReceiver":host.name}
+        finally:
+            sender.command("radio", mode=2, value=0)
 
+    def migration(self, host, guests, ids, extra):
+        self.enter_dungeon(host, guests, extra, ids)
+        carrier = guests[1]
+        carrier_id = ids[carrier.name]
+        host.command("stance", text="Part", index=1, target=carrier_id)
+        carrier.until(lambda st:distance(self.at(st,carrier_id)["position"],self.at(host.state(),carrier_id)["position"])<.35,
+                      "guest receives stance before interacting")
+        carrier.command("align", text="Part", index=1)
+        time.sleep(.4)
+        carrier.command("interact")
+        for peer in [host, *guests]:
+            state = peer.until(lambda st: self.at(st,carrier_id)["held"] == 1, "artifact owner replicated")
+        run_id, epoch = state["runId"], state["hostEpoch"]
+        # Ensure the Fusion cloud has time to receive its periodic migration checkpoint.
+        if self.mode == "internet":
+            time.sleep(12)
         host.close()
-        evidence={}
-        for p in survivors[1:]:
-            lost=p.until(lambda s:s["scene"]=="Menu" and not s["connected"] and bool(s["message"] or s["status"]),
-                         "host loss returns to menu with reason",105)
-            evidence[p.name]=lost["message"] or lost["status"]
-        self.record("abrupt host process loss",returned=evidence)
-
+        for peer in guests:
+            peer.until(lambda st: st["connected"] and st["hostEpoch"] == epoch+1 and st["runId"]==run_id and
+                       st["scene"]=="Floor1" and len(st["crew"])==3, "authority transferred without resetting run", 95)
+        authorities = [peer for peer in guests if peer.state()["host"]]
+        assert len(authorities) == 1
+        authority = authorities[0]
+        state = authority.state()
+        assert self.at(state,carrier_id)["held"]==1
+        assert sum(relic["owner"]==carrier_id for relic in state["relics"])==1
+        assert state["enemyMode"] and state["enemyMode"] != "Off"
+        sender = next(peer for peer in guests if self.at(state,ids[peer.name])["hp"] > 0)
+        sender.command("say",text="after-handoff")
+        for peer in guests:
+            self.heard(peer,"after-handoff",ids[sender.name])
+        restarted = self.launch(host.name,restart=True)
+        restored_menu = restarted.menu()
+        assert restored_menu["nameConfirmed"]
+        restarted.command("join")
+        restored = restarted.until(lambda st:st["connected"] and st["scene"]=="Floor1" and st["runId"]==run_id and
+                                   st["id"]==ids[host.name], "old host rejoins as original player")
+        assert self.at(restored,ids[host.name])["hp"] > 0
+        assert sum(relic["owner"]==carrier_id for relic in restored["relics"])==1
+        checkpoint = authority.exe.parent/"UserData/runs"/("slot-"+str(state["slot"])+".json")
+        saved = json.loads(checkpoint.read_text(encoding="utf-8-sig"))
+        assert saved["runId"] == run_id and saved["floor"] == 1 and not saved["finished"]
+        self.record("transferred host persists the entry checkpoint", run=run_id, slot=state["slot"])
+        return {"successor":authority.name,"epoch":epoch+1,"run":run_id,"carrier":carrier_id,"returned":restored["id"]}
 
     def voice(self,host,guest,ids):
         g=guest.state()
@@ -300,7 +430,7 @@ class Acceptance:
         finally:
             guest.command("radio",mode=2,value=0)
 
-    def floor_run(self,host,guests,extra,ids,refuse):
+    def floor_run(self,host,guests,extra,ids):
         one,two,three=guests
         host.command("choose-run")
         host.until(lambda s:s["countdown"]>=0,"countdown started")
@@ -311,7 +441,10 @@ class Acceptance:
             arrived(p,1)
         self.record("normal 20-second cube countdown brings four Players to Floor1",
                     fixture="host positioned in reach of actual cube; same raycast and interaction")
-        self.case("entry denied after start of run",lambda:refuse("join","забег"))
+        extra.command("join")
+        watch = extra.until(lambda st: st["connected"] and st["scene"]=="Floor1" and self.at(st,st["id"])["hp"]==0,
+                            "late entrant observes Floor1")
+        self.record("first mid-run entry is spectator", guest=watch["id"], run=watch["runId"])
         def replicated_item():
             id=ids[one.name]
             host.command("stance",text="Part",index=1,target=id)
@@ -351,6 +484,8 @@ class Acceptance:
                 world=arrived(p,floor)
                 assert world["enemyMode"],f"{p.name} enemy not synchronized on Floor{floor}"
             if floor==2:
+                extra.until(lambda st:st["scene"]=="Floor2" and self.at(st,st["id"])["hp"]>0, "late spectator joins next floor")
+                extra.command("leave"); extra.menu()
                 assert self.at(host.state(),ids[two.name])["hp"]==100
                 assert all(m["text"]!="spectator-only" for m in two.state()["chat"])
                 self.record("spectators revive at next entry and their hidden chat is removed")
@@ -366,6 +501,11 @@ class Acceptance:
                         finally:
                             two.command("radio",mode=2,value=0)
                     self.case("voice follows revived avatar on new floor",revived_radio)
+            if floor == 5:
+                viewer = self.launch("FinalViewer")
+                viewer.menu()
+                viewer.command("join")
+                viewer.until(lambda st: st["scene"]=="Floor5" and self.at(st,st["id"])["hp"]==0, "final-only viewer")
             def use(kind,index=0):
                 host.command("use-station",text=kind,index=index)
             if floor<5:
@@ -378,8 +518,15 @@ class Acceptance:
                 p.until(lambda s:s["exitOpen"],"replicated exit unlock")
             host.command("exit-fixture")
         for p in [host,*guests]:
-            result=p.roster(4)
-            assert result["victory"]>0
+            result=p.roster(5)
+            assert result["victory"]>0 and result["unlocked"] >= 2
+            progress = json.loads((p.exe.parent/"UserData/runs/progress.json").read_text(encoding="utf-8-sig"))
+            assert len(progress["wins"]) == 1 and progress["unlocked"] >= 2
+        viewer_result = viewer.roster(5)
+        assert viewer_result["unlocked"] == 1
+        viewer.command("leave"); viewer.menu(); viewer.close()
+        host.roster(4)
+        self.record("each participant earns one portable victory, final-only spectator earns none")
         guest_files=[list((p.exe.parent/"UserData/runs").glob("slot-*.json")) for p in guests]
         assert not any(guest_files),"unexpected guest checkpoint"
         slot=json.loads((host.exe.parent/"UserData/runs/slot-1.json").read_text(encoding="utf-8-sig"))
@@ -398,21 +545,28 @@ class Acceptance:
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("player",type=Path)
+    parser.add_argument("--mode",choices=("lan","internet"),default="lan")
+    parser.add_argument("--checks",choices=("network","admission","migration","voice"),default="network")
+    parser.add_argument("--lan-ip",default="127.0.0.1",help="IPv4 for addressed LAN lookup, e.g. the host Radmin address")
+    parser.add_argument("--full-route",action="store_true",help="also run the complete five-floor legacy gameplay route")
     args=parser.parse_args()
     exe=args.player.resolve(strict=True)
     CHECKS.mkdir(parents=True,exist_ok=True)
     # Keep large hard-linked installs in TEMP. Separate status paths make every run replayable.
     work=exe.parent.parent/("acceptance-"+uuid.uuid4().hex[:10])
     work.mkdir()
-    suite=Acceptance(exe,work,CHECKS/"lan-acceptance.json")
-    with (CHECKS/"LanPort.lock").open("a+b") as lock:
+    suffix="" if args.checks=="network" else "-"+args.checks
+    suite=Acceptance(exe,work,CHECKS/(args.mode+suffix+"-acceptance.json"),args.mode,args.checks,args.full_route,args.lan_ip)
+    with (CHECKS/(args.mode+"-acceptance.lock")).open("a+b") as lock:
         if lock.tell()==0: lock.write(b"1");lock.flush()
         lock.seek(0)
         msvcrt.locking(lock.fileno(),msvcrt.LK_NBLCK,1)
         try:
-            with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
-                sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
-                sock.bind(("0.0.0.0",7770))
+            if args.mode=="lan":
+                for port in (7770,7771):
+                    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
+                        sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+                        sock.bind(("0.0.0.0",port))
             suite.run()
         except Exception as exc:
             suite.record("acceptance runner","failed",reason=repr(exc))

@@ -48,13 +48,23 @@ namespace MeowDeep
         public void OnPostprocessBuild(BuildReport report)
         {
             if (report.summary.platform != BuildTarget.StandaloneWindows64) return;
-            string executable=report.summary.outputPath;
-            string root=Path.GetDirectoryName(executable);
-            File.WriteAllText(Path.Combine(root, "steam_appid.txt"), "480\n");
-            string notices=Path.Combine(root, Path.GetFileNameWithoutExtension(executable)+"_Data", "ThirdParty");
+            string executable = report.summary.outputPath;
+            string notices = Path.Combine(Path.GetDirectoryName(executable),
+                Path.GetFileNameWithoutExtension(executable) + "_Data", "ThirdParty");
             Directory.CreateDirectory(notices);
-            foreach (string name in new[]{"opus-COPYING","WebRTC-LICENSE.txt"})
-                File.Copy(Path.Combine("Assets/Photon/PhotonVoice/PhotonVoiceLibs",name),Path.Combine(notices,name),true);
+            const string voice = "Assets/MetaVoiceChat/Runtime";
+            File.Copy(Path.Combine(voice, "LICENSE"), Path.Combine(notices, "MetaVoiceChat-LICENSE.txt"), true);
+            File.Copy(Path.Combine(voice, "Concentus.2.2.2/LICENSE"), Path.Combine(notices, "Concentus-LICENSE.txt"), true);
+            const string photon = "Assets/Photon";
+            if (!Directory.Exists(photon)) return;
+            foreach (string name in new[] { "libnanosockets_LICENSE.txt", "opus-COPYING", "WebRTC-LICENSE.txt" })
+            {
+                foreach (string path in Directory.EnumerateFiles(photon, name, SearchOption.AllDirectories))
+                {
+                    File.Copy(path, Path.Combine(notices, name), true);
+                    break;
+                }
+            }
         }
     }
 }

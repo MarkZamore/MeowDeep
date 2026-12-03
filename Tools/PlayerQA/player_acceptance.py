@@ -6,10 +6,10 @@ import difflib
 import hashlib
 import json
 import os
-import re
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
+import threading
 import time
 import uuid
 import zipfile
@@ -156,6 +156,50 @@ def idle_seconds():
     return ((ticks-state.dwTime) & 0xffffffff)/1000
 
 
+class EndpointSampler:
+    """Save the Windows TCP/UDP rows for the Player only, from process creation."""
+
+    def __init__(self, directory):
+        self.path = directory / "endpoints.jsonl"
+        self.phase = "startup"
+        self.done = threading.Event()
+        self.failure = None
+        self.thread = None
+
+    def start(self, pid):
+        self.thread = threading.Thread(target=self.sample, args=(pid,), daemon=True)
+        self.thread.start()
+
+    def sample(self, pid):
+        started = time.monotonic()
+        try:
+            with self.path.open("x", encoding="utf8") as log:
+                while not self.done.is_set():
+                    phase = self.phase
+                    # -q includes bound TCP sockets that are not listening or connected.
+                    output = subprocess.check_output(["netstat", "-anoq"], timeout=8,
+                                                     creationflags=subprocess.CREATE_NO_WINDOW)
+                    rows = []
+                    for raw in output.decode("ascii", errors="replace").splitlines():
+                        fields = raw.split()
+                        if len(fields) >= 4 and fields[0] in ("UDP","TCP") and fields[-1] == str(pid):
+                            rows.append(raw.strip())
+                    record = {"seconds": round(time.monotonic()-started,3), "pid": pid,
+                              "phase": phase, "rows": rows}
+                    log.write(json.dumps(record) + "\n")
+                    log.flush()
+                    self.done.wait(.08)
+        except Exception as exc:
+            self.failure = exc
+
+    def stop(self):
+        self.done.set()
+        if self.thread:
+            self.thread.join()
+        if self.failure:
+            raise RuntimeError("Windows endpoint sampling failed") from self.failure
+
+
 class Session:
     def __init__(self, exe, out, method):
         self.exe = exe
@@ -182,13 +226,15 @@ class Session:
     def save(self):
         (self.out / "report.json").write_text(json.dumps(self.report, ensure_ascii=False, indent=2), encoding="utf8")
 
-    def start(self):
+    def start(self, sampler=None):
         # SW_SHOWNOACTIVATE keeps the initial window from taking keyboard focus where supported.
         info = subprocess.STARTUPINFO()
         info.dwFlags = subprocess.STARTF_USESHOWWINDOW
         info.wShowWindow = 4
         self.process = subprocess.Popen([str(self.exe), "-screen-fullscreen", "0", "-screen-width", "1280",
                                         "-screen-height", "720"], cwd=self.cwd, startupinfo=info)
+        if sampler:
+            sampler.start(self.process.pid)
         self.report.setdefault("launches", []).append({"pid": self.process.pid, "cwd": str(self.cwd)})
         for _ in range(120):
             if self.process.poll() is not None:
@@ -289,8 +335,10 @@ class Session:
         point = self.locate(label)
         if not point:
             raise AssertionError(f"Visible button missing: {label}")
+        self.click_point(*point[1:])
+
+    def click_point(self, x, y):
         self.guard()
-        _, x, y = point
         where = x | (y << 16)
         for event, held, delay in ((0x200, 0, .05), (0x201, 1, .09), (0x202, 0, .27)):
             if not post(self.hwnd, event, held, where):
@@ -315,9 +363,22 @@ class Session:
         else:
             self.click(MENU[index])
 
-    def menu(self):
-        self.until("menu", ("MeowDeep", *MENU), 60)
+    def menu(self, *, icons=True):
+        profile = self.exe.parent / "UserData/settings.json"
+        prefs = json.loads(profile.read_text(encoding="utf-8-sig")) if profile.is_file() else {}
+        if not prefs.get("nameConfirmed"):
+            self.until("first-name", ("Придумайте себе имя :3", "Продолжить"), 60)
+            if not prefs.get("playerName"):
+                self.text("MeowQA")
+            self.click("Продолжить")
+            self.until("menu", ("MeowDeep", *MENU), 20)
+            prefs = json.loads(profile.read_text(encoding="utf-8-sig"))
+            self.check("first-name-saved", prefs.get("nameConfirmed") and bool(prefs.get("playerName")))
+        else:
+            self.until("menu", ("MeowDeep", *MENU), 60)
         self.check("five-actions", True, labels=[self.locate(x)[0] for x in MENU], title=self.locate("MeowDeep")[0])
+        if not icons:
+            return
         self.shot("icons", icons=True)
         files = list(self.out.glob("icon-*.bmp"))
         reference = self.out / "icon-file.bmp"
@@ -368,64 +429,36 @@ class Session:
         self.shot("solo-diagnostics")
         self.key("f10")
 
-    def lobby(self, steam, overlay=False):
-        if steam:
-            self.home(1)
-            self.until("join-form", ("Локальная сеть", "Steam"))
-            self.choose("Steam", 1)
-            self.until("steam-browser1", ("Лобби друзей",), 12)
-            if self.method == "posted": self.click("Назад")
-            else: self.key("esc")
-            self.until("join-form", ("Локальная сеть", "Steam"))
-            self.choose("Steam", 1)
-            self.until("steam-browser2", ("Лобби друзей",), 12)
-            self.check("in-process-steam-browser", True, pid=self.process.pid)
-            if self.method == "posted":
-                self.click("Назад")
-                self.until("join-form", ("Локальная сеть", "Steam"))
-                self.click("Назад")
-            else:
-                self.key("esc"); self.key("esc")
-            self.until("menu", MENU)
+    def lobby(self, internet):
+        label = "Интернет" if internet else "Локальная сеть / VPN"
+        self.home(1)
+        self.until("join-mode", (label,))
+        self.click(label)
+        self.until("catalog", ("Найти лобби", "Обновить список" if internet else "Найти по адресу"))
+        self.click("Назад")
+        self.until("join-mode", (label, "Назад"))
+        self.click("Назад")
+        self.until("menu", MENU)
         self.home(0)
-        self.until("transport", ("Локальная сеть", "Steam"))
-        self.choose("Steam" if steam else "Локальная сеть", 1 if steam else 0)
-        self.until("host-form", ("Создать лобби",))
-        self.choose("Создать лобби", 0 if steam else 1)
-        self.until("host-game", ("Здоровье",), 38)
-        if steam:
-            player_log = self.exe.parent/"UserData/Logs"/f"Player-{self.process.pid}.log"
-            evidence = ""
-            for _ in range(12):
-                evidence = player_log.read_text(encoding="utf8",errors="replace") if player_log.is_file() else ""
-                if "Photon Voice joined" in evidence:
-                    break
-                time.sleep(.25)
-            room = re.search(r"Steam lobby (\d+) / Photon Lobby", evidence)
-            self.check("steam-host", bool(room), pid=self.process.pid,
-                       room=room.group(1) if room else None,
-                       realtime="Photon Realtime joined" in evidence, voice_group_logged="Photon Voice joined" in evidence)
-            if not overlay:
-                return
-            self.key("esc")
-            self.until("steam-pause", ("Лобби Steam",), 5)
-            self.choose("Лобби Steam", 3)
-            self.until("invite-panel", ("Пригласить друзей",))
-            self.choose("Пригласить друзей", 1)
-            time.sleep(1.2)
-            logs = sorted((self.exe.parent/"UserData/Logs").glob("*.log"), key=lambda p:p.stat().st_mtime)
-            text = logs[-1].read_text(encoding="utf8",errors="replace") if logs else ""
-            self.check("steam-invitation-overlay", "Steam overlay active=1" in text,
-                       pid=self.process.pid, log_file=str(logs[-1]) if logs else "")
+        self.until("host-mode", (label,))
+        self.click(label)
+        self.until("host-form", ("Название лобби", "Пароль", "Создать"))
+        self.click("Создать")
+        self.until("host-game", ("Здоровье",), 60)
+        if internet:
+            player_log = self.exe.parent / "UserData/Logs" / f"Player-{self.process.pid}.log"
+            log = player_log.read_text(encoding="utf8", errors="replace")
+            self.check("fusion-host", "host ready / Photon Fusion Host Mode" in log, log=str(player_log))
         else:
-            listing = subprocess.check_output(["netstat","-anop","udp"]).decode(errors="replace")
-            udp = [line.strip() for line in listing.splitlines() if ":7770" in line and line.split()[-1] == str(self.process.pid)]
-            self.check("lan-host", bool(udp), pid=self.process.pid, listeners=udp)
+            listing = subprocess.check_output(["netstat", "-anop", "udp"]).decode(errors="replace")
+            ports = {int(line.split()[1].rsplit(":", 1)[-1]) for line in listing.splitlines()
+                     if len(line.split()) >= 3 and line.split()[-1] == str(self.process.pid)}
+            self.check("lan-host", {7770, 7771} <= ports, pid=self.process.pid, udp=sorted(ports))
 
     def change_setting(self):
         self.home(3)
         self.until("settings", ("Частота кадров",))
-        self.choose("Частота кадров", 6)
+        self.click("Частота кадров")
         if self.method == "posted":
             self.click("Сохранить и вернуться")
         else:
@@ -434,6 +467,117 @@ class Session:
         prefs = json.loads((self.exe.parent/"UserData/settings.json").read_text(encoding="utf-8-sig"))
         self.check("saved-preference", prefs["showFps"] is True)
         return prefs["installationId"]
+
+    def network_forms_and_profile(self):
+        for index, form in ((0, "create"), (1, "catalog")):
+            for mode, label in (("lan", "Локальная сеть / VPN"), ("internet", "Интернет")):
+                self.home(index)
+                self.until("network-mode", (label,))
+                self.click(label)
+                name = f"{form}-{mode}"
+                if form == "create":
+                    labels = ("Название лобби", "Пароль", "Создать")
+                    if mode == "internet":
+                        labels += ("Код региона",)
+                else:
+                    labels = ("Найти лобби", "IPv4 хоста") if mode == "lan" else ("Найти лобби","Код региона")
+                self.until(name, (*labels, "Назад"))
+                self.check(name, True, labels=[self.locate(text)[0] for text in labels])
+                self.click("Назад")
+                self.until("network-mode", (label,"Назад"))
+                self.click("Назад")
+                self.until("menu", MENU)
+
+        path = self.exe.parent / "UserData/settings.json"
+        before = json.loads(path.read_text(encoding="utf-8-sig"))
+        self.home(3)
+        self.until("settings", ("Настройки","Графика"))
+        profile_tab = self.locate("Профиль")
+        if profile_tab:
+            self.click_point(*profile_tab[1:])
+        else:
+            # Windows OCR can omit the text in inactive tabs. The first and fourth tabs are symmetric.
+            _, left, top = self.locate("Графика")
+            with Image.open(self.out / "settings.png") as screenshot:
+                self.click_point(screenshot.width-left, top)
+        self.until("profile", ("Сменить имя","Победы"))
+        self.click("Сменить имя")
+        self.until("rename", ("Имя игрока","Сохранить имя"))
+        self.text("2")
+        self.click("Сохранить имя")
+        self.until("profile-renamed", ("Сменить имя","Победы"))
+        renamed = json.loads(path.read_text(encoding="utf-8-sig"))
+        self.check("renamed-profile", renamed["playerName"] != before["playerName"] and "2" in renamed["playerName"]
+                   and renamed["nameConfirmed"], saved_name=renamed["playerName"])
+        self.stop()
+        self.start()
+        self.menu(icons=False)
+        restored = json.loads(path.read_text(encoding="utf-8-sig"))
+        self.check("reopened-profile", restored["playerName"] == renamed["playerName"] and restored["nameConfirmed"]
+                   and restored["installationId"] == before["installationId"], saved_name=restored["playerName"])
+
+    def endpoints(self):
+        managed = self.exe.parent / "MeowDeep_Data/Managed"
+        providers = ("FishNet.Runtime", "MetaVoiceChat.Runtime", "Fusion.Runtime", "PhotonVoice.Fusion", "MeowDeep.Photon")
+        self.check("two-providers-in-player", all((managed/(module+".dll")).is_file() for module in providers),
+                   assemblies=list(providers))
+        profile = self.exe.parent / "UserData/settings.json"
+        if profile.exists() and json.loads(profile.read_text(encoding="utf-8-sig")).get("nameConfirmed"):
+            raise ValueError("Use a fresh Player copy for the first-name endpoint check.")
+        sampler = EndpointSampler(self.out)
+        try:
+            self.start(sampler)
+            self.until("first-name", ("Придумайте себе имя :3", "Продолжить"), 60)
+            sampler.phase = "first-name"
+            time.sleep(1)
+            self.text("MeowOfflineQA")
+            self.click("Продолжить")
+            self.until("menu", ("MeowDeep", *MENU))
+            sampler.phase = "menu"
+            time.sleep(1)
+            self.home(2)
+            self.until("solo", ("Здоровье",), 20)
+            sampler.phase = "solo"
+            time.sleep(2)
+            self.key("esc")
+            self.until("pause", ("Пауза", "Выйти в главное меню"))
+            self.click("Выйти в главное меню")
+            self.until("leave", ("Покинуть экспедицию", "Выйти в главное меню"))
+            self.click("Выйти в главное меню")
+            self.until("returned-menu", ("MeowDeep", *MENU))
+            sampler.phase = "returned-menu"
+            time.sleep(1)
+            self.home(1)
+            self.until("transport", ("Локальная сеть / VPN", "Интернет"))
+            sampler.phase = "transport-choice"
+            time.sleep(1)
+            sampler.phase = "opening-catalog"
+            self.click("Локальная сеть / VPN")
+            self.until("catalog", ("Найти лобби", "IPv4 хоста", "Назад"))
+            sampler.phase = "lan-catalog"
+            time.sleep(2)
+            sampler.phase = "closing-catalog"
+            self.click("Назад")
+            self.until("cancelled", ("Локальная сеть / VPN", "Интернет"))
+            sampler.phase = "cancelled"
+            time.sleep(2)
+        finally:
+            sampler.stop()
+        samples = [json.loads(line) for line in sampler.path.read_text(encoding="utf8").splitlines()]
+        phases = ("startup","first-name","menu","solo","returned-menu","transport-choice","lan-catalog","cancelled")
+        # Keep all stages in the report, including those after an unexpected early socket.
+        failures = []
+        for phase in phases:
+            data = [sample for sample in samples if sample["phase"] == phase]
+            rows = sorted({row for sample in data for row in sample["rows"]})
+            passed = bool(data) and (any(row.startswith("UDP") for row in rows) if phase=="lan-catalog" else not rows)
+            self.report["checks"]["endpoints-"+phase] = {
+                "passed": passed, "samples": len(data), "rows": rows, "pid": self.process.pid
+            }
+            if not passed:
+                failures.append(phase)
+        self.report["endpoint_trace"] = str(sampler.path)
+        self.check("network-only-after-selection", not failures, failed_phases=failures)
 
     def departure(self):
         # Initial pad looks east. Come south after passing the colour station, then face the desk.
@@ -491,7 +635,7 @@ def main():
     p.add_argument("--input",choices=("posted","focused"),default="posted",
                    help="posted addresses only the owned window. focused sends scan codes only while that window is foreground.")
     p.add_argument("--output",type=Path)
-    p.add_argument("scenario",choices=("menu","solo","run","lan","steam","steam-overlay","persistence"))
+    p.add_argument("scenario",choices=("menu","profile","endpoints","solo","run","lan","internet","persistence"))
     args=p.parse_args()
     if not PROBE.is_file():
         subprocess.run(["powershell","-NoProfile","-ExecutionPolicy","Bypass","-File",str(Path(__file__).with_name("BuildProbe.ps1"))], check=True)
@@ -503,13 +647,18 @@ def main():
         with args.zip.open("rb") as f: session.report["zip_sha256"]=hashlib.file_digest(f,"sha256").hexdigest()
     print(out,flush=True)
     try:
-        session.start()
-        session.menu()
-        if args.scenario in ("solo","run"):
+        if args.scenario=="endpoints":
+            session.endpoints()
+        else:
+            session.start()
+            session.menu(icons=args.scenario!="profile")
+        if args.scenario=="profile":
+            session.network_forms_and_profile()
+        elif args.scenario in ("solo","run"):
             session.solo()
             if args.scenario=="run": session.departure()
-        elif args.scenario in ("lan","steam","steam-overlay"):
-            session.lobby(args.scenario!="lan",args.scenario=="steam-overlay")
+        elif args.scenario in ("lan","internet"):
+            session.lobby(args.scenario=="internet")
         elif args.scenario=="persistence":
             guid=session.change_setting()
             session.stop()

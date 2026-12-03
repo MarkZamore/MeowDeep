@@ -18,7 +18,7 @@ namespace MeowDeep
         RunStore disk, runDisk;
         string creditedVictory;
         double nextAwardRetry;
-        bool storeTest, labFromMenu;
+        bool storeTest, labFromMenu, transferred;
         SlotInfo entryOnDisk;
         LaunchChoice chosen;
         readonly Dictionary<int, SlotInfo> shown = new Dictionary<int, SlotInfo>();
@@ -87,6 +87,7 @@ namespace MeowDeep
         void ForgetRun()
         {
             disk = runDisk = null;
+            transferred = false;
             creditedVictory = null;
             nextAwardRetry = 0;
             entryOnDisk = null;
@@ -145,8 +146,10 @@ namespace MeowDeep
                 }
                 chosen = new LaunchChoice { viewed = current, resume = resume, difficulty = selected };
                 runDisk = Disk;
-                State.entry = resume ? current.checkpoint : null;
-                State.runId = resume ? CheckpointId(current) : Guid.NewGuid().ToString("N");
+                transferred = false;
+                State.runId = resume ? current.RunId : Guid.NewGuid().ToString("N");
+                State.entry = resume ? JsonUtility.FromJson<RunCheckpoint>(JsonUtility.ToJson(current.checkpoint)) : null;
+                if (resume) BindLocalCheckpointIdentity(State.entry);
                 State.resumeSelected = resume;
                 State.slot = slot;
                 State.difficulty = selected;
@@ -177,13 +180,7 @@ namespace MeowDeep
                     throw new IOException("Слот изменился. Выберите его заново.");
                 var entry = launch.resume ? State.entry :
                     RunCheckpoint.AtEntry(1, launch.difficulty, 0, State.crew, State.runId);
-                if (string.IsNullOrEmpty(entry.runId)) entry.runId = State.runId;
-                if (launch.resume && LocalId != GameSettings.Data.installationId &&
-                    !Array.Exists(entry.health, actor => actor.id == LocalId))
-                {
-                    var ownLegacy = Array.Find(entry.health, actor => actor.id == GameSettings.Data.installationId);
-                    if (ownLegacy != null) ownLegacy.id = LocalId;
-                }
+                if (launch.resume) BindLocalCheckpointIdentity(entry);
                 if (launch.resume && Array.TrueForAll(State.crew, actor => entry.HealthFor(actor.id) == 0))
                 {
                     Message = "У подключённых участников нет живого персонажа в этой контрольной точке.";
@@ -191,7 +188,7 @@ namespace MeowDeep
                     State.slot = 0;
                     return;
                 }
-                entryOnDisk = runDisk.Save(current, entry);
+                entryOnDisk = SaveEntry(current, entry);
                 if (launch.recovered != null) FinishRecoveryCopy(launch.recovered, entry.runId);
                 State.entry = entry;
                 State.difficulty = entry.difficulty;
@@ -235,6 +232,15 @@ namespace MeowDeep
             return any;
         }
 
+        void BindLocalCheckpointIdentity(RunCheckpoint entry)
+        {
+            if (string.IsNullOrEmpty(entry.runId)) entry.runId = State.runId;
+            string legacyId = RadioLink.LegacyInstallationId;
+            if (LocalId == legacyId || Array.Exists(entry.health, actor => actor.id == LocalId)) return;
+            var own = Array.Find(entry.health, actor => actor.id == legacyId);
+            if (own != null) own.id = LocalId;
+        }
+
         void CheckExit()
         {
             if (!RadioLink.CanAdvance || !State.exitOpen || State.transitioning || waitingForMap || WorldMap.Current == null || WorldMap.Current.floor != State.floor ||
@@ -245,7 +251,7 @@ namespace MeowDeep
                 {
                     var winners = Array.ConvertAll(Array.FindAll(State.crew, actor => actor.participated), actor => actor.id);
                     if (entryOnDisk != null)
-                        runDisk.Complete(entryOnDisk, runDisk == Disk && Array.IndexOf(winners, LocalId) >= 0);
+                        runDisk.Complete(entryOnDisk, Array.IndexOf(winners, LocalId) >= 0, Disk);
                     State.winners = winners;
                     State.lastWinId = State.runId;
                     State.lastWinDifficulty = State.difficulty;
@@ -259,7 +265,7 @@ namespace MeowDeep
                 members.AddRange(State.absent);
                 var entry = RunCheckpoint.AtEntry(nextFloor, State.difficulty, State.delivered, members.ToArray(), State.runId);
                 foreach (var survivor in entry.health) if (survivor.hp == 0) survivor.hp = 100;
-                if (entryOnDisk != null) entryOnDisk = runDisk.Save(entryOnDisk, entry);
+                if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, entry);
                 State.entry = entry;
                 foreach (var actor in members)
                 {
@@ -297,7 +303,7 @@ namespace MeowDeep
             controls.Remove(id);
             if (!NoSurvivors()) { if (State.phase == "Dungeon") CheckExit(); return; }
             if (State.phase == "Lab") { ResetLab(); return; }
-            try { if (entryOnDisk != null) runDisk.Wipe(entryOnDisk); }
+            try { if (entryOnDisk != null) runDisk.LoseAtFloor(entryOnDisk, State.floor); }
             catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); }
             BackToLobby();
         }
@@ -323,7 +329,7 @@ namespace MeowDeep
             {
                 if (!TestMode) return;
                 RadioLink.Stop();
-                StartHost(GameSettings.Data.installationId, GameSettings.Data.playerName, true);
+                StartHost(RadioLink.InstallationId, GameSettings.Data.playerName, true);
                 labFromMenu = true;
             }
             else if (!(IsHost && RadioLink.CanAdvance && State.phase == "Lobby" && TestMode && !State.transitioning)) return;

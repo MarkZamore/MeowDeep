@@ -48,6 +48,23 @@ namespace MeowDeep
         public float[] attention = Array.Empty<float>();
         public int[] visited = Array.Empty<int>();
         public float[] visitAges = Array.Empty<float>();
+
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool Finite(Vector3 point) => Finite(point.x) && Finite(point.y) && Finite(point.z);
+
+        internal bool Valid()
+        {
+            return noticed != null && attention != null && noticed.Length == attention.Length &&
+                Array.TrueForAll(noticed, id => !string.IsNullOrEmpty(id)) &&
+                Array.TrueForAll(attention, value => value >= 0 && value <= 1) &&
+                visited != null && visitAges != null && visited.Length == visitAges.Length &&
+                Array.TrueForAll(visitAges, age => Finite(age) && age >= 0) &&
+                corners != null && rememberedCover != null && corner >= 0 &&
+                Array.TrueForAll(corners, Finite) && Array.TrueForAll(rememberedCover, Finite) &&
+                Finite(clue) && Finite(destination) && Finite(lastProgress) &&
+                Finite(pause) && Finite(remainingSearch) && Finite(strikeTime) && Finite(pathRefresh) &&
+                Finite(progressTime) && Finite(spawnRetry) && Finite(checkKeyAfter);
+        }
     }
 
     [Serializable]
@@ -70,6 +87,18 @@ namespace MeowDeep
         public float enemyYaw;
         public string enemyMode = "";
         public CrewMember Find(string id) => Array.Find(crew, person => person.id == id);
+
+        internal bool MigrationDataValid()
+        {
+            if (watcher != null && !watcher.Valid() || winners == null || winners.Length > 6) return false;
+            if (winners.Length != 0 && (!Guid.TryParseExact(lastWinId, "N", out _) ||
+                lastWinDifficulty < 1 || lastWinDifficulty == int.MaxValue)) return false;
+            if (slot == 0) return phase != "Dungeon";
+            if (slot is < 1 or > 3 || !Guid.TryParseExact(runId, "N", out _)) return false;
+            if (phase != "Dungeon" && !resumeSelected) return true;
+            return entry != null && entry.Valid() && entry.runId == runId && entry.difficulty == difficulty &&
+                (phase != "Dungeon" || entry.floor == floor);
+        }
     }
 
     public enum StationKind { Slots, Cube, Color, Part, Socket, HandIn, Exit, Key }

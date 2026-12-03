@@ -12,8 +12,8 @@ namespace MeowDeep.Cloud
 {
     public sealed class PhotonRoom : INetworkAdapter, INetworkRunnerCallbacks
     {
-        static readonly Dictionary<NetworkRunner, PhotonRoom> owners = new();
         static Task stopping = Task.CompletedTask;
+        const int StreamProtocol = 0x4d444533;
 
         readonly CancellationTokenSource lifetime = new();
         readonly List<LobbyInfo> rooms = new();
@@ -24,10 +24,12 @@ namespace MeowDeep.Cloud
         NetworkObject checkpointPrefab;
         CrewVoice voice;
         LobbyInfo current;
-        string identity, previousHost, publishedStage;
+        string identity, previousHost, publishedStage, browseRegion;
         bool host, ready, disposed, migrating, browsing;
-        int revision;
-        RadioPacket resumed;
+        int browseGeneration, latestRevision, streamSequence;
+        RadioPacket resumed, latest;
+        bool initialUpload, uploadInProgress;
+        double nextUpload;
 
         public int Ping => runner && runner.IsRunning && !host ? (int)(1000 * runner.GetPlayerRtt(runner.LocalPlayer)) : 0;
         public bool Talking => voice && voice.Talking;
@@ -36,16 +38,6 @@ namespace MeowDeep.Cloud
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Register() => NetworkAdapters.Internet = () => new PhotonRoom();
 
-        static StartGameArgs Settings(string region)
-        {
-            var settings = FusionSettings.Copy();
-            if (!Guid.TryParse(settings.AppIdFusion, out _) || !Guid.TryParse(settings.AppIdVoice, out _))
-                throw new InvalidOperationException("Укажите App ID Fusion 2 и Voice в PhotonAppSettings.");
-            settings.AppVersion = RadioLink.Protocol;
-            settings.FixedRegion = string.IsNullOrWhiteSpace(region) ? "eu" : region.Trim().ToLowerInvariant();
-            return new StartGameArgs { CustomPhotonAppSettings = settings };
-        }
-
         NetworkRunner CreateRunner()
         {
             var root = new GameObject("MeowDeep / Fusion");
@@ -53,7 +45,6 @@ namespace MeowDeep.Cloud
             runner = root.AddComponent<NetworkRunner>();
             runner.ProvideInput = false;
             runner.AddCallbacks(this);
-            owners.Add(runner, this);
             return runner;
         }
 
@@ -61,14 +52,20 @@ namespace MeowDeep.Cloud
         {
             try
             {
-                await stopping;
-                if (disposed) return;
+                string region = location?.Trim().ToLowerInvariant() ?? "";
+                if (browsing && browseRegion == region) return;
                 browsing = true;
-                var settings = Settings(location);
-                CreateRunner();
-                var result = await runner.JoinSessionLobby(SessionLobby.ClientServer,
+                browseRegion = region;
+                rooms.Clear();
+                int generation = ++browseGeneration;
+                if (runner) Retire(runner, ShutdownReason.Ok);
+                await stopping;
+                if (disposed || generation != browseGeneration) return;
+                var settings = FusionSettings.ForRegion(region);
+                var source = CreateRunner();
+                var result = await source.JoinSessionLobby(SessionLobby.ClientServer,
                     customAppSettings: settings.CustomPhotonAppSettings, cancellationToken: lifetime.Token);
-                if (!result.Ok && !disposed) RadioLink.QueueFailure("Каталог Fusion недоступен. " + result.ShutdownReason);
+                if (!result.Ok && IsCurrent(source)) RadioLink.QueueFailure("Каталог Fusion недоступен. " + result.ShutdownReason);
             }
             catch (Exception e) { Failure(e); }
         }
@@ -87,7 +84,10 @@ namespace MeowDeep.Cloud
             {
                 await stopping;
                 if (disposed) return;
-                var args = Settings(current.location);
+                var args = FusionSettings.ForRegion(current.location);
+                args.Config = NetworkProjectConfig.Global;
+                args.Config.Simulation.ReplicationFeatures = NetworkProjectConfig.ReplicationFeatures.InterestManagement;
+                args.Config.Simulation.HostMigration = true;
                 args.StartGameCancellationToken = lifetime.Token;
                 args.HostMigrationToken = migration;
                 args.HostMigrationResume = Restore;
@@ -102,6 +102,7 @@ namespace MeowDeep.Cloud
                     args.IsVisible = true;
                     args.IsOpen = true;
                     args.SessionProperties = Properties(current);
+                    publishedStage = current.stage;
                 }
                 var configured = Resources.Load<GameObject>("MeowDeep/FusionCheckpoint");
                 checkpointPrefab = configured ? configured.GetComponent<NetworkObject>() : null;
@@ -115,6 +116,7 @@ namespace MeowDeep.Cloud
                 ready = true;
                 migrating = false;
                 host = active.IsServer;
+                current.location = active.SessionInfo.Region;
                 if (migration == null)
                 {
                     if (host) RadioLink.HostOnline();
@@ -128,7 +130,7 @@ namespace MeowDeep.Cloud
                 if (host)
                     foreach (var player in active.ActivePlayers) Announce(player);
                 else
-                    while (beforeReady.Count > 0) RadioLink.FromHost(beforeReady.Dequeue());
+                    while (beforeReady.Count > 0) Receive(beforeReady.Dequeue());
             }
             catch (Exception e) { Failure(e); }
         }
@@ -158,12 +160,12 @@ namespace MeowDeep.Cloud
             foreach (var entry in entries)
             {
                 var props = entry.Properties;
-                if (!entry.IsVisible || !entry.IsOpen || !Guid.TryParseExact(entry.Name, "N", out _) ||
-                    !props.TryGetValue("protocol", out var version) || version.PropertyValue as string != RadioLink.Protocol ||
-                    !props.TryGetValue("title", out var title) || !(title.PropertyValue is string name) ||
-                    !props.TryGetValue("stage", out var floor) || !(floor.PropertyValue is string stage) ||
-                    !props.TryGetValue("locked", out var locked) || !(locked.PropertyValue is int flag)) continue;
-                rooms.Add(new LobbyInfo { id = entry.Name, name = name, stage = stage, locked = flag != 0,
+                if (props == null || !entry.IsVisible || !entry.IsOpen || !Guid.TryParseExact(entry.Name, "N", out _) ||
+                    !props.TryGetValue("protocol", out var version) || !version.IsString || (string)version != RadioLink.Protocol ||
+                    !props.TryGetValue("title", out var title) || !title.IsString ||
+                    !props.TryGetValue("stage", out var floor) || !floor.IsString ||
+                    !props.TryGetValue("locked", out var locked) || !locked.IsInt) continue;
+                rooms.Add(new LobbyInfo { id = entry.Name, name = (string)title, stage = (string)floor, locked = (int)locked != 0,
                     location = entry.Region, mode = NetworkMode.Internet, players = entry.PlayerCount, capacity = entry.MaxPlayers });
             }
         }
@@ -194,31 +196,43 @@ namespace MeowDeep.Cloud
                 RadioLink.PeerLeft(player.RawEncoded);
         }
 
-        public void ToServer(RadioPacket packet, bool reliable) => Send(PlayerRef.None, packet, reliable);
-        public void ToPeer(int peer, RadioPacket packet, bool reliable) => Send(PlayerRef.FromEncoded(peer), packet, reliable);
+        public void ToServer(RadioPacket packet, bool reliable) => Send(PlayerRef.None, packet);
+        public void ToPeer(int peer, RadioPacket packet, bool reliable) => Send(PlayerRef.FromEncoded(peer), packet);
 
-        void Send(PlayerRef destination, RadioPacket packet, bool reliable)
+        void Send(PlayerRef destination, RadioPacket packet)
         {
             if (!ready || !runner || !runner.IsRunning) return;
             var bytes = FusionPacket.Encode(packet);
-            if (bytes.Length > 400) FusionCheckpoint.Rpc_Stream(runner, destination, bytes);
-            else if (reliable) FusionCheckpoint.Rpc_Control(runner, destination, bytes);
-            else FusionCheckpoint.Rpc_Motion(runner, destination, bytes);
+            var key = ReliableKey.FromInts(StreamProtocol, ++streamSequence);
+            if (destination.IsNone) runner.SendReliableDataToServer(key, bytes);
+            else runner.SendReliableDataToPlayer(destination, key, bytes);
         }
 
-        internal static void Dispatch(NetworkRunner source, PlayerRef sender, byte[] bytes)
+        public void OnReliableDataReceived(NetworkRunner source, PlayerRef sender, ReliableKey key, ReadOnlySpan<byte> bytes)
         {
-            if (!owners.TryGetValue(source, out var session) || !session.IsCurrent(source) ||
-                bytes == null || (source.IsServer && bytes.Length > 16 * 1024) ||
+            key.GetInts(out int protocol, out _, out _, out _);
+            if (protocol != StreamProtocol || !IsCurrent(source) || (source.IsServer && bytes.Length > 16 * 1024) ||
                 !FusionPacket.TryRead(bytes, out var packet)) return;
             if (source.IsServer)
             {
-                if (session.ready && session.announced.Contains(sender)) RadioLink.FromGuest(sender.RawEncoded, packet);
+                if (ready && announced.Contains(sender)) RadioLink.FromGuest(sender.RawEncoded, packet);
             }
-            else if (sender.IsNone)
+            else // In Host Mode, only the server can open a data stream to a client.
             {
-                if (session.ready) RadioLink.FromHost(packet);
-                else if (session.beforeReady.Count < 8) session.beforeReady.Enqueue(packet);
+                if (ready) Receive(packet);
+                else if (beforeReady.Count < 8) beforeReady.Enqueue(packet);
+            }
+        }
+
+        void Receive(RadioPacket packet)
+        {
+            var before = Expedition.I?.State;
+            RadioLink.FromHost(packet);
+            var after = Expedition.I?.State;
+            if (packet.op == RadioOp.Snapshot && after != null && !ReferenceEquals(before, after))
+            {
+                latest = packet;
+                latestRevision = after.snapshot;
             }
         }
 
@@ -237,9 +251,12 @@ namespace MeowDeep.Cloud
             var bytes = FusionPacket.Encode(checkpoint);
             int count = (bytes.Length + FusionCheckpoint.PageBytes - 1) / FusionCheckpoint.PageBytes;
             while (pages.Count < count)
-                pages.Add(runner.Spawn(checkpointPrefab).GetComponent<FusionCheckpoint>());
-            revision++;
-            for (int i = 0; i < count; i++) pages[i].Stage(bytes, i, revision);
+            {
+                var page = runner.Spawn(checkpointPrefab);
+                UnityEngine.Object.DontDestroyOnLoad(page.gameObject);
+                pages.Add(page.GetComponent<FusionCheckpoint>());
+            }
+            for (int i = 0; i < count; i++) pages[i].Stage(bytes, i, Expedition.I.State.snapshot);
         }
 
         public void OnHostMigration(NetworkRunner source, HostMigrationToken token)
@@ -257,13 +274,19 @@ namespace MeowDeep.Cloud
             announced.Clear();
             beforeReady.Clear();
             publishedStage = null;
+            initialUpload = uploadInProgress = false;
             StartRunner(token);
         }
 
         void Restore(NetworkRunner source)
         {
             if (!IsCurrent(source)) return;
-            resumed = FusionCheckpoint.Read(source.GetResumeSnapshotNetworkObjects());
+            resumed = FusionCheckpoint.Read(source.GetResumeSnapshotNetworkObjects(), out int cloudRevision);
+            // The authority's reliable game snapshot can be several ticks ahead of the
+            // cloud upload. Only packets already accepted by Expedition enter this cache.
+            if (latest.op == RadioOp.Snapshot && (latest.hostEpoch > resumed.hostEpoch ||
+                latest.hostEpoch == resumed.hostEpoch && latestRevision > cloudRevision))
+                resumed = latest;
             // The pages have no player input authority. Publish respawns them on the
             // new server from the accepted snapshot with the next authority generation.
         }
@@ -273,11 +296,13 @@ namespace MeowDeep.Cloud
             if (!runner || voice || string.IsNullOrEmpty(RadioLink.VoiceRoom)) return;
             voice = runner.gameObject.AddComponent<CrewVoice>();
             voice.Open(identity, RadioLink.VoiceRoom);
+            runner.AddCallbacks(voice);
         }
 
         void CloseVoice()
         {
             if (!voice) return;
+            if (runner) runner.RemoveCallbacks(voice);
             voice.Close();
             UnityEngine.Object.Destroy(voice);
             voice = null;
@@ -291,7 +316,6 @@ namespace MeowDeep.Cloud
 
         void Retire(NetworkRunner source, ShutdownReason why)
         {
-            owners.Remove(source);
             source.RemoveCallbacks(this);
             runner = null;
             stopping = source.Shutdown(shutdownReason: why);
@@ -308,7 +332,25 @@ namespace MeowDeep.Cloud
             lifetime.Dispose();
         }
 
-        public void Tick() { }
+        public void Tick()
+        {
+            if (!initialUpload && !uploadInProgress && ready && host && pages.Count != 0 &&
+                pages[0].TotalBytes > 0 && Time.realtimeSinceStartupAsDouble >= nextUpload)
+                UploadFirstSnapshot(runner);
+        }
+
+        async void UploadFirstSnapshot(NetworkRunner source)
+        {
+            uploadInProgress = true;
+            nextUpload = Time.realtimeSinceStartupAsDouble + 2;
+            try
+            {
+                bool success = await source.PushHostMigrationSnapshot();
+                if (IsCurrent(source)) initialUpload = success;
+            }
+            catch (Exception error) { if (IsCurrent(source)) Debug.LogWarning(error.Message); }
+            finally { if (IsCurrent(source)) uploadInProgress = false; }
+        }
         public void OnShutdown(NetworkRunner source, ShutdownReason reason)
         {
             if (IsCurrent(source) && !migrating && reason != ShutdownReason.HostMigration)
@@ -317,7 +359,6 @@ namespace MeowDeep.Cloud
         public void OnDisconnectedFromServer(NetworkRunner source, NetDisconnectReason reason) { }
         public void OnConnectFailed(NetworkRunner source, NetAddress address, NetConnectFailedReason reason) { }
         public void OnConnectedToServer(NetworkRunner source) { }
-        public void OnReliableDataReceived(NetworkRunner source, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) { }
         public void OnReliableDataProgress(NetworkRunner source, PlayerRef player, ReliableKey key, float progress) { }
         public void OnObjectEnterAOI(NetworkRunner source, NetworkObject obj, PlayerRef player) { }
         public void OnObjectExitAOI(NetworkRunner source, NetworkObject obj, PlayerRef player) { }
@@ -325,7 +366,6 @@ namespace MeowDeep.Cloud
         public void OnInputMissing(NetworkRunner source, PlayerRef player, NetworkInput input) { }
         public void OnSceneLoadStart(NetworkRunner source) { }
         public void OnSceneLoadDone(NetworkRunner source) { }
-        public void OnUserSimulationMessage(NetworkRunner source, SimulationMessagePtr message) { }
         public void OnCustomAuthenticationResponse(NetworkRunner source, Dictionary<string, object> data) { }
     }
 }

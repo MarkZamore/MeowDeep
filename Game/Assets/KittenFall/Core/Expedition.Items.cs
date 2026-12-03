@@ -100,26 +100,32 @@ namespace MeowDeep
 
         public void Drop(string id)
         {
-            if (!IsHost) return;
+            if (!IsHost || !RadioLink.CanAdvance) return;
             var actor = State.Find(id);
-            if (actor == null || actor.held == 0) return;
+            if (actor != null) DropHeldItem(actor);
+        }
+
+        void DropHeldItem(CrewMember actor)
+        {
+            if (actor.held == 0) return;
             var item = Item(actor.held);
-            if (item == null || item.owner != id) return;
+            if (item == null || item.owner != actor.id) return;
+            bool inScene = !waitingForMap && WorldMap.Current && WorldMap.Current.floor == State.floor;
             Vector3 dir = Quaternion.Euler(0, actor.yaw, 0) * Vector3.forward;
             Vector3 start = actor.position + Vector3.up * .4f;
             float clearance = .6f;
-            if (Physics.SphereCast(start, .12f, dir, out var wall, clearance, Physics.DefaultRaycastLayers,
+            if (inScene && Physics.SphereCast(start, .12f, dir, out var wall, clearance, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Ignore)) clearance = Mathf.Max(0, wall.distance - .03f);
             Vector3 spot = start + dir * clearance;
             Vector3 ground = actor.position;
-            if (Physics.Raycast(spot, Vector3.down, out var floor, 3, Physics.DefaultRaycastLayers,
+            if (inScene && Physics.Raycast(spot, Vector3.down, out var floor, 3, Physics.DefaultRaycastLayers,
                 QueryTriggerInteraction.Ignore) && floor.normal.y > .5f)
                 ground = floor.point;
             item.position = ground + Vector3.up * .16f;
             item.owner = "";
             actor.held = 0;
             actor.carryElapsed = 0;
-            CrewMotion.Noise(ground, 9);
+            if (inScene) CrewMotion.Noise(ground, 9);
             BroadcastSoon();
         }
 

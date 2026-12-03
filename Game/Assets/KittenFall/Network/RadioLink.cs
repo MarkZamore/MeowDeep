@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using UnityEngine;
@@ -29,7 +30,7 @@ namespace MeowDeep
         INetworkAdapter wire;
         NetworkIdentity identity;
         Mutex profileReservation;
-        string profile, identityDirectory, localName, hostId, password, voiceRoom, deferredFailure;
+        string profile, profileBase, profileDirectory, legacyId, identityDirectory, localName, hostId, password, voiceRoom, deferredFailure;
         LobbyInfo room;
         NetworkMode mode;
         bool host, connected, pending, migrating;
@@ -41,6 +42,7 @@ namespace MeowDeep
         public static bool Migrating => self && self.migrating;
         public static bool CanAdvance => !self || (!self.migrating &&
             (!self.host || self.wire is not IAuthorityLease lease || lease.HasAuthorityLease));
+        public static string LanStandby => self && self.wire is IAuthorityLease lease ? lease.WitnessedStandby : null;
         public static bool IsInternet => self && self.mode == NetworkMode.Internet;
         public static string TransportName => IsConnected
             ? (IsInternet ? "Photon Fusion Host Mode" : "FishNet / Tugboat IPv4") : "Отключено";
@@ -115,20 +117,56 @@ namespace MeowDeep
             return clean.Substring(0, char.IsHighSurrogate(clean[limit - 1]) ? limit - 1 : limit);
         }
 
-        NetworkIdentity GetIdentity()
+        public static string ProfileUserData => self ? self.GetProfileDirectory() : GameSettings.UserData;
+
+        public static string LegacyInstallationId
         {
-            if (profile == null)
+            get
+            {
+                if (!self) return GameSettings.Data.installationId;
+                self.GetProfileDirectory();
+                return self.legacyId;
+            }
+        }
+
+        static string LegacyId(string basis, int instance)
+        {
+            if (instance == 0) return basis;
+            using var sha = SHA256.Create();
+            var bytes = new byte[16];
+            Array.Copy(sha.ComputeHash(Encoding.UTF8.GetBytes(basis + "/" + instance)), bytes, bytes.Length);
+            return new Guid(bytes).ToString("D");
+        }
+
+        string GetProfileDirectory()
+        {
+            string root = GameSettings.UserData;
+            if (profile == null || profileBase != root)
             {
                 // A second Player launched from the same folder owns a distinct persistent identity.
+                profileReservation?.Dispose();
+                profileBase = root;
                 string basis = Guid.Parse(GameSettings.Data.installationId).ToString("D");
                 for (int i = 0; ; i++)
                 {
                     var mutex = new Mutex(false, @"Local\MeowDeep_" + basis + "_" + i, out bool created);
-                    if (created) { profileReservation = mutex; profile = basis + "-" + i; break; }
+                    if (created)
+                    {
+                        profileReservation = mutex;
+                        profile = basis + "-" + i;
+                        legacyId = LegacyId(basis, i);
+                        profileDirectory = i == 0 ? root : Path.Combine(root, "profiles", profile);
+                        break;
+                    }
                     mutex.Dispose();
                 }
             }
-            var directory = Path.Combine(GameSettings.UserData,
+            return profileDirectory;
+        }
+
+        NetworkIdentity GetIdentity()
+        {
+            var directory = Path.Combine(GetProfileDirectory(),
                 Expedition.I && Expedition.I.TestMode ? "test-network" : "network");
             if (identity != null && identityDirectory == directory) return identity;
             identity?.Dispose();
@@ -244,8 +282,16 @@ namespace MeowDeep
             self.hostId = LocalId;
             Status = "";
             Expedition.I.HostReady(LocalId, self.localName);
-            self.wire.EnableVoice();
+            self.StartVoice();
             Debug.Log("MeowDeep: host ready / " + TransportName);
+        }
+
+        void StartVoice()
+        {
+            if (voiceStarted) return;
+            voiceStarted = true;
+            try { wire.EnableVoice(); }
+            catch (Exception error) { ReportVoiceStatus(error.Message); }
         }
 
         public static void QueueFailure(string reason)
@@ -272,7 +318,7 @@ namespace MeowDeep
             wire = null;
             connected = pending = host = migrating = false;
             deferredFailure = hostId = password = voiceRoom = null;
-            salt = null; roomKey = null; answerNonce = null;
+            salt = null; roomKey = null; answerNonce = clientNonce = expectedHost = null;
             room = null;
             waiting.Clear(); bindings.Clear(); quotas.Clear(); roster.Clear(); history.Clear();
             previous?.Dispose();

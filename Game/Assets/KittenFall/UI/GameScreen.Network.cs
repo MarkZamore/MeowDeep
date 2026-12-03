@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -29,15 +30,19 @@ namespace MeowDeep
             Note(Time.unscaledTime < notifyUntil && notice.Length > 0 ? notice : "От 1 до 32 видимых символов.", 45);
             ActionRow("confirmName", rename ? "Сохранить имя" : "Продолжить", () =>
             {
-                if (!GameSettings.TryPlayerName(draftName, out var normalized))
+                try
                 {
-                    Notify("Введите имя длиной от 1 до 32 видимых символов.");
+                    if (!GameSettings.ConfirmPlayerName(draftName))
+                    {
+                        Notify("Введите имя длиной от 1 до 32 видимых символов.");
+                        return;
+                    }
+                }
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                {
+                    Notify("Не удалось сохранить имя. " + error.Message);
                     return;
                 }
-                var prefs = GameSettings.Data;
-                prefs.playerName = normalized;
-                prefs.nameConfirmed = true;
-                GameSettings.Save();
                 RadioLink.RenameLocal();
                 Show(rename ? ScreenPage.Settings : ScreenPage.Main);
             });
@@ -89,7 +94,7 @@ namespace MeowDeep
         bool PasswordFits()
         {
             if (Encoding.UTF8.GetByteCount(roomPassword) <= 64) return true;
-            Notify("Пароль слишком длинный. Предел — 64 байта в UTF-8.");
+            Notify("Пароль слишком длинный. Максимум 64 байта в UTF-8.");
             return false;
         }
 

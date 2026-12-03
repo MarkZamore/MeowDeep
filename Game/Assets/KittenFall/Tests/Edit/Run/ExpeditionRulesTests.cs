@@ -118,6 +118,67 @@ namespace MeowDeep.Tests
             Assert.AreEqual(0, b.held);
         }
 
+        [Test] public void PersonalWinsSurviveReplayAndPreserveLegacyDifficulty()
+        {
+            var folder = Path.Combine(temp, "runs");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "progress.json"), "{\"version\":1,\"unlocked\":4}");
+            string run = Guid.NewGuid().ToString("N");
+            disk.RecordVictory(run, 1);
+            new RunStore(temp, false).RecordVictory(run, 1);
+            Assert.AreEqual(1, disk.Victories);
+            Assert.AreEqual(4, disk.Unlocked);
+            disk.RecordVictory(Guid.NewGuid().ToString("N"), 4);
+            Assert.AreEqual(2, disk.Victories);
+            Assert.AreEqual(5, disk.Unlocked);
+            Assert.AreEqual(0, new RunStore(temp, true).Victories);
+        }
+
+        [Test] public void SpectatorHostCanFinishTransferredSlotWithoutPersonalReward()
+        {
+            var entry = disk.Save(disk.Read(1), RunCheckpoint.AtEntry(5, 4, 15, crew));
+            Assert.AreEqual(SlotCondition.Finished, disk.Complete(entry, false).status);
+            Assert.AreEqual(0, disk.Victories);
+            Assert.AreEqual(1, disk.Unlocked);
+        }
+
+        [Test] public void IncompleteWatcherMemoryAndMismatchedRunEntriesCannotResume()
+        {
+            var world = new WorldState { phase = "Lobby", watcher = new WatcherState() };
+            Assert.True(world.MigrationDataValid());
+            world.watcher.noticed = new[] { "crew" };
+            Assert.False(world.MigrationDataValid());
+            world.watcher.attention = new[] { .5f };
+            Assert.True(world.MigrationDataValid());
+            world.watcher.visitAges = new[] { float.NaN };
+            Assert.False(world.MigrationDataValid());
+            world.watcher = null;
+            world.entry = RunCheckpoint.AtEntry(3, 1, 3, crew);
+            world.runId = world.entry.runId;
+            world.floor = 4;
+            world.slot = 1;
+            world.phase = "Dungeon";
+            Assert.False(world.MigrationDataValid());
+            world.floor = 3;
+            Assert.True(world.MigrationDataValid());
+        }
+
+        [Test] public void OlderMigrationAndDefeatKeepTheSuccessorsLaterOrFinishedCheckpoint()
+        {
+            var older = RunCheckpoint.AtEntry(4, 1, 7, crew);
+            var recovered = disk.Recovery(older.runId);
+            var next = RunCheckpoint.AtEntry(5, 1, 15, crew, older.runId);
+            var ahead = recovered.Save(recovered.Read(1), next);
+            var bound = recovered.SaveTransferred(ahead, older);
+            recovered.LoseAtFloor(bound, older.floor);
+            Assert.True(ahead.SameVersion(recovered.Read(1)));
+            var finished = recovered.Complete(ahead, false);
+            bound = recovered.SaveTransferred(finished, older);
+            recovered.LoseAtFloor(bound, 5);
+            Assert.True(finished.SameVersion(recovered.Read(1)));
+            Assert.Throws<IOException>(() => recovered.SaveTransferred(bound, RunCheckpoint.AtEntry(5, 1, 15, crew)));
+        }
+
         [Test] public void FiveDistinctFragmentsOneKeyAndManualHandoff()
         {
             var world = new WorldState { phase = "Dungeon", floor = 5, items = new Relic[6] };

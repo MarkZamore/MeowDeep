@@ -42,14 +42,16 @@ namespace MeowDeep.Cloud
             pending = null;
         }
 
-        public static RadioPacket Read(IEnumerable<NetworkObject> objects)
+        public static RadioPacket Read(IEnumerable<NetworkObject> objects, out int revision)
         {
             var pages = new Dictionary<int, FusionCheckpoint>();
             foreach (var obj in objects)
-                if (obj.TryGetBehaviour<FusionCheckpoint>(out var part) && part.Revision > 0)
+                if (obj.TryGetBehaviour<FusionCheckpoint>(out var part) && part.TotalBytes > 0)
                     pages.Add(part.Page, part);
-            if (!pages.TryGetValue(0, out var first) || first.TotalBytes <= 0 || first.TotalBytes > FusionPacket.MaxBytes)
-                throw new InvalidOperationException("В облаке нет подтверждённого снимка забега.");
+            revision = -1;
+            if (!pages.TryGetValue(0, out var first)) return default;
+            if (first.TotalBytes > FusionPacket.MaxBytes) throw new InvalidOperationException("Слишком большой снимок Fusion.");
+            revision = first.Revision;
             var result = new byte[first.TotalBytes];
             for (int offset = 0; offset < result.Length; offset += PageBytes)
             {
@@ -65,16 +67,5 @@ namespace MeowDeep.Cloud
             return packet;
         }
 
-        [Rpc(Channel = RpcChannel.Unreliable, InvokeLocal = false, TickAligned = false)]
-        public static void Rpc_Motion(NetworkRunner runner, [RpcTarget] PlayerRef target, byte[] payload, RpcInfo info = default)
-            => PhotonRoom.Dispatch(runner, info.Source, payload);
-
-        [Rpc(Channel = RpcChannel.Reliable, InvokeLocal = false, TickAligned = false)]
-        public static void Rpc_Control(NetworkRunner runner, [RpcTarget] PlayerRef target, byte[] payload, RpcInfo info = default)
-            => PhotonRoom.Dispatch(runner, info.Source, payload);
-
-        [Rpc(Channel = RpcChannel.ReliableLargeData, InvokeLocal = false, TickAligned = false)]
-        public static void Rpc_Stream(NetworkRunner runner, [RpcTarget] PlayerRef target, byte[] payload, RpcInfo info = default)
-            => PhotonRoom.Dispatch(runner, info.Source, payload);
     }
 }

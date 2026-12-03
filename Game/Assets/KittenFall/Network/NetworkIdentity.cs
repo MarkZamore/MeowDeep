@@ -3,7 +3,6 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 
-
 namespace MeowDeep
 {
     [Serializable]
@@ -16,7 +15,7 @@ namespace MeowDeep
     [Serializable]
     internal sealed class JoinProof
     {
-        public string id, name, modulus, passwordProof, signature;
+        public string id, name, modulus, passwordProof, signature, clientNonce;
     }
 
     internal sealed class NetworkIdentity : IDisposable
@@ -25,7 +24,7 @@ namespace MeowDeep
         static readonly byte[] PublicExponent = { 1, 0, 1 };
         static readonly byte[] OpenRoom = new byte[32];
         readonly RSACryptoServiceProvider rsa;
-        readonly string modulus;
+        internal readonly string modulus;
         public readonly string Id;
 
         NetworkIdentity(RSACryptoServiceProvider key)
@@ -82,19 +81,20 @@ namespace MeowDeep
             return kdf.GetBytes(32);
         }
 
-        static byte[] ProofBytes(JoinChallenge challenge, string name, string id)
+        static byte[] ProofBytes(JoinChallenge challenge, string name, string id, string clientNonce)
         {
             // Fixed-size protocol fields and the name as the final field bind the proof to this attempt.
-            return Encoding.UTF8.GetBytes(challenge.protocol + "/" + challenge.nonce + "/" + id + "/" + name);
+            return Encoding.UTF8.GetBytes(challenge.protocol + "/" + challenge.nonce + "/" + clientNonce + "/" + id + "/" + name);
         }
 
         internal JoinProof Answer(JoinChallenge challenge, string name, string password)
         {
-            var data = ProofBytes(challenge, name, Id);
+            string nonce = RandomToken();
+            var data = ProofBytes(challenge, name, Id, nonce);
             using var mac = new HMACSHA256(RoomKey(challenge.locked ? password : "", challenge.salt));
             return new JoinProof
             {
-                id = Id, name = name, modulus = modulus,
+                id = Id, name = name, modulus = modulus, clientNonce = nonce,
                 passwordProof = Convert.ToBase64String(mac.ComputeHash(data)),
                 signature = Convert.ToBase64String(rsa.SignData(data, "SHA256"))
             };
@@ -111,20 +111,38 @@ namespace MeowDeep
         {
             if (proof == null || !Guid.TryParseExact(proof.id, "D", out _) ||
                 proof.modulus?.Length != 344 || proof.signature?.Length != 344 ||
-                !ValidToken(proof.passwordProof)) return false;
+                !ValidToken(proof.passwordProof) || !ValidToken(proof.clientNonce)) return false;
             try
             {
-                var publicKey = Convert.FromBase64String(proof.modulus);
-                var sig = Convert.FromBase64String(proof.signature);
-                if (publicKey.Length != KeyBytes || sig.Length != KeyBytes || IdentityOf(publicKey) != proof.id)
-                    return false;
-                var data = ProofBytes(challenge, proof.name, proof.id);
+                var data = ProofBytes(challenge, proof.name, proof.id, proof.clientNonce);
                 using var mac = new HMACSHA256(roomKey);
                 var expected = mac.ComputeHash(data);
                 var supplied = Convert.FromBase64String(proof.passwordProof);
                 int diff = 0;
                 for (int i = 0; i < expected.Length; i++) diff |= expected[i] ^ supplied[i];
-                if (diff != 0) return false;
+                return diff == 0 && SignedBy(proof.id, proof.modulus, data, proof.signature);
+            }
+            catch (FormatException) { return false; }
+        }
+
+        static byte[] Acceptance(string guest, string clientNonce, string roomId, bool locked, string voiceRoom) =>
+            Encoding.UTF8.GetBytes("Welcome/" + guest + "/" + clientNonce + "/" + roomId + "/" + (locked ? "1/" : "0/") + voiceRoom);
+
+        internal string SignWelcome(JoinProof proof, string roomId, bool locked, string voiceRoom) =>
+            Convert.ToBase64String(rsa.SignData(Acceptance(proof.id, proof.clientNonce, roomId, locked, voiceRoom), "SHA256"));
+
+        internal static bool VerifyHost(string hostId, string modulus, string signature, string guest, string clientNonce,
+            string roomId, bool locked, string voiceRoom) =>
+            SignedBy(hostId, modulus, Acceptance(guest, clientNonce, roomId, locked, voiceRoom), signature);
+
+        static bool SignedBy(string id, string modulus, byte[] data, string signature)
+        {
+            if (modulus?.Length != 344 || signature?.Length != 344) return false;
+            try
+            {
+                var publicKey = Convert.FromBase64String(modulus);
+                var sig = Convert.FromBase64String(signature);
+                if (publicKey.Length != KeyBytes || sig.Length != KeyBytes || IdentityOf(publicKey) != id) return false;
                 using var verifier = new RSACryptoServiceProvider { PersistKeyInCsp = false };
                 verifier.ImportParameters(new RSAParameters { Modulus = publicKey, Exponent = PublicExponent });
                 return verifier.VerifyData(data, "SHA256", sig);

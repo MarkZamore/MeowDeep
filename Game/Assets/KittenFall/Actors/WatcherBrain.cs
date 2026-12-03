@@ -178,7 +178,7 @@ namespace MeowDeep
             foreach (var sample in visited)
             {
                 state.visited[i] = sample.Key;
-                state.visitAges[i++] = Time.time - sample.Value;
+                state.visitAges[i++] = Mathf.Max(0, Time.time - sample.Value);
             }
             i = 0;
             foreach (var cover in remembered) state.rememberedCover[i++] = cover.transform.position;
@@ -188,7 +188,7 @@ namespace MeowDeep
         internal void Restore(WorldState world)
         {
             var saved = world.watcher;
-            if (saved == null) return;
+            if (saved == null || !saved.Valid()) return;
             authorityEpoch = world.hostEpoch;
             capsule.enabled = false;
             transform.SetPositionAndRotation(world.enemyPosition, Quaternion.Euler(0, world.enemyYaw, 0));

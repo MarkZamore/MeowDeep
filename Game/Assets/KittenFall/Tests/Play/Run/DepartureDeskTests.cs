@@ -112,6 +112,152 @@ namespace MeowDeep.Tests
             Assert.AreEqual(65, checkpoint.HealthFor(Local.id));
             Assert.AreEqual(100, checkpoint.HealthFor("test-guest"));
         }
+
+        [UnityTest] public IEnumerator LateViewerAndReturningCarrierShareSixPlacesWithoutDuplicatingItems()
+        {
+            Assert.True(Session.Admit("carrier", "Кот", out var reason), reason);
+            Assert.True(Session.SelectSlot(1, 1, false, false));
+            UseCube();
+            Session.State.countdown = .005f;
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
+            var former = Session.State.Find("carrier");
+            former.hp = 57;
+            former.dev = true;
+            var relic = Session.State.items[0];
+            Assert.True(RelicRules.Take(former, relic));
+            var position = former.position;
+            Session.Depart(former.id);
+            Assert.That(relic.owner, Is.Empty);
+            Assert.That(Session.State.crew, Has.Length.EqualTo(1));
+            Assert.True(Session.Admit("viewer", "Зритель", out reason), reason);
+            var viewer = Session.State.Find("viewer");
+            Assert.False(viewer.participated);
+            Assert.AreEqual(0, viewer.hp);
+            Assert.True(Session.Admit(former.id, "Вернулся", out reason), reason);
+            var restored = Session.State.Find(former.id);
+            Assert.AreEqual(57, restored.hp);
+            Assert.AreEqual(position, restored.position);
+            Assert.True(restored.dev);
+            Assert.AreEqual(0, restored.held);
+            Assert.True(relic.active);
+            Assert.False(Session.Admit(former.id, "Другой", out _));
+            for (int i = 0; i < 3; ++i) Assert.True(Session.Admit("extra" + i, "Кот", out reason), reason);
+            Assert.False(Session.Admit("seventh", "Лишний", out _));
+            Local.position = restored.position = WorldMap.Current.exit;
+            Session.State.exitOpen = true;
+            Session.State.delivered = 1;
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor2" && !Session.State.transitioning);
+            Assert.True(viewer.participated);
+            Assert.AreEqual(100, viewer.hp);
+            Assert.AreEqual(57, restored.hp);
+        }
+
+        [UnityTest] public IEnumerator SuccessorPreservesFullRunAndUsesRecoveryWhenPersonalSlotsAreOccupied()
+        {
+            Assert.True(Session.Admit("successor", "Рысь", out var reason), reason);
+            Assert.True(Session.SelectSlot(1, 1, false, false));
+            UseCube();
+            Session.State.countdown = .005f;
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
+            var world = Session.State;
+            yield return Until(() => world.watcher != null && world.watcher.deployed);
+            var successor = world.Find("successor");
+            successor.hp = 66;
+            successor.biteProtection = .7f;
+            successor.carryElapsed = 2.2f;
+            successor.dev = true;
+            Assert.True(RelicRules.Take(successor, world.items[0]));
+            var snapshot = JsonUtility.FromJson<WorldState>(JsonUtility.ToJson(world));
+            snapshot.enemyMode = "Attack";
+            snapshot.watcher.victim = successor.id;
+            snapshot.watcher.strikeTime = .12f;
+            snapshot.watcher.noticed = new[] { successor.id };
+            snapshot.watcher.attention = new[] { .62f };
+            var occupied = new SlotInfo[3];
+            for (int i = 0; i < 3; i++)
+                occupied[i] = disk.Save(disk.Read(i + 1), RunCheckpoint.AtEntry(3, 1, 3, world.crew));
+            string priorHost = Session.LocalId;
+            Session.ClientReady(successor.id);
+            Session.ApplySnapshot(snapshot);
+            yield return Until(() => !ScreenCinema.BlocksInput && WatcherBrain.Current);
+            Assert.True(Session.PromoteHost(snapshot, priorHost));
+            Assert.AreEqual(snapshot.hostEpoch + 1, Session.State.hostEpoch);
+            Assert.AreEqual(1, snapshot.hostEpoch);
+            Assert.AreEqual(66, Local.hp);
+            Assert.True(Local.dev);
+            Assert.AreEqual(.7f, Local.biteProtection);
+            Assert.AreEqual(2.2f, Local.carryElapsed);
+            Assert.AreEqual(Local.id, Session.State.items[0].owner);
+            Assert.AreEqual(1, Local.held);
+            Assert.AreEqual("Attack", Session.State.enemyMode);
+            Assert.AreEqual(.12f, Session.State.watcher.strikeTime);
+            Assert.AreEqual(.62f, WatcherBrain.Current.AttentionFor(Local.id));
+            Assert.AreEqual(snapshot.enemyPosition, WatcherBrain.Current.transform.position);
+            Assert.IsNull(Session.State.Find(priorHost));
+            Assert.True(Array.Exists(Session.State.absent, member => member.id == priorHost));
+            for (int i = 0; i < 3; i++) Assert.True(occupied[i].SameVersion(disk.Read(i + 1)));
+            Assert.That(Session.RecoveredRuns(), Has.Length.EqualTo(1));
+            Assert.AreEqual(snapshot.runId, Session.RecoveredRuns()[0].runId);
+        }
+
+        [UnityTest] public IEnumerator CountdownAndVictorySurviveHandoverToAnIndependentProfile()
+        {
+            Assert.True(Session.Admit("successor", "Рысь", out var reason), reason);
+            var successor = Session.State.Find("successor");
+            successor.hp = 73;
+            var source = RunCheckpoint.AtEntry(5, 3, 15, Session.State.crew);
+            disk.Save(disk.Read(1), source);
+            Assert.True(Session.SelectSlot(1, 1, true, false));
+            UseCube();
+            Session.State.countdown = 8;
+            var checkpoint = JsonUtility.FromJson<WorldState>(JsonUtility.ToJson(Session.State));
+            string oldHost = Session.LocalId;
+
+            // The next host has its own disk, three unrelated slots, and no access to the source slot.
+            string profile = Path.Combine(userData, "other-machine");
+            RunStore.TestUserDataOverride = profile;
+            var other = new RunStore(profile, true);
+            var occupied = new SlotInfo[3];
+            for (int i = 0; i < 3; i++)
+                occupied[i] = other.Save(other.Read(i + 1), RunCheckpoint.AtEntry(1, 1, 0, Session.State.crew));
+            Session.ClientReady("successor");
+            Assert.True(Session.PromoteHost(checkpoint, oldHost));
+            Assert.AreEqual(8f, Session.State.countdown);
+            Assert.AreEqual(0, Session.RecoveredRuns().Length);
+            Session.State.countdown = .005f;
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor5" && !Session.State.transitioning);
+            Assert.AreEqual(73, Local.hp);
+            Assert.AreEqual(3, Session.State.difficulty);
+            Assert.AreEqual(source.runId, Session.State.runId);
+            Assert.True(Session.Admit("late-viewer", "Зритель", out reason), reason);
+            Assert.That(Session.RecoveredRuns(), Has.Length.EqualTo(1));
+            string recovery = Path.Combine(profile, "test-runs", "recovered", source.runId, "slot-1.json");
+            string beforeFinale = File.ReadAllText(recovery);
+            Session.State.exitOpen = true;
+            Local.position = WorldMap.Current.exit;
+            yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" && !Session.State.transitioning);
+            Assert.AreEqual(1, other.Victories);
+            Assert.AreEqual(4, other.Unlocked);
+            CollectionAssert.AreEqual(new[] { "successor" }, Session.State.winners);
+            for (int i = 0; i < 3; ++i) Assert.True(occupied[i].SameVersion(other.Read(i + 1)));
+            Assert.AreEqual(0, Session.RecoveredRuns().Length);
+
+            // Recover a stale copy left by an interrupted copy or a backup restore.
+            File.WriteAllText(recovery, beforeFinale);
+            Assert.False(Session.SelectRecovered(2, source.runId, false));
+            Assert.True(Session.SelectRecovered(2, source.runId, true));
+            Session.Depart("late-viewer");
+            UseCube();
+            Session.State.countdown = .005f;
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor5" && !Session.State.transitioning);
+            Assert.AreEqual(0, Session.RecoveredRuns().Length);
+            Session.State.exitOpen = true;
+            Local.position = WorldMap.Current.exit;
+            yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" && !Session.State.transitioning);
+            Assert.AreEqual(1, other.Victories);
+            Assert.AreEqual(SlotCondition.Finished, other.Read(2).status);
+            Assert.AreEqual(SlotCondition.Active, disk.Read(1).status);
+        }
     }
 }
 #endif

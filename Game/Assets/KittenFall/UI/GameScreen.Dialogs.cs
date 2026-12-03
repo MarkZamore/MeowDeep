@@ -34,10 +34,11 @@ namespace MeowDeep
                 case ScreenPage.Run: RunOptions(); break;
                 case ScreenPage.Recovered: RecoveredRuns(); break;
                 case ScreenPage.Overwrite:
-                    Panel("Заменить сохранение?",267);
+                    Panel("Заменить сохранение?",321);
                     Note("Прежний забег в слоте "+selectedSlot+" будет заменён по окончании отсчёта.",60);
                     if (recoveredId==null) ActionRow("replace","Начать новый забег",()=>Pick(false,true));
                     else ActionRow("replace","Восстановить забег",()=>PickRecovered(true));
+                    if (Time.unscaledTime<notifyUntil) Note(notice,42);
                     ActionRow("back","Назад",Back); break;
                 case ScreenPage.Colors:
                     Panel("Цвет шерсти",249);
