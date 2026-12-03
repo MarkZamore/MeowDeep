@@ -19,7 +19,7 @@ from PIL import Image, ImageChops, ImageStat
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "Build" / "Checks" / "PlayerQA"
 PROBE = WORK / "WindowProbe.exe"
-MENU = ("Создать игру", "Присоединиться к игре", "Играть одному", "Настройки", "Выход")
+MENU = ("Создать игру", "Присоединиться к игре", "Играть одному", "Проверка голоса", "Настройки", "Выход")
 KEYS = {"esc": 27, "enter": 13, "f10": 121, "down": 40, "up": 38,
         "tab": 9, "shift": 16, "e": 69, "w": 87, "a": 65, "s": 83, "d": 68}
 
@@ -264,7 +264,7 @@ class Session:
 
     def key(self, key, duration=.09):
         vk = KEYS[key]
-        if self.method == "focused" and duration <= .15:
+        if self.method == "focused":
             self.guard()
             if foreground() != self.hwnd:
                 if idle_seconds() >= 15:
@@ -273,15 +273,27 @@ class Session:
                     time.sleep(.12)
                 if foreground() != self.hwnd:
                     raise RuntimeError("Test Player is not foreground; no scan code was sent.")
-            # Insert press + release together so no key can remain held in another application.
-            # Long holds below always use targeted window messages.
+            # For short actions submit both events together. A movement hold is released on focus loss.
             flags = 8 | int(vk in (0x25, 0x26, 0x27, 0x28))
             scan = scan_code(vk, 0)
             strokes = (Input*2)(
                 Input(1, InputValue(key=KeyStroke(0, scan, flags, 0, 0))),
                 Input(1, InputValue(key=KeyStroke(0, scan, flags|2, 0, 0))))
-            if send(2, strokes, c.sizeof(Input)) != 2:
-                raise OSError(c.get_last_error(), "SendInput")
+            if duration <= .15:
+                if send(2, strokes, c.sizeof(Input)) != 2:
+                    raise OSError(c.get_last_error(), "SendInput")
+            else:
+                if send(1, c.byref(strokes[0]), c.sizeof(Input)) != 1:
+                    raise OSError(c.get_last_error(), "SendInput key down")
+                try:
+                    deadline = time.monotonic() + duration
+                    while time.monotonic() < deadline:
+                        if foreground() != self.hwnd:
+                            raise RuntimeError("Player lost focus during movement.")
+                        time.sleep(.01)
+                finally:
+                    if send(1, c.byref(strokes[1]), c.sizeof(Input)) != 1:
+                        raise OSError(c.get_last_error(), "SendInput key up")
         else:
             self.send_key(vk, True)
             time.sleep(duration)
@@ -357,9 +369,9 @@ class Session:
         if self.method == "focused" and foreground() == self.hwnd:
             with Image.open(self.out / "menu.png") as img:
                 w,h = img.size
-                # The selected button has a lighter paper surface than its four neighbours.
-                levels = [sum(img.getpixel((int(.06*w),int((.346+i*.106)*h)))) for i in range(5)]
-            self.choose(MENU[index], (index - levels.index(max(levels))) % 5)
+                # The selected button has a lighter paper surface than its neighbours.
+                levels = [sum(img.getpixel((int(.06*w),int((.329+i*.093)*h)))) for i in range(len(MENU))]
+            self.choose(MENU[index], (index - levels.index(max(levels))) % len(MENU))
         else:
             self.click(MENU[index])
 
@@ -376,7 +388,7 @@ class Session:
             self.check("first-name-saved", prefs.get("nameConfirmed") and bool(prefs.get("playerName")))
         else:
             self.until("menu", ("MeowDeep", *MENU), 60)
-        self.check("five-actions", True, labels=[self.locate(x)[0] for x in MENU], title=self.locate("MeowDeep")[0])
+        self.check("main-menu-actions", True, labels=[self.locate(x)[0] for x in MENU], title=self.locate("MeowDeep")[0])
         if not icons:
             return
         self.shot("icons", icons=True)
@@ -456,7 +468,7 @@ class Session:
             self.check("lan-host", {7770, 7771} <= ports, pid=self.process.pid, udp=sorted(ports))
 
     def change_setting(self):
-        self.home(3)
+        self.home(MENU.index("Настройки"))
         self.until("settings", ("Частота кадров",))
         self.click("Частота кадров")
         if self.method == "posted":
@@ -490,7 +502,7 @@ class Session:
 
         path = self.exe.parent / "UserData/settings.json"
         before = json.loads(path.read_text(encoding="utf-8-sig"))
-        self.home(3)
+        self.home(MENU.index("Настройки"))
         self.until("settings", ("Настройки","Графика"))
         profile_tab = self.locate("Профиль")
         if profile_tab:
@@ -628,7 +640,7 @@ def main():
     src=p.add_mutually_exclusive_group(required=True)
     src.add_argument("--zip",type=Path); src.add_argument("--player",type=Path)
     p.add_argument("--input",choices=("posted","focused"),default="posted",
-                   help="posted addresses only the owned window. focused sends scan codes only while that window is foreground.")
+                   help="posted addresses only the owned window. focused supports movement holds while the Player is foreground.")
     p.add_argument("--output",type=Path)
     p.add_argument("scenario",choices=("menu","profile","endpoints","solo","run","lan","internet","persistence"))
     args=p.parse_args()
