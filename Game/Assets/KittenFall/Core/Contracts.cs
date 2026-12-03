@@ -92,6 +92,13 @@ namespace MeowDeep
     [Serializable]
     public sealed class WatcherState
     {
+        public int id;
+        public EnemyKind kind;
+        public Vector3 position;
+        public float yaw, pursuitRetry;
+        public string mode, markedPlayer;
+        public bool disguised;
+        public Vector3[] ratPositions = Array.Empty<Vector3>();
         public bool deployed, struck, inspectedCover, forcefulStrike;
         public string victim;
         public Vector3 clue, destination, lastProgress;
@@ -108,7 +115,10 @@ namespace MeowDeep
 
         internal bool Valid()
         {
-            return noticed != null && attention != null && noticed.Length == attention.Length &&
+            return Finite(position) && Finite(yaw) && Finite(pursuitRetry) &&
+                (markedPlayer == null || markedPlayer.Length <= 128) &&
+                (ratPositions == null || ratPositions.Length <= 3 && Array.TrueForAll(ratPositions, Finite)) &&
+                noticed != null && attention != null && noticed.Length == attention.Length &&
                 Array.TrueForAll(noticed, id => !string.IsNullOrEmpty(id)) &&
                 Array.TrueForAll(attention, value => value >= 0 && value <= 1) &&
                 visited != null && visitAges != null && visited.Length == visitAges.Length &&
@@ -133,6 +143,9 @@ namespace MeowDeep
         public RunCheckpoint entry;
         public bool finale;
         public WatcherState watcher;
+        public WatcherState[] watchers = Array.Empty<WatcherState>();
+        public bool finalArtifactTaken;
+        public int openedChests, mimicChestIndex = -1;
         public float defeatRemaining = -1f;
         public bool exitOpen, transitioning, test;
         public CrewMember[] crew = Array.Empty<CrewMember>();
@@ -147,7 +160,7 @@ namespace MeowDeep
             if (crew == null || absent == null || Array.Exists(crew, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
                 Array.Exists(absent, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
                 float.IsNaN(defeatRemaining) || float.IsInfinity(defeatRemaining)) return false;
-            if (watcher != null && !watcher.Valid() || winners == null || winners.Length > 6) return false;
+            if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || winners == null || winners.Length > 6) return false;
             if (winners.Length != 0 && (!Guid.TryParseExact(lastWinId, "N", out _) ||
                 lastWinDifficulty < 1 || lastWinDifficulty == int.MaxValue)) return false;
             if (slot == 0) return phase != "Dungeon";
@@ -158,7 +171,7 @@ namespace MeowDeep
         }
     }
 
-    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key }
+    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest }
 
     public static class GameIdentity
     {

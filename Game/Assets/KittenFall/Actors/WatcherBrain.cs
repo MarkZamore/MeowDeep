@@ -3,13 +3,20 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MeowDeep.Actor.PlayTests")]
+
 namespace MeowDeep
 {
     [DefaultExecutionOrder(150)]
     public sealed class WatcherBrain : MonoBehaviour
     {
-        public static WatcherBrain Current { get; private set; }
-        public Vector3 Eyes => transform.position + Vector3.up * ActorTuning.EnemyEye;
+        static readonly List<WatcherBrain> instances = new List<WatcherBrain>();
+        public static WatcherBrain Current => instances.Count > 0 ? instances[0] : null;
+        public int Id { get; private set; }
+        public EnemyKind Kind { get; private set; }
+        public bool Disguised { get; private set; }
+        public string Mode => mode;
+        public Vector3 Eyes => transform.position + Vector3.up * ActorTuning.EnemyEye * scale.y;
         public float AttentionFor(string id) => attention.TryGetValue(id, out float value) ? value : 0f;
 
         const string Patrol = "Patrol", Chase = "Chase", Investigate = "Investigate", Search = "Search", Attack = "Attack";
@@ -27,18 +34,24 @@ namespace MeowDeep
         string mode = Patrol, victim = "", lastVisualMode;
         Vector3 clue, destination, lastProgress;
         Vector3[] corners = Array.Empty<Vector3>();
-        int corner, node = -1, animationState, authorityEpoch;
-        float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, visualTime, checkKeyAfter;
+        RatSwarm rats;
+        string markedPlayer = "";
+        Vector3 baseSkinScale, scale = Vector3.one;
+        Vector3[] PatrolPoints => !map ? Array.Empty<Vector3>()
+            : Kind == EnemyKind.Golem && map.guardPatrol.Length > 0 ? map.guardPatrol : map.patrol;
+        int corner, node = -1, animationState;
+        float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, visualTime, pursuitRetry;
         bool struck, deployed, inspectedCover, forcefulStrike;
 
         void Awake()
         {
-            Current = this;
+            instances.Add(this);
             route = new NavMeshPath();
             map = WorldMap.Current;
             skin = ActorView.AttachVisual(transform, "Enemy");
             // The authored eye sockets are 0.924 m above the FBX origin.
-            skin.localScale *= ActorTuning.EnemyEye / .924f;
+            baseSkinScale = skin.localScale * (ActorTuning.EnemyEye / .924f);
+            skin.localScale = baseSkinScale;
             animator = skin.GetComponentInChildren<Animator>();
             capsule = gameObject.AddComponent<CharacterController>();
             capsule.radius = ActorTuning.EnemyRadius;
@@ -54,21 +67,75 @@ namespace MeowDeep
 
         void OnDestroy()
         {
-            if (Current == this) Current = null;
+            instances.Remove(this);
             CrewMotion.NoiseMade -= Heard;
+        }
+
+        public void Configure(int id, EnemyKind kind, Vector3 spawn, bool disguised)
+        {
+            Id = id;
+            Kind = kind;
+            Disguised = kind == EnemyKind.Mimic && disguised;
+            scale = ActorTuning.VisualScale(kind);
+            skin.localScale = Vector3.Scale(baseSkinScale, scale);
+            Paint();
+            if (kind == EnemyKind.RatKing && rats == null) rats = new RatSwarm(transform);
+            Place(spawn);
+        }
+
+        void Paint()
+        {
+            var ink = new MaterialPropertyBlock();
+            foreach (var surface in skin.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = surface.sharedMaterials;
+                // The Watcher's Night and Burgundy maps are already very dark. Its pale Ghost
+                // fur map preserves the authored texture detail when changing their hue.
+                var pale = Array.Find(materials, material => material && material.name == "Ghost");
+                for (int i = 0; i < materials.Length; i++)
+                {
+                    var material = materials[i];
+                    if (!material || material.name != "Night" && material.name != "Ghost" &&
+                        material.name != "Burgundy" && material.name != "Violet") continue;
+                    if (Kind == EnemyKind.Possessed)
+                    {
+                        surface.SetPropertyBlock(null, i);
+                        continue;
+                    }
+                    surface.GetPropertyBlock(ink, i);
+                    if (pale && pale.HasProperty("_BaseMap") && pale.GetTexture("_BaseMap"))
+                        ink.SetTexture("_BaseMap", pale.GetTexture("_BaseMap"));
+                    Color color = ActorTuning.EnemyColor(Kind);
+                    float shade = material.name == "Burgundy" ? .60f : material.name == "Night" ? .85f : 1.2f;
+                    ink.SetColor("_BaseColor", new Color(color.r * shade, color.g * shade, color.b * shade));
+                    surface.SetPropertyBlock(ink, i);
+                }
+            }
+        }
+
+        public void WakeMimic(string actorId)
+        {
+            if (!Disguised || !deployed) return;
+            Disguised = false;
+            skin.gameObject.SetActive(true);
+            capsule.enabled = true;
+            var opener = Expedition.I ? Expedition.I.State.Find(actorId) : null;
+            InvestigateClue(opener?.position ?? transform.position);
+            if (opener != null) Face(opener.position - transform.position, 360f);
         }
 
         public readonly struct Sight
         {
             public readonly ActorTuning.Vision field;
             public readonly int samples;
-            public readonly bool sheltered, sees;
-            internal Sight(ActorTuning.Vision field, int samples, bool sheltered, bool sees)
+            public readonly bool sheltered, sees, nearby;
+            internal Sight(ActorTuning.Vision field, int samples, bool sheltered, bool sees, bool nearby = false)
             {
                 this.field = field;
                 this.samples = samples;
                 this.sheltered = sheltered;
                 this.sees = sees;
+                this.nearby = nearby;
             }
         }
 
@@ -76,11 +143,18 @@ namespace MeowDeep
 
         public Sight Inspect(CrewMember actor)
         {
-            if (actor == null || actor.hp <= 0)
-                return new Sight(ActorTuning.Field(false, 3, float.MaxValue), 0, false, false);
+            if (actor == null || actor.hp <= 0 || Disguised) return default;
             var offset = ActorTuning.Horizontal(actor.position - transform.position);
             float distance = offset.magnitude;
             bool sheltered = actor.crouched && Hideout.Safe(actor.position);
+            if (Kind == EnemyKind.Blind)
+            {
+                var nearField = new ActorTuning.Vision(0f, 0f, .45f, ActorTuning.BlindProximity);
+                bool nearby = !sheltered && distance <= nearField.proximity &&
+                    Mathf.Abs(actor.position.y - transform.position.y) < .9f &&
+                    Clear(transform.position + Vector3.up * .47f, actor.position + Vector3.up * .47f, actor.id);
+                return new Sight(nearField, 0, sheltered, false, nearby);
+            }
             int samples = sheltered || distance > 6.8f ? 0 : Samples(actor);
             var field = ActorTuning.Field(actor.crouched, samples, distance);
             bool sees = samples != 0 && distance <= field.distance &&
@@ -114,9 +188,12 @@ namespace MeowDeep
         {
             capsule.enabled = false;
             transform.SetPositionAndRotation(point + Vector3.up * .025f, Quaternion.identity);
-            capsule.enabled = true;
             deployed = true;
-            skin.gameObject.SetActive(true);
+            capsule.enabled = !Disguised;
+            skin.gameObject.SetActive(!Disguised);
+            markedPlayer = "";
+            if (Kind == EnemyKind.RatKing) rats.Place();
+            rats?.SetVisible(Kind == EnemyKind.RatKing);
             attention.Clear();
             remembered.Clear();
             visited.Clear();
@@ -130,27 +207,46 @@ namespace MeowDeep
 
         internal void Tick(Expedition session, float dt)
         {
-            if (!map || session.State.scene != gameObject.scene.name) return;
-            if (authorityEpoch != session.State.hostEpoch)
-            {
-                authorityEpoch = session.State.hostEpoch;
-                if (session.State.watcher != null) Restore(session.State);
-            }
+            if (!session.IsHost || !map || session.State.scene != gameObject.scene.name || session.State.transitioning) return;
             if (!deployed)
             {
-                if (map.floor != 6) Place(map.enemy);
-                else
-                {
-                    if (Time.time < spawnRetry) return;
-                    spawnRetry = Time.time + .8f;
-                    if (!DeployInLab()) return;
-                }
+                if (map.floor != 6 || Time.time < spawnRetry) return;
+                spawnRetry = Time.time + .8f;
+                if (!DeployInLab()) return;
             }
-            Decide(session.State, dt);
-            if (session.State.transitioning) return;
-            session.State.enemyPosition = transform.position;
-            session.State.enemyYaw = transform.eulerAngles.y;
-            session.State.enemyMode = mode;
+            Step(session.State, dt);
+        }
+
+        internal void Step(WorldState state, float dt)
+        {
+            if (!deployed || Disguised) return;
+            Decide(state, dt);
+            if (Kind == EnemyKind.RatKing && !state.transitioning)
+            {
+                string touched = rats.Tick(state.crew, dt);
+                if (!string.IsNullOrEmpty(touched)) markedPlayer = touched;
+            }
+        }
+
+        internal void CopyPresentationTo(WatcherState state)
+        {
+            state.id = Id;
+            state.kind = Kind;
+            state.position = transform.position;
+            state.yaw = transform.eulerAngles.y;
+            state.mode = mode;
+            state.deployed = deployed;
+            state.disguised = Disguised;
+            state.pause = pause;
+            state.strikeTime = strikeTime;
+            state.markedPlayer = markedPlayer;
+            if (Kind == EnemyKind.RatKing)
+            {
+                if (state.ratPositions == null || state.ratPositions.Length != RatSwarm.Count)
+                    state.ratPositions = new Vector3[RatSwarm.Count];
+                rats.CopyPositionsTo(state.ratPositions);
+            }
+            else state.ratPositions = Array.Empty<Vector3>();
         }
 
         internal WatcherState Capture()
@@ -158,16 +254,17 @@ namespace MeowDeep
             // Snapshot relative durations because each Player has its own Unity clock.
             var state = new WatcherState
             {
-                deployed = deployed, struck = struck, inspectedCover = inspectedCover, forcefulStrike = forcefulStrike, victim = victim,
+                struck = struck, inspectedCover = inspectedCover, forcefulStrike = forcefulStrike, victim = victim,
                 clue = clue, destination = destination, lastProgress = lastProgress, corners = corners,
-                corner = corner, node = node, pause = pause, remainingSearch = remainingSearch,
-                strikeTime = strikeTime, pathRefresh = pathRefresh, progressTime = progressTime,
+                corner = corner, node = node, remainingSearch = remainingSearch,
+                pathRefresh = pathRefresh, progressTime = progressTime,
                 spawnRetry = Mathf.Max(0, spawnRetry - Time.time),
-                checkKeyAfter = Mathf.Max(0, checkKeyAfter - Time.time),
+                pursuitRetry = Mathf.Max(0, pursuitRetry - Time.time),
                 noticed = new string[attention.Count], attention = new float[attention.Count],
                 visited = new int[visited.Count], visitAges = new float[visited.Count],
                 rememberedCover = new Vector3[remembered.Count]
             };
+            CopyPresentationTo(state);
             int i = 0;
             foreach (var sample in attention)
             {
@@ -187,15 +284,36 @@ namespace MeowDeep
 
         internal void Restore(WorldState world)
         {
-            var saved = world.watcher;
-            if (saved == null || !saved.Valid()) return;
-            authorityEpoch = world.hostEpoch;
-            capsule.enabled = false;
+            if (world.watcher == null || !world.watcher.Valid()) return;
+            Restore(world.watcher);
             transform.SetPositionAndRotation(world.enemyPosition, Quaternion.Euler(0, world.enemyYaw, 0));
-            deployed = saved.deployed;
-            capsule.enabled = deployed;
-            skin.gameObject.SetActive(deployed);
             mode = string.IsNullOrEmpty(world.enemyMode) ? Patrol : world.enemyMode;
+        }
+
+        internal void RenderReplica(WatcherState saved)
+        {
+            capsule.enabled = false;
+            transform.SetPositionAndRotation(saved.position, Quaternion.Euler(0, saved.yaw, 0));
+            deployed = saved.deployed;
+            Disguised = saved.disguised;
+            capsule.enabled = deployed && !Disguised;
+            if (skin.gameObject.activeSelf != capsule.enabled) skin.gameObject.SetActive(capsule.enabled);
+            mode = string.IsNullOrEmpty(saved.mode) ? Patrol : saved.mode;
+            pause = saved.pause;
+            strikeTime = saved.strikeTime;
+            markedPlayer = saved.markedPlayer ?? "";
+            if (Kind == EnemyKind.RatKing)
+            {
+                rats.SetPositions(saved.ratPositions);
+                rats.SetVisible(deployed);
+            }
+        }
+
+        internal void Restore(WatcherState saved)
+        {
+            if (saved == null || !saved.Valid()) return;
+            RenderReplica(saved);
+            if (Kind == EnemyKind.RatKing && Expedition.I) rats.PrimeContacts(Expedition.I.State.crew);
             victim = saved.victim;
             clue = saved.clue;
             destination = saved.destination;
@@ -209,7 +327,7 @@ namespace MeowDeep
             pathRefresh = saved.pathRefresh;
             progressTime = saved.progressTime;
             spawnRetry = Time.time + saved.spawnRetry;
-            checkKeyAfter = Time.time + saved.checkKeyAfter;
+            pursuitRetry = Time.time + saved.pursuitRetry;
             struck = saved.struck;
             forcefulStrike = saved.forcefulStrike;
             inspectedCover = saved.inspectedCover;
@@ -225,19 +343,34 @@ namespace MeowDeep
         void Decide(WorldState state, float dt)
         {
             CrewMember close = null, seen = null;
+            var marked = string.IsNullOrEmpty(markedPlayer) ? null : state.Find(markedPlayer);
+            if (marked == null || marked.hp <= 0)
+            {
+                marked = null;
+                markedPlayer = "";
+            }
             float nearestClose = float.PositiveInfinity, nearestSeen = float.PositiveInfinity;
             foreach (var actor in state.crew)
             {
                 if (actor.hp <= 0) { attention.Remove(actor.id); continue; }
                 float distance = FlatDistance(actor.position, transform.position);
                 var sight = Inspect(actor);
-                float accumulated = ActorTuning.Attention(AttentionFor(actor.id), sight.sees, sight.field.recognition, sight.sheltered, dt);
+                float accumulated = ActorTuning.Attention(AttentionFor(actor.id), sight.sees || sight.nearby, sight.field.recognition, sight.sheltered, dt);
                 attention[actor.id] = accumulated;
                 if (sight.sees)
                 {
                     foreach (var table in Hideout.Active)
                         if (FlatDistance(table.transform.position, actor.position) <= 1.8f) remembered.Add(table);
-                    if (accumulated >= 1f && distance < nearestSeen) { seen = actor; nearestSeen = distance; }
+                    if (actor == marked && accumulated >= 1f)
+                    {
+                        marked = null;
+                        markedPlayer = "";
+                    }
+                }
+                if ((sight.sees || sight.nearby) && accumulated >= 1f && distance < nearestSeen)
+                {
+                    seen = actor;
+                    nearestSeen = distance;
                 }
                 if (distance <= ActorTuning.AttackRange && !sight.sheltered && distance < nearestClose && InReach(actor, false))
                 {
@@ -261,57 +394,48 @@ namespace MeowDeep
                 if (strikeTime >= ActorTuning.AttackDuration) InvestigateClue(clue);
                 return;
             }
-            if (close != null)
+            if (close != null && (marked == null || close == marked))
             {
                 Face(close.position - transform.position, 360);
                 forcefulStrike = mode == Chase;
                 mode = Attack;
-                state.enemyMode = Attack;
                 victim = close.id;
                 clue = close.position;
                 struck = false;
                 strikeTime = 0;
                 return;
             }
-            if (seen != null)
+            var targetActor = marked ?? seen;
+            if (targetActor != null && Time.time >= pursuitRetry)
             {
-                if (mode != Chase || victim != seen.id) { ResetProgress(); pathRefresh = 0; }
+                if (mode != Chase || victim != targetActor.id) { ResetProgress(); pathRefresh = 0; }
                 mode = Chase;
-                victim = seen.id;
-                clue = seen.position;
-                if (!Travel(clue, ActorTuning.PursuitSpeed, dt)) InvestigateClue(clue);
+                victim = targetActor.id;
+                clue = targetActor.position;
+                if (!Travel(clue, ActorTuning.PursuitSpeed, dt))
+                {
+                    pursuitRetry = Time.time + 1.1f;
+                    InvestigateClue(clue);
+                }
                 return;
-            }
-            if (Time.time >= checkKeyAfter && KeyClue(state, out Vector3 key))
-            {
-                if (mode != Chase) { ResetProgress(); pathRefresh = 0; }
-                mode = Chase;
-                clue = key;
-                victim = "";
-                if (Travel(clue, ActorTuning.PursuitSpeed, dt)) return;
-                checkKeyAfter = Time.time + 1.1f;
             }
             if (mode == Chase) InvestigateClue(clue);
             if (mode == Patrol) PatrolStep(dt);
             else SearchStep(dt);
         }
 
-        bool KeyClue(WorldState state, out Vector3 position)
-        {
-            foreach (var item in state.items)
-            {
-                if (item.id != 6 || !item.active) continue;
-                var carrier = string.IsNullOrEmpty(item.owner) ? null : state.Find(item.owner);
-                position = carrier == null ? item.position : carrier.position;
-                return true;
-            }
-            position = default;
-            return false;
-        }
-
         void Heard(Vector3 source, float radius)
         {
-            if (!deployed || mode == Chase || mode == Attack || !Expedition.I || !Expedition.I.IsHost || !RadioLink.CanAdvance) return;
+            var session = Expedition.I;
+            if (!session || !session.IsHost || !RadioLink.CanAdvance || session.State.transitioning ||
+                session.State.scene != gameObject.scene.name) return;
+            Hear(source, radius, session.State.exitOpen);
+        }
+
+        internal void Hear(Vector3 source, float radius, bool escaping)
+        {
+            if (!deployed || Disguised || mode == Chase || mode == Attack) return;
+            radius *= ActorTuning.HearingMultiplier(Kind, escaping);
             if (FlatDistance(transform.position, source) <= radius) InvestigateClue(source);
         }
 
@@ -376,9 +500,9 @@ namespace MeowDeep
         {
             float best = float.PositiveInfinity;
             int selected = -1;
-            for (int i = 0; i < map.patrol.Length; i++)
+            for (int i = 0; i < PatrolPoints.Length; i++)
             {
-                float distance = (map.patrol[i] - transform.position).sqrMagnitude;
+                float distance = (PatrolPoints[i] - transform.position).sqrMagnitude;
                 if (distance < best) { best = distance; selected = i; }
             }
             return selected;
@@ -386,7 +510,7 @@ namespace MeowDeep
 
         void PatrolStep(float dt)
         {
-            if (map.patrol.Length == 0) return;
+            if (PatrolPoints.Length == 0) return;
             if (pause > 0) { pause -= dt; return; }
             if (corners.Length == 0 || FlatDistance(transform.position, destination) <= ActorTuning.ArrivalDistance)
             {
@@ -394,7 +518,7 @@ namespace MeowDeep
                 int next = SelectNeighbor();
                 if (next < 0) { pause = 1.1f; return; }
                 node = next;
-                destination = map.patrol[node];
+                destination = PatrolPoints[node];
                 pathRefresh = 0;
                 ResetProgress();
             }
@@ -411,12 +535,12 @@ namespace MeowDeep
         {
             int choice = -1;
             float oldest = float.PositiveInfinity, shortest = float.PositiveInfinity;
-            for (int i = 0; i < map.patrol.Length; i++)
+            if (!NavMesh.SamplePosition(transform.position, out var from, 1f, NavMesh.AllAreas)) return -1;
+            for (int i = 0; i < PatrolPoints.Length; i++)
             {
-                if (i == node && map.patrol.Length > 1) continue;
-                var target = map.patrol[i];
-                if (!NavMesh.SamplePosition(transform.position, out var from, 1f, NavMesh.AllAreas) ||
-                    !NavMesh.SamplePosition(target, out var to, 1f, NavMesh.AllAreas) ||
+                if (i == node && PatrolPoints.Length > 1) continue;
+                var target = PatrolPoints[i];
+                if (!NavMesh.SamplePosition(target, out var to, 1f, NavMesh.AllAreas) ||
                     NavMesh.Raycast(from.position, to.position, out _, NavMesh.AllAreas)) continue;
                 float time = visited.TryGetValue(i, out float timestamp) ? timestamp : float.NegativeInfinity;
                 float distance = (target - transform.position).sqrMagnitude;
@@ -429,9 +553,9 @@ namespace MeowDeep
             }
             if (choice >= 0) return choice;
             // Curved corridors may not see another patrol node along a straight NavMesh ray.
-            for (int i = 0; i < map.patrol.Length; i++)
+            for (int i = 0; i < PatrolPoints.Length; i++)
             {
-                if (i == node || !PathTo(map.patrol[i])) continue;
+                if (i == node || !PathTo(PatrolPoints[i])) continue;
                 float time = visited.TryGetValue(i, out float stamp) ? stamp : float.NegativeInfinity;
                 if (choice < 0 || time < oldest) { choice = i; oldest = time; }
             }
@@ -537,17 +661,7 @@ namespace MeowDeep
         {
             var session = Expedition.I;
             if (!session || session.State.scene != gameObject.scene.name) return;
-            var state = session.State;
-            string displayed = state.enemyMode;
-            if (!session.IsHost)
-            {
-                bool visible = !string.IsNullOrEmpty(displayed);
-                skin.gameObject.SetActive(visible);
-                if (!visible) { capsule.enabled = false; return; }
-                capsule.enabled = false;
-                transform.SetPositionAndRotation(state.enemyPosition, Quaternion.Euler(0, state.enemyYaw, 0));
-                capsule.enabled = true;
-            }
+            string displayed = mode;
             if (!skin.gameObject.activeSelf) return;
             if (lastVisualMode != displayed)
             {
@@ -557,12 +671,12 @@ namespace MeowDeep
             }
             visualTime += Time.deltaTime;
             bool attack = displayed == Attack;
-            float t = session.IsHost ? strikeTime : visualTime;
+            float t = session.IsHost ? strikeTime : Mathf.Max(strikeTime, visualTime);
             float tilt = attack ? t < ActorTuning.AttackWindup ? -24f * t / ActorTuning.AttackWindup
                 : 32f * Mathf.Clamp01(1 - (t - ActorTuning.AttackWindup) / .32f) : 0;
             skin.localRotation = Quaternion.Euler(tilt, 0, 0);
             if (!animator) return;
-            string name = attack || displayed == Search || session.IsHost && pause > 0 ? "Idle" : displayed == Chase ? "Run" : "Walk";
+            string name = attack || displayed == Search || displayed == Patrol && pause > 0 ? "Idle" : displayed == Chase ? "Run" : "Walk";
             int hash = Animator.StringToHash(name);
             if (hash != animationState && animator.HasState(0, hash)) animator.CrossFadeInFixedTime(hash, .12f);
             animationState = hash;

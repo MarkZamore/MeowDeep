@@ -222,6 +222,8 @@ namespace MeowDeep.Tests
             successor.dev = true;
             Assert.True(RelicRules.Take(successor, world.items[0]));
             var snapshot = JsonUtility.FromJson<WorldState>(JsonUtility.ToJson(world));
+            // Simulate a checkpoint from the previous single-watcher representation.
+            snapshot.watchers = Array.Empty<WatcherState>();
             snapshot.enemyMode = "Attack";
             snapshot.watcher.victim = successor.id;
             snapshot.watcher.strikeTime = .12f;

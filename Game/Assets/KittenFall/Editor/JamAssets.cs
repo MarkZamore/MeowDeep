@@ -94,6 +94,63 @@ namespace MeowDeep.EditorTools
             Shape("Indicator",PrimitiveType.Cylinder,lift.transform,new Vector3(0,.107f,0),new Vector3(2.28f,.008f,2.28f),"Brass",false);
             lift.AddComponent<Station>().kind = StationKind.Exit;
             SavePrefab(lift, Fixtures + "/Lift.prefab");
+            BuildChest();
+        }
+
+        internal static void BuildChest()
+        {
+            var chest = new GameObject("ExpeditionChest");
+            var body = chest.transform;
+            void Board(string name, Transform parent, Vector3 center, Vector3 size, string material)
+                => Shape(name, PrimitiveType.Cube, parent, center, size, material, false);
+
+            Board("Floor", body, new Vector3(0,.08f,0), new Vector3(1.06f,.12f,.72f), "Pine");
+            foreach (int side in new[] { -1, 1 })
+            {
+                Board("End panel", body, new Vector3(side*.496f,.30f,0), new Vector3(.068f,.40f,.69f), "Leather");
+                Board("Long panel", body, new Vector3(0,.30f,side*.337f), new Vector3(.94f,.40f,.054f), "Pine");
+                Board("Protective rim", body, new Vector3(0,.485f,side*.357f), new Vector3(1.06f,.04f,.028f), "Copper");
+                foreach (int band in new[] { -1, 1 })
+                    Board("Iron binding", body, new Vector3(band*.34f,.285f,side*.364f),
+                        new Vector3(.068f,.40f,.024f), "Oxide");
+            }
+
+            var hinge = new GameObject("Hinged lid").transform;
+            hinge.SetParent(body, false);
+            hinge.localPosition = new Vector3(0,.51f,.36f);
+            // Five staves follow an elliptical arch between the front lip and the hinge.
+            Vector3 Edge(int i)
+            {
+                float angle = Mathf.Lerp(-Mathf.PI*.5f, Mathf.PI*.5f, i/5f);
+                return new Vector3(0,.165f*Mathf.Cos(angle),.36f*Mathf.Sin(angle)-.36f);
+            }
+            for (int i = 0; i < 5; i++)
+            {
+                var a = Edge(i);
+                var b = Edge(i+1);
+                var rotation = Quaternion.Euler(-Mathf.Atan2(b.y-a.y,b.z-a.z)*Mathf.Rad2Deg,0,0);
+                var center = (a+b)*.5f;
+                float depth = Vector3.Distance(a,b);
+                var stave = Shape("Lid stave", PrimitiveType.Cube, hinge, center,
+                    new Vector3(1.07f,.046f,depth+.005f), "Pine", false);
+                stave.transform.localRotation = rotation;
+                foreach (int side in new[] { -1, 1 })
+                {
+                    var strap = Shape("Lid binding", PrimitiveType.Cube, hinge,
+                        center + Vector3.right*(side*.34f) + rotation*Vector3.up*.028f,
+                        new Vector3(.07f,.018f,depth+.01f), "Oxide", false);
+                    strap.transform.localRotation = rotation;
+                }
+            }
+            Board("Lock plate", hinge, new Vector3(0,-.025f,-.738f), new Vector3(.105f,.145f,.026f), "Brass");
+            Board("Keyhole", hinge, new Vector3(0,-.047f,-.754f), new Vector3(.021f,.039f,.009f), "Ink");
+            var collider = chest.AddComponent<BoxCollider>();
+            collider.center = new Vector3(0,.325f,0);
+            collider.size = new Vector3(1.09f,.65f,.77f);
+            chest.AddComponent<Station>().kind = StationKind.Chest;
+            chest.AddComponent<ExpeditionChest>().lid = hinge;
+            if (!AssetDatabase.IsValidFolder(Fixtures + "/Resources")) AssetDatabase.CreateFolder(Fixtures, "Resources");
+            SavePrefab(chest, Fixtures + "/Resources/ExpeditionChest.prefab");
         }
 
         private static void MakeStand(string name, bool receiver)

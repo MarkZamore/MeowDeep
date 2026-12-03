@@ -43,8 +43,8 @@ namespace MeowDeep.EditorTools
 
         static readonly string[] ModuleNames = { "Tile", "Wall", "Ceiling", "Prop", "Lamp", "Table" };
         static readonly string[] ModuleFolders = { "Floors", "Walls", "Ceilings", "Props", "Props", "Props" };
-        static readonly string[] RoomNames = { "Room01-Arrival", "Room02-Gallery", "Room03-Vault" };
-        static readonly float[] RoomCentres = { -9, 0, 9 };
+        internal static readonly string[] RoomNames = { "Room01-Arrival", "Room02-Gallery", "Room03-Vault" };
+        internal static readonly float[] RoomCentres = { -9, 0, 9 };
         static readonly float[][] TileEdges =
         {
             new float[] { -14, -10, -6, -4 },
@@ -64,25 +64,17 @@ namespace MeowDeep.EditorTools
             string roomDir = $"Assets/Rooms/Floor{floor}";
             EnsureFolder(roomDir);
             var parts = BuildParts(floor);
-            var rooms = new GameObject[3];
-            for (int i = 0; i < rooms.Length; i++)
+            for (int i = 0; i < RoomNames.Length; i++)
             {
                 var room = new GameObject(RoomNames[i]);
                 try
                 {
                     BuildRoom(room.transform, parts, floor, i);
-                    rooms[i] = Save(room, $"{roomDir}/{room.name}.prefab");
+                    Save(room, $"{roomDir}/{room.name}.prefab");
                 }
                 finally { Object.DestroyImmediate(room); }
             }
-            var layout = new GameObject("Layout");
-            try
-            {
-                for (int i = 0; i < rooms.Length; i++)
-                    Place(rooms[i], layout.transform, RoomNames[i], new Vector3(RoomCentres[i], 0, 0));
-                return Save(layout, $"{roomDir}/Layout.prefab");
-            }
-            finally { Object.DestroyImmediate(layout); }
+            return StageLayouts.Build(floor);
         }
 
         static Dictionary<string, GameObject> BuildParts(int floor)

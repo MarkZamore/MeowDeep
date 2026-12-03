@@ -95,7 +95,7 @@ namespace MeowDeep
             else if (!loadingTarget && WorldMap.Current && WorldMap.Current.floor == State.floor)
             {
                 if (State.transitioning) FillMap(WorldMap.Current);
-                else if (WatcherBrain.Current) WatcherBrain.Current.Restore(State);
+                else EncounterDirector.For(WorldMap.Current)?.RestoreHost(State);
             }
             RemoveParticipant(departedHostId);
             RecordLocalVictory();

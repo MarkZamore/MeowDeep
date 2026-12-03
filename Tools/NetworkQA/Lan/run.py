@@ -180,7 +180,7 @@ class Acceptance:
         # broadcast-only query so its success cannot be attributed to that loopback probe.
         nonce = uuid.uuid4().hex
         prefix = b"MeowDeep:list:3 "
-        message = prefix + json.dumps({"protocol":"MeowDeep-3","nonce":nonce}).encode("utf-8")
+        message = prefix + json.dumps({"protocol":"MeowDeep-4","nonce":nonce}).encode("utf-8")
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
             client.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
             client.settimeout(.5)
@@ -220,6 +220,10 @@ class Acceptance:
         return player.until(lambda s: any(m["text"]==text and m["sender"]==sender for m in s["chat"]), "receive "+text)
 
     def run(self):
+        if self.check_group == "encounters":
+            for after_pickup in (False, True):
+                self.encounters(after_pickup)
+            return
         host=self.launch("Host")
         menu=host.menu()
         assert not menu["connected"] and not menu["transport"] and not menu["microphone"],menu
@@ -329,6 +333,86 @@ class Acceptance:
             self.record("primary host survives abrupt standby termination while majority is reachable", standby=ids[standby.name])
         self.case("abrupt host process loss in dungeon", lambda: self.migration(host,guests[:3],ids,extra))
 
+
+    def encounters(self, after_pickup):
+        suffix = "After" if after_pickup else "Before"
+        self.room = "Meow QA " + uuid.uuid4().hex[:10]
+        host = self.launch("Keeper" + suffix)
+        guest = self.launch("Scout" + suffix)
+        host.menu()
+        guest.menu()
+        host.command("host")
+        host.roster(1)
+        guest.command("join")
+        identity = guest.roster(2)["id"]
+        host_id = host.roster(2)["id"]
+        host.command("encounter-checkpoint")
+
+        def full(state, count):
+            foes = state.get("enemies") or []
+            return state["scene"] == "Floor5" and not state["cinema"] and len(foes) == count and all(
+                e["deployed"] for e in foes)
+
+        def roster(state):
+            return [(e["id"], e["kind"]) for e in state["enemies"]]
+
+        def king(state):
+            return next(e for e in state["enemies"] if len(e.get("ratPositions") or []) == 3)
+
+        initial = host.until(lambda s: full(s, 3), "three deployed enemies in Barracks", 90)
+        remote = guest.until(lambda s: full(s, 3), "three replicated enemies in Barracks")
+        assert roster(initial) == roster(remote)
+        host.command("protect-migration-actors")
+        mimic = initial["mimicChestIndex"]
+        real = 1 if mimic == 0 else 0
+        host.command("use-station", text="Chest", index=real)
+        host.command("use-station", text="Chest", index=real)
+        host.command("use-station", text="Chest", index=mimic)
+        opened = (1 << real) | (1 << mimic)
+        guest.until(lambda s: s["openedChests"] == opened and self.at(s, host_id)["coins"] == 1 and
+                    all(not e["disguised"] for e in s["enemies"]), "one coin and one awakened mimic")
+        if after_pickup:
+            host.command("place-artifact-in-hands", index=5, target=identity)
+            guest.until(lambda s: full(s, 4) and s["finalArtifactTaken"], "fourth enemy after touching local artifact")
+        host.command("touch-rat", target=identity, index=2)
+        tagged = guest.until(lambda s: king(s).get("markedPlayer") == identity, "touching guest identified by king")
+        epoch = tagged["hostEpoch"]
+        expected = roster(tagged)
+        if self.mode == "internet":
+            time.sleep(12)  # Fusion periodically uploads the host migration checkpoint.
+        else:
+            host.until(lambda s: bool(s.get("lanStandby")), "successor prepared its listening port")
+        host.close()
+        recovered = guest.until(lambda s: s["host"] and s["hostEpoch"] == epoch + 1 and
+                                full(s, len(expected)), "surviving Player restores encounter", 95)
+        assert roster(recovered) == expected and recovered["openedChests"] == opened
+        assert recovered["finalArtifactTaken"] == after_pickup
+        assert not any(e["disguised"] for e in recovered["enemies"])
+        assert king(recovered)["markedPlayer"] == identity or king(recovered)["victim"] == identity
+        if not after_pickup:
+            guest.command("place-artifact-in-hands", index=5, target=identity)
+            guest.until(lambda s: full(s, 4), "successor unlocks the fourth place")
+        guest.command("drop")
+        guest.until(lambda s: self.at(s, identity)["held"] == 0, "release local artifact")
+        guest.command("place-artifact-in-hands", index=5, target=identity)
+        final = guest.until(lambda s: full(s, 4) and self.at(s, identity)["held"] == 5, "repeat pickup")
+        assert len(set(kind for _, kind in roster(final))) == 4
+        returned = self.launch(host.name, restart=True)
+        returned.menu()
+        returned.command("join")
+        rejoined = returned.until(lambda s: full(s, 4) and s["hostEpoch"] == epoch + 1,
+                                  "returning player receives the promoted host's roster", 60)
+        assert roster(rejoined) == roster(final) and rejoined["openedChests"] == opened
+        assert rejoined["finalArtifactTaken"] and not any(e["disguised"] for e in rejoined["enemies"])
+        returned.command("leave")
+        returned.menu()
+        returned.close()
+        self.record("Barracks host loss " + ("after" if after_pickup else "before") + " pickup",
+                    players=2, roster=expected, successor=identity, beforeEpoch=epoch,
+                    afterEpoch=recovered["hostEpoch"], openChestMask=opened, finalRoster=roster(final))
+        guest.command("leave")
+        guest.menu()
+        guest.close()
 
     def enter_dungeon(self, host, guests, extra, ids):
         host.roster(4)
@@ -638,7 +722,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("player",type=Path)
     parser.add_argument("--mode",choices=("lan","internet"),default="lan")
-    parser.add_argument("--checks",choices=("network","admission","migration","voice"),default="network")
+    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters"),default="network")
     parser.add_argument("--lan-ip",default="127.0.0.1",help="IPv4 for addressed LAN lookup, e.g. the host Radmin address")
     parser.add_argument("--full-route",action="store_true",help="also run the complete five-floor legacy gameplay route")
     args=parser.parse_args()

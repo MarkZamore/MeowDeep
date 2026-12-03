@@ -1,0 +1,147 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace MeowDeep.Tests
+{
+    public sealed class EnemyBehaviourTests
+    {
+        static readonly Vector3 Field = new Vector3(708, 80, 702);
+        GameObject root, ground;
+        WorldMap previousMap, map;
+        NavMeshData data;
+        NavMeshDataInstance surface;
+
+        [SetUp]
+        public void BuildWalkableRoom()
+        {
+            previousMap = WorldMap.Current;
+            root = new GameObject("Enemy behaviour fixture");
+            map = root.AddComponent<WorldMap>();
+            map.floor = 5;
+            map.patrol = new[] { Field + Vector3.left * 4f, Field + Vector3.left * 8f };
+            map.guardPatrol = new[] { Field + Vector3.right * 4f, Field + Vector3.right * 8f };
+
+            ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ground.transform.position = Field + Vector3.down * .2f;
+            ground.transform.localScale = new Vector3(46f, .4f, 32f);
+            var sources = new List<NavMeshBuildSource>
+            {
+                new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Box, size = ground.transform.localScale,
+                    transform = Matrix4x4.Translate(Vector3.down * .2f) }
+            };
+            data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0), sources,
+                new Bounds(Vector3.zero, new Vector3(50f, 5f, 36f)), Vector3.zero, Quaternion.identity);
+            surface = NavMesh.AddNavMeshData(data, Field, Quaternion.identity);
+            Physics.SyncTransforms();
+            Assert.True(NavMesh.SamplePosition(Field, out _, .4f, NavMesh.AllAreas));
+        }
+
+        [TearDown]
+        public void RemoveRoom()
+        {
+            if (surface.valid) surface.Remove();
+            if (data) Object.DestroyImmediate(data);
+            Object.DestroyImmediate(root);
+            Object.DestroyImmediate(ground);
+            if (previousMap) { previousMap.enabled = false; previousMap.enabled = true; }
+        }
+
+        WatcherBrain Add(EnemyKind kind)
+        {
+            var body = new GameObject(kind.ToString());
+            body.transform.SetParent(root.transform);
+            var brain = body.AddComponent<WatcherBrain>();
+            brain.Configure(1, kind, Field, kind == EnemyKind.Mimic);
+            Physics.SyncTransforms();
+            return brain;
+        }
+
+        [Test]
+        public void BlindIgnoresSightAndKeyButTracksAudibleNoiseAndUnobstructedProximity()
+        {
+            var brain = Add(EnemyKind.Blind);
+            var actor = new CrewMember { id = "carrier", position = Field + Vector3.forward * 4f };
+            var state = new WorldState { crew = new[] { actor }, items = new[] { new Relic { id = 6, owner = actor.id, active = true } } };
+            var far = brain.Inspect(actor);
+            Assert.False(far.sees);
+            Assert.False(far.nearby);
+            brain.Step(state, 1f);
+            Assert.AreEqual("Patrol", brain.Mode);
+            brain.Hear(actor.position, 5f, false);
+            Assert.AreEqual("Investigate", brain.Mode);
+            Assert.AreEqual(actor.position, brain.Capture().clue);
+            actor.position = Field + Vector3.back * 1.7f;
+            Assert.True(brain.Inspect(actor).nearby);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.SetParent(root.transform);
+            wall.transform.position = Field + Vector3.back * .85f + Vector3.up;
+            wall.transform.localScale = new Vector3(2f, 2f, .1f);
+            Physics.SyncTransforms();
+            Assert.False(brain.Inspect(actor).nearby);
+        }
+
+        [Test]
+        public void DisguisedMimicWaitsThroughSightNoiseAndContactUntilOpened()
+        {
+            var brain = Add(EnemyKind.Mimic);
+            var actor = new CrewMember { id = "opener", position = Field + Vector3.forward * .72f };
+            var state = new WorldState { crew = new[] { actor } };
+            var start = brain.transform.position;
+            brain.Hear(start, 12f, true);
+            brain.Step(state, 1f);
+            Assert.AreEqual(start, brain.transform.position);
+            Assert.False(brain.Inspect(actor).sees);
+            Assert.False(brain.GetComponent<CharacterController>().enabled);
+            Assert.AreEqual("Patrol", brain.Mode);
+            brain.WakeMimic(actor.id);
+            Assert.False(brain.Disguised);
+            brain.Step(state, .02f);
+            Assert.AreEqual("Attack", brain.Mode);
+        }
+
+        [Test]
+        public void GolemPatrolsGuardPointsAndHearsDistantNoiseOnlyDuringEscape()
+        {
+            var brain = Add(EnemyKind.Golem);
+            var state = new WorldState();
+            for (int i = 0; i < 130; ++i) brain.Step(state, .04f);
+            Assert.That(brain.transform.position.x, Is.GreaterThan(Field.x + .4f));
+            var source = brain.transform.position + Vector3.forward * 5.5f;
+            brain.Hear(source, 4f, false);
+            Assert.AreEqual("Patrol", brain.Mode);
+            brain.Hear(source, 4f, true);
+            Assert.AreEqual("Investigate", brain.Mode);
+            Assert.AreEqual(source, brain.Capture().clue);
+        }
+
+        [Test]
+        public void RatContactTracksTheOffenderBeyondSightUntilRecognizedAgain()
+        {
+            var brain = Add(EnemyKind.RatKing);
+            var follower = brain.Capture().ratPositions[2];
+            var actor = new CrewMember { id = "intruder", position = follower };
+            var state = new WorldState { crew = new[] { actor } };
+            brain.Step(state, .02f);
+            Assert.AreEqual(actor.id, brain.Capture().markedPlayer);
+            actor.position = Field + Vector3.right * 16f;
+            brain.Step(state, .02f);
+            var saved = brain.Capture();
+            Assert.AreEqual("Chase", saved.mode);
+            Assert.AreEqual(actor.id, saved.victim);
+            Assert.AreEqual(actor.position, saved.clue);
+
+            actor.position = brain.transform.position + brain.transform.forward * 3f;
+            for (int i = 0; i < 12; ++i)
+            {
+                actor.position = brain.transform.position + brain.transform.forward * 3f;
+                brain.Step(state, .1f);
+            }
+            Assert.That(brain.Capture().markedPlayer, Is.Empty);
+            state.crew = System.Array.Empty<CrewMember>();
+            brain.Step(state, .02f);
+            Assert.AreEqual("Investigate", brain.Mode);
+        }
+    }
+}
