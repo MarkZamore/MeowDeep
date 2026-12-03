@@ -108,6 +108,11 @@ namespace MeowDeep
             playerCamera.nearClipPlane = .035f;
             playerCamera.fieldOfView = 72;
             EncounterDirector.For(map);
+            if (map.floor is >= 1 and <= 5)
+            {
+                var dust = Resources.Load<GameObject>("Dungeon Dust");
+                Instantiate(dust, playerCamera.transform, false);
+            }
             if (map.floor > 0)
             {
                 var items = new GameObject("Свободные предметы");
