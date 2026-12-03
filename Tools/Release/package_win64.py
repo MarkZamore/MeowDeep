@@ -5,6 +5,7 @@ from dataclasses import dataclass
 import hashlib
 import os
 from pathlib import Path, PurePosixPath
+import re
 import shutil
 import struct
 import subprocess
@@ -15,6 +16,10 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 PLAYER = "MeowDeep.exe"
 DATA = "MeowDeep_Data"
+VERSION_STAMP = f"{DATA}/MeowDeepVersion.txt"
+PLAYER_SETTINGS = f"{DATA}/globalgamemanagers"
+PRERELEASE_TAG = r"prerelease-[1-9][0-9]*"
+RELEASE_FILENAME = rf"MeowDeep-Win64-({PRERELEASE_TAG})\.zip"
 ROOT_FILES = {PLAYER, "UnityPlayer.dll", "UnityCrashHandler64.exe"}
 FISHNET_BUILD_MARKER = "FishNet.SDK.Id"
 RUNTIME_DIRS = {DATA, "MonoBleedingEdge", "D3D12"}
@@ -22,7 +27,7 @@ EXPECTED = ROOT_FILES | {
     "D3D12/D3D12Core.dll",
     "MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll",
     f"{DATA}/boot.config",
-    f"{DATA}/globalgamemanagers",
+    PLAYER_SETTINGS,
     f"{DATA}/Managed/MeowDeep.dll",
     *(f"{DATA}/Managed/{assembly}.dll" for assembly in (
         "FishNet.Runtime", "MetaVoiceChat.Runtime", "Concentus", "MeowDeep.Photon",
@@ -259,10 +264,31 @@ def build_entry(original, work):
     return target
 
 
-def validate_zip(path):
+def validate_version(stamp, settings, expected_tag):
+    lines = stamp.decode("utf-8").splitlines()
+    if (len(lines) != 2 or not re.fullmatch(PRERELEASE_TAG, lines[0]) or
+            not re.fullmatch(r"[0-9a-f]{64}", lines[1])):
+        raise ValueError("Malformed MeowDeep version stamp.")
+    tag, digest = lines
+    if expected_tag is not None and tag != expected_tag:
+        raise ValueError(f"Player built as {tag}, expected {expected_tag}.")
+    if hashlib.file_digest(settings, "sha256").hexdigest() != digest:
+        raise ValueError("MeowDeep version stamp does not match the Player settings.")
+
+
+def validate_zip(path, expected_tag=None):
     with ZipFile(path) as bundle:
         names = bundle.namelist()
         validate_names(names)
+        if VERSION_STAMP in names:
+            named_release = re.fullmatch(RELEASE_FILENAME, path.name)
+            if named_release and expected_tag is not None and named_release[1] != expected_tag:
+                raise ValueError(f"ZIP filename uses {named_release[1]}, expected {expected_tag}.")
+            tag = expected_tag or (named_release[1] if named_release else None)
+            with bundle.open(PLAYER_SETTINGS) as settings:
+                validate_version(bundle.read(VERSION_STAMP), settings, tag)
+        elif expected_tag is not None:
+            raise ValueError("ZIP is missing the MeowDeep prerelease version stamp.")
         strings = set()
         for (kind, _, _), value in resources(bundle.read(PLAYER)).items():
             if kind == 16:
@@ -284,6 +310,16 @@ def package(player, target):
         raise ValueError("Use a fresh Unity export and a ZIP outside the exported directory.")
     if target.exists() or (player / "UserData").exists():
         raise ValueError("Choose a new ZIP filename and an export that has not been launched.")
+    named_release = re.fullmatch(RELEASE_FILENAME, target.name)
+    if not named_release:
+        raise ValueError("Use the ZIP filename MeowDeep-Win64-prerelease-N.zip.")
+    tag = named_release[1]
+    version_stamp = player / VERSION_STAMP
+    if not version_stamp.is_file():
+        raise ValueError(f"Build the Windows Player with -PrereleaseTag {tag} before packaging.")
+    with (player / PLAYER_SETTINGS).open("rb") as settings:
+        validate_version(version_stamp.read_bytes(), settings, tag)
+
     target.parent.mkdir(parents=True, exist_ok=True)
     files = {p.relative_to(player).as_posix(): p for p in player.rglob("*") if p.is_file()}
     files.pop(FISHNET_BUILD_MARKER, None)
@@ -296,7 +332,7 @@ def package(player, target):
         with ZipFile(archive, "x", compression=ZIP_DEFLATED, compresslevel=5) as bundle:
             for name, file in sorted(files.items()):
                 bundle.write(file, name)
-        validate_zip(archive)
+        validate_zip(archive, tag)
         archive.rename(target)
     print(f"{len(files)} files\nSHA-256 {sha256(target)}\n{target}")
 
@@ -310,16 +346,19 @@ def main():
     verify = sub.add_parser("verify")
     verify.add_argument("zip", type=Path)
     verify.add_argument("downloaded", nargs="?", type=Path)
+    verify.add_argument("--prerelease-tag")
     args = parser.parse_args()
     if args.verb == "pack":
         package(args.player.resolve(strict=True), args.zip.resolve())
         return
-    count = validate_zip(args.zip)
+    if args.prerelease_tag is not None and not re.fullmatch(PRERELEASE_TAG, args.prerelease_tag):
+        parser.error("--prerelease-tag must have the form prerelease-N")
+    count = validate_zip(args.zip, args.prerelease_tag)
     digest = sha256(args.zip)
     if args.downloaded:
         if sha256(args.downloaded) != digest:
             raise ValueError("Downloaded ZIP differs from the local release.")
-        validate_zip(args.downloaded)
+        validate_zip(args.downloaded, args.prerelease_tag)
     print(f"{count} verified files\nSHA-256 {digest}")
 
 

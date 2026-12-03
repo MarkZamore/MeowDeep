@@ -49,7 +49,22 @@ namespace MeowDeep
         public static int Ping => self ? self.wire?.Ping ?? 0 : 0;
         public static string Status { get; private set; } = "";
         public static bool SendingVoice => IsConnected && self.wire.Talking;
-        public static string Protocol => Expedition.I && Expedition.I.TestMode ? "MeowDeep-9-test" : "MeowDeep-9";
+        static string buildVersion;
+
+        public static string Protocol
+        {
+            get
+            {
+                buildVersion ??= CompatibilityVersion(Application.version, Application.buildGUID, Application.isEditor);
+                return Expedition.I && Expedition.I.TestMode ? buildVersion + "-test" : buildVersion;
+            }
+        }
+
+        internal static string CompatibilityVersion(string version, string buildGuid, bool editor)
+        {
+            if (editor) return "editor-" + version;
+            return GameIdentity.IsPrereleaseTag(version) ? version : "build-" + buildGuid;
+        }
         public static string LocalId => self ? self.identity?.Id : null;
         public static string HostId => self ? self.hostId : null;
         public static string RoomPassword => self?.password ?? "";
