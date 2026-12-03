@@ -34,11 +34,11 @@ namespace MeowDeep
         Vector3[] corners = Array.Empty<Vector3>();
         RatSwarm rats;
         string markedPlayer = "";
-        Vector3 baseSkinScale, scale = Vector3.one;
+        Vector3 scale = Vector3.one;
         Vector3[] PatrolPoints => !map ? Array.Empty<Vector3>()
             : Kind == EnemyKind.Golem && map.guardPatrol.Length > 0 ? map.guardPatrol : map.patrol;
-        int corner, node = -1, animationState;
-        float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, visualTime, pursuitRetry;
+        int corner, node = -1;
+        float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, pursuitRetry;
         bool struck, deployed, inspectedCover, forcefulStrike;
 
         void Awake()
@@ -46,11 +46,6 @@ namespace MeowDeep
             instances.Add(this);
             route = new NavMeshPath();
             map = WorldMap.Current;
-            skin = ActorView.AttachVisual(transform, "Enemy");
-            // The authored eye sockets are 0.924 m above the FBX origin.
-            baseSkinScale = skin.localScale * (ActorTuning.EnemyEye / .924f);
-            skin.localScale = baseSkinScale;
-            animator = skin.GetComponentInChildren<Animator>();
             capsule = gameObject.AddComponent<CharacterController>();
             capsule.radius = ActorTuning.EnemyRadius;
             capsule.height = 1.98f;
@@ -59,7 +54,6 @@ namespace MeowDeep
             capsule.stepOffset = .2f;
             capsule.minMoveDistance = 0;
             capsule.enabled = false;
-            skin.gameObject.SetActive(false);
             CrewMotion.NoiseMade += Heard;
         }
 
@@ -75,40 +69,15 @@ namespace MeowDeep
             Kind = kind;
             Disguised = kind == EnemyKind.Mimic && disguised;
             scale = ActorTuning.VisualScale(kind);
-            skin.localScale = Vector3.Scale(baseSkinScale, scale);
-            Paint();
             if (kind == EnemyKind.RatKing && rats == null) rats = new RatSwarm(transform);
             Place(spawn);
         }
 
-        void Paint()
+        void EnsureSkin()
         {
-            var ink = new MaterialPropertyBlock();
-            foreach (var surface in skin.GetComponentsInChildren<Renderer>(true))
-            {
-                var materials = surface.sharedMaterials;
-                // The Watcher's Night and Burgundy maps are already very dark. Its pale Ghost
-                // fur map preserves the authored texture detail when changing their hue.
-                var pale = Array.Find(materials, material => material && material.name == "Ghost");
-                for (int i = 0; i < materials.Length; i++)
-                {
-                    var material = materials[i];
-                    if (!material || material.name != "Night" && material.name != "Ghost" &&
-                        material.name != "Burgundy" && material.name != "Violet") continue;
-                    if (Kind == EnemyKind.Possessed)
-                    {
-                        surface.SetPropertyBlock(null, i);
-                        continue;
-                    }
-                    surface.GetPropertyBlock(ink, i);
-                    if (pale && pale.HasProperty("_BaseMap") && pale.GetTexture("_BaseMap"))
-                        ink.SetTexture("_BaseMap", pale.GetTexture("_BaseMap"));
-                    Color color = ActorTuning.EnemyColor(Kind);
-                    float shade = material.name == "Burgundy" ? .60f : material.name == "Night" ? .85f : 1.2f;
-                    ink.SetColor("_BaseColor", new Color(color.r * shade, color.g * shade, color.b * shade));
-                    surface.SetPropertyBlock(ink, i);
-                }
-            }
+            if (skin) return;
+            animator = EnemyAppearance.Create(Kind, transform);
+            skin = animator.transform;
         }
 
         public void WakeMimic(string actorId)
@@ -184,6 +153,7 @@ namespace MeowDeep
 
         void Place(Vector3 point)
         {
+            EnsureSkin();
             capsule.enabled = false;
             transform.SetPositionAndRotation(point + Vector3.up * .025f, Quaternion.identity);
             deployed = true;
@@ -290,6 +260,7 @@ namespace MeowDeep
 
         internal void RenderReplica(WatcherState saved)
         {
+            EnsureSkin();
             capsule.enabled = false;
             transform.SetPositionAndRotation(saved.position, Quaternion.Euler(0, saved.yaw, 0));
             deployed = saved.deployed;
@@ -660,24 +631,16 @@ namespace MeowDeep
             var session = Expedition.I;
             if (!session || session.State.scene != gameObject.scene.name) return;
             string displayed = mode;
-            if (!skin.gameObject.activeSelf) return;
+            if (!skin || !skin.gameObject.activeSelf) return;
             if (lastVisualMode != displayed)
             {
                 if (displayed == Chase) Soundscape.Alert(transform.position);
-                visualTime = 0;
+                if (displayed == Attack) animator.SetTrigger("Attack");
+                if (displayed == Search) animator.SetTrigger("LookAround");
                 lastVisualMode = displayed;
             }
-            visualTime += Time.deltaTime;
-            bool attack = displayed == Attack;
-            float t = session.IsHost ? strikeTime : Mathf.Max(strikeTime, visualTime);
-            float tilt = attack ? t < ActorTuning.AttackWindup ? -24f * t / ActorTuning.AttackWindup
-                : 32f * Mathf.Clamp01(1 - (t - ActorTuning.AttackWindup) / .32f) : 0;
-            skin.localRotation = Quaternion.Euler(tilt, 0, 0);
-            if (!animator) return;
-            string name = attack || displayed == Search || displayed == Patrol && pause > 0 ? "Idle" : displayed == Chase ? "Run" : "Walk";
-            int hash = Animator.StringToHash(name);
-            if (hash != animationState && animator.HasState(0, hash)) animator.CrossFadeInFixedTime(hash, .12f);
-            animationState = hash;
+            float speed = displayed == Chase ? 2f : displayed == Investigate || displayed == Patrol && pause <= 0 ? 1f : 0f;
+            animator.SetFloat("Speed", speed);
         }
     }
 }

@@ -58,6 +58,35 @@ namespace MeowDeep.Tests
             return brain;
         }
 
+        [TestCase(EnemyKind.Possessed, "stupid_rat")]
+        [TestCase(EnemyKind.Blind, "blind_rat")]
+        [TestCase(EnemyKind.Golem, "warden")]
+        [TestCase(EnemyKind.Mimic, "mimic")]
+        [TestCase(EnemyKind.RatKing, "king_rat")]
+        public void SpawnUsesAuthoredRigAndClips(EnemyKind kind, string model)
+        {
+            var brain = Add(kind);
+            var rigs = brain.GetComponentsInChildren<Animator>(true);
+            Assert.AreEqual(kind == EnemyKind.RatKing ? 4 : 1, rigs.Length);
+            var owner = System.Array.Find(rigs, rig => rig.name == "Enemy_" + model + "(Clone)");
+            Assert.NotNull(owner);
+            if (kind == EnemyKind.Mimic)
+            {
+                Assert.False(owner.gameObject.activeInHierarchy);
+                brain.WakeMimic("opener");
+            }
+            foreach (var rig in rigs)
+            {
+                Assert.True(rig.gameObject.activeInHierarchy);
+                Assert.False(rig.applyRootMotion);
+                Assert.AreEqual(5, rig.runtimeAnimatorController.animationClips.Length);
+                var mesh = rig.GetComponentInChildren<SkinnedMeshRenderer>();
+                Assert.NotNull(mesh.sharedMesh);
+                Assert.IsNotEmpty(mesh.bones);
+                Assert.NotNull(mesh.sharedMaterial.GetTexture("_BaseMap"));
+            }
+        }
+
         [Test]
         public void BlindIgnoresSightAndKeyButTracksAudibleNoiseAndUnobstructedProximity()
         {
