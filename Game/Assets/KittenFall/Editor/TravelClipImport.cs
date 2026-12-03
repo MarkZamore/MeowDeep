@@ -10,7 +10,7 @@ namespace MeowDeep.EditorTools
 
         void OnPostprocessAnimation(GameObject root, AnimationClip clip)
         {
-            if (assetPath != Cast + "Wayfarer.fbx" && assetPath != Cast + "Watcher.fbx") return;
+            if (assetPath != Cast + "Watcher.fbx") return;
             string take = clip.name.Substring(clip.name.LastIndexOf('|') + 1);
             bool loop = take == "Idle" || take == "Walk" || take == "Run" || take == "Crouch" || take == "Hold";
             var settings = AnimationUtility.GetAnimationClipSettings(clip);

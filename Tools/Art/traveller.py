@@ -168,7 +168,9 @@ def cat(dark):
         if slot:strip.action_slot=slot
         anim.action=None
     scene.frame_set(1)
-    export(ROOT/"Game/Assets/MeowArt/Models"/(name+".fbx"),[rig,skin],True)
+    # Wayfarer is a Blender source for the ending illustrations and field atlas.
+    if dark:
+        export(ROOT/"Game/Assets/MeowArt/Models"/(name+".fbx"),[rig,skin],True)
     for track in anim.nla_tracks:track.mute=track.name!="Idle"
     scene.frame_set(1);save_source(name)
     print(name,len(skin.data.vertices),"vertices",len(rig.data.bones),"bones")
