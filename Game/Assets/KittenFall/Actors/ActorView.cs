@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Rendering;
 
 namespace MeowDeep
@@ -24,6 +25,9 @@ namespace MeowDeep
         int foot, lastColor = -1, lastAnimation;
         Vector3 previousVisual;
         bool initialized, wasHidden;
+        Vector3 safeFeet;
+        bool hasSafe;
+        float voidTime;
 
         internal void Bind(CrewMember member)
         {
@@ -110,15 +114,43 @@ namespace MeowDeep
             return Vector3.Lerp(poseEye, normalEye, recovery);
         }
 
-        internal void StartDeath(CrewMember actor, Vector3 direction)
+        // `launch` is the velocity of the blow that killed the cat: zero for a quiet death.
+        internal void StartDeath(CrewMember actor, Vector3 launch)
         {
             if (!ragdoll.Active && actor.reaction == CrewReaction.Ragdoll)
                 StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
+            var direction = ActorTuning.Horizontal(launch).normalized;
             if (ragdoll.Active)
             {
-                if (direction.sqrMagnitude > 0f) ragdoll.DeathImpulse(direction * ActorTuning.DeathImpulse);
+                if (launch.sqrMagnitude > 0f) ragdoll.Kick(launch * ActorTuning.DownedPushShare, ActorTuning.LaunchSpin * .5f);
+            }
+            else if (launch.sqrMagnitude > .01f)
+            {
+                StartPhysics(actor, direction, 0f);
+                ragdoll.Launch(launch, ActorTuning.LaunchSpin);
             }
             else StartPhysics(actor, direction, ActorTuning.DeathImpulse);
+            actor.reaction = CrewReaction.Ragdoll;
+            actor.reactionTime = 0;
+            actor.ragdollStillTime = 0;
+            actor.ragdollPose = ragdoll.Capture();
+        }
+
+        // A strong blow: the cat goes limp at once and flies along the arc given by `launch`.
+        // A cat that is already on the ground is pushed further instead, without restarting its timers.
+        internal void Launch(CrewMember actor, Vector3 launch)
+        {
+            if (actor.reaction == CrewReaction.Ragdoll)
+            {
+                if (!ragdoll.Active) StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
+                ragdoll.Kick(launch * ActorTuning.DownedPushShare, ActorTuning.LaunchSpin * .5f);
+                actor.ragdollStillTime = 0;
+                actor.ragdollPose = ragdoll.Capture();
+                return;
+            }
+            if (ragdoll.Active) ragdoll.End();
+            StartPhysics(actor, ActorTuning.Horizontal(launch).normalized, 0f);
+            ragdoll.Launch(launch, ActorTuning.LaunchSpin);
             actor.reaction = CrewReaction.Ragdoll;
             actor.reactionTime = 0;
             actor.ragdollStillTime = 0;
@@ -131,7 +163,7 @@ namespace MeowDeep
             Controller.enabled = false;
             if (animator) animator.enabled = false;
             var velocity = actor.velocity + direction * speed;
-            velocity.y = Mathf.Clamp(velocity.y, -ActorTuning.MaxRagdollSpeed, ActorTuning.MaxKnockbackLift);
+            velocity.y = Mathf.Clamp(velocity.y, -ActorTuning.MaxRagdollSpeed, ActorTuning.MaxLaunchLift);
             ragdoll.Begin(Vector3.ClampMagnitude(velocity, ActorTuning.MaxRagdollSpeed), direction, 5f, pose);
             actor.grounded = actor.sprinting = false;
             actor.velocity = actor.knockback = Vector3.zero;
@@ -156,11 +188,26 @@ namespace MeowDeep
                     break;
                 case CrewReaction.Ragdoll:
                     if (!ragdoll.Active) StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
+                    ragdoll.Contain();
+                    if (OutOfMap(dt))
+                    {
+                        Rescue(actor);
+                        break;
+                    }
                     actor.ragdollPose = ragdoll.Capture();
                     actor.position = ragdoll.FeetEstimate;
-                    if (actor.hp > 0 && actor.reactionTime >= ActorTuning.RagdollTime &&
-                        ragdoll.TryStand(Controller, actor.yaw, dt, ref actor.ragdollStillTime, out var feet, out var yaw, out var pose))
+                    if (actor.hp <= 0 || actor.reactionTime < ActorTuning.RagdollTime) break;
+                    bool stood = ragdoll.TryStand(Controller, actor.yaw, dt, ref actor.ragdollStillTime, out var feet, out var yaw, out var pose);
+                    // Wedged under a table or behind furniture the body may never settle or find room: after a
+                    // while the cat stands up anyway in the nearest free spot.
+                    if (!stood && actor.reactionTime >= ActorTuning.RagdollRescueTime && ragdoll.Speed < ActorTuning.RescueSpeed)
                     {
+                        ragdoll.ForceStand(Controller, actor.yaw, hasSafe ? safeFeet : null, out feet, out yaw, out pose);
+                        stood = true;
+                    }
+                    if (stood)
+                    {
+                        if (!InsideMap(feet)) feet = SafePoint(feet);
                         ragdoll.Present(null, true);
                         ragdoll.End();
                         actor.reaction = CrewReaction.GetUp;
@@ -175,12 +222,90 @@ namespace MeowDeep
                     }
                     break;
                 case CrewReaction.GetUp when actor.reactionTime >= actor.reactionDuration:
-                    if (!ActorRagdoll.HasStandingRoom(Controller, actor.position)) break;
+                    if (!ActorRagdoll.HasStandingRoom(Controller, actor.position))
+                    {
+                        // Something moved over the cat while it rose: wait a little, then step aside.
+                        if (actor.reactionTime < actor.reactionDuration + ActorTuning.GetUpRoomWait) break;
+                        if (ActorRagdoll.FindRoom(Controller, actor.position, out var room)) actor.position = room;
+                    }
                     actor.ResetReaction();
                     actor.grounded = true;
                     break;
             }
         }
+
+        // Host, after each movement step: remembers where the cat last stood on solid ground and brings back
+        // one that fell far below it.
+        internal void NoteFooting(CrewMember actor)
+        {
+            if (actor.hp <= 0 || actor.reaction != CrewReaction.Normal) return;
+            if (!Finite(actor.position) || hasSafe && actor.position.y < safeFeet.y - ActorTuning.VoidDepth)
+            {
+                actor.position = SafePoint(actor.position);
+                actor.velocity = actor.knockback = Vector3.zero;
+                Place(actor.position);
+                return;
+            }
+            if (!actor.grounded || actor.crouched) return;
+            safeFeet = actor.position;
+            hasSafe = true;
+        }
+
+        // No floor anywhere below the body for a moment: it left the level through a gap or over a wall.
+        bool OutOfMap(float dt)
+        {
+            var center = ragdoll.Center;
+            bool lost = !Finite(center) || hasSafe && center.y < safeFeet.y - ActorTuning.VoidDepth ||
+                !Physics.Raycast(center, Vector3.down, ActorTuning.VoidDepth, Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"),
+                    QueryTriggerInteraction.Ignore);
+            voidTime = lost ? voidTime + dt : 0f;
+            return voidTime >= ActorTuning.VoidRescueTime;
+        }
+
+        void Rescue(CrewMember actor)
+        {
+            voidTime = 0f;
+            var point = SafePoint(ragdoll.Center);
+            if (actor.hp > 0)
+            {
+                ragdoll.End();
+                actor.ResetReaction();
+                actor.position = point;
+                actor.velocity = actor.knockback = Vector3.zero;
+                actor.height = ActorTuning.StandingHeight;
+                actor.crouched = false;
+                actor.grounded = true;
+                Place(point);
+                return;
+            }
+            // A fallen cat's body is set down where its teammates can reach it.
+            ragdoll.Shift(point + Vector3.up * .5f - ragdoll.Center);
+            ragdoll.Stop();
+            actor.ragdollPose = ragdoll.Capture();
+            actor.position = ragdoll.FeetEstimate;
+        }
+
+        // Where a standing cat may end up: on the floor's navigation mesh, when the floor has one.
+        bool InsideMap(Vector3 feet)
+        {
+            if (!hasSafe || !NavMesh.SamplePosition(safeFeet, out _, 2f, NavMesh.AllAreas)) return true;
+            return NavMesh.SamplePosition(feet, out _, 3f, NavMesh.AllAreas);
+        }
+
+        Vector3 SafePoint(Vector3 near)
+        {
+            if (hasSafe && ActorRagdoll.HasStandingRoom(Controller, safeFeet)) return safeFeet;
+            if (Finite(near) && NavMesh.SamplePosition(near, out var nav, 10f, NavMesh.AllAreas))
+            {
+                var feet = nav.position + Vector3.up * Controller.skinWidth;
+                if (ActorRagdoll.HasStandingRoom(Controller, feet)) return feet;
+            }
+            var map = WorldMap.Current;
+            if (map && map.spawns.Length > 0) return map.spawns[0];
+            return hasSafe ? safeFeet : Vector3.zero;
+        }
+
+        static bool Finite(Vector3 v) => float.IsFinite(v.x) && float.IsFinite(v.y) && float.IsFinite(v.z);
 
         internal void Present(CrewMember actor, bool firstPerson, bool simulated)
         {

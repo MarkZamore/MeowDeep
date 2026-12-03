@@ -42,14 +42,31 @@ namespace MeowDeep
         public const float KnockbackLiftPerForce = 1.45f;
         public const float MaxKnockbackLift = 1.4f;
         public const float KnockbackDeceleration = 10f;
+        // From this force on a blow throws the cat as a ragdoll along a ballistic arc.
         public const float KnockdownThreshold = 1f;
+        public const float LaunchSpeedPerForce = 3.6f;   // Horizontal m/s per unit of force.
+        public const float LaunchLiftPerForce = 2.8f;    // Upward m/s per unit of force.
+        public const float MaxLaunchSpeed = 7.2f;
+        public const float MaxLaunchLift = 5.4f;
+        public const float LaunchSpin = 6.5f;            // rad/s: the struck chest leads, the paws trail.
+        public const float LaunchChestBoost = 1.18f;     // The point of impact moves faster than the limbs.
+        public const float DownedPushShare = .6f;        // A cat already on the ground takes this share of a new launch.
         public const float DeathImpulse = 1.5f;
-        public const float MaxRagdollSpeed = 4f;
+        public const float MaxRagdollSpeed = 12f;
         public const float RagdollTime = .55f;
         public const float RagdollLinearStability = .22f;
         public const float RagdollAngularStability = .8f;
         public const float RagdollStabilityTime = .24f;
         public const float RagdollOrientationThreshold = .44f;
+        public const float StandSearchStep = .2f;        // Spacing of the spots tried around a cat pinned under furniture,
+        public const float StandSearchNear = 1.6f;       // up to this distance,
+        public const float StandSearchFarStep = .4f;     // then wider apart
+        public const float StandSearchRadius = 4f;       // up to this distance.
+        public const float RagdollRescueTime = 3.5f;     // A cat still unable to stand by then is lifted to the nearest free spot.
+        public const float VoidRescueTime = .35f;        // Seconds with no ground below before a cat is brought back.
+        public const float GetUpRoomWait = 1.5f;         // A finished get-up waits this long for headroom, then moves aside.
+        public const float RescueSpeed = 3f;             // m/s: a body still flying faster is left to land first.
+        public const float VoidDepth = 60f;              // Metres of empty space below that count as outside the level.
         public const float GetUpTime = 1f;
         public const float GetUpBlend = .22f;
         public const float DefeatDelay = 2.3f;
@@ -67,9 +84,32 @@ namespace MeowDeep
         public const float AttackDuration = .72f;
         public const float HitProtection = 1.25f;
         public const int BiteDamage = 25;
-        public const float BiteForce = .8f;
-        public const float LungingBiteForce = 1.45f;
+        public const float BiteForce = 1.2f;          // About 3.5 m of flight and a 0.6 m peak.
+        public const float LungingBiteForce = 1.75f;  // A strike out of a chase: about 6.5 m and a 1.2 m peak.
         public const float HideMargin = .35f;
+
+        // Items. The charge grows while the interact key is held with something in the paws.
+        public const float TossChargeTime = 1.1f;
+        public const float TossMinSpeed = 3.2f;
+        public const float TossMaxSpeed = 12.5f;
+        public const float TossMinLift = .7f;
+        public const float TossMaxLift = 1.8f;
+        public const float TossHeavyShare = .55f;     // The lead weight leaves the paws slower.
+        public const float DropForward = .9f;
+        public const float TossShake = .006f;         // Metres of camera tremor at full charge.
+        public const float RebirthDelay = 1.8f;       // Solo: seconds between death and the incubator's return.
+        public const float RebirthProtection = 2f;
+
+        public static float TossSpeed(float charge, bool heavy)
+            => Mathf.Lerp(TossMinSpeed, TossMaxSpeed, Mathf.Clamp01(charge)) * (heavy ? TossHeavyShare : 1f);
+
+        public static Vector3 Launch(Vector3 direction, float force)
+        {
+            var horizontal = Horizontal(direction);
+            if (horizontal.sqrMagnitude < .0001f || force < KnockdownThreshold) return Vector3.zero;
+            return horizontal.normalized * Mathf.Min(force * LaunchSpeedPerForce, MaxLaunchSpeed) +
+                Vector3.up * Mathf.Min(force * LaunchLiftPerForce, MaxLaunchLift);
+        }
 
         public const float BlindProximity = 2.2f;
         public static float HearingMultiplier(EnemyKind kind, bool exitOpen)

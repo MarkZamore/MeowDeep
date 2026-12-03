@@ -104,8 +104,9 @@ namespace MeowDeep
             canSkip = true;
             tone = finale ? Color.white : Color.black;
             string story = finale ? "Final" : "Intro";
-            Texture2D a = Resources.Load<Texture2D>("MeowCinema/"+story+"1");
-            Texture2D b = Resources.Load<Texture2D>("MeowCinema/"+story+"2");
+            var slides = new Texture2D[finale ? 2 : 9];
+            for (int i = 0; i < slides.Length; i++)
+                slides[i] = Resources.Load<Texture2D>($"MeowCinema/{story}{i + 1}");
             AsyncOperation lobby = null;
             if (finale)
             {
@@ -114,11 +115,18 @@ namespace MeowDeep
                 if (lobby != null) lobby.completed += _ => arrived?.Invoke();
                 yield return Animate(Fade,t=>veil=t,true);
             }
-            first = a; second = b;
+            first = slides[0];
             yield return Animate(Fade,t=>veil=1-t,true);
             yield return Animate(Slide,_=>{},true);
-            yield return Animate(Cross,t=>blend=t,true);
-            yield return Animate(Slide,_=>{},true);
+            for (int i = 1; i < slides.Length && !skip; i++)
+            {
+                second = slides[i];
+                yield return Animate(Cross,t=>blend=t,true);
+                first = second;
+                second = null;
+                blend = 0;
+                yield return Animate(Slide,_=>{},true);
+            }
             yield return Animate(Fade,t=>veil=t,true);
             first = second = null;
             if (finale)

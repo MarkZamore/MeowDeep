@@ -56,6 +56,7 @@ namespace MeowDeep
                 input.colorSelection = action.colorSelection;
                 input.quickSlot = action.quickSlot;
                 input.leaveWardrobe = action.leaveWardrobe;
+                input.toss = action.toss;
                 return input;
             }
         }
@@ -175,7 +176,8 @@ namespace MeowDeep
         {
             var member = State.Find(id);
             if (id == LocalId || member == null) return;
-            DropHeldItem(member);
+            DropHeldItem(member, Vector3.zero);
+            if (State.phase == "Dungeon" || State.phase == "Lab") SpillLoot(member, Vector3.zero);
             if (State.phase == "Dungeon" && member.participated)
             {
                 Array.Resize(ref State.absent, State.absent.Length + 1);
@@ -249,6 +251,7 @@ namespace MeowDeep
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
             State.props = Array.Empty<PropState>();
+            ForgetSouls();
             State.sockets = State.fusedParts = 0;
             State.exitOpen = false;
             State.enemyMode = "";
@@ -391,10 +394,11 @@ namespace MeowDeep
         {
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning || input.sceneEpoch != State.sceneEpoch || input.hostEpoch != State.hostEpoch ||
                 input.sequence <= 0 ||
-                !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch)) return;
+                !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch) || !Finite(input.toss)) return;
             var actor = State.Find(id);
             if (actor == null || !actor.CanAct) return;
             if (!controls.TryGetValue(id, out var control)) controls[id] = control = new Controls();
+            input.toss = input.toss > 0 ? Mathf.Clamp(input.toss, .01f, 1f) : 0;
             input.move = Vector2.ClampMagnitude(input.move, 1);
             input.pitch = Mathf.Clamp(input.pitch, -78, 78);
             input.yaw = Mathf.Repeat(input.yaw, 360);
@@ -429,10 +433,11 @@ namespace MeowDeep
                 if (actor.reaction != CrewReaction.Normal)
                     ActorStage.Body(actor)?.AdvanceReaction(actor, dt);
                 if (!actor.CanAct) ActorStage.Body(actor)?.Arms?.Release(actor);
-                if (actor.hp <= 0) continue;
+                if (actor.hp <= 0) { TickRebirth(actor, dt); continue; }
                 if (!actor.CanAct)
                 {
                     CrewMotion.Step(actor, default, dt);
+                    ActorStage.Body(actor)?.NoteFooting(actor);
                     ApplyRelicEffect(actor, dt);
                     continue;
                 }
@@ -447,17 +452,19 @@ namespace MeowDeep
                 var feet = actor.position;
                 CrewMotion.Step(actor, input, dt);
                 ActorStage.Body(actor)?.Arms?.Simulate(actor, input, dt, feet);
+                ActorStage.Body(actor)?.NoteFooting(actor);
                 if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
                 if (input.colorSelection is 1 or 2 && State.phase == "Lobby" && NearColor(actor, map))
                     actor.color = input.colorSelection - 1;
                 if (input.leaveWardrobe && State.phase == "Lobby" && NearColor(actor, map)) StepOffWardrobe(actor, map);
-                if (action.drop || action.interact)
+                if (action.drop || action.interact || action.toss > 0)
                 {
                     float yaw = actor.yaw, pitch = actor.pitch;
                     actor.yaw = action.yaw;
                     actor.pitch = action.pitch;
                     if (action.drop) Drop(actor.id);
                     if (action.interact) Interact(actor.id);
+                    if (action.toss > 0) Toss(actor.id, action.toss);
                     actor.yaw = yaw;
                     actor.pitch = pitch;
                 }

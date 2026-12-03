@@ -70,10 +70,13 @@ namespace MeowDeep
                 State.items[i] = new Relic
                 {
                     id = id, active = available,
-                    position = id == 6 ? map.key : i < map.parts.Length ? map.parts[i] : map.handIn
+                    position = Home(map, id)
                 };
             }
         }
+
+        static Vector3 Home(WorldMap map, int id) =>
+            id == 6 ? map.key : id - 1 < map.parts.Length ? map.parts[id - 1] : map.handIn;
 
         Relic Item(int id) => Array.Find(State.items, value => value.id == id);
 
@@ -91,6 +94,8 @@ namespace MeowDeep
             actor.carryElapsed = 0;
             Soundscape.Pickup(item.position);
             if (id == 2) Ring(item, actor);
+            item.loose = false;
+            item.velocity = item.spin = Vector3.zero;
             item.position = InHands(actor);
             BroadcastSoon();
         }
@@ -100,35 +105,172 @@ namespace MeowDeep
             return CrewMotion.Eyes(actor) + CrewMotion.Look(actor) * new Vector3(.21f, -.24f, .52f);
         }
 
+        bool InScene => !waitingForMap && WorldMap.Current && WorldMap.Current.floor == State.floor;
+
+        // The paws, moved back toward the eyes when a wall is closer than the outstretched paws.
+        Vector3 ReleasePoint(CrewMember actor, float radius)
+        {
+            Vector3 eyes = CrewMotion.Eyes(actor), paws = InHands(actor);
+            if (!InScene) return paws;
+            Vector3 reach = paws - eyes;
+            float length = reach.magnitude;
+            if (length > .001f && Physics.SphereCast(eyes, radius, reach / length, out var wall, length,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                return eyes + reach / length * Mathf.Max(0f, wall.distance - .02f);
+            return paws;
+        }
+
+        // Q: the item slips out of the paws and falls in front of the cat.
         public void Drop(string id)
         {
             if (!IsHost || !RadioLink.CanAdvance) return;
             var actor = State.Find(id);
-            if (actor != null) DropHeldItem(actor);
+            if (actor == null) return;
+            if (actor.held != 0) DropHeldItem(actor, Vector3.zero);
+            else ReleaseFromPaws(actor, Vector3.zero, false);
         }
 
-        void DropHeldItem(CrewMember actor)
+        // E held and released: the longer the charge, the faster and farther the throw.
+        public void Toss(string id, float charge)
+        {
+            if (!IsHost || !RadioLink.CanAdvance || !Finite(charge)) return;
+            var actor = State.Find(id);
+            if (actor == null || !actor.CanAct) return;
+            charge = Mathf.Clamp01(charge);
+            var aim = CrewMotion.Look(actor) * Vector3.forward;
+            bool heavy = actor.held == 4;
+            var throwVelocity = aim * ActorTuning.TossSpeed(charge, heavy) +
+                Vector3.up * Mathf.Lerp(ActorTuning.TossMinLift, ActorTuning.TossMaxLift, charge) * (heavy ? ActorTuning.TossHeavyShare : 1f);
+            if (actor.held != 0) Release(actor, Item(actor.held), throwVelocity, true, .16f);
+            else ReleaseFromPaws(actor, throwVelocity, true);
+        }
+
+        void DropHeldItem(CrewMember actor, Vector3 extra)
         {
             if (actor.held == 0) return;
             var item = Item(actor.held);
             if (item == null || item.owner != actor.id) return;
-            bool inScene = !waitingForMap && WorldMap.Current && WorldMap.Current.floor == State.floor;
-            Vector3 dir = Quaternion.Euler(0, actor.yaw, 0) * Vector3.forward;
-            Vector3 start = actor.position + Vector3.up * .4f;
-            float clearance = .6f;
-            if (inScene && Physics.SphereCast(start, .12f, dir, out var wall, clearance, Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Ignore)) clearance = Mathf.Max(0, wall.distance - .03f);
-            Vector3 spot = start + dir * clearance;
-            Vector3 ground = actor.position;
-            if (inScene && Physics.Raycast(spot, Vector3.down, out var floor, 3, Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Ignore) && floor.normal.y > .5f)
-                ground = floor.point;
-            item.position = ground + Vector3.up * .16f;
+            Release(actor, item, extra, false, .16f);
+        }
+
+        void Release(CrewMember actor, Relic item, Vector3 velocity, bool thrown, float radius)
+        {
             item.owner = "";
             actor.held = 0;
             actor.carryElapsed = 0;
-            if (inScene) CrewMotion.Noise(ground, 9);
+            Launch(item, actor, velocity, thrown, radius);
+        }
+
+        // Gives a released item its first pose and velocity. The host's item physics picks it up from here.
+        void Launch(PhysicalItem item, CrewMember actor, Vector3 velocity, bool thrown, float radius)
+        {
+            var flat = Quaternion.Euler(0, actor.yaw, 0);
+            var carried = ActorTuning.Horizontal(actor.velocity) + actor.knockback;
+            item.position = actor.hp > 0 ? ReleasePoint(actor, radius) : DeadRelease(actor);
+            item.rotation = flat;
+            item.velocity = velocity + carried * (thrown ? .6f : 1f) +
+                (thrown ? Vector3.zero : flat * new Vector3(0, .35f, ActorTuning.DropForward));
+            // A thrown item turns end over end; a dropped one only wobbles.
+            item.spin = flat * new Vector3(thrown ? 7f : 1.6f, thrown ? 1.2f : .6f, 0);
+            item.loose = true;
+            item.toss++;
             BroadcastSoon();
+        }
+
+        static Vector3 DeadRelease(CrewMember actor)
+        {
+            var view = ActorStage.Body(actor);
+            return (view ? view.BodyCenter : actor.position + Vector3.up * .4f) + Vector3.up * .15f;
+        }
+
+        // The item in the selected quick slot leaves the inventory and becomes a loose item.
+        void ReleaseFromPaws(CrewMember actor, Vector3 velocity, bool thrown)
+        {
+            string slot = LootKinds.InPaws(actor);
+            if (slot == null || !LootKinds.Parse(slot, out var kind, out var tag)) return;
+            var loot = SpawnLoot(kind, tag);
+            if (loot == null) return;
+            actor.quickSlots[actor.selectedSlot - 1] = null;
+            actor.selectedSlot = Hotbar.Hands;
+            Launch(loot, actor, velocity, thrown, LootKinds.Find(kind).radius);
+        }
+
+        Loot SpawnLoot(string kind, string tag)
+        {
+            if (State.loot.Length >= LootKinds.MaxLoose) return null;
+            var loot = new Loot { id = ++State.nextLoot, kind = kind, tag = tag ?? "" };
+            Array.Resize(ref State.loot, State.loot.Length + 1);
+            State.loot[State.loot.Length - 1] = loot;
+            return loot;
+        }
+
+        Loot FindLoot(int id) => Array.Find(State.loot, entry => entry.id == id);
+
+        void RemoveLoot(Predicate<Loot> match)
+        {
+            if (Array.Exists(State.loot, match)) State.loot = Array.FindAll(State.loot, entry => !match(entry));
+        }
+
+        // E on a loose item: it goes into the first free quick slot, and into the paws if they are empty.
+        bool PickLoot(CrewMember actor, int id)
+        {
+            var loot = FindLoot(id);
+            int slot = Hotbar.FreeSlot(actor);
+            if (loot == null || slot == 0) return false;
+            actor.quickSlots[slot - 1] = LootKinds.Slot(loot.kind, loot.tag);
+            if (actor.held == 0) actor.selectedSlot = slot;
+            RemoveLoot(entry => entry.id == id);
+            Soundscape.Pickup(loot.position);
+            BroadcastSoon();
+            return true;
+        }
+
+        // The host sends a lost item back: an artifact to its cradle, a soul to the body it came from.
+        internal void Recover(PhysicalItem item)
+        {
+            if (!IsHost || WorldMap.Current == null) return;
+            if (item is Relic relic)
+            {
+                relic.position = Home(WorldMap.Current, relic.id);
+                relic.rotation = Quaternion.identity;
+                relic.loose = false;
+            }
+            else if (item is Loot loot)
+            {
+                var owner = loot.kind == LootKinds.Soul ? State.Find(loot.tag) : null;
+                if (owner == null) { RemoveLoot(entry => entry == loot); BroadcastSoon(); return; }
+                loot.position = DeadRelease(owner) + Vector3.up * .4f;
+                loot.rotation = Quaternion.identity;
+            }
+            item.velocity = item.spin = Vector3.zero;
+            item.toss++;
+            BroadcastSoon();
+        }
+
+        // Called by the host's item physics when a body strikes something hard enough to be heard.
+        internal void Thud(PhysicalItem item, Vector3 at, float speed)
+        {
+            if (!IsHost) return;
+            item.thud++;
+            CrewMotion.Noise(at, Mathf.Clamp(speed * 1.6f, 3f, ActorTuning.DropNoise));
+        }
+
+        // Whether E with something in the paws acts on the aimed target instead of starting a throw.
+        // The local screen asks this before it sends either command, so both sides agree.
+        internal bool UsableWhileHolding(CrewMember actor)
+        {
+            if (actor == null || !actor.CanAct) return false;
+            var target = CrewMotion.Aim(actor);
+            if (!target) return actor.held != 0 && State.phase == "Lab" && CrewMotion.AimedPartner(actor) is { } partner &&
+                partner.CanAct && partner.held == 0;
+            switch (target.kind)
+            {
+                case StationKind.Socket: return actor.held is >= 1 and <= 5;
+                case StationKind.HandIn: return actor.held != 0;
+                case StationKind.Incubator: return true;
+                case StationKind.Loot: return Hotbar.FreeSlot(actor) != 0;
+                default: return false;
+            }
         }
 
         bool Pass(CrewMember from, CrewMember to)
@@ -181,6 +323,12 @@ namespace MeowDeep
                 case StationKind.Part:
                     Pick(actor, target.index);
                     break;
+                case StationKind.Loot:
+                    PickLoot(actor, target.index);
+                    break;
+                case StationKind.Incubator:
+                    UseIncubator(actor, target.GetComponentInParent<Incubator>());
+                    break;
                 case StationKind.Socket:
                     if (RelicRules.Fuse(State, actor, Item(actor.held), target.index, ref State.fusedParts))
                     { actor.carryElapsed = 0; BroadcastSoon(); }
@@ -225,7 +373,7 @@ namespace MeowDeep
             {
                 case "clear":
                     foreach (var person in State.crew) person.held = 0;
-                    foreach (var sample in State.items) { sample.active = false; sample.owner = ""; }
+                    foreach (var sample in State.items) { sample.active = sample.loose = false; sample.owner = ""; }
                     State.sockets = State.fusedParts = 0;
                     State.exitOpen = false;
                     foreach (var person in State.crew) person.carryElapsed = 0;
@@ -243,6 +391,9 @@ namespace MeowDeep
                         sample.position = Physics.Raycast(ahead, Vector3.down, out var ground, 2,
                             Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                             ? ground.point + Vector3.up * .18f : ahead;
+                        sample.rotation = Quaternion.identity;
+                        sample.velocity = sample.spin = Vector3.zero;
+                        sample.loose = false;
                         sample.active = true;
                     }
                     break;

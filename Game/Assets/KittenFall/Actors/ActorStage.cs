@@ -17,11 +17,14 @@ namespace MeowDeep
         Camera playerCamera;
         CrewMember lastSnapshot;
         int sequence, acknowledged = -1, spectator = -1, hostEpoch;
-        float yaw, pitch;
+        float yaw, pitch, chargeStarted = -1f, toss;
         Quaternion impactLook;
         bool initializedLook, jump, use, drop, reachLeft, reachRight;
         public static bool DirectorActive { get; set; }
         public static Camera PlayerCamera => instance ? instance.playerCamera : null;
+        // The throw charge in [0, 1] while the interact key is held with an item in the paws, otherwise -1.
+        public static float TossCharge => instance && instance.chargeStarted >= 0
+            ? Mathf.Clamp01((Time.time - instance.chargeStarted) / ActorTuning.TossChargeTime) : -1f;
 
         // The paw buttons that the local cat sent with its last input.
         internal static bool Reaching(bool left) => instance && (left ? instance.reachLeft : instance.reachRight);
@@ -65,8 +68,15 @@ namespace MeowDeep
             spectator = -1;
             playerCamera = null;
             initializedLook = false;
-            jump = use = drop = reachLeft = reachRight = false;
+            ClearActions();
             DirectorActive = false;
+        }
+
+        void ClearActions()
+        {
+            jump = use = drop = reachLeft = reachRight = false;
+            chargeStarted = -1f;
+            toss = 0;
             CrewMotion.SelectedEmote = 0;
         }
 
@@ -98,6 +108,12 @@ namespace MeowDeep
             playerCamera.nearClipPlane = .035f;
             playerCamera.fieldOfView = 72;
             EncounterDirector.For(map);
+            if (map.floor > 0)
+            {
+                var items = new GameObject("Свободные предметы");
+                items.transform.SetParent(map.transform, false);
+                items.AddComponent<LooseItems>();
+            }
         }
 
         bool GetActor(out Expedition session, out CrewMember actor)
@@ -123,11 +139,12 @@ namespace MeowDeep
             }
             if (GameScreen.BlocksInput || DirectorActive || session.State.transitioning || !RadioLink.CanAdvance)
             {
-                jump = use = drop = false;
+                ClearActions();
                 return;
             }
             if (actor.hp <= 0)
             {
+                chargeStarted = -1f;
                 if (Mouse.current?.leftButton.wasPressedThisFrame == true || CrewControls.Pressed("jump")) spectator++;
                 return;
             }
@@ -135,8 +152,7 @@ namespace MeowDeep
             {
                 yaw = actor.yaw;
                 pitch = actor.pitch;
-                jump = use = drop = false;
-                CrewMotion.SelectedEmote = 0;
+                ClearActions();
                 return;
             }
             var mouse = Mouse.current;
@@ -147,8 +163,37 @@ namespace MeowDeep
                 pitch = Mathf.Clamp(pitch - delta.y, -ActorTuning.MaxPitch, ActorTuning.MaxPitch);
             }
             jump |= CrewControls.Pressed("jump");
-            use |= CrewControls.Pressed("interact");
             drop |= CrewControls.Pressed("drop");
+            bool holding = actor.held != 0 || LootKinds.InPaws(actor) != null;
+            // With something in the paws, E acts on a target that accepts it; anywhere else it charges a throw.
+            if (CrewControls.Pressed("interact"))
+            {
+                if (holding && !UsableNow(session, actor)) chargeStarted = Time.time;
+                else use = true;
+            }
+            if (chargeStarted >= 0)
+            {
+                if (!holding || drop) chargeStarted = -1f;
+                else if (!CrewControls.Held("interact"))
+                {
+                    toss = Mathf.Max(.01f, TossCharge);
+                    chargeStarted = -1f;
+                }
+            }
+        }
+
+        // Asks the session with the view direction the next input will carry.
+        bool UsableNow(Expedition session, CrewMember actor)
+        {
+            float savedYaw = actor.yaw, savedPitch = actor.pitch;
+            actor.yaw = yaw;
+            actor.pitch = pitch;
+            try { return session.UsableWhileHolding(actor); }
+            finally
+            {
+                actor.yaw = savedYaw;
+                actor.pitch = savedPitch;
+            }
         }
 
         void FixedUpdate()
@@ -163,18 +208,16 @@ namespace MeowDeep
                 yaw = actor.yaw;
                 pitch = actor.pitch;
                 impactLook = CrewMotion.Look(actor);
-                jump = use = drop = false;
-                CrewMotion.SelectedEmote = 0;
+                ClearActions();
             }
             sequence = Mathf.Max(sequence, actor.lastInput);
             if (!actor.CanAct || !RadioLink.CanAdvance)
             {
                 unconfirmed.Clear();
                 acknowledged = -1;
-                jump = use = drop = reachLeft = reachRight = false;
+                ClearActions();
                 yaw = actor.yaw;
                 pitch = actor.pitch;
-                CrewMotion.SelectedEmote = 0;
                 return;
             }
             var input = new PilotInput { sequence = ++sequence, yaw = yaw, pitch = pitch };
@@ -189,10 +232,12 @@ namespace MeowDeep
                 input.jump = jump;
                 input.interact = use;
                 input.drop = drop;
+                input.toss = toss;
                 input.emote = CrewMotion.SelectedEmote;
                 CrewMotion.SelectedEmote = 0;
             }
             jump = use = drop = false;
+            toss = 0;
             session.Submit(input);
             if (session.IsHost) return;
             // The host acknowledges a sequence in each snapshot. Reapply only newer inputs.
@@ -315,6 +360,17 @@ namespace MeowDeep
             var aim = Quaternion.Slerp(impactLook, CrewMotion.Look(local), recovery);
             float shake = Mathf.Min(local.hurt, .26f);
             Vector3 recoil = aim * new Vector3(Mathf.Sin(Time.time * 78f), Mathf.Sin(Time.time * 91f), 0) * (.09f * shake);
+            // The paws strain while a throw charges: a fine tremor that grows with the charge.
+            float strain = TossCharge;
+            if (strain > 0)
+            {
+                float amount = strain * strain;
+                float t = Time.time * 23f;
+                recoil += aim * new Vector3(Mathf.PerlinNoise(t, .3f) - .5f, Mathf.PerlinNoise(.7f, t) - .5f, 0) *
+                    (2f * ActorTuning.TossShake * amount);
+                aim *= Quaternion.Euler((Mathf.PerlinNoise(t * .8f, 2.1f) - .5f) * .7f * amount, 0,
+                    (Mathf.PerlinNoise(3.3f, t * .8f) - .5f) * .9f * amount);
+            }
             Vector3 eye = bodyView ? bodyView.FirstPersonEye(target, recovery) : CrewMotion.Eyes(target);
             playerCamera.transform.SetPositionAndRotation(eye + recoil, aim);
         }
