@@ -21,7 +21,7 @@ namespace MeowDeep
         float yaw, pitch, pressStarted = -1f, chargeStarted = -1f, toss, wardrobeTurn;
         bool wardrobeTurning;
         Quaternion impactLook;
-        bool initializedLook, jump, use, drop, reachLeft, reachRight;
+        bool initializedLook, jump, use, useItem, drop, reachLeft, reachRight;
         public static bool DirectorActive { get; set; }
         public static Camera PlayerCamera => instance ? instance.playerCamera : null;
         // The throw charge in [0, 1] while the drop key is held long enough with an item in the paws, otherwise -1.
@@ -36,13 +36,14 @@ namespace MeowDeep
             return true;
         }
 
-        internal static void DrawCarried(Transform item, CrewMember carrier, Quaternion tilt)
+        internal static Vector3 DrawCarried(Transform item, CrewMember carrier, Quaternion tilt)
         {
             var pose = instance && instance.bodies.TryGetValue(carrier.id, out var body) && body
                 ? body.DrawnPose : ActorPose.Of(carrier);
             var look = Quaternion.Euler(pose.pitch, pose.yaw, 0);
             item.SetPositionAndRotation(pose.Face(pose.yaw) + look * new Vector3(.21f, -.24f, .52f),
                 Quaternion.Euler(0, pose.yaw, 0) * tilt);
+            return pose.Eye;
         }
 
         float Charge()
@@ -101,7 +102,7 @@ namespace MeowDeep
 
         void ClearActions()
         {
-            jump = use = drop = reachLeft = reachRight = false;
+            jump = use = useItem = drop = reachLeft = reachRight = false;
             pressStarted = chargeStarted = -1f;
             toss = 0;
             CrewMotion.SelectedEmote = 0;
@@ -195,6 +196,8 @@ namespace MeowDeep
             }
             jump |= CrewControls.Pressed("jump");
             use |= CrewControls.Pressed("interact");
+            useItem |= LootKinds.Parse(LootKinds.InPaws(actor), out var kind, out _) &&
+                (kind is LootKinds.Potion or LootKinds.Club) && CrewControls.Pressed("reachLeft");
             bool holding = !LootKinds.PawsEmpty(actor);
             // Q with something in the paws: a tap drops it; held past TossHoldDelay it charges a throw,
             // and releasing the key throws.
@@ -264,12 +267,13 @@ namespace MeowDeep
                 input.reachRight = reachRight = CrewControls.Held("reachRight");
                 input.jump = jump;
                 input.interact = use;
+                input.useItem = useItem;
                 input.drop = drop;
                 input.toss = toss;
                 input.emote = CrewMotion.SelectedEmote;
                 CrewMotion.SelectedEmote = 0;
             }
-            jump = use = drop = false;
+            jump = use = useItem = drop = false;
             toss = 0;
             session.Submit(input);
             if (session.IsHost) return;

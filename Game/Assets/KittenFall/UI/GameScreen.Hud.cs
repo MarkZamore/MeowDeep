@@ -164,14 +164,21 @@ namespace MeowDeep
                     : "Вы наблюдаете за отрядом.";
                 Text(new Rect(left,meter.y+34,right-left,41),spectator,16,Muted,TextAnchor.MiddleLeft,false,true);
             }
-            string paws=local.held>0 && local.held<Relics.Length ? Relics[local.held] :
-                LootKinds.InPaws(local) is { } loot ? LootKinds.Label(loot) : null;
+            string loot=LootKinds.InPaws(local);
+            string paws=local.held>0 && local.held<Relics.Length ? Relics[local.held] : loot==null ? null : LootKinds.Label(loot);
             if(paws!=null && local.hp>0)
             {
-                var item=new Rect(w-pad-330,h-pad-70,330,70);
+                LootKinds.Parse(loot,out var kind,out _);
+                string use=kind==LootKinds.Lantern?"Светит в лапах":null;
+                if (kind is LootKinds.Potion or LootKinds.Club)
+                    use=kind==LootKinds.Potion && local.hp>=CrewMember.MaxHealth?"Здоровье полное":
+                        kind==LootKinds.Club && local.clubRecovery>0?"Следующий удар через "+Mathf.CeilToInt(local.clubRecovery)+" с":
+                        "["+CrewControls.Label("reachLeft")+"] "+(kind==LootKinds.Potion?"выпить":"оглушить");
+                var item=new Rect(w-pad-330,h-pad-(use==null?70:94),330,use==null?70:94);
                 Box(item,Glass);
                 Text(new Rect(item.x,item.y+4,item.width,34),paws,20,Paper,TextAnchor.MiddleCenter);
-                Text(new Rect(item.x,item.y+36,item.width,28),"["+CrewControls.Label("drop")+"] уронить    [держать "+
+                if (use!=null) Text(new Rect(item.x,item.y+33,item.width,25),use,16,Paper,TextAnchor.MiddleCenter);
+                Text(new Rect(item.x,item.yMax-34,item.width,28),"["+CrewControls.Label("drop")+"] уронить    [держать "+
                     CrewControls.Label("drop")+"] бросить",15,Muted,TextAnchor.MiddleCenter);
             }
             if(game.IsSolo && local.rebirthPaid && local.hp>0)

@@ -66,7 +66,7 @@ namespace MeowDeep
         bool active, directPreview, waitingForMap, returningToMenu, colorContact;
         string requestedScene;
         readonly Queue<int> quickSelections = new Queue<int>();
-        int lastSnapshot = -1, localColor, localSequence;
+        int lastSnapshot = -1, localColor, localSequence, localShopOrder;
         bool localLeaveWardrobe;
         double nextBroadcast;
 
@@ -330,6 +330,7 @@ namespace MeowDeep
             actor.yaw = map.floor == 0 ? map.lobbySpawnYaw : 90;
             actor.pitch = actor.flash = actor.hurt = actor.crouchHold = actor.emoteTime = 0;
             actor.carryElapsed = actor.biteProtection = actor.noiseTravel = 0;
+            actor.clubRecovery = 0;
             actor.velocity = Vector3.zero;
             actor.stamina = 4;
             actor.height = 1.55f;
@@ -373,6 +374,7 @@ namespace MeowDeep
             input.sceneEpoch = State.sceneEpoch;
             input.hostEpoch = State.hostEpoch;
             if (quickSelections.Count != 0) input.quickSlot = quickSelections.Dequeue();
+            if (localShopOrder != 0) { input.shopOrder = localShopOrder; localShopOrder = 0; }
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
             if (localLeaveWardrobe) { input.leaveWardrobe = true; localLeaveWardrobe = false; }
             if (queuedVoice != 0) { input.voiceCommand = queuedVoice; queuedVoice = 0; }
@@ -404,6 +406,7 @@ namespace MeowDeep
             input.toss = input.toss > 0 ? Mathf.Clamp(input.toss, .01f, 1f) : 0;
             input.voice = Mathf.Clamp01(input.voice);
             if (input.voiceCommand < 0 || input.voiceCommand > (int)VoiceLexicon.Last) input.voiceCommand = 0;
+            if (!ShopCatalog.ValidOrder(input.shopOrder)) input.shopOrder = 0;
             input.move = Vector2.ClampMagnitude(input.move, 1);
             input.pitch = Mathf.Clamp(input.pitch, -78, 78);
             input.yaw = Mathf.Repeat(input.yaw, 360);
@@ -440,6 +443,7 @@ namespace MeowDeep
                 actor.flash = Mathf.Max(0, actor.flash - dt);
                 actor.hurt = Mathf.Max(0, actor.hurt - dt);
                 actor.biteProtection = Mathf.Max(0, actor.biteProtection - dt);
+                actor.clubRecovery = Mathf.Max(0, actor.clubRecovery - dt);
                 actor.emoteTime = Mathf.Max(0, actor.emoteTime - dt);
                 if (actor.reaction != CrewReaction.Normal)
                     ActorStage.Body(actor)?.AdvanceReaction(actor, dt);
@@ -469,11 +473,14 @@ namespace MeowDeep
                     CanChooseColor(actor, map, action.yaw, action.pitch))
                     actor.color = input.colorSelection - 1;
                 if (input.leaveWardrobe && State.phase == "Lobby" && NearColor(actor, map)) StepOffWardrobe(actor, map);
-                if (action.drop || action.interact || action.toss > 0 || action.voiceCommand != 0)
+                if (action.drop || action.interact || action.toss > 0 || action.voiceCommand != 0 ||
+                    action.useItem || action.shopOrder != 0)
                 {
                     float yaw = actor.yaw, pitch = actor.pitch;
                     actor.yaw = action.yaw;
                     actor.pitch = action.pitch;
+                    if (action.shopOrder != 0) BuyFromShop(actor, action);
+                    if (action.useItem) UseItemInPaws(actor);
                     if (action.drop) Drop(actor.id);
                     if (action.interact) Interact(actor.id);
                     if (action.toss > 0) Toss(actor.id, action.toss);
@@ -533,8 +540,28 @@ namespace MeowDeep
         {
             quickSelections.Clear();
             localColor = 0;
+            localShopOrder = 0;
             localLeaveWardrobe = false;
             queuedVoice = 0;
+        }
+
+        public bool OrderFromShop(int order)
+        {
+            if (!active || waitingForMap || State.transitioning || State.phase != "Lobby" ||
+                State.Find(LocalId)?.CanAct != true || !RadioLink.CanAdvance ||
+                localShopOrder != 0 || !ShopCatalog.ValidOrder(order)) return false;
+            localShopOrder = order;
+            return true;
+        }
+
+        void BuyFromShop(CrewMember actor, PilotInput action)
+        {
+            if (State.phase != "Lobby") return;
+            var target = CrewMotion.Aim(actor);
+            actor.shopResult = target && target.kind == StationKind.Shop
+                ? ShopCatalog.Buy(actor, ShopCatalog.Items[action.shopOrder - 1]) : ShopResult.TooFar;
+            actor.shopReceipt = action.sequence;
+            BroadcastSoon();
         }
 
         internal bool ChooseQuickSlot(int slot)

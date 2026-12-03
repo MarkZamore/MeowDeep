@@ -343,15 +343,36 @@ namespace MeowDeep
                 seenPaws.Add(actor.id);
                 if (!pawViews.TryGetValue(actor.id, out var view) || !view || pawKinds[actor.id] != kind)
                 {
-                    if (view) Destroy(view);
+                    if (view) { view.SetActive(false); Destroy(view); }
                     pawViews[actor.id] = view = Visual(kind, false);
                     pawKinds[actor.id] = kind;
+                    if (kind == LootKinds.Lantern)
+                        Instantiate(Resources.Load<GameObject>("MeowDeep/ShopItems/LanternLight"), view.transform, false);
                 }
                 var tilt = Quaternion.Euler(LootKinds.Find(kind).heldPitch, 0, 0);
+                if (kind == LootKinds.Club && actor.clubRecovery > ActorTuning.ClubRecovery - ActorTuning.ClubSwing)
+                {
+                    float progress = (ActorTuning.ClubRecovery - actor.clubRecovery) / ActorTuning.ClubSwing;
+                    float swing = Mathf.Sin(Mathf.PI * progress);
+                    tilt *= Quaternion.Euler(82f * swing, 0f, -35f * swing);
+                }
+                Vector3 eyes;
                 if (actor.id == game.LocalId && camera && !ActorStage.DirectorActive)
+                {
+                    eyes = camera.transform.position;
                     view.transform.SetPositionAndRotation(camera.transform.TransformPoint(.2f, -.21f, .52f), camera.transform.rotation * tilt);
+                }
                 else
-                    ActorStage.DrawCarried(view.transform, actor, tilt);
+                {
+                    eyes = ActorStage.DrawCarried(view.transform, actor, tilt);
+                }
+                if (kind == LootKinds.Lantern)
+                {
+                    var reach = view.transform.position - eyes;
+                    if (Physics.Raycast(eyes, reach.normalized, out var wall, reach.magnitude,
+                        Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                        view.transform.position = eyes + reach.normalized * Mathf.Max(0, wall.distance - .08f);
+                }
             }
             staleNames.Clear();
             foreach (var pair in pawViews)
