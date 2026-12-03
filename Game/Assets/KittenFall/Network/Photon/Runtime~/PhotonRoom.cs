@@ -14,10 +14,12 @@ namespace MeowDeep.Cloud
     {
         static Task stopping = Task.CompletedTask;
         const int StreamProtocol = 0x4d444533;
-        const int LatestState = 1, Acknowledgement = 2;
+        const int LatestState = 1, Acknowledgement = 2, ReplicationReceipt = 3;
+        const int SupportsReplication = 1;
         // At 15 snapshots/s, three packets can be awaiting ACK at 150 ms RTT.
         // The fourth slot accommodates a frame of dispatch delay on either end.
         const int MaxStateInFlight = 4;
+        const double InputSendInterval = 1d / 24;
         static readonly byte[] acknowledged = { 1 };
 
         sealed class StreamWindow
@@ -27,11 +29,16 @@ namespace MeowDeep.Cloud
             public RadioPacket next;
             public bool received;
             public int lastReceived;
+            public double nextSend;
+            public bool wantsPages;
+            public double replicatedUntil;
         }
 
         readonly CancellationTokenSource lifetime = new();
         readonly List<LobbyInfo> rooms = new();
         readonly List<FusionCheckpoint> pages = new();
+        readonly List<FusionCheckpoint> receivedPages = new();
+        readonly List<NetworkObject> completePages = new();
         readonly HashSet<PlayerRef> announced = new();
         readonly Queue<RadioPacket> beforeReady = new();
         readonly Dictionary<PlayerRef, StreamWindow> windows = new();
@@ -42,10 +49,11 @@ namespace MeowDeep.Cloud
         string identity, previousHost, publishedStage, browseRegion;
         string connectionId;
         bool host, ready, disposed, migrating, browsing, migratedRunnerStarted, cloudRestoreSeen;
-        int browseGeneration, latestRevision, streamSequence;
+        int browseGeneration, latestRevision, streamSequence, lastNativeRevision = -1, replicatedScene = -1;
         RadioPacket resumed, latest;
         bool initialUpload, uploadInProgress;
         double nextUpload;
+        double nextReceipt;
 
         public int Ping => runner && runner.IsRunning && !host ? (int)(1000 * runner.GetPlayerRtt(runner.LocalPlayer)) : 0;
         public bool Talking => voice && voice.Talking;
@@ -108,6 +116,10 @@ namespace MeowDeep.Cloud
                 args.Config = NetworkProjectConfig.Global;
                 args.Config.Simulation.ReplicationFeatures = NetworkProjectConfig.ReplicationFeatures.InterestManagement;
                 args.Config.Simulation.HostMigration = true;
+                // World snapshots span several transport packets. Allow a fragmented
+                // snapshot and acknowledgement traffic to drain in the same network send.
+                args.Config.Network.GameReliableChannelSendCount = Math.Max(4, args.Config.Network.GameReliableChannelSendCount);
+                args.Config.Network.GameChannelSendCount = Math.Max(4, args.Config.Network.GameChannelSendCount);
                 args.StartGameCancellationToken = lifetime.Token;
                 args.HostMigrationToken = migration;
                 args.HostMigrationResume = Restore;
@@ -222,24 +234,33 @@ namespace MeowDeep.Cloud
         void Send(PlayerRef destination, RadioPacket packet, bool reliable)
         {
             if (!ready || !runner || !runner.IsRunning) return;
-            StreamWindow window = null;
-            if (!reliable)
+            if (reliable)
             {
-                window = Window(destination);
-                if (window.inFlight.Count == MaxStateInFlight)
-                {
-                    window.next = packet;
-                    window.pending = true;
-                    return;
-                }
+                Transmit(destination, ReliableKey.FromInts(StreamProtocol, unchecked(++streamSequence)), FusionPacket.Encode(packet));
+                return;
             }
-            var bytes = FusionPacket.Encode(packet);
+            var window = Window(destination);
+            if (packet.op == RadioOp.Snapshot && Time.realtimeSinceStartupAsDouble < window.replicatedUntil) return;
+            window.next = packet;
+            window.pending = true;
+            Flush(destination, window);
+        }
+
+        void Flush(PlayerRef destination, StreamWindow window)
+        {
+            if (!window.pending || window.inFlight.Count == MaxStateInFlight) return;
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (destination.IsNone && now < window.nextSend) return;
+            var bytes = FusionPacket.Encode(window.next);
             int sequence = unchecked(++streamSequence);
-            window?.inFlight.Add(sequence);
-            try { Transmit(destination, ReliableKey.FromInts(StreamProtocol, sequence, reliable ? 0 : LatestState), bytes); }
+            window.inFlight.Add(sequence);
+            window.pending = false;
+            window.next = default;
+            if (destination.IsNone) window.nextSend = now + InputSendInterval;
+            try { Transmit(destination, ReliableKey.FromInts(StreamProtocol, sequence, LatestState), bytes); }
             catch
             {
-                window?.inFlight.Remove(sequence);
+                window.inFlight.Remove(sequence);
                 throw;
             }
         }
@@ -258,19 +279,24 @@ namespace MeowDeep.Cloud
 
         public void OnReliableDataReceived(NetworkRunner source, PlayerRef sender, ReliableKey key, ReadOnlySpan<byte> bytes)
         {
-            key.GetInts(out int protocol, out int sequence, out int stream, out _);
+            key.GetInts(out int protocol, out int sequence, out int stream, out int capability);
             if (protocol != StreamProtocol || !IsCurrent(source)) return;
             var remote = source.IsServer ? sender : PlayerRef.None;
+            if (stream == ReplicationReceipt)
+            {
+                if (source.IsServer && windows.TryGetValue(remote, out var receiver) && receiver.wantsPages)
+                    receiver.replicatedUntil = Time.realtimeSinceStartupAsDouble + 1.5;
+                return;
+            }
             if (stream == Acknowledgement)
             {
                 if (!windows.TryGetValue(remote, out var window) || !window.inFlight.Remove(sequence)) return;
-                if (window.pending)
+                if (source.IsServer && capability == SupportsReplication && !window.wantsPages && RadioLink.PeerId(sender.RawEncoded) != null)
                 {
-                    window.pending = false;
-                    var next = window.next;
-                    window.next = default;
-                    Send(remote, next, false);
+                    window.wantsPages = true;
+                    foreach (var page in pages) page.Object.SetPlayerAlwaysInterested(sender, true);
                 }
+                if (ready && source.IsRunning) Flush(remote, window);
                 return;
             }
             if ((source.IsServer && bytes.Length > 16 * 1024) ||
@@ -279,7 +305,8 @@ namespace MeowDeep.Cloud
             {
                 // Independent streams may complete out of order. ACK each transfer
                 // so the sender can progress, but apply only the newest state sample.
-                Transmit(remote, ReliableKey.FromInts(StreamProtocol, sequence, Acknowledgement), acknowledged);
+                Transmit(remote, ReliableKey.FromInts(StreamProtocol, sequence, Acknowledgement,
+                    source.IsServer ? 0 : SupportsReplication), acknowledged);
                 var window = Window(remote);
                 if (window.received && unchecked(sequence - window.lastReceived) <= 0) return;
                 window.received = true;
@@ -324,9 +351,10 @@ namespace MeowDeep.Cloud
             int count = (bytes.Length + FusionCheckpoint.PageBytes - 1) / FusionCheckpoint.PageBytes;
             while (pages.Count < count)
             {
-                var page = runner.Spawn(checkpointPrefab);
-                UnityEngine.Object.DontDestroyOnLoad(page.gameObject);
+                var page = runner.Spawn(checkpointPrefab, flags: NetworkSpawnFlags.DontDestroyOnLoad);
                 pages.Add(page.GetComponent<FusionCheckpoint>());
+                foreach (var peer in windows)
+                    if (peer.Value.wantsPages) page.SetPlayerAlwaysInterested(peer.Key, true);
             }
             for (int i = 0; i < count; i++) pages[i].Stage(bytes, i, Expedition.I.State.snapshot);
         }
@@ -347,6 +375,11 @@ namespace MeowDeep.Cloud
             pages.Clear();
             announced.Clear();
             windows.Clear();
+            receivedPages.Clear();
+            completePages.Clear();
+            nextReceipt = 0;
+            lastNativeRevision = -1;
+            replicatedScene = -1;
             beforeReady.Clear();
             publishedStage = null;
             initialUpload = uploadInProgress = false;
@@ -422,6 +455,11 @@ namespace MeowDeep.Cloud
 
         public void Tick()
         {
+            if (ready && !host && runner && runner.IsRunning)
+            {
+                if (windows.TryGetValue(PlayerRef.None, out var uplink)) Flush(PlayerRef.None, uplink);
+                if (RadioLink.IsConnected) ReadReplicatedSnapshot();
+            }
             if (migratedRunnerStarted && cloudRestoreSeen)
             {
                 migratedRunnerStarted = false;
@@ -437,6 +475,40 @@ namespace MeowDeep.Cloud
             if (!initialUpload && !uploadInProgress && ready && host && pages.Count != 0 &&
                 pages[0].TotalBytes > 0 && Time.realtimeSinceStartupAsDouble >= nextUpload)
                 UploadFirstSnapshot(runner);
+        }
+
+        void ReadReplicatedSnapshot()
+        {
+            receivedPages.Clear();
+            runner.GetAllBehaviours(receivedPages);
+            FusionCheckpoint first = null;
+            foreach (var page in receivedPages)
+                if (page.Page == 0 && page.TotalBytes > 0) { first = page; break; }
+            if (!first || first.TotalBytes > FusionPacket.MaxBytes || first.Revision <= lastNativeRevision) return;
+
+            // Pages are independent Fusion objects. Wait for every page of this
+            // revision before exposing any part of the world to the simulation.
+            int needed = (first.TotalBytes + FusionCheckpoint.PageBytes - 1) / FusionCheckpoint.PageBytes;
+            completePages.Clear();
+            foreach (var page in receivedPages)
+                if (page.Page >= 0 && page.Page < needed && page.TotalBytes == first.TotalBytes && page.Revision == first.Revision)
+                    completePages.Add(page.Object);
+            if (completePages.Count != needed) return;
+            var packet = FusionCheckpoint.Read(completePages, out int revision);
+            lastNativeRevision = revision;
+            if (revision > latestRevision)
+            {
+                Receive(packet);
+                if (latestRevision == revision && replicatedScene != packet.sceneEpoch)
+                {
+                    replicatedScene = packet.sceneEpoch;
+                    Debug.Log($"MeowDeep: Fusion replicated {Expedition.I.State.scene} revision={revision} hostEpoch={packet.hostEpoch}.");
+                }
+            }
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (latestRevision < revision || now < nextReceipt) return;
+            nextReceipt = now + .5;
+            Transmit(PlayerRef.None, ReliableKey.FromInts(StreamProtocol, unchecked(++streamSequence), ReplicationReceipt), acknowledged);
         }
 
         async void UploadFirstSnapshot(NetworkRunner source)
