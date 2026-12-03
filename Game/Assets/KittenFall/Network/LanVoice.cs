@@ -1,200 +1,158 @@
 using System;
 using System.Collections.Generic;
+using FishNet.Broadcast;
+using MetaVoiceChat;
+using MetaVoiceChat.Input;
+using MetaVoiceChat.Input.Mic;
+using MetaVoiceChat.NetProviders;
+using MetaVoiceChat.Output.AudioSource;
 using UnityEngine;
 
 namespace MeowDeep
 {
-    internal sealed class LanVoice : IDisposable
+    public struct LanVoiceFrame : IBroadcast
     {
-        const int Rate=16000;
-        internal const int Block=320;
-        readonly Dictionary<string,VoicePlayback> sources=new Dictionary<string,VoicePlayback>();
-        readonly List<string> removed=new List<string>();
-        readonly float[] samples=new float[Block];
-        string device;
-        AudioClip mic;
-        int position;
-        bool toggle;
-        int previousMode=-1;
-        double lastSent;
-        public bool Talking => lastSent>0 && Time.realtimeSinceStartupAsDouble-lastSent<.18;
+        public string sender;
+        public int index, sceneEpoch, hostEpoch;
+        public bool observer;
+        public double timestamp;
+        public byte[] opus;
+    }
 
-        public void Start()
+    internal sealed class LanVoice : INetProvider, IDisposable
+    {
+        internal const int MaxPayload = 800;
+        readonly Action<LanVoiceFrame> transmit;
+        readonly Dictionary<string, MetaVc> speakers = new Dictionary<string, MetaVc>();
+        readonly List<string> remove = new List<string>();
+        readonly string localId;
+        MetaVc microphone;
+        double lastSpeech;
+        int previousMode = -1;
+        bool toggle;
+        public bool IsLocalPlayerDeafened => false;
+        public bool Talking => lastSpeech > 0 && LanDiscovery.Now - lastSpeech < .2;
+
+        public LanVoice(string localId, Action<LanVoiceFrame> transmit)
         {
-            try
+            this.localId = localId;
+            this.transmit = transmit;
+            microphone = Create(localId, true);
+        }
+
+        MetaVc Create(string id, bool local)
+        {
+            var go = new GameObject(local ? "LAN microphone" : "LAN voice " + id);
+            go.SetActive(false);
+            UnityEngine.Object.DontDestroyOnLoad(go);
+            var vc = go.AddComponent<MetaVc>();
+            vc.config = new VcConfig();
+            vc.isDeafened = new();
+            vc.isInputMuted = new();
+            vc.isOutputMuted = new();
+            vc.isSpeaking = new();
+            var source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 1;
+            source.minDistance = 1.4f;
+            source.maxDistance = 20;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.dopplerLevel = 0;
+            source.outputAudioMixerGroup = Soundscape.VoiceGroup;
+            var output = go.AddComponent<VcAudioSourceOutput>();
+            output.metaVc = vc;
+            output.audioSource = source;
+            vc.audioOutput = output;
+            go.AddComponent<RadioTone>().Owner = id;
+            if (local)
             {
-                if (Microphone.devices.Length==0) return;
-                device=Microphone.devices[0];
-                mic=Microphone.Start(device,true,1,Rate);
+                var input = go.AddComponent<VcMicAudioInput>();
+                input.metaVc = vc;
+                input.optionalFirstInputFilter = go.AddComponent<LanVoiceGate>();
+                vc.audioInput = input;
+                source.mute = true;
             }
-            catch(Exception e) { Debug.LogWarning("MeowDeep microphone: "+e.Message); }
+            go.SetActive(true);
+            try { vc.StartClient(this, local, MaxPayload); }
+            catch { UnityEngine.Object.Destroy(go); throw; }
+            return vc;
+        }
+
+        public void RelayFrame(int index, double timestamp, ReadOnlySpan<byte> data)
+        {
+            var state = Expedition.I?.State;
+            var member = state?.Find(localId);
+            if (!RadioLink.IsConnected || member == null || data.Length == 0 || data.Length > MaxPayload) return;
+            lastSpeech = LanDiscovery.Now;
+            transmit(new LanVoiceFrame { sender = localId, index = index, timestamp = timestamp, opus = data.ToArray(),
+                sceneEpoch = state.sceneEpoch, hostEpoch = state.hostEpoch, observer = member.hp <= 0 });
+        }
+
+        internal static bool Valid(LanVoiceFrame frame, string sender)
+        {
+            var state = Expedition.I?.State;
+            var member = state?.Find(sender);
+            return RadioLink.IsConnected && member != null && frame.index >= 0 && frame.timestamp >= 0 &&
+                !double.IsInfinity(frame.timestamp) && !double.IsNaN(frame.timestamp) && frame.opus != null &&
+                frame.opus.Length > 0 && frame.opus.Length <= MaxPayload && frame.sceneEpoch == state.sceneEpoch &&
+                frame.hostEpoch == state.hostEpoch && frame.observer == (member.hp <= 0);
+        }
+
+        public void Receive(LanVoiceFrame frame)
+        {
+            if (!Valid(frame, frame.sender) || !RadioLink.CanHear(frame.sender, localId)) return;
+            if (!speakers.TryGetValue(frame.sender, out var vc)) speakers.Add(frame.sender, vc = Create(frame.sender, false));
+            Place(frame.sender, vc);
+            try { vc.ReceiveFrame(frame.index, frame.timestamp, 0, frame.opus); }
+            catch (ArgumentException) { /* Opus rejected this frame. Keep the stream open. */ }
+        }
+
+        void Place(string id, MetaVc vc)
+        {
+            var member = Expedition.I.State.Find(id);
+            var avatar = RadioLink.Avatar(id);
+            vc.transform.position = (avatar ? avatar.position : member.position) + Vector3.up * .9f;
+            var source = ((VcAudioSourceOutput)vc.audioOutput).audioSource;
+            source.spatialBlend = member.hp > 0 ? 1 : 0;
+            source.volume = RadioLink.Volume(id);
+            if (!source.outputAudioMixerGroup) source.outputAudioMixerGroup = Soundscape.VoiceGroup;
         }
         public void Tick()
         {
-            var state=Expedition.I.State;
-            removed.Clear();
-            foreach(var entry in sources)
-                if (!entry.Value || state.Find(entry.Key)==null) removed.Add(entry.Key);
-            foreach(string id in removed) Forget(id);
-            if (!mic) return;
-            int now=Microphone.GetPosition(device);
-            if (now<0) return;
-            int available=(now-position+mic.samples)%mic.samples;
-            if (available>Rate/4) { position=(now-Block+mic.samples)%mic.samples; available=Block; }
-            int mode=GameSettings.Data.radioMode;
-            if (mode!=previousMode) { previousMode=mode; toggle=false; }
-            if (mode==1 && CrewControls.Pressed("radio") && !GameScreen.BlocksInput) toggle=!toggle;
-            bool allowed=mode==0 || (mode==1 ? toggle : !GameScreen.BlocksInput && CrewControls.Held("radio"));
-            while (available>=Block)
-            {
-                bool read=mic.GetData(samples,position);
-                position=(position+Block)%mic.samples; available-=Block;
-                if (!read || !allowed) continue;
-                float sum=0;
-                foreach(float sample in samples) sum+=sample*sample;
-                if (mode==0 && sum/Block<.00007f) continue;
-                var packet=new byte[Block];
-                for (int i=0;i<Block;i++) packet[i]=Encode(samples[i]);
-                RadioLink.MicrophoneFrame(packet);
-                lastSent=Time.realtimeSinceStartupAsDouble;
-            }
+            int mode = GameSettings.Data.radioMode;
+            if (mode != previousMode) { previousMode = mode; toggle = false; }
+            if (mode == 1 && CrewControls.Pressed("radio") && !GameScreen.BlocksInput) toggle = !toggle;
+            microphone.isInputMuted.Value = mode == 1 ? !toggle : mode != 0 && (GameScreen.BlocksInput || !CrewControls.Held("radio"));
+            remove.Clear();
+            foreach (var pair in speakers)
+                if (RadioLink.CanHear(pair.Key, localId)) Place(pair.Key, pair.Value);
+                else remove.Add(pair.Key);
+            foreach (var id in remove) { Close(speakers[id]); speakers.Remove(id); }
         }
-        // G.711 mu-law, mono 16 kHz. One 20 ms frame fits a single Tugboat datagram.
-        internal static byte Encode(float sample)
+
+        static void Close(MetaVc vc)
         {
-            int pcm=Mathf.Clamp(Mathf.RoundToInt(sample*32767),-32635,32635);
-            int sign=pcm<0?128:0;
-            int biased=Math.Abs(pcm)+132;
-            int exponent=7;
-            for(int bit=0x4000;exponent>0 && (biased&bit)==0;bit>>=1) exponent--;
-            return (byte)~(sign | (exponent<<4) | ((biased>>(exponent+3))&15));
-        }
-        internal static float Decode(byte value)
-        {
-            int bits=~value;
-            int magnitude=(((bits & 15)*8+132)<<((bits>>4)&7))-132;
-            return ((bits&128)!=0?-magnitude:magnitude)/32768f;
-        }
-        public void Receive(string id,byte[] bytes)
-        {
-            if (bytes==null || bytes.Length!=Block || id==null) return;
-            var session=Expedition.I;
-            var member=session.State.Find(id);
-            var listener=session.State.Find(session.LocalId);
-            if (member==null || listener==null || member==listener || (member.hp<=0)!=(listener.hp<=0)) return;
-            if (!sources.TryGetValue(id,out var source) || !source)
-            {
-                var go=new GameObject("Рация "+member.name);
-                UnityEngine.Object.DontDestroyOnLoad(go);
-                source=go.AddComponent<VoicePlayback>();
-                source.Init(id,Rate); sources[id]=source;
-            }
-            source.Push(bytes);
-        }
-        public void Forget(string id)
-        {
-            if (sources.TryGetValue(id,out var view) && view) UnityEngine.Object.Destroy(view.gameObject);
-            sources.Remove(id);
+            if (!vc) return;
+            vc.StopClient();
+            vc.gameObject.SetActive(false);
+            UnityEngine.Object.Destroy(vc.gameObject);
         }
         public void Dispose()
         {
-            if (mic)
-            {
-                Microphone.End(device); UnityEngine.Object.Destroy(mic); mic=null;
-            }
-            foreach(var speaker in sources.Values) if(speaker) UnityEngine.Object.Destroy(speaker.gameObject);
-            sources.Clear();
+            Close(microphone);
+            foreach (var speaker in speakers.Values) Close(speaker);
+            speakers.Clear();
         }
-    }
-    internal sealed class VoicePlayback : MonoBehaviour
-    {
-        readonly object gate=new object();
-        readonly float[] ring=new float[8192];
-        int read,write,count;
-        bool primed;
-        AudioClip clip;
-        AudioSource source;
-        string owner;
-        public void Init(string id,int rate)
-        {
-            owner=id;
-            source=gameObject.AddComponent<AudioSource>();
-            source.playOnAwake=false; source.loop=true;
-            source.minDistance=1.4f; source.maxDistance=20f;
-            source.rolloffMode=AudioRolloffMode.Linear;
-            source.dopplerLevel=0; source.outputAudioMixerGroup=Soundscape.VoiceGroup;
-            gameObject.AddComponent<RadioTone>().Owner=id;
-            clip=AudioClip.Create("LAN "+id,rate,1,rate,true,Fill);
-            source.clip=clip; source.Play();
-        }
-        public void Push(byte[] bytes)
-        {
-            lock(gate)
-            {
-                foreach (byte b in bytes)
-                {
-                    if (count==ring.Length) { read=(read+1)%ring.Length; count--; }
-                    ring[write]=LanVoice.Decode(b); write=(write+1)%ring.Length; count++;
-                }
-                if (count>=LanVoice.Block*3) primed=true;
-            }
-        }
-        void Fill(float[] data)
-        {
-            lock(gate)
-            {
-                int n=primed?Math.Min(count,data.Length):0;
-                for(int i=0;i<n;i++) { data[i]=ring[read]; read=(read+1)%ring.Length; }
-                count-=n;
-                Array.Clear(data,n,data.Length-n);
-                if(count==0) primed=false;
-            }
-        }
-        void LateUpdate()
-        {
-            if (!source || !Expedition.I) return;
-            var s=Expedition.I;
-            var m=s.State.Find(owner);
-            var local=s.State.Find(s.LocalId);
-            source.mute=m==null || local==null || (local.hp<=0)!=(m.hp<=0);
-            if (source.mute)
-            {
-                lock(gate) { count=0; read=write; primed=false; }
-                return;
-            }
-            var view=ActorStage.Body(m);
-            transform.position=(view ? view.transform.position : m.position)+Vector3.up*.9f;
-            source.spatialBlend=m.hp>0?1:0;
-            source.volume=RadioLink.Volume(owner);
-            if (!source.outputAudioMixerGroup) source.outputAudioMixerGroup=Soundscape.VoiceGroup;
-        }
-        void OnDestroy() { if(clip) Destroy(clip); }
     }
 
-    // Read Unity scene state on the main thread. Process only the received voice stream.
-    public sealed class RadioTone : MonoBehaviour
+    internal sealed class LanVoiceGate : VcInputFilter
     {
-        public string Owner;
-        volatile bool mask;
-        float blend,phase,increment;
-        void Awake() { increment=2f*Mathf.PI*100f/Mathf.Max(1,AudioSettings.outputSampleRate); }
-        void Update() { mask=Expedition.I && Expedition.I.State.Find(Owner)?.held==3; }
-        void OnAudioFilterRead(float[] data,int channels)
+        protected override void Filter(int index, ref float[] samples)
         {
-            float target=mask?1f:0f;
-            for(int i=0;i<data.Length;i+=channels)
-            {
-                blend+=.002f*(target-blend);
-                float modulation=1f+blend*.65f*(.70f*(float)Math.Sin(phase)-1f);
-                phase+=increment; if(phase>=2f*(float)Math.PI) phase-=2f*(float)Math.PI;
-                for(int ch=0;ch<channels;ch++)
-                {
-                    float sample=data[i+ch]*2.5f*modulation;
-                    data[i+ch]=sample/(1f+.5f*Math.Abs(sample));
-                    if(data[i+ch]>1f) data[i+ch]=1f;
-                    if(data[i+ch]<-1f) data[i+ch]=-1f;
-                }
-            }
+            if (GameSettings.Data.radioMode != 0) return;
+            float power = 0;
+            foreach (float sample in samples) power += sample * sample;
+            if (power < .00007f * samples.Length) samples = null;
         }
     }
 }

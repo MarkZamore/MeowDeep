@@ -16,7 +16,7 @@ namespace MeowDeep
         WorldMap map;
         Camera playerCamera;
         CrewMember lastSnapshot;
-        int sequence, acknowledged = -1, spectator;
+        int sequence, acknowledged = -1, spectator, hostEpoch;
         float yaw, pitch;
         bool initializedLook, jump, use, drop;
         public static bool DirectorActive { get; set; }
@@ -138,6 +138,14 @@ namespace MeowDeep
         void FixedUpdate()
         {
             if (!GetActor(out var session, out var actor) || !initializedLook || actor.hp <= 0 || session.State.transitioning) return;
+            if (hostEpoch != session.State.hostEpoch)
+            {
+                hostEpoch = session.State.hostEpoch;
+                unconfirmed.Clear();
+                lastSnapshot = null;
+                acknowledged = -1;
+            }
+            sequence = Mathf.Max(sequence, actor.lastInput);
             var input = new PilotInput { sequence = ++sequence, yaw = yaw, pitch = pitch };
             if (!GameScreen.BlocksInput && !DirectorActive)
             {
@@ -193,6 +201,7 @@ namespace MeowDeep
             predicted.exhausted = source.exhausted;
             predicted.height = source.height;
             predicted.crouchHold = source.crouchHold;
+            predicted.noiseTravel = source.noiseTravel;
         }
 
         void LateUpdate()

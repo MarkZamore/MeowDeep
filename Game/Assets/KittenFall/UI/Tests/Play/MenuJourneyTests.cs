@@ -1,4 +1,7 @@
+#if UNITY_EDITOR
+using System;
 using System.Collections;
+using System.IO;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -11,9 +14,14 @@ namespace MeowDeep.Tests
     public sealed class MenuJourneyTests
     {
         Keyboard keys, original;
+        string testDirectory;
         [UnitySetUp]
         public IEnumerator Boot()
         {
+            testDirectory=Path.Combine(Application.temporaryCachePath,"MeowDeep-Menu-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(testDirectory);
+            File.WriteAllText(Path.Combine(testDirectory,"settings.json"),"{\"playerName\":\"Рысь\"}");
+            GameSettings.UseTestDirectory(testDirectory);
             original=Keyboard.current;
             keys=InputSystem.AddDevice<Keyboard>();
             yield return SceneManager.LoadSceneAsync("Intro");
@@ -26,6 +34,8 @@ namespace MeowDeep.Tests
             if (original!=null && original.added) original.MakeCurrent();
             if (Expedition.I!=null && WorldMap.Current) Expedition.I.Leave();
             yield return null;
+            GameSettings.UseTestDirectory(null);
+            Directory.Delete(testDirectory,true);
         }
         IEnumerator Tap(Key key)
         {
@@ -41,13 +51,24 @@ namespace MeowDeep.Tests
                 yield return null;
             Assert.AreEqual(name,GameScreen.CurrentPage);
             Assert.IsFalse(ScreenCinema.BlocksInput);
+            yield return null;
         }
 
+        IEnumerator ConfirmSuggestedName()
+        {
+            yield return Tap(Key.Escape);
+            yield return AwaitPage("Name");
+            Assert.AreEqual("Рысь",GameSettings.Data.playerName);
+            Assert.IsFalse(GameSettings.Data.nameConfirmed);
+            yield return Tap(Key.Enter);
+            yield return Tap(Key.Enter);
+            yield return AwaitPage("Main");
+            Assert.IsTrue(GameSettings.Data.nameConfirmed);
+        }
         [UnityTest]
         public IEnumerator IntroEscapeIsConsumedAndAllFiveMenuActionsCanReceiveKeyboardFocus()
         {
-            yield return Tap(Key.Escape);
-            yield return AwaitPage("Main");
+            yield return ConfirmSuggestedName();
             Assert.AreEqual("Menu",SceneManager.GetActiveScene().name);
             Assert.AreEqual("home0",GameScreen.CurrentFocus);
             for(int i=1;i<=4;i++)
@@ -64,8 +85,7 @@ namespace MeowDeep.Tests
         [UnityTest]
         public IEnumerator IndependentSoloActionOpensTheThreeDimensionalLobby()
         {
-            yield return Tap(Key.Escape);
-            yield return AwaitPage("Main");
+            yield return ConfirmSuggestedName();
             yield return Tap(Key.DownArrow);
             yield return Tap(Key.DownArrow);
             yield return Tap(Key.Enter);
@@ -74,5 +94,46 @@ namespace MeowDeep.Tests
             Assert.IsNotNull(WorldMap.Current);
             Assert.IsTrue(Expedition.I.IsSolo);
         }
+        [UnityTest]
+        public IEnumerator NameCannotBeSkippedAndIsRequestedOnlyOnceAfterConfirmation()
+        {
+            yield return Tap(Key.Escape);
+            yield return AwaitPage("Name");
+            yield return Tap(Key.Escape);
+            Assert.AreEqual("Quit",GameScreen.CurrentPage);
+            yield return Tap(Key.Escape);
+            yield return AwaitPage("Name");
+            yield return Tap(Key.Enter);
+            yield return Tap(Key.Enter);
+            yield return AwaitPage("Main");
+            GameSettings.UseTestDirectory(testDirectory);
+            yield return SceneManager.LoadSceneAsync("Menu");
+            yield return AwaitPage("Main");
+            Assert.AreEqual("Рысь",GameSettings.Data.playerName);
+            Assert.IsTrue(GameSettings.Data.nameConfirmed);
+        }
+        [UnityTest]
+        public IEnumerator PlayerCanOpenBothCreationFormsAndReturnToMain()
+        {
+            yield return ConfirmSuggestedName();
+            yield return Tap(Key.Enter);
+            yield return AwaitPage("Transport");
+            yield return Tap(Key.Enter);
+            yield return AwaitPage("Create");
+            Assert.AreEqual("roomName",GameScreen.CurrentFocus);
+            yield return Tap(Key.Escape);
+            yield return AwaitPage("Transport");
+            yield return Tap(Key.DownArrow);
+            Assert.AreEqual("internet",GameScreen.CurrentFocus);
+            yield return Tap(Key.Enter);
+            yield return AwaitPage("Create");
+            yield return Tap(Key.DownArrow);
+            yield return Tap(Key.DownArrow);
+            Assert.AreEqual("region",GameScreen.CurrentFocus);
+            yield return Tap(Key.Escape);
+            yield return Tap(Key.Escape);
+            yield return AwaitPage("Main");
+        }
     }
 }
+#endif

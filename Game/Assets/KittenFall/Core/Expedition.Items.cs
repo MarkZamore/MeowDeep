@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace MeowDeep
@@ -55,13 +54,11 @@ namespace MeowDeep
 
     public sealed partial class Expedition
     {
-        readonly Dictionary<string, float> carryTimers = new Dictionary<string, float>();
-        int fusedParts;
         static readonly string[] relicNames = { "", "hot", "noisy", "voice", "heavy", "flash", "key" };
 
         void CreateItems(WorldMap map)
         {
-            fusedParts = 0;
+            State.fusedParts = 0;
             if (map.floor < 1) { State.items = Array.Empty<Relic>(); return; }
             State.items = new Relic[6];
             for (int i = 0; i < 6; i++)
@@ -89,7 +86,7 @@ namespace MeowDeep
         {
             var item = Item(id);
             if (!RelicRules.Take(actor, item)) return;
-            carryTimers[actor.id] = 0;
+            actor.carryElapsed = 0;
             Soundscape.Pickup(item.position);
             if (id == 2) Ring(item, actor);
             item.position = InHands(actor);
@@ -121,7 +118,7 @@ namespace MeowDeep
             item.position = ground + Vector3.up * .16f;
             item.owner = "";
             actor.held = 0;
-            carryTimers.Remove(id);
+            actor.carryElapsed = 0;
             CrewMotion.Noise(ground, 9);
             BroadcastSoon();
         }
@@ -136,8 +133,8 @@ namespace MeowDeep
             to.held = item.id;
             item.owner = to.id;
             item.position = InHands(to);
-            carryTimers.Remove(from.id);
-            carryTimers[to.id] = 0;
+            from.carryElapsed = 0;
+            to.carryElapsed = 0;
             if (item.id == 2) Ring(item, to);
             BroadcastSoon();
             return true;
@@ -145,7 +142,7 @@ namespace MeowDeep
 
         public void Interact(string id)
         {
-            if (!IsHost || State.transitioning) return;
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning) return;
             var actor = State.Find(id);
             if (actor == null || actor.hp == 0) return;
             var target = CrewMotion.Aim(actor);
@@ -173,12 +170,12 @@ namespace MeowDeep
                     Pick(actor, target.index);
                     break;
                 case StationKind.Socket:
-                    if (RelicRules.Fuse(State, actor, Item(actor.held), target.index, ref fusedParts))
-                    { carryTimers.Remove(id); BroadcastSoon(); }
+                    if (RelicRules.Fuse(State, actor, Item(actor.held), target.index, ref State.fusedParts))
+                    { actor.carryElapsed = 0; BroadcastSoon(); }
                     break;
                 case StationKind.HandIn:
                     if (RelicRules.Offer(State, actor, Item(actor.held)))
-                    { carryTimers.Remove(id); BroadcastSoon(); }
+                    { actor.carryElapsed = 0; BroadcastSoon(); }
                     break;
             }
         }
@@ -196,10 +193,9 @@ namespace MeowDeep
                 case 5: interval = 4; break;
                 default: return;
             }
-            carryTimers.TryGetValue(actor.id, out float elapsed);
-            elapsed += dt;
-            if (elapsed + .00005f < interval) { carryTimers[actor.id] = elapsed; return; }
-            carryTimers[actor.id] = Mathf.Max(0, elapsed - interval);
+            float elapsed = actor.carryElapsed + dt;
+            if (elapsed + .00005f < interval) { actor.carryElapsed = elapsed; return; }
+            actor.carryElapsed = Mathf.Max(0, elapsed - interval);
             if (item.id == 1) Damage(actor.id, 10);
             else if (item.id == 2) Ring(item, actor);
             else actor.flash = 3;
@@ -208,7 +204,7 @@ namespace MeowDeep
         public string CheatArtifact(string playerId, string action, string argument)
         {
             var actor = State.Find(playerId);
-            if (!IsHost || State.transitioning || actor == null || !actor.dev ||
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || actor == null || !actor.dev ||
                 (State.phase != "Lab" && State.phase != "Dungeon")) return "Требуются права разработчика в активной локации.";
             action = (action ?? "").Trim().ToLowerInvariant();
             argument = (argument ?? "").Trim();
@@ -218,9 +214,9 @@ namespace MeowDeep
                 case "clear":
                     foreach (var person in State.crew) person.held = 0;
                     foreach (var sample in State.items) { sample.active = false; sample.owner = ""; }
-                    State.sockets = fusedParts = 0;
+                    State.sockets = State.fusedParts = 0;
                     State.exitOpen = false;
-                    carryTimers.Clear();
+                    foreach (var person in State.crew) person.carryElapsed = 0;
                     break;
                 case "spawn":
                     bool all = argument.Equals("all", StringComparison.OrdinalIgnoreCase);
@@ -229,7 +225,7 @@ namespace MeowDeep
                     foreach (var sample in State.items)
                     {
                         if (sample.id == 6 || (!all && sample.id != id) || !string.IsNullOrEmpty(sample.owner) ||
-                            (fusedParts & (1 << (sample.id - 1))) != 0) continue;
+                            (State.fusedParts & (1 << (sample.id - 1))) != 0) continue;
                         float lateral = all ? (sample.id - 3) * .42f : 0;
                         Vector3 ahead = actor.position + facing * new Vector3(lateral, .7f, 1.2f);
                         sample.position = Physics.Raycast(ahead, Vector3.down, out var ground, 2,

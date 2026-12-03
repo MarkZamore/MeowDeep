@@ -7,19 +7,22 @@ namespace MeowDeep
     public sealed partial class GameScreen
     {
         int lobbyPage;
+        string recoveredId;
+        RunCheckpoint[] recovered = Array.Empty<RunCheckpoint>();
+        int recoveredPage, profileWins, profileDifficulty;
         void Dialog()
         {
             switch (page)
             {
+                case ScreenPage.Name: NameForm(); break;
                 case ScreenPage.Transport:
                     Panel(guest?"Присоединиться к игре":"Создать игру",245);
-                    ActionRow("lan","Локальная сеть",()=>Show(ScreenPage.Lan));
-                    ActionRow("steam","Steam",()=>{
-                        Show(ScreenPage.Steam); lobbyPage=0; RadioLink.BrowseSteam(guest);
-                    });
+                    ActionRow("lan","Локальная сеть / VPN",()=>OpenNetwork(NetworkMode.Lan));
+                    ActionRow("internet","Интернет",()=>OpenNetwork(NetworkMode.Internet));
                     ActionRow("back","Назад",Back); break;
-                case ScreenPage.Lan: LanForm(); break;
-                case ScreenPage.Steam: SteamForm(); break;
+                case ScreenPage.Create: CreateForm(); break;
+                case ScreenPage.Catalog: Catalog(); break;
+                case ScreenPage.Password: PasswordForm(); break;
                 case ScreenPage.Connecting:
                     Panel("Подключение",217);
                     Note(string.IsNullOrWhiteSpace(RadioLink.Status)?"Устанавливаем соединение...":RadioLink.Clean(RadioLink.Status),60);
@@ -29,10 +32,12 @@ namespace MeowDeep
                 case ScreenPage.Addresses: NetworkDetails(); break;
                 case ScreenPage.Slots: Slots(); break;
                 case ScreenPage.Run: RunOptions(); break;
+                case ScreenPage.Recovered: RecoveredRuns(); break;
                 case ScreenPage.Overwrite:
                     Panel("Заменить сохранение?",267);
                     Note("Прежний забег в слоте "+selectedSlot+" будет заменён по окончании отсчёта.",60);
-                    ActionRow("replace","Начать новый забег",()=>Pick(false,true));
+                    if (recoveredId==null) ActionRow("replace","Начать новый забег",()=>Pick(false,true));
+                    else ActionRow("replace","Восстановить забег",()=>PickRecovered(true));
                     ActionRow("back","Назад",Back); break;
                 case ScreenPage.Colors:
                     Panel("Цвет шерсти",249);
@@ -61,50 +66,10 @@ namespace MeowDeep
             start();
             connectionBusy=RadioLink.Busy;
         }
-        void LanForm()
-        {
-            var prefs=GameSettings.Data;
-            Panel(guest?"Войти по IPv4":"Локальная сеть",guest?384:329);
-            Field("name","Имя игрока",ref prefs.playerName,32);
-            if (guest) Field("ipv4","IPv4 хоста",ref prefs.hostAddress,64);
-            Note(FormStatus(),49);
-            ActionRow("go",guest?"Присоединиться":"Создать лобби",()=>BeginConnection(()=>{
-                if (guest) RadioLink.JoinLan(prefs.playerName,prefs.hostAddress.Trim());
-                else RadioLink.HostLan(prefs.playerName);
-            }));
-            ActionRow("back","Назад",Back);
-        }
         string FormStatus()
         {
             if (Time.unscaledTime<notifyUntil && !string.IsNullOrEmpty(notice)) return notice;
             return RadioLink.Clean(RadioLink.Status??"");
-        }
-        void SteamForm()
-        {
-            var prefs=GameSettings.Data;
-            var rooms=RadioLink.SteamRooms;
-            int count=rooms?.Count??0;
-            lobbyPage=Mathf.Clamp(lobbyPage,0,Mathf.Max(0,(count-1)/3));
-            Panel(guest?"Лобби друзей в Steam":"Лобби Steam",guest?572:271);
-            if (guest)
-            {
-                if (count==0) Note("Открытые лобби друзей не найдены.",37);
-                for (int i=lobbyPage*3;i<Mathf.Min(count,lobbyPage*3+3);i++)
-                {
-                    var room=rooms[i];
-                    ActionRow("room"+i,RadioLink.Clean(room.name),()=>{
-                        prefs.steamId=room.id.ToString();
-                        BeginConnection(()=>RadioLink.JoinSteam(prefs.steamId));
-                    });
-                }
-                if (count>3) ActionRow("more","Страница "+(lobbyPage+1)+" / "+((count+2)/3),()=>lobbyPage=(lobbyPage+1)%((count+2)/3));
-                ActionRow("refresh","Обновить список",()=>RadioLink.RefreshSteam());
-                Field("lobbyId","ID лобби",ref prefs.steamId,48);
-                ActionRow("byId","Войти по ID",()=>BeginConnection(()=>RadioLink.JoinSteam(prefs.steamId.Trim())));
-            }
-            else ActionRow("create","Создать лобби",()=>BeginConnection(()=>RadioLink.HostSteam()));
-            Note(FormStatus(),58);
-            ActionRow("back","Назад",Back);
         }
         void PauseMenu()
         {
@@ -115,11 +80,11 @@ namespace MeowDeep
             if (connected)
             {
                 ActionRow("peers","Громкость напарников",()=>Show(ScreenPage.Peers));
-                if (RadioLink.IsSteam || Expedition.I.IsHost)
-                    ActionRow("addresses",RadioLink.IsSteam?"Лобби Steam":"Адреса хоста",()=>{
-                        addresses=RadioLink.IsSteam?Array.Empty<string>():RadioLink.LanAddresses();
-                        Show(ScreenPage.Addresses);
-                    });
+                ActionRow("addresses","Сведения о лобби",()=>{
+                    lobbyPage=0;
+                    addresses=RadioLink.IsInternet || !Expedition.I.IsHost ? Array.Empty<string>() : RadioLink.LanAddresses();
+                    Show(ScreenPage.Addresses);
+                });
             }
             ActionRow("leave","Выйти в главное меню",()=>Show(ScreenPage.Leave));
             ActionRow("quit","Выйти из игры",()=>{quitFrom=page; Show(ScreenPage.Quit);});
@@ -140,12 +105,17 @@ namespace MeowDeep
         }
         void NetworkDetails()
         {
-            if (RadioLink.IsSteam)
+            if (RadioLink.IsInternet || !Expedition.I.IsHost)
             {
-                Panel("Лобби Steam",304);
-                Note("ID   "+RadioLink.SteamId);
-                ActionRow("copy","Скопировать ID",()=>GUIUtility.systemCopyBuffer=RadioLink.SteamId.ToString());
-                ActionRow("invite","Пригласить друзей",()=>RadioLink.Invite());
+                var current=RadioLink.CurrentRoom;
+                Panel(NetworkLabel(RadioLink.IsInternet?NetworkMode.Internet:NetworkMode.Lan),290);
+                if (current!=null)
+                {
+                    Note(RadioLink.Clean(current.name));
+                    Note(RoomDetails(current));
+                    if (!string.IsNullOrEmpty(current.location))
+                        ActionRow("copy",RadioLink.IsInternet?"Скопировать регион":"Скопировать IPv4",()=>GUIUtility.systemCopyBuffer=current.location);
+                }
             }
             else
             {
@@ -185,7 +155,8 @@ namespace MeowDeep
             {
                 int slot=n;
                 ActionRow("slot"+n,"Слот "+n+"     "+Describe(Expedition.I.Slot(n)),()=>{
-                    selectedSlot=slot; difficulty=1; Show(ScreenPage.Run);
+                    selectedSlot=slot; difficulty=1; recoveredId=null;
+                    recovered=Expedition.I.RecoveredRuns(); recoveredPage=0; Show(ScreenPage.Run);
                 });
             }
             ActionRow("back","Закрыть",Back);
@@ -193,7 +164,7 @@ namespace MeowDeep
         void RunOptions()
         {
             var slot=Expedition.I.Slot(selectedSlot);
-            Panel("Слот "+selectedSlot,410);
+            Panel("Слот "+selectedSlot,recovered.Length>0?465:410);
             Note(Describe(slot),47);
             if (slot.status==SlotCondition.Active) ActionRow("continue","Продолжить забег",()=>Pick(true,false));
             int limit=unlocked;
@@ -203,7 +174,10 @@ namespace MeowDeep
             Button(new Rect(line.x,line.y,third,line.height),"previous","<",()=>difficulty=Mathf.Max(1,difficulty-1));
             Text(new Rect(line.x+third,line.y,2*third,line.height),"Сложность "+difficulty,21,Paper,TextAnchor.MiddleCenter);
             Button(new Rect(line.xMax-third,line.y,third,line.height),"next",">",()=>difficulty=Mathf.Min(limit,difficulty+1));
+            if (recovered.Length>0)
+                ActionRow("recover","Продолжить переданный хостом забег",()=>Show(ScreenPage.Recovered));
             ActionRow("new","Новый забег",()=>{
+                recoveredId=null;
                 if(slot.status==SlotCondition.Empty) Pick(false,false);
                 else Show(ScreenPage.Overwrite);
             });
@@ -213,6 +187,31 @@ namespace MeowDeep
         void Pick(bool resume,bool overwrite)
         {
             if (Expedition.I.SelectSlot(selectedSlot,difficulty,resume,overwrite)) Show(ScreenPage.Play);
+            else Notify(Expedition.I.Message);
+        }
+        void RecoveredRuns()
+        {
+            Panel("Переданные забеги", 430);
+            const int perPage=4;
+            int pages=Mathf.Max(1,(recovered.Length+perPage-1)/perPage);
+            recoveredPage=Mathf.Clamp(recoveredPage,0,pages-1);
+            for (int i=recoveredPage*perPage;i<Mathf.Min(recovered.Length,(recoveredPage+1)*perPage);i++)
+            {
+                var entry=recovered[i];
+                string date=DateTimeOffset.TryParse(entry.savedUtc,out var utc)?utc.ToLocalTime().ToString("dd.MM.yy HH:mm"):"";
+                ActionRow("restore/"+entry.runId,GameIdentity.Floors[entry.floor]+"  /  Сл. "+entry.difficulty+"  /  "+date,()=>{
+                    recoveredId=entry.runId;
+                    if (Expedition.I.Slot(selectedSlot).status==SlotCondition.Empty) PickRecovered(false);
+                    else Show(ScreenPage.Overwrite);
+                });
+            }
+            if(pages>1) ActionRow("more","Страница "+(recoveredPage+1)+" из "+pages+"   ›",()=>recoveredPage=(recoveredPage+1)%pages);
+            if (Time.unscaledTime<notifyUntil) Note(notice,45);
+            ActionRow("back","Назад",Back);
+        }
+        void PickRecovered(bool replace)
+        {
+            if (Expedition.I.SelectRecovered(selectedSlot,recoveredId,replace)) Show(ScreenPage.Play);
             else Notify(Expedition.I.Message);
         }
 
@@ -235,13 +234,20 @@ namespace MeowDeep
         {
             var p=GameSettings.Data;
             Panel("Настройки",tab==2?719:580);
-            string[] titles={"Графика","Звук","Управление"};
+            string[] titles={"Графика","Звук","Управление","Профиль"};
             var tabs=Row(39);
-            for(int i=0;i<3;i++)
+            for(int i=0;i<titles.Length;i++)
             {
                 int index=i;
-                var rect=new Rect(tabs.x+i*tabs.width/3,tabs.y,tabs.width/3-4,tabs.height);
-                Button(rect,"tab"+i,titles[i],()=>{tab=index; capture=null; controls.Clear();});
+                var rect=new Rect(tabs.x+i*tabs.width/titles.Length,tabs.y,tabs.width/titles.Length-4,tabs.height);
+                Button(rect,"tab"+i,titles[i],()=>{
+                    tab=index; capture=null; controls.Clear();
+                    if(index==3)
+                    {
+                        profileWins=Expedition.I.Victories;
+                        profileDifficulty=Expedition.I.Unlocked;
+                    }
+                });
                 if(tab==i) Box(new Rect(rect.x+1,rect.yMax-3,rect.width-2,3),Brass);
             }
             if(tab==0)
@@ -264,7 +270,7 @@ namespace MeowDeep
                 string[] modes={"По голосу","По нажатию","При удержании"};
                 ActionRow("radio","Рация     "+modes[p.radioMode],()=>p.radioMode=(p.radioMode+1)%3);
             }
-            else
+            else if(tab==2)
             {
                 Slider("sensitivity","Чувствительность мыши",p.sensitivity,.1f,3f,v=>p.sensitivity=v);
                 for(int i=0;i<CrewControls.Actions.Length;i++)
@@ -275,6 +281,13 @@ namespace MeowDeep
                         capture=action;captureFrame=Time.frameCount;
                     });
                 }
+            }
+            else
+            {
+                Note("Имя игрока   "+GameSettings.Data.playerName);
+                ActionRow("rename","Сменить имя",OpenName);
+                Note("Победы   "+profileWins);
+                Note("Открытая сложность   "+profileDifficulty);
             }
             ActionRow("back","Сохранить и вернуться",Back);
         }

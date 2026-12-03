@@ -22,4 +22,6 @@ __pycache__/
 Thumbs.db
 /Game/Assets/Photon/
 /Game/Assets/Photon.meta
+/Game/Assets/MetaVoiceChat/Runtime/
+/Game/Assets/MetaVoiceChat/Runtime.meta
 

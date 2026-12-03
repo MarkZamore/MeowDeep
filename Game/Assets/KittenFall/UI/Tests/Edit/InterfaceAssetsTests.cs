@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -8,6 +9,30 @@ namespace MeowDeep.Tests
 {
     public sealed class InterfaceAssetsTests
     {
+        [Test]
+        public void NamesCountVisibleCharactersAndNormalizeBeforeSaving()
+        {
+            Assert.IsTrue(GameSettings.TryPlayerName("  C\u0327ат  ",out var normalized));
+            Assert.AreEqual("Çат",normalized);
+            string cats=string.Concat(Enumerable.Repeat("😺",32));
+            Assert.IsTrue(GameSettings.TryPlayerName(cats,out _));
+            Assert.IsFalse(GameSettings.TryPlayerName(cats+"😺",out _));
+            string flags=string.Concat(Enumerable.Repeat("🇰🇿",32));
+            Assert.IsTrue(GameSettings.TryPlayerName(flags,out _));
+            Assert.IsFalse(GameSettings.TryPlayerName(flags+"а",out _));
+            Assert.IsTrue(GameSettings.TryPlayerName("Котёнок :3",out _));
+        }
+
+        [TestCase(" ")]
+        [TestCase("\u200B")]
+        [TestCase("\u0301")]
+        [TestCase("За\u202Eд")]
+        [TestCase("Имя\n")]
+        [TestCase("Кот\t2")]
+        public void InvisibleNamesAndDisplayControlCharactersAreRejected(string name)
+        {
+            Assert.IsFalse(GameSettings.TryPlayerName(name,out _));
+        }
         [Test]
         public void ReopeningDamagedBindingsKeepsValidChoicesAndRestoresAllControls()
         {

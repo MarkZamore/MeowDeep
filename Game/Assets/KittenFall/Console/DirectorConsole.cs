@@ -21,7 +21,7 @@ namespace MeowDeep
 
         static DirectorConsole instance;
         static int swallowed = -1;
-        bool open, hostDev, wasDev, focusField;
+        bool open, wasDev, focusField;
         enum Hotkey { Toggle, Escape, Submit }
         readonly bool[] deviceHeld = new bool[3], guiHeld = new bool[3];
         readonly int[] lastPress = { -1, -1, -1 };
@@ -38,7 +38,7 @@ namespace MeowDeep
         public static bool HideHud => instance && instance.shots && instance.shots.HideHud;
         public static bool TestRequested => Expedition.I && Expedition.I.TestMode;
         Expedition Game => Expedition.I;
-        bool Dev => Game && (Game.IsHost || Game.State.phase == "Menu" ? hostDev : Game.State.Find(Game.LocalId)?.dev == true);
+        bool Dev => Game && (Game.State.phase == "Menu" ? Game.TestMode : Game.State.Find(Game.LocalId)?.dev == true);
         bool InWorld => WorldMap.Current && !Game.State.transitioning;
         bool Hunt => Game.State.phase == "Lab" || Game.State.phase == "Dungeon";
 
@@ -69,13 +69,11 @@ namespace MeowDeep
             Close();
             shots.ResetForScene();
             senses.Clear();
-            if (scene.name == "Menu" || scene.name == "Intro") hostDev = false;
         }
 
         void Update()
         {
             if (!Game) return;
-            if (Game.IsHost && hostDev && Game.State.Find(Game.LocalId) is CrewMember local) local.dev = true;
             if (!Dev && wasDev) { shots.ResetForScene(); senses.Clear(); }
             wasDev = Dev;
             if (!KeyboardAvailable) { Close(); return; }
@@ -87,7 +85,8 @@ namespace MeowDeep
         }
 
         bool KeyboardAvailable => Game && !Game.State.transitioning && !ScreenCinema.BlocksInput &&
-            !GameScreen.ChatOpen && Game.State.phase != "Intro";
+            !GameScreen.ChatOpen && Game.State.phase != "Intro" &&
+            (Game.State.phase != "Menu" || GameSettings.Data.nameConfirmed);
 
         void ReadDevice(Hotkey key, ButtonControl first, ButtonControl second = null)
         {
@@ -216,7 +215,7 @@ namespace MeowDeep
 
         string Dispatch(string command)
         {
-            if (!Game || Game.State.transitioning || ScreenCinema.BlocksInput || GameScreen.ChatOpen)
+            if (!Game || !RadioLink.CanAdvance || Game.State.transitioning || ScreenCinema.BlocksInput || GameScreen.ChatOpen)
                 return "Дождитесь окончания перехода или закройте чат.";
             string[] a = Words(command);
             if (a.Length == 0) return "help";
@@ -234,11 +233,11 @@ namespace MeowDeep
                         return string.Join("\n", Game.State.crew.OrderBy(p => p.index).Select(p =>
                             $"{p.index + 1}/6  {p.id}  {p.name}  {Mathf.Clamp(p.hp, 0, 100)} HP  {(p.hp <= 0 ? "наблюдает" : "в игре")}"));
                     case "net" when a.Length == 1 || a.Length == 2 && op == "stats":
-                        string transport = !RadioLink.IsConnected ? "нет соединения" : RadioLink.IsSteam ? "Steam + Photon Realtime" : "FishNet Tugboat IPv4";
+                        string transport = RadioLink.TransportName;
                         string side = Game.IsSolo ? "соло" : Game.IsHost ? "хост" : RadioLink.IsConnected ? "гость" : "меню";
                         return $"{side} / {transport} / {RadioLink.Protocol} / {1f / Mathf.Max(Time.unscaledDeltaTime, .001f):0} FPS / {RadioLink.Ping} мс";
                     case "role": return ChangeRole(a, op);
-                    case "connect": return Connect(a, op);
+                    case "connect": return Connect(a);
                     case "cam":
                         if (!Dev) return DeveloperOnly;
                         if (!InWorld) return "Камера доступна в 3D-сцене.";
@@ -297,12 +296,13 @@ namespace MeowDeep
                     RadioLink.SendConsoleCommand("role user");
                     return "Запрос отправлен хосту.";
                 }
-                hostDev = op == "dev";
-                if (menu) Game.TestMode = hostDev;
-                if (local != null) local.dev = hostDev;
-                if (!hostDev)
+                bool enable = op == "dev";
+                if (menu) Game.TestMode = enable;
+                if (local != null) local.dev = enable;
+                if (!enable)
                 {
                     foreach (var p in Game.State.crew) p.dev = false;
+                    foreach (var p in Game.State.absent) p.dev = false;
                     shots.ResetForScene(); senses.Clear();
                 }
                 return Role();
@@ -318,22 +318,20 @@ namespace MeowDeep
             return "role [dev|user|grant <id>|revoke <id>]";
         }
 
-        string Connect(string[] a, string op)
+        string Connect(string[] a)
         {
             if (Game.State.phase != "Menu") return "Подключение доступно из меню.";
-            if (a.Length == 3 && op == "steam" && ulong.TryParse(a[2], out var id) && id != 0)
-            { RadioLink.JoinSteam(a[2]); Close(); return "Подключение к Steam."; }
             if (a.Length == 2 && IPAddress.TryParse(a[1], out var ip) && ip.AddressFamily == AddressFamily.InterNetwork &&
                 a[1].Split('.').Length == 4)
             { RadioLink.JoinLan(GameSettings.Data.playerName, ip.ToString()); Close(); return "Подключение к LAN."; }
-            return "connect <IPv4> | connect steam <ID>";
+            return "connect <IPv4>. Для закрытого лобби введите пароль в меню подключения.";
         }
 
-        // The caller supplies the ID bound to the accepted FishNet connection.
+        // The caller supplies the crew ID bound to the admitted network peer.
         public static string OnRemoteCommand(string authenticatedCrewId, string command)
         {
             var c = instance;
-            if (!c || !c.Game || !c.Game.IsHost || c.Game.IsSolo || c.Game.State.transitioning ||
+            if (!c || !c.Game || !c.Game.IsHost || c.Game.IsSolo || !RadioLink.CanAdvance || c.Game.State.transitioning ||
                 authenticatedCrewId == c.Game.LocalId) return "Запрос недоступен.";
             var actor = c.Game.State.Find(authenticatedCrewId);
             if (actor == null) return "Участник не допущен.";
@@ -359,7 +357,6 @@ namespace MeowDeep
                     if (op == "enter" && Game.TestMode && (Game.State.phase == "Menu" && !remote || Game.State.phase == "Lobby"))
                     {
                         Game.EnterLab();
-                        if (hostDev && Game.State.Find(Game.LocalId) is CrewMember host) host.dev = true;
                         return "Переход на полигон.";
                     }
                     if (Game.State.phase == "Lab" && op == "exit") { Game.ExitLab(); return "Выход с полигона."; }

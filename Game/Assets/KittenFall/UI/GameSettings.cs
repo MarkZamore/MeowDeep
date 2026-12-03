@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -9,7 +10,8 @@ namespace MeowDeep
     [Serializable]
     public sealed class Preferences
     {
-        public string installationId, playerName = "", hostAddress = "127.0.0.1", steamId = "";
+        public string installationId, playerName = "", hostAddress = "127.0.0.1", region = "";
+        public bool nameConfirmed;
         public bool fullscreen, vSync = true, showFps, showPing, signalNoise = true;
         public float sensitivity = 1f, brightness = 1f;
         public float masterVolume = .85f, musicVolume = .55f, worldVolume = .85f, voiceVolume = 1f, uiVolume = .8f;
@@ -21,9 +23,81 @@ namespace MeowDeep
     {
         static Preferences data;
         static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
-        public static string UserData => Path.GetFullPath(Path.Combine(Application.dataPath, "..", "UserData"));
+        public static string UserData
+        {
+            get
+            {
+#if UNITY_EDITOR
+                if (testDirectory != null) return testDirectory;
+#endif
+                return Path.GetFullPath(Path.Combine(Application.dataPath, "..", "UserData"));
+            }
+        }
+#if UNITY_EDITOR
+        static string testDirectory;
+        public static void UseTestDirectory(string path)
+        {
+            testDirectory = path;
+            data = null;
+        }
+#endif
         static string Filename => Path.Combine(UserData, "settings.json");
         public static Preferences Data => data ?? Load();
+
+        public static bool TryPlayerName(string raw, out string name)
+        {
+            name = "";
+            if (string.IsNullOrWhiteSpace(raw) || raw.Length > 256) return false;
+            for (int i = 0; i < raw.Length; i++)
+            {
+                char c = raw[i];
+                if (char.IsControl(c) || c == '\u2028' || c == '\u2029') return false;
+                if (!char.IsSurrogate(c)) continue;
+                if (!char.IsSurrogatePair(raw, i)) return false;
+                i++;
+            }
+            string candidate;
+            try { candidate = raw.Normalize(NormalizationForm.FormC).Trim(); }
+            catch (ArgumentException) { return false; }
+
+            var elements = StringInfo.GetTextElementEnumerator(candidate);
+            int length = 0;
+            bool previousEmoji = false, joinEmoji = false, unpairedFlag = false;
+            while (elements.MoveNext())
+            {
+                string element = elements.GetTextElement();
+                int first = char.ConvertToUtf32(element, 0);
+                for (int i = 0; i < element.Length;)
+                {
+                    int scalar = char.ConvertToUtf32(element, i);
+                    var category = CharUnicodeInfo.GetUnicodeCategory(element, i);
+                    if (category == UnicodeCategory.Format && scalar != 0x200D ||
+                        category == UnicodeCategory.OtherNotAssigned) return false;
+                    i += char.IsSurrogatePair(element, i) ? 2 : 1;
+                }
+                // Older Mono versions split joined emoji and flag pairs into several text elements.
+                if (first == 0x200D)
+                {
+                    if (!previousEmoji || joinEmoji) return false;
+                    joinEmoji = true;
+                    continue;
+                }
+                bool emoji = first >= 0x1F000 && first <= 0x1FAFF || first >= 0x2300 && first <= 0x27FF;
+                bool flag = first >= 0x1F1E6 && first <= 0x1F1FF && element.Length == 2;
+                bool modifier = first >= 0x1F3FB && first <= 0x1F3FF;
+                var leading = CharUnicodeInfo.GetUnicodeCategory(element, 0);
+                if (leading == UnicodeCategory.NonSpacingMark || leading == UnicodeCategory.EnclosingMark ||
+                    leading == UnicodeCategory.SpacingCombiningMark || joinEmoji && !emoji || modifier && !previousEmoji)
+                    return false;
+                if (!joinEmoji && !(flag && unpairedFlag) && !modifier && ++length > 32) return false;
+                unpairedFlag = flag && !unpairedFlag;
+                previousEmoji = emoji;
+                joinEmoji = false;
+            }
+            if (length == 0 || joinEmoji) return false;
+            name = candidate;
+            return true;
+        }
 
         static Preferences Load()
         {
@@ -40,7 +114,8 @@ namespace MeowDeep
                 }
                 bool fresh = !Guid.TryParse(data.installationId, out _);
                 if (fresh) data.installationId = Guid.NewGuid().ToString("D");
-                if (string.IsNullOrWhiteSpace(data.playerName)) data.playerName = Environment.UserName;
+                if (TryPlayerName(data.playerName, out var normalized)) data.playerName = normalized;
+                else data.nameConfirmed = false;
                 data.sensitivity = Mathf.Clamp(data.sensitivity, .1f, 3f);
                 data.brightness = Mathf.Clamp(data.brightness, .5f, 1.5f);
                 data.radioMode = Mathf.Clamp(data.radioMode, 0, 2);

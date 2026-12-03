@@ -34,10 +34,52 @@ namespace MeowDeep.Tests
         public void HostSelectsChatRecipients(bool fromDead,bool toDead,bool visible)
             => Assert.AreEqual(visible,RadioLink.ChatAudience(fromDead,toDead));
 
-        [TestCase(-.65f)]
-        [TestCase(0f)]
-        [TestCase(.77f)]
-        public void LanVoiceMuLawPreservesAmplitude(float sample)
-            => Assert.AreEqual(sample,LanVoice.Decode(LanVoice.Encode(sample)),.025f);
+        [Test]
+        public void CommandsMatchBothHostAndSceneGeneration()
+        {
+            var state = new WorldState { sceneEpoch = 7, hostEpoch = 2 };
+            var packet = new RadioPacket(RadioOp.Input, "{}") { hostEpoch = 2, sceneEpoch = 7 };
+            Assert.IsTrue(RadioLink.Current(packet, state));
+            packet.hostEpoch--;
+            Assert.IsFalse(RadioLink.Current(packet, state));
+            packet.hostEpoch++;
+            packet.sceneEpoch--;
+            Assert.IsFalse(RadioLink.Current(packet, state));
+        }
+
+        [Test]
+        public void RejoiningPlayerProvesOwnershipAndPasswordForThisChallenge()
+        {
+            var directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "MeowDeep-" + Guid.NewGuid().ToString("N"));
+            string file = System.IO.Path.Combine(directory, "profile.key");
+            try
+            {
+                var challenge = new JoinChallenge { protocol = "test", nonce = NetworkIdentity.RandomToken(),
+                    salt = NetworkIdentity.RandomToken(), locked = true };
+                var key = NetworkIdentity.RoomKey("kitten", challenge.salt);
+                string firstId;
+                using (var player = NetworkIdentity.Load(directory, "profile"))
+                {
+                    firstId = player.Id;
+                    var correct = player.Answer(challenge, "Кот", "kitten");
+                    Assert.IsTrue(NetworkIdentity.Verify(challenge, correct, key));
+                    var wrong = player.Answer(challenge, "Кот", "другой");
+                    Assert.IsFalse(NetworkIdentity.Verify(challenge, wrong, key));
+                    correct.id = Guid.NewGuid().ToString("D");
+                    Assert.IsFalse(NetworkIdentity.Verify(challenge, correct, key));
+                    correct.id = firstId;
+                    challenge.nonce = NetworkIdentity.RandomToken();
+                    Assert.IsFalse(NetworkIdentity.Verify(challenge, correct, key));
+                }
+                using var reopened = NetworkIdentity.Load(directory, "profile");
+                Assert.AreEqual(firstId, reopened.Id);
+                Assert.IsTrue(NetworkIdentity.Verify(challenge, reopened.Answer(challenge, "Кот", "kitten"), key));
+            }
+            finally
+            {
+                if (System.IO.File.Exists(file)) System.IO.File.Delete(file);
+                if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory);
+            }
+        }
     }
 }

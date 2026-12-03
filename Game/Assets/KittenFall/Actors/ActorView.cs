@@ -16,7 +16,7 @@ namespace MeowDeep
         Quaternion restRotation, headRest, leftRest, rightRest;
         Renderer[] surfaces;
         MaterialPropertyBlock ink;
-        float stepTravel, noiseTravel;
+        float stepTravel;
         int foot, lastColor = -1, lastAnimation;
         Vector3 previousVisual;
         bool initialized, wasHidden;
@@ -81,16 +81,6 @@ namespace MeowDeep
             if (Mathf.Approximately(h, Controller.height)) return;
             Controller.height = h;
             Controller.center = new Vector3(0, h * .5f, 0);
-        }
-
-        internal void TrackNoise(float distance, bool sprint)
-        {
-            noiseTravel += distance;
-            while (noiseTravel >= ActorTuning.StepDistance)
-            {
-                noiseTravel -= ActorTuning.StepDistance;
-                CrewMotion.Noise(transform.position, sprint ? ActorTuning.RunningNoise : ActorTuning.WalkingNoise);
-            }
         }
 
         internal void Present(CrewMember actor, bool firstPerson)

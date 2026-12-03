@@ -95,13 +95,13 @@ namespace MeowDeep
             active = true;
             LocalId = id;
             State.crew = new[] { Person(id, name, 0) };
+            State.crew[0].dev = State.test;
         }
 
         static CrewMember Person(string id, string name, int index)
         {
-            if (string.IsNullOrWhiteSpace(name)) name = "Кот";
-            name = name.Trim();
-            return new CrewMember { id = id, name = name.Length > 32 ? name.Substring(0, 32) : name, index = index };
+            if (!GameSettings.TryPlayerName(name, out var displayName)) displayName = "Кот";
+            return new CrewMember { id = id, name = displayName, index = index };
         }
 
         public void Solo()
@@ -126,18 +126,33 @@ namespace MeowDeep
 
         public bool Admit(string id, string name, out string reason)
         {
-            if (!active || !IsHost || IsSolo || State.phase != "Lobby")
-                reason = "Забег уже начался.";
+            if (!active || !IsHost || !RadioLink.CanAdvance || IsSolo || (State.phase != "Lobby" && State.phase != "Dungeon" && State.phase != "Lab"))
+                reason = "Сессия недоступна.";
             else if (string.IsNullOrWhiteSpace(id) || id.Length > 128 || State.Find(id) != null)
                 reason = "Идентификатор участника занят или недействителен.";
+            else if (!GameSettings.TryPlayerName(name, out var displayName))
+                reason = "Недопустимое имя участника.";
             else if (State.crew.Length >= 6)
                 reason = "Все шесть мест заняты.";
             else
             {
                 int index = 0;
                 while (Array.Exists(State.crew, member => member.index == index)) index++;
-                var newcomer = Person(id, name, index);
-                if (WorldMap.Current != null && WorldMap.Current.floor == 0) Place(newcomer, WorldMap.Current);
+                var newcomer = Array.Find(State.absent, actor => actor.id == id);
+                if (newcomer != null)
+                {
+                    State.absent = Array.FindAll(State.absent, actor => actor.id != id);
+                    newcomer.index = index;
+                    newcomer.name = displayName;
+                    newcomer.lastInput = 0;
+                }
+                else
+                {
+                    newcomer = Person(id, displayName, index);
+                    if (State.phase == "Dungeon") newcomer.hp = 0;
+                    if (!State.transitioning && WorldMap.Current && WorldMap.Current.floor == State.floor)
+                        Place(newcomer, WorldMap.Current);
+                }
                 var crew = new List<CrewMember>(State.crew) { newcomer };
                 State.crew = crew.ToArray();
                 reason = "";
@@ -149,15 +164,19 @@ namespace MeowDeep
 
         public void Depart(string id)
         {
-            if (!IsHost || id == LocalId || State.Find(id) == null) return;
+            var member = State.Find(id);
+            if (!IsHost || id == LocalId || member == null) return;
             Drop(id);
+            if (State.phase == "Dungeon" && member.participated)
+            {
+                Array.Resize(ref State.absent, State.absent.Length + 1);
+                State.absent[State.absent.Length - 1] = member;
+            }
             var crew = new List<CrewMember>(State.crew);
             crew.RemoveAll(actor => actor.id == id);
             State.crew = crew.ToArray();
             controls.Remove(id);
-            carryTimers.Remove(id);
-            protection.Remove(id);
-            if (State.phase == "Dungeon" && !State.transitioning)
+            if (State.phase == "Dungeon" && !waitingForMap && !State.transitioning)
             {
                 if (NoSurvivors()) BackToLobby();
                 else CheckExit();
@@ -189,8 +208,6 @@ namespace MeowDeep
             requestedScene = null;
             LocalId = Message = "";
             controls.Clear();
-            carryTimers.Clear();
-            protection.Clear();
             ForgetRun();
             lastSnapshot = -1;
             localColor = localSequence = 0;
@@ -211,14 +228,14 @@ namespace MeowDeep
             State.phase = State.floor >= 1 && State.floor <= 5 ? "Dungeon" : scene;
             State.sceneEpoch++;
             State.transitioning = true;
+            State.finale = finale;
+            State.watcher = null;
             State.countdown = -1;
             State.items = Array.Empty<Relic>();
-            State.sockets = 0;
+            State.sockets = State.fusedParts = 0;
             State.exitOpen = false;
             State.enemyMode = "";
             controls.Clear();
-            carryTimers.Clear();
-            protection.Clear();
             foreach (var actor in State.crew) actor.held = 0;
             colorContact = false;
             BroadcastSoon();
@@ -263,13 +280,14 @@ namespace MeowDeep
             if (name != State.scene) return;
             requestedScene = null;
             waitingForMap = false;
-            if (!IsHost || WorldMap.Current == null) return;
-            FillMap(WorldMap.Current);
+            if (!IsHost || !RadioLink.CanAdvance || WorldMap.Current == null) return;
+            if (directPreview || State.transitioning) FillMap(WorldMap.Current);
         }
 
         void FillMap(WorldMap map)
         {
             foreach (var actor in State.crew) Place(actor, map);
+            foreach (var actor in State.absent) Place(actor, map);
             State.enemyPosition = map.enemy;
             State.enemyYaw = 90;
             State.enemyMode = State.floor == 0 ? "" : "Patrol";
@@ -283,6 +301,7 @@ namespace MeowDeep
             if (map.spawns.Length > 0) actor.position = map.spawns[Mathf.Min(actor.index, map.spawns.Length - 1)];
             actor.yaw = map.floor == 6 ? 0 : 90;
             actor.pitch = actor.flash = actor.hurt = actor.crouchHold = actor.emoteTime = 0;
+            actor.carryElapsed = actor.biteProtection = actor.noiseTravel = 0;
             actor.velocity = Vector3.zero;
             actor.stamina = 4;
             actor.height = 1.55f;
@@ -293,8 +312,10 @@ namespace MeowDeep
 
         public void ApplySnapshot(WorldState incoming)
         {
-            if (!active || IsHost || incoming == null || incoming.snapshot <= lastSnapshot) return;
-            bool finale = incoming.victory > State.victory && incoming.scene == "Lobby";
+            if (!active || IsHost || incoming == null || incoming.hostEpoch < State.hostEpoch ||
+                (incoming.hostEpoch == State.hostEpoch && incoming.snapshot <= lastSnapshot)) return;
+            bool changedScene = incoming.sceneEpoch != State.sceneEpoch;
+            bool finale = lastSnapshot >= 0 && incoming.victory > State.victory && incoming.scene == "Lobby";
             if (!waitingForMap && incoming.sceneEpoch == State.sceneEpoch)
             {
                 foreach (var pickup in incoming.items)
@@ -307,8 +328,9 @@ namespace MeowDeep
             }
             lastSnapshot = incoming.snapshot;
             State = incoming;
+            RecordLocalVictory();
             if (requestedScene == incoming.scene && waitingForMap) return;
-            if (SceneManager.GetActiveScene().name != incoming.scene || finale)
+            if (changedScene || SceneManager.GetActiveScene().name != incoming.scene || finale)
                 LoadMap(incoming.scene, finale);
         }
 
@@ -318,6 +340,7 @@ namespace MeowDeep
             if (input.sequence <= 0) input.sequence = ++localSequence;
             else localSequence = input.sequence;
             input.sceneEpoch = State.sceneEpoch;
+            input.hostEpoch = State.hostEpoch;
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
             if (IsHost) HostInput(LocalId, input);
             else RadioLink.Send(input);
@@ -327,7 +350,8 @@ namespace MeowDeep
 
         public void HostInput(string id, PilotInput input)
         {
-            if (!IsHost || State.transitioning || input.sceneEpoch != State.sceneEpoch ||
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || input.sceneEpoch != State.sceneEpoch || input.hostEpoch != State.hostEpoch ||
+                input.sequence <= 0 ||
                 !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch)) return;
             var actor = State.Find(id);
             if (actor == null || actor.hp <= 0) return;
@@ -341,18 +365,25 @@ namespace MeowDeep
         void FixedUpdate()
         {
             var map = WorldMap.Current;
+            if (active && !waitingForMap && State.transitioning && IsHost && RadioLink.CanAdvance &&
+                map && map.gameObject.scene.name == State.scene) FillMap(map);
             if (!active || waitingForMap || State.transitioning || map == null || map.floor != State.floor) return;
             var local = State.Find(LocalId);
             bool inColors = State.phase == "Lobby" && local != null && NearColor(local, map);
             if (inColors && !colorContact) PanelRequested?.Invoke("Colors");
             colorContact = inColors;
-            if (!IsHost) return;
-            float dt = Time.fixedDeltaTime;
+            if (!IsHost || !RadioLink.CanAdvance) return;
+            Simulate(map, Time.fixedDeltaTime);
+        }
+
+        void Simulate(WorldMap map, float dt)
+        {
             var crew = State.crew;
             foreach (var actor in crew)
             {
                 actor.flash = Mathf.Max(0, actor.flash - dt);
                 actor.hurt = Mathf.Max(0, actor.hurt - dt);
+                actor.biteProtection = Mathf.Max(0, actor.biteProtection - dt);
                 actor.emoteTime = Mathf.Max(0, actor.emoteTime - dt);
                 if (actor.hp <= 0) continue;
                 var input = new PilotInput { yaw = actor.yaw, pitch = actor.pitch };
@@ -386,12 +417,17 @@ namespace MeowDeep
                 if (State.countdown <= 0) BeginRun();
             }
             else if (State.phase == "Dungeon") CheckExit();
+            if (!State.transitioning && WatcherBrain.Current) WatcherBrain.Current.Tick(this, dt);
         }
 
         void LateUpdate()
         {
-            if (!IsHost || IsSolo || Time.unscaledTimeAsDouble < nextBroadcast) return;
+            if (!IsHost || !RadioLink.CanAdvance) return;
+            RecordLocalVictory();
+            if (IsSolo || Time.unscaledTimeAsDouble < nextBroadcast) return;
             State.snapshot++;
+            if (WatcherBrain.Current && WatcherBrain.Current.gameObject.scene.name == State.scene && !State.transitioning)
+                State.watcher = WatcherBrain.Current.Capture();
             RadioLink.Broadcast(State);
             nextBroadcast = Time.unscaledTimeAsDouble + 1d / 15;
         }
@@ -409,7 +445,7 @@ namespace MeowDeep
             if (color < 0 || color > 1 || State.phase != "Lobby") return;
             var actor = State.Find(LocalId);
             if (actor == null || WorldMap.Current == null || !NearColor(actor, WorldMap.Current)) return;
-            if (IsHost) actor.color = color;
+            if (IsHost && RadioLink.CanAdvance) actor.color = color;
             else localColor = color + 1;
         }
     }

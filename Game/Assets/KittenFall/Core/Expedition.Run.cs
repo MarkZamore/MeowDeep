@@ -12,9 +12,12 @@ namespace MeowDeep
             public SlotInfo viewed;
             public int difficulty;
             public bool resume;
+            public SlotInfo recovered;
         }
 
-        RunStore disk;
+        RunStore disk, runDisk;
+        string creditedVictory;
+        double nextAwardRetry;
         bool storeTest, labFromMenu;
         SlotInfo entryOnDisk;
         LaunchChoice chosen;
@@ -47,6 +50,31 @@ namespace MeowDeep
             }
         }
 
+        public int Victories
+        {
+            get
+            {
+                try { return Disk.Victories; }
+                catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); return 0; }
+            }
+        }
+
+        void RecordLocalVictory()
+        {
+            if (string.IsNullOrEmpty(State.lastWinId) || State.lastWinId == creditedVictory ||
+                Array.IndexOf(State.winners, LocalId) < 0 || Time.unscaledTimeAsDouble < nextAwardRetry) return;
+            try
+            {
+                Disk.RecordVictory(State.lastWinId, State.lastWinDifficulty);
+                creditedVictory = State.lastWinId;
+            }
+            catch (Exception error) when (StorageFailure(error))
+            {
+                nextAwardRetry = Time.unscaledTimeAsDouble + 5;
+                StorageMessage(error);
+            }
+        }
+
         static bool StorageFailure(Exception error) =>
             error is IOException || error is UnauthorizedAccessException || error is System.Security.SecurityException;
 
@@ -58,7 +86,9 @@ namespace MeowDeep
 
         void ForgetRun()
         {
-            disk = null;
+            disk = runDisk = null;
+            creditedVictory = null;
+            nextAwardRetry = 0;
             entryOnDisk = null;
             shown.Clear();
             chosen = null;
@@ -83,7 +113,7 @@ namespace MeowDeep
 
         public bool SelectSlot(int slot, int difficulty, bool resume, bool replace)
         {
-            if (!IsHost || State.phase != "Lobby" || State.transitioning || slot is < 1 or > 3) return false;
+            if (!IsHost || !RadioLink.CanAdvance || State.phase != "Lobby" || State.transitioning || slot is < 1 or > 3) return false;
             if (State.countdown >= 0) { Message = "Сначала отмените отсчёт у куба."; return false; }
             try
             {
@@ -114,6 +144,10 @@ namespace MeowDeep
                     return false;
                 }
                 chosen = new LaunchChoice { viewed = current, resume = resume, difficulty = selected };
+                runDisk = Disk;
+                State.entry = resume ? current.checkpoint : null;
+                State.runId = resume ? CheckpointId(current) : Guid.NewGuid().ToString("N");
+                State.resumeSelected = resume;
                 State.slot = slot;
                 State.difficulty = selected;
                 Message = "Слот " + slot + " выбран. Активируйте куб запуска.";
@@ -138,11 +172,18 @@ namespace MeowDeep
             if (launch == null) return;
             try
             {
-                SlotInfo current = Disk.Read(launch.viewed.number);
+                SlotInfo current = runDisk.Read(launch.viewed.number);
                 if (!launch.viewed.SameVersion(current))
                     throw new IOException("Слот изменился. Выберите его заново.");
-                var entry = launch.resume ? current.checkpoint :
-                    RunCheckpoint.AtEntry(1, launch.difficulty, 0, State.crew);
+                var entry = launch.resume ? State.entry :
+                    RunCheckpoint.AtEntry(1, launch.difficulty, 0, State.crew, State.runId);
+                if (string.IsNullOrEmpty(entry.runId)) entry.runId = State.runId;
+                if (launch.resume && LocalId != GameSettings.Data.installationId &&
+                    !Array.Exists(entry.health, actor => actor.id == LocalId))
+                {
+                    var ownLegacy = Array.Find(entry.health, actor => actor.id == GameSettings.Data.installationId);
+                    if (ownLegacy != null) ownLegacy.id = LocalId;
+                }
                 if (launch.resume && Array.TrueForAll(State.crew, actor => entry.HealthFor(actor.id) == 0))
                 {
                     Message = "У подключённых участников нет живого персонажа в этой контрольной точке.";
@@ -150,11 +191,21 @@ namespace MeowDeep
                     State.slot = 0;
                     return;
                 }
-                entryOnDisk = launch.resume ? current : Disk.Save(current, entry);
-                State.slot = current.number;
+                entryOnDisk = runDisk.Save(current, entry);
+                if (launch.recovered != null) FinishRecoveryCopy(launch.recovered, entry.runId);
+                State.entry = entry;
                 State.difficulty = entry.difficulty;
                 State.delivered = entry.delivered;
-                foreach (var actor in State.crew) actor.hp = entry.HealthFor(actor.id);
+                foreach (var actor in State.crew)
+                {
+                    actor.hp = entry.HealthFor(actor.id);
+                    actor.participated = true;
+                }
+                var absent = new List<CrewMember>();
+                foreach (var previous in entry.health)
+                    if (State.Find(previous.id) == null)
+                        absent.Add(new CrewMember { id = previous.id, hp = previous.hp, participated = true });
+                State.absent = absent.ToArray();
                 chosen = null;
                 Message = "";
                 MoveTo("Floor" + entry.floor);
@@ -186,22 +237,35 @@ namespace MeowDeep
 
         void CheckExit()
         {
-            if (!State.exitOpen || State.transitioning || WorldMap.Current == null ||
+            if (!RadioLink.CanAdvance || !State.exitOpen || State.transitioning || waitingForMap || WorldMap.Current == null || WorldMap.Current.floor != State.floor ||
                 !AllLivingAtExit(State.crew, WorldMap.Current.exit)) return;
             try
             {
                 if (State.floor == 5)
                 {
-                    if (entryOnDisk != null) Disk.Complete(entryOnDisk);
+                    var winners = Array.ConvertAll(Array.FindAll(State.crew, actor => actor.participated), actor => actor.id);
+                    if (entryOnDisk != null)
+                        runDisk.Complete(entryOnDisk, runDisk == Disk && Array.IndexOf(winners, LocalId) >= 0);
+                    State.winners = winners;
+                    State.lastWinId = State.runId;
+                    State.lastWinDifficulty = State.difficulty;
+                    RecordLocalVictory();
                     State.victory++;
                     BackToLobby(true);
                     return;
                 }
                 int nextFloor = State.floor + 1;
-                var entry = RunCheckpoint.AtEntry(nextFloor, State.difficulty, State.delivered, State.crew);
+                var members = new List<CrewMember>(State.crew);
+                members.AddRange(State.absent);
+                var entry = RunCheckpoint.AtEntry(nextFloor, State.difficulty, State.delivered, members.ToArray(), State.runId);
                 foreach (var survivor in entry.health) if (survivor.hp == 0) survivor.hp = 100;
-                if (entryOnDisk != null) entryOnDisk = Disk.Save(entryOnDisk, entry);
-                foreach (var actor in State.crew) actor.hp = entry.HealthFor(actor.id);
+                if (entryOnDisk != null) entryOnDisk = runDisk.Save(entryOnDisk, entry);
+                State.entry = entry;
+                foreach (var actor in members)
+                {
+                    actor.hp = entry.HealthFor(actor.id);
+                    actor.participated = true;
+                }
                 MoveTo("Floor" + nextFloor);
             }
             catch (Exception error) when (StorageFailure(error))
@@ -214,18 +278,16 @@ namespace MeowDeep
 
         bool NoSurvivors() => Array.TrueForAll(State.crew, member => member.hp == 0);
 
-        readonly Dictionary<string, double> protection = new Dictionary<string, double>();
         public void Damage(string id, int amount)
         {
-            if (!IsHost || State.transitioning || amount <= 0 ||
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || amount <= 0 ||
                 (State.phase != "Dungeon" && State.phase != "Lab")) return;
             var actor = State.Find(id);
             if (actor == null || actor.hp == 0) return;
-            double now = Time.timeAsDouble;
             if (amount == 25)
             {
-                if (protection.TryGetValue(id, out double until) && now < until) return;
-                protection[id] = now + 1.25;
+                if (actor.biteProtection > 0) return;
+                actor.biteProtection = 1.25f;
             }
             actor.directionalHit = amount == 25 && State.enemyMode == "Attack";
             actor.hurt = .55f;
@@ -235,14 +297,18 @@ namespace MeowDeep
             controls.Remove(id);
             if (!NoSurvivors()) { if (State.phase == "Dungeon") CheckExit(); return; }
             if (State.phase == "Lab") { ResetLab(); return; }
-            try { if (entryOnDisk != null) Disk.Wipe(entryOnDisk); }
+            try { if (entryOnDisk != null) runDisk.Wipe(entryOnDisk); }
             catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); }
             BackToLobby();
         }
 
         void BackToLobby(bool finale = false)
         {
-            foreach (var actor in State.crew) actor.hp = 100;
+            foreach (var actor in State.crew) { actor.hp = 100; actor.participated = false; }
+            State.absent = Array.Empty<CrewMember>();
+            State.runId = "";
+            State.resumeSelected = false;
+            State.entry = null;
             State.slot = State.delivered = 0;
             State.difficulty = 1;
             entryOnDisk = null;
@@ -260,7 +326,7 @@ namespace MeowDeep
                 StartHost(GameSettings.Data.installationId, GameSettings.Data.playerName, true);
                 labFromMenu = true;
             }
-            else if (!(IsHost && State.phase == "Lobby" && TestMode && !State.transitioning)) return;
+            else if (!(IsHost && RadioLink.CanAdvance && State.phase == "Lobby" && TestMode && !State.transitioning)) return;
             State.delivered = 15;
             foreach (var member in State.crew) member.hp = 100;
             MoveTo("Lab");
@@ -268,20 +334,18 @@ namespace MeowDeep
 
         public void ResetLab()
         {
-            if (!IsHost || State.phase != "Lab" || State.transitioning || WorldMap.Current == null) return;
+            if (!IsHost || !RadioLink.CanAdvance || State.phase != "Lab" || State.transitioning || WorldMap.Current == null) return;
             State.delivered = 15;
             State.sockets = 0;
             State.exitOpen = false;
             foreach (var member in State.crew) { member.hp = 100; member.held = 0; }
             controls.Clear();
-            protection.Clear();
-            carryTimers.Clear();
             MoveTo("Lab");
         }
 
         public void ExitLab()
         {
-            if (!IsHost || State.phase != "Lab") return;
+            if (!IsHost || !RadioLink.CanAdvance || State.phase != "Lab") return;
             if (labFromMenu || directPreview) Leave();
             else BackToLobby();
         }

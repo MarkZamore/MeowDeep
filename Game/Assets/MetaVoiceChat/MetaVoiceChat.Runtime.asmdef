@@ -1,0 +1,6 @@
+{
+  "name": "MetaVoiceChat.Runtime",
+  "rootNamespace": "MetaVoiceChat",
+  "overrideReferences": true,
+  "precompiledReferences": [ "Concentus.dll" ]
+}

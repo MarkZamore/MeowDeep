@@ -10,14 +10,15 @@ namespace MeowDeep
         public int index, color, held, emote = -1, hp = 100, lastInput;
         public Vector3 position, velocity;
         public float height = 1.55f, crouchHold;
-        public float yaw, pitch, stamina = 4f, flash, hurt, emoteTime;
+        public float yaw, pitch, stamina = 4f, flash, hurt, emoteTime, carryElapsed, biteProtection, noiseTravel;
+        public bool participated;
         public bool crouched, grounded, sprinting, dev, exhausted, directionalHit;
     }
 
     [Serializable]
     public struct PilotInput
     {
-        public int sequence, colorSelection, sceneEpoch;
+        public int sequence, colorSelection, sceneEpoch, hostEpoch;
         public Vector2 move;
         public float yaw, pitch;
         public bool sprint, crouch, jump, interact, drop;
@@ -35,10 +36,32 @@ namespace MeowDeep
     }
 
     [Serializable]
+    public sealed class WatcherState
+    {
+        public bool deployed, struck, inspectedCover;
+        public string victim;
+        public Vector3 clue, destination, lastProgress;
+        public Vector3[] corners = Array.Empty<Vector3>(), rememberedCover = Array.Empty<Vector3>();
+        public int corner, node;
+        public float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, checkKeyAfter;
+        public string[] noticed = Array.Empty<string>();
+        public float[] attention = Array.Empty<float>();
+        public int[] visited = Array.Empty<int>();
+        public float[] visitAges = Array.Empty<float>();
+    }
+
+    [Serializable]
     public sealed class WorldState
     {
         public string scene = "Intro", phase = "Intro";
-        public int snapshot, sceneEpoch, floor, slot, difficulty = 1, delivered, sockets, victory;
+        public int snapshot, hostEpoch = 1, sceneEpoch, floor, slot, difficulty = 1, delivered, sockets, fusedParts, victory;
+        public string runId = "", lastWinId = "";
+        public int lastWinDifficulty;
+        public string[] winners = Array.Empty<string>();
+        public CrewMember[] absent = Array.Empty<CrewMember>();
+        public RunCheckpoint entry;
+        public bool resumeSelected, finale;
+        public WatcherState watcher;
         public float countdown = -1f;
         public bool exitOpen, transitioning, test;
         public CrewMember[] crew = Array.Empty<CrewMember>();
