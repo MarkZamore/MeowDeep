@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using UnityEditor;
-using UnityEditor.Animations;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -63,7 +62,6 @@ namespace MeowDeep.EditorTools
             Directory.CreateDirectory("Assets/Artifacts");
             AssetDatabase.Refresh();
             CatAssets.Build();
-            Character("Watcher","Enemy");
             var model = Asset<GameObject>("Assets/MeowArt/Models/Relics.fbx");
             for (int id=1; id<=6; id++)
             {
@@ -165,31 +163,6 @@ namespace MeowDeep.EditorTools
                 stand.AddComponent<Station>().kind=StationKind.HandIn;
             }
             SavePrefab(stand,Fixtures+"/"+name+".prefab");
-        }
-
-        private static void Character(string modelName,string prefabName)
-        {
-            string path = "Assets/MeowArt/Models/" + modelName + ".fbx";
-            var clips = AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>()
-                .Where(c=>!c.name.StartsWith("__",StringComparison.Ordinal)).ToArray();
-            string controllerPath = Cast + "/" + prefabName + ".controller";
-            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath);
-            if (!controller) controller = AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
-            var machine = controller.layers[0].stateMachine;
-            foreach (var clip in clips)
-            {
-                string name = clip.name.Split('|').Last();
-                var state = machine.states.Select(c=>c.state).FirstOrDefault(s=>s.name==name) ?? machine.AddState(name);
-                state.motion = clip;
-                if (name=="Idle") machine.defaultState = state;
-            }
-            var root = new GameObject(prefabName);
-            var visual = Place(path,Vector3.zero,root.transform);
-            var animator = visual.GetComponent<Animator>();
-            if (!animator) animator = visual.AddComponent<Animator>();
-            animator.applyRootMotion = false;
-            animator.runtimeAnimatorController = controller;
-            SavePrefab(root,Cast+"/"+prefabName+".prefab");
         }
     }
 }
