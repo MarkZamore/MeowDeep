@@ -251,7 +251,8 @@ namespace MeowDeep
             }
         }
 
-        bool NoSurvivors() => Array.TrueForAll(State.crew, member => member.hp == 0);
+        // A solo cat that paid the incubator is not out of the run while it waits to come back.
+        bool NoSurvivors() => Array.TrueForAll(State.crew, member => member.hp == 0 && member.rebirthIn <= 0);
 
         public void Damage(string id, int amount) => Damage(id, amount, Vector3.zero, 0f);
 
@@ -271,6 +272,8 @@ namespace MeowDeep
             var horizontal = ActorTuning.Horizontal(hitDirection).normalized;
             force = Mathf.Clamp(force, 0f, ActorTuning.MaxKnockbackForce);
             bool impact = force > 0f && horizontal.sqrMagnitude > .01f;
+            // A strong blow throws the cat along an arc; a weak one only staggers it on its feet.
+            var launch = impact ? ActorTuning.Launch(horizontal, force) : Vector3.zero;
             float lift = Mathf.Min(force * ActorTuning.KnockbackLiftPerForce, ActorTuning.MaxKnockbackLift);
             actor.hitDirection = horizontal;
             actor.hurt = .55f;
@@ -278,8 +281,21 @@ namespace MeowDeep
             BroadcastSoon();
             if (actor.hp > 0)
             {
-                if (!wasControllable || !impact) return;
-                actor.reaction = force >= ActorTuning.KnockdownThreshold ? CrewReaction.Fall : CrewReaction.Hit;
+                if (!impact) return;
+                if (launch != Vector3.zero)
+                {
+                    var view = ActorStage.Body(actor);
+                    if (!view) return;
+                    if (actor.held != 0) DropHeldItem(actor, launch * .45f);
+                    actor.reactionDirection = horizontal;
+                    actor.fallForward = Vector3.Dot(Quaternion.Euler(0, actor.yaw, 0) * Vector3.forward, horizontal) > 0;
+                    actor.emoteTime = 0;
+                    view.Launch(actor, launch);
+                    controls.Remove(id);
+                    return;
+                }
+                if (!wasControllable) return;
+                actor.reaction = CrewReaction.Hit;
                 actor.reactionTime = 0;
                 actor.reactionDirection = horizontal;
                 actor.fallForward = Vector3.Dot(Quaternion.Euler(0, actor.yaw, 0) * Vector3.forward, horizontal) > 0;
@@ -289,10 +305,11 @@ namespace MeowDeep
                 controls.Remove(id);
                 return;
             }
-            Drop(id);
+            DropHeldItem(actor, launch * .45f);
             controls.Remove(id);
-            if (impact) actor.velocity.y = Mathf.Max(actor.velocity.y, lift);
-            ActorStage.Body(actor)?.StartDeath(actor, horizontal);
+            if (impact && launch == Vector3.zero) actor.velocity.y = Mathf.Max(actor.velocity.y, lift);
+            ActorStage.Body(actor)?.StartDeath(actor, launch);
+            Fallen(actor, launch);
             if (NoSurvivors()) BeginDefeat();
             else if (State.phase == "Dungeon") CheckExit();
         }

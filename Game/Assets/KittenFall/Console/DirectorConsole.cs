@@ -249,6 +249,8 @@ namespace MeowDeep
                     case "lab":
                     case "damage":
                     case "artifact":
+                    case "coins":
+                    case "incubator":
                         if (!Dev) return DeveloperOnly;
                         if (Game.State.phase == "Menu" || Game.IsHost) return WorldCommand(Game.LocalId, a, false);
                         RadioLink.SendConsoleCommand(command);
@@ -269,7 +271,7 @@ namespace MeowDeep
                 {
                     if (Game.State.phase == "Menu" || Game.State.phase == "Lab" || Game.TestMode && Game.State.phase == "Lobby") text += " / lab";
                     if (InWorld) text += " / cam";
-                    if (Hunt) text += " / damage / artifact" + (Game.IsHost ? " / ai" : "");
+                    if (Hunt) text += " / damage / artifact / coins <n> / incubator" + (Game.IsHost ? " / ai" : "");
                 }
                 return text;
             }
@@ -345,10 +347,18 @@ namespace MeowDeep
 
         string WorldCommand(string id, string[] a, bool remote)
         {
+            if (a.Length == 1 && a[0].Equals("incubator", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!InWorld || !Hunt) return "Инкубатор ставится на этаже или полигоне.";
+                return Game.CheatIncubator(id);
+            }
             if (a.Length < 2) return "Укажите действие или цель.";
             string op = a[1].ToLowerInvariant();
             switch (a[0].ToLowerInvariant())
             {
+                case "coins" when a.Length == 2:
+                    if (!Hunt || !int.TryParse(a[1], out int coins) || coins < 0 || coins > 9999) return "coins <0-9999> на этаже или полигоне.";
+                    return Game.CheatCoins(id, coins);
                 case "damage" when a.Length == 2:
                     if (!Hunt || Game.State.Find(a[1]) == null) return "Ожидается ID участника на этаже или полигоне.";
                     Game.Damage(a[1], 25);

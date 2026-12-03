@@ -110,15 +110,43 @@ namespace MeowDeep
             return Vector3.Lerp(poseEye, normalEye, recovery);
         }
 
-        internal void StartDeath(CrewMember actor, Vector3 direction)
+        // `launch` is the velocity of the blow that killed the cat: zero for a quiet death.
+        internal void StartDeath(CrewMember actor, Vector3 launch)
         {
             if (!ragdoll.Active && actor.reaction == CrewReaction.Ragdoll)
                 StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
+            var direction = ActorTuning.Horizontal(launch).normalized;
             if (ragdoll.Active)
             {
-                if (direction.sqrMagnitude > 0f) ragdoll.DeathImpulse(direction * ActorTuning.DeathImpulse);
+                if (launch.sqrMagnitude > 0f) ragdoll.Kick(launch * ActorTuning.DownedPushShare, ActorTuning.LaunchSpin * .5f);
+            }
+            else if (launch.sqrMagnitude > .01f)
+            {
+                StartPhysics(actor, direction, 0f);
+                ragdoll.Launch(launch, ActorTuning.LaunchSpin);
             }
             else StartPhysics(actor, direction, ActorTuning.DeathImpulse);
+            actor.reaction = CrewReaction.Ragdoll;
+            actor.reactionTime = 0;
+            actor.ragdollStillTime = 0;
+            actor.ragdollPose = ragdoll.Capture();
+        }
+
+        // A strong blow: the cat goes limp at once and flies along the arc given by `launch`.
+        // A cat that is already on the ground is pushed further instead, without restarting its timers.
+        internal void Launch(CrewMember actor, Vector3 launch)
+        {
+            if (actor.reaction == CrewReaction.Ragdoll)
+            {
+                if (!ragdoll.Active) StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
+                ragdoll.Kick(launch * ActorTuning.DownedPushShare, ActorTuning.LaunchSpin * .5f);
+                actor.ragdollStillTime = 0;
+                actor.ragdollPose = ragdoll.Capture();
+                return;
+            }
+            if (ragdoll.Active) ragdoll.End();
+            StartPhysics(actor, ActorTuning.Horizontal(launch).normalized, 0f);
+            ragdoll.Launch(launch, ActorTuning.LaunchSpin);
             actor.reaction = CrewReaction.Ragdoll;
             actor.reactionTime = 0;
             actor.ragdollStillTime = 0;
@@ -131,7 +159,7 @@ namespace MeowDeep
             Controller.enabled = false;
             if (animator) animator.enabled = false;
             var velocity = actor.velocity + direction * speed;
-            velocity.y = Mathf.Clamp(velocity.y, -ActorTuning.MaxRagdollSpeed, ActorTuning.MaxKnockbackLift);
+            velocity.y = Mathf.Clamp(velocity.y, -ActorTuning.MaxRagdollSpeed, ActorTuning.MaxLaunchLift);
             ragdoll.Begin(Vector3.ClampMagnitude(velocity, ActorTuning.MaxRagdollSpeed), direction, 5f, pose);
             actor.grounded = actor.sprinting = false;
             actor.velocity = actor.knockback = Vector3.zero;

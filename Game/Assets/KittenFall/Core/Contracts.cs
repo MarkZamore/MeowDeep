@@ -48,6 +48,10 @@ namespace MeowDeep
         public float reactionTime, reactionDuration;
         public bool fallForward;
         public ArmState leftArm, rightArm;
+        // Solo only: the incubator was paid on this floor, so the next death returns the cat at rebirthPoint.
+        public bool rebirthPaid;
+        public Vector3 rebirthPoint;
+        public float rebirthYaw, rebirthIn;
         public bool CanAct => hp > 0 && reaction == CrewReaction.Normal;
 
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -59,7 +63,8 @@ namespace MeowDeep
                 (int)reaction < 0 || (int)reaction > (int)CrewReaction.GetUp ||
                 (int)recoveryPose < 0 || (int)recoveryPose > (int)RagdollBodyPose.SideDown ||
                 !Finite(reactionTime) || !Finite(reactionDuration) || !Finite(ragdollStillTime) ||
-                !Finite(hitDirection) || !Finite(reactionDirection) || !Finite(knockback)) return false;
+                !Finite(hitDirection) || !Finite(reactionDirection) || !Finite(knockback) ||
+                !Finite(rebirthPoint) || !Finite(rebirthYaw) || !Finite(rebirthIn) || rebirthIn < 0) return false;
             if (ragdollPose == null) return true;
             if (ragdollPose.Length > 32) return false;
             foreach (var joint in ragdollPose)
@@ -92,16 +97,34 @@ namespace MeowDeep
         public bool reachLeft, reachRight; // Held paw buttons: the matching arm stretches while pressed.
         public bool leaveWardrobe; // The fur colour panel closed: step off the wardrobe tile.
         public int emote; // 0 = none, 1..4 select a pose.
-        public readonly bool HasAction => jump || drop || interact || emote != 0 || colorSelection != 0 || quickSlot != 0 || leaveWardrobe;
+        public float toss; // 0 = none, otherwise the throw charge in (0, 1] when the interact key was released.
+        public readonly bool HasAction => jump || drop || interact || emote != 0 || colorSelection != 0 || quickSlot != 0 ||
+            leaveWardrobe || toss > 0;
+    }
+
+    // Anything a cat can drop or throw. The host simulates loose items with rigid bodies and
+    // publishes their pose; guests only display it.
+    [Serializable]
+    public class PhysicalItem
+    {
+        public Vector3 position, velocity, spin;
+        public Quaternion rotation = Quaternion.identity;
+        public bool loose;  // false: resting in its cradle or carried; true: a physics body owns the pose.
+        public int toss;    // Incremented by the host when it places the body again (drop, throw, reset).
+        public int thud;    // Incremented by the host when the body strikes something hard enough to be heard.
+
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
+        internal bool ValidMotion() => Finite(position) && Finite(velocity) && Finite(spin) &&
+            Finite(rotation.x) && Finite(rotation.y) && Finite(rotation.z) && Finite(rotation.w);
     }
 
     [Serializable]
-    public sealed class Relic
+    public sealed class Relic : PhysicalItem
     {
         public int id; // 1..5 fragments, 6 assembled key.
         public int bellPulse;
         public string owner = "";
-        public Vector3 position;
         public bool active;
     }
 
@@ -112,6 +135,16 @@ namespace MeowDeep
         public int id;
         public Vector3 position;
         public Quaternion rotation = Quaternion.identity;
+    }
+
+    // A loose item that is not an artifact: for now only the soul of a fallen cat. Items in a
+    // quick slot are not loot; they return to the world when a cat drops or throws them.
+    [Serializable]
+    public sealed class Loot : PhysicalItem
+    {
+        public int id;           // Unique on the current floor.
+        public string kind = ""; // LootKinds.*
+        public string tag = "";  // Soul: the crew ID it belongs to.
     }
 
     [Serializable]
@@ -176,6 +209,8 @@ namespace MeowDeep
         public CrewMember[] crew = Array.Empty<CrewMember>();
         public Relic[] items = Array.Empty<Relic>();
         public PropState[] props = Array.Empty<PropState>();
+        public Loot[] loot = Array.Empty<Loot>();
+        public int nextLoot;
         public Vector3 enemyPosition;
         public float enemyYaw;
         public string enemyMode = "";
@@ -187,6 +222,12 @@ namespace MeowDeep
                 Array.Exists(absent, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
                 float.IsNaN(defeatRemaining) || float.IsInfinity(defeatRemaining)) return false;
             if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || winners == null || winners.Length > 6) return false;
+            if (items == null || Array.Exists(items, item => item == null || !item.ValidMotion())) return false;
+            if (loot == null || loot.Length > LootKinds.MaxLoose || nextLoot < 0) return false;
+            var lootIds = new System.Collections.Generic.HashSet<int>();
+            foreach (var entry in loot)
+                if (entry == null || !lootIds.Add(entry.id) || entry.id <= 0 || entry.id > nextLoot || !entry.ValidMotion() ||
+                    !LootKinds.Known(entry.kind) || entry.tag == null || entry.tag.Length > 128) return false;
             if (winners.Length != 0 && (!Guid.TryParseExact(lastWinId, "N", out _) ||
                 lastWinDifficulty < 1 || lastWinDifficulty == int.MaxValue)) return false;
             if (slot == 0) return phase != "Dungeon";
@@ -197,7 +238,8 @@ namespace MeowDeep
         }
     }
 
-    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest }
+    // Append only: scenes and prefabs store these as numbers.
+    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot }
 
     public static class GameIdentity
     {

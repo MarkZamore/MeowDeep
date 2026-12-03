@@ -2,7 +2,7 @@ namespace MeowDeep
 {
     public static class Hotbar
     {
-        public const int Size = 3, Hands = 0;
+        public const int Size = 3, Hands = 0, MaxItemLength = 160;
         static CrewMember preview = new CrewMember();
         static CrewMember Local => Expedition.I ? Expedition.I.State.Find(Expedition.I.LocalId) : preview;
 
@@ -13,7 +13,7 @@ namespace MeowDeep
 
         public static bool Put(CrewMember actor, string item)
         {
-            if (actor == null || string.IsNullOrWhiteSpace(item) || item.Length > 64 ||
+            if (actor == null || string.IsNullOrWhiteSpace(item) || item.Length > MaxItemLength ||
                 Expedition.I && (!Expedition.I.IsHost || !RadioLink.CanAdvance ||
                 Expedition.I.State.Find(actor.id) != actor)) return false;
             for (int i = 0; i < Size; i++)
@@ -48,10 +48,18 @@ namespace MeowDeep
 
         public static void Clear() => preview = new CrewMember();
 
+        public static int FreeSlot(CrewMember actor)
+        {
+            if (actor == null) return 0;
+            for (int i = 0; i < Size; i++)
+                if (string.IsNullOrEmpty(actor.quickSlots[i])) return i + 1;
+            return 0;
+        }
+
         internal static bool Valid(string[] slots, int selection, int coins)
         {
             if (slots == null || slots.Length != Size || selection < Hands || selection > Size || coins < 0) return false;
-            return System.Array.TrueForAll(slots, item => item == null || item.Length <= 64);
+            return System.Array.TrueForAll(slots, item => item == null || item.Length <= MaxItemLength);
         }
     }
 }
