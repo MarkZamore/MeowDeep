@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using static MeowDeep.EditorTools.JamAssets;
 
 namespace MeowDeep.EditorTools
@@ -110,6 +111,7 @@ namespace MeowDeep.EditorTools
                     fog.transform.SetParent(root.transform, false);
                     fog.isGlobal = true;
                     fog.sharedProfile = fogProfile;
+                    AddFloor1Spotlight(root.transform);
                 }
             }
             var fixtureRoot = new GameObject("Fixtures").transform;
@@ -137,7 +139,21 @@ namespace MeowDeep.EditorTools
                 view.SetActive(false);
             }
             if (lab) ReachAssets.Stock("Lab");
-            JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
+            var camera = JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
+            if (n == 1) camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+        }
+
+        static void AddFloor1Spotlight(Transform parent)
+        {
+            var light = JamProject.Lamp("Floor1 Passage Spotlight", LightType.Spot,
+                new Vector3(-7.8f, 2.4f, 5.6f), new Color(.79f, .88f, 1f), 4f, 8f);
+            light.transform.SetParent(parent, true);
+            light.transform.LookAt(new Vector3(-10.3f, .25f, 7.1f));
+            light.spotAngle = 45f;
+            light.innerSpotAngle = 26f;
+            light.shadows = LightShadows.Soft;
+            var scattering = light.gameObject.AddComponent<VolumetricAdditionalLight>();
+            scattering.Scattering = 2f;
         }
 
         static Vector3 Ground(Vector3 p) => new Vector3(p.x,0,p.z);
