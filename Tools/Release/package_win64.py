@@ -15,7 +15,8 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 PLAYER = "MeowDeep.exe"
 DATA = "MeowDeep_Data"
-ROOT_FILES = {PLAYER, "UnityPlayer.dll", "UnityCrashHandler64.exe", "FishNet.SDK.Id"}
+ROOT_FILES = {PLAYER, "UnityPlayer.dll", "UnityCrashHandler64.exe"}
+FISHNET_BUILD_MARKER = "FishNet.SDK.Id"
 RUNTIME_DIRS = {DATA, "MonoBleedingEdge", "D3D12"}
 EXPECTED = ROOT_FILES | {
     "D3D12/D3D12Core.dll",
@@ -55,7 +56,9 @@ def validate_names(names):
         p = PurePosixPath(name)
         if p.as_posix() != name or not p.parts or p.is_absolute() or ".." in p.parts or ":" in name or "\\" in name:
             raise ValueError(f"Invalid ZIP path: {name}")
-        if diagnostics(name) or (name not in ROOT_FILES and p.parts[0] not in RUNTIME_DIRS):
+        if diagnostics(name) or (
+            name not in ROOT_FILES and name != FISHNET_BUILD_MARKER and p.parts[0] not in RUNTIME_DIRS
+        ):
             raise ValueError(f"Unexpected release file: {name}")
         if "steam" in p.name.casefold() or p.name.casefold() == "photon3unity3d.dll":
             raise ValueError(f"Obsolete network component in release: {name}")
@@ -283,6 +286,7 @@ def package(player, target):
         raise ValueError("Choose a new ZIP filename and an export that has not been launched.")
     target.parent.mkdir(parents=True, exist_ok=True)
     files = {p.relative_to(player).as_posix(): p for p in player.rglob("*") if p.is_file()}
+    files.pop(FISHNET_BUILD_MARKER, None)
     files = {name: path for name, path in files.items() if not diagnostics(name)}
     validate_names(files)
     with tempfile.TemporaryDirectory(prefix="meowdeep-release-", dir=target.parent) as scratch:
