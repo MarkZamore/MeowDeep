@@ -112,6 +112,32 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator RecreatedBodyContinuesFromCheckpointPoseAndMomentum()
+        {
+            session.Damage(actor.id, 11, Vector3.forward, 1.45f);
+            yield return WaitFor(CrewReaction.Ragdoll);
+            var saved = JsonUtility.FromJson<CrewMember>(JsonUtility.ToJson(actor));
+            Assert.That(saved.ragdollPose, Is.Not.Empty);
+            // Move the checkpoint clear of contacts and give every joint the same velocity.
+            for (int i = 0; i < saved.ragdollPose.Length; i++)
+            {
+                saved.ragdollPose[i].position += Vector3.up * 3f;
+                saved.ragdollPose[i].linearVelocity = Vector3.right * 2f;
+                saved.ragdollPose[i].angularVelocity = Vector3.zero;
+            }
+            Object.DestroyImmediate(View().gameObject);
+            actor.ragdollPose = saved.ragdollPose;
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.AreEqual(CrewReaction.Ragdoll, actor.reaction);
+            Assert.That(actor.position.y, Is.GreaterThan(Start.y + 2f));
+            float forwardSpeed = 0;
+            foreach (var joint in actor.ragdollPose) forwardSpeed += joint.linearVelocity.x;
+            Assert.That(forwardSpeed / actor.ragdollPose.Length, Is.GreaterThan(1f));
+            Assert.False(View().Controller.enabled);
+        }
+
+        [UnityTest]
         public IEnumerator KnockdownRecoversOnOpenGroundAndRestoresControl()
         {
             session.Damage(actor.id, 11, Vector3.forward, 1.45f);

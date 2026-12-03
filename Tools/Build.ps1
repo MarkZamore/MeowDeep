@@ -4,6 +4,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path "$PSScriptRoot/..").Path
+$project = Join-Path $repo 'Game'
+if (Test-Path -LiteralPath (Join-Path $project 'Assets/Photon/MeowDeepBridge')) {
+    python (Join-Path $project 'Assets/KittenFall/Network/Photon/InstallBridge.py') --project $project
+    if ($LASTEXITCODE -ne 0) { throw 'Could not synchronize the installed Fusion bridge.' }
+}
 $checks = [IO.Directory]::CreateDirectory((Join-Path $repo 'Build/Checks')).FullName
 $arguments = @('-projectPath', ('"'+$repo+'/Game"'), '-logFile', ('"'+$checks+'/'+$Task+'.log"'))
 switch ($Task) {

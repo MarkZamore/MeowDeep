@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -12,41 +13,53 @@ using UnityEngine;
 
 namespace MeowDeep
 {
-    [Serializable] public sealed class ChatLine { public string sender, name, text; public bool dead; }
-    [Serializable] public sealed class SteamRoom { public string id, name; }
-    [Serializable] sealed class Hello { public string protocol, id, name; }
+    [Serializable]
+    public sealed class ChatLine { public string sender, name, text; public bool dead; }
+
     public sealed partial class RadioLink : MonoBehaviour
     {
+        const int Capacity = 6;
         static RadioLink self;
-        static Mutex reservation;
-        static string processId;
         static readonly List<ChatLine> history = new List<ChatLine>(64);
-        static readonly Dictionary<string,float> volume = new Dictionary<string,float>();
-        readonly Dictionary<int,string> roster = new Dictionary<int,string>();
-        readonly Dictionary<int,double> waiting = new Dictionary<int,double>();
-        readonly Dictionary<int,Queue<double>> quotas = new Dictionary<int,Queue<double>>();
+        static readonly Dictionary<string, float> volume = new Dictionary<string, float>();
+        static readonly LobbyInfo[] Empty = Array.Empty<LobbyInfo>();
+
+        readonly Dictionary<int, string> roster = new Dictionary<int, string>();
+        readonly Dictionary<int, Queue<double>> quotas = new Dictionary<int, Queue<double>>();
         readonly List<int> expired = new List<int>();
-        internal const int MaxPackedWorld=65536;
-        const int MaxWorldText=131072;
-        IRadioWire wire;
-        LanVoice lanVoice;
-        bool host, connected, steam, pending;
+        INetworkAdapter wire;
+        NetworkIdentity identity;
+        Mutex profileReservation;
+        string profile, profileBase, profileDirectory, legacyId, identityDirectory, localName, hostId, password, voiceRoom, deferredFailure;
+        LobbyInfo room;
+        NetworkMode mode;
+        bool host, connected, pending, migrating;
         double deadline;
-        string localName, localId, deferredFailure;
+
         static double Now => Time.realtimeSinceStartupAsDouble;
-        public static bool Busy => self && self.pending;
-        public static bool IsConnected => self && self.connected;
-        public static bool IsSteam => self && self.steam;
-        public static string TransportName => IsConnected ? (IsSteam ? "Steam / Photon Realtime" : "FishNet / Tugboat IPv4") : "Отключено";
-        public static void ReportVoiceStatus(string reason)
-        {
-            Status=Clean(reason);
-            Debug.LogWarning("MeowDeep voice: "+Status);
-        }
+        public static bool Busy => self && (self.pending || self.migrating);
+        public static bool IsConnected => self && self.connected && !self.migrating;
+        public static bool Migrating => self && self.migrating;
+        public static bool CanAdvance => !self || (!self.migrating &&
+            (!self.host || self.wire is not IAuthorityLease lease || lease.HasAuthorityLease));
+        public static string LanStandby => self && self.wire is IAuthorityLease lease ? lease.WitnessedStandby : null;
+        public static bool IsInternet => self && self.mode == NetworkMode.Internet;
+        public static string TransportName => IsConnected
+            ? (IsInternet ? "Photon Fusion Host Mode" : "FishNet / Tugboat IPv4") : "Отключено";
         public static int Ping => self ? self.wire?.Ping ?? 0 : 0;
         public static string Status { get; private set; } = "";
-        public static bool SendingVoice => self && (self.steam ? self.PhotonTalking : self.lanVoice != null && self.lanVoice.Talking);
-        public static string Protocol => Expedition.I && Expedition.I.TestMode ? "KittenFall-2-test" : "KittenFall-2";
+        public static bool SendingVoice => IsConnected && self.wire.Talking;
+        public static string Protocol => Expedition.I && Expedition.I.TestMode ? "MeowDeep-3-test" : "MeowDeep-3";
+        public static string LocalId => self ? self.identity?.Id : null;
+        public static string HostId => self ? self.hostId : null;
+        public static string RoomPassword => self?.password ?? "";
+        public static string VoiceRoom => IsConnected ? self.voiceRoom : null;
+        public static LobbyInfo CurrentRoom => self ? self.room : null;
+        public static IReadOnlyList<LobbyInfo> Rooms => self ? self.wire?.Rooms ?? Empty : Empty;
+        public static string InstallationId => self.GetIdentity().Id;
+        public static string PeerId(int peer) =>
+            IsConnected && self.host && self.roster.TryGetValue(peer, out var id) ? id : null;
+
         public static IReadOnlyList<ChatLine> Chat
         {
             get
@@ -56,8 +69,34 @@ namespace MeowDeep
                 return history;
             }
         }
-        public static float Volume(string id) => id!=null && volume.TryGetValue(id,out float v) ? v : 1f;
-        public static void SetVolume(string id,float linear) { if (!string.IsNullOrEmpty(id)) volume[id]=Mathf.Clamp01(linear); }
+
+        public static Transform Avatar(string id)
+        {
+            var member = Expedition.I?.State.Find(id);
+            return member == null ? null : ActorStage.Body(member)?.transform;
+        }
+
+        public static bool CanHear(string sender, string receiver)
+        {
+            if (!IsConnected || sender == receiver) return false;
+            var world = Expedition.I.State;
+            var from = world.Find(sender);
+            var to = world.Find(receiver);
+            return from != null && to != null && (from.hp <= 0) == (to.hp <= 0);
+        }
+
+        public static float Volume(string id) => id != null && volume.TryGetValue(id, out float v) ? v : 1f;
+        public static void SetVolume(string id, float linear)
+        {
+            if (!string.IsNullOrEmpty(id)) volume[id] = Mathf.Clamp01(linear);
+        }
+
+        public static void ReportVoiceStatus(string reason)
+        {
+            Status = Clean(reason);
+            Debug.LogWarning("MeowDeep voice: " + Status);
+        }
+
         public static string Clean(string value)
         {
             if (string.IsNullOrEmpty(value)) return "";
@@ -70,317 +109,229 @@ namespace MeowDeep
             }
             return b.ToString().Trim();
         }
-        static string Bound(string text,int limit)
+
+        static string Bound(string text, int limit)
         {
-            var clean=Clean(text);
-            return clean.Length<=limit ? clean : clean.Substring(0,limit);
+            var clean = Clean(text);
+            if (clean.Length <= limit) return clean;
+            return clean.Substring(0, char.IsHighSurrogate(clean[limit - 1]) ? limit - 1 : limit);
         }
 
-        public static string InstallationId
+        public static string ProfileUserData => self ? self.GetProfileDirectory() : GameSettings.UserData;
+
+        public static string LegacyInstallationId
         {
             get
             {
-                if (processId!=null) return processId;
-                string basis=GameSettings.Data.installationId;
-                for (int i=0;;i++)
+                if (!self) return GameSettings.Data.installationId;
+                self.GetProfileDirectory();
+                return self.legacyId;
+            }
+        }
+
+        static string LegacyId(string basis, int instance)
+        {
+            if (instance == 0) return basis;
+            using var sha = SHA256.Create();
+            var bytes = new byte[16];
+            Array.Copy(sha.ComputeHash(Encoding.UTF8.GetBytes(basis + "/" + instance)), bytes, bytes.Length);
+            return new Guid(bytes).ToString("D");
+        }
+
+        string GetProfileDirectory()
+        {
+            string root = GameSettings.UserData;
+            if (profile == null || profileBase != root)
+            {
+                // A second Player launched from the same folder owns a distinct persistent identity.
+                profileReservation?.Dispose();
+                profileBase = root;
+                string basis = Guid.Parse(GameSettings.Data.installationId).ToString("D");
+                for (int i = 0; ; i++)
                 {
-                    var mutex = new Mutex(false,"Local\\MeowDeep_"+basis+"_"+i,out bool created);
-                    if (!created) { mutex.Dispose(); continue; }
-                    reservation = mutex;
-                    if (i==0) return processId=basis;
-                    using var sha = SHA256.Create();
-                    byte[] digest = sha.ComputeHash(Encoding.UTF8.GetBytes(basis+"/"+i));
-                    var bytes = new byte[16];
-                    Array.Copy(digest,bytes,16);
-                    return processId = new Guid(bytes).ToString("D");
+                    var mutex = new Mutex(false, @"Local\MeowDeep_" + basis + "_" + i, out bool created);
+                    if (created)
+                    {
+                        profileReservation = mutex;
+                        profile = basis + "-" + i;
+                        legacyId = LegacyId(basis, i);
+                        profileDirectory = i == 0 ? root : Path.Combine(root, "profiles", profile);
+                        break;
+                    }
+                    mutex.Dispose();
                 }
             }
+            return profileDirectory;
+        }
+
+        NetworkIdentity GetIdentity()
+        {
+            var directory = Path.Combine(GetProfileDirectory(),
+                Expedition.I && Expedition.I.TestMode ? "test-network" : "network");
+            if (identity != null && identityDirectory == directory) return identity;
+            identity?.Dispose();
+            identity = null;
+            identity = NetworkIdentity.Load(directory, profile);
+            identityDirectory = directory;
+            return identity;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Install()
         {
             if (self) return;
-            var obj=new GameObject("MeowDeep Radio");
+            var obj = new GameObject("MeowDeep Radio");
             DontDestroyOnLoad(obj);
-            self=obj.AddComponent<RadioLink>();
+            self = obj.AddComponent<RadioLink>();
         }
+
         void OnDestroy()
         {
-            if (self!=this) return;
+            if (self != this) return;
             Clear();
-            ReleaseSteam();
-            self=null;
+            identity?.Dispose();
+            profileReservation?.Dispose();
+            self = null;
         }
+
         public static string[] LanAddresses()
         {
             try
             {
-                return NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up)
-                    .SelectMany(n=>n.GetIPProperties().UnicastAddresses.Where(a=>a.Address.AddressFamily==AddressFamily.InterNetwork)
-                    .Select(a=>Clean(n.Name)+"  "+a.Address)).ToArray();
+                return NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up)
+                    .SelectMany(n => n.GetIPProperties().UnicastAddresses.Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)
+                    .Select(a => Clean(n.Name) + "  " + a.Address)).ToArray();
             }
-            catch (NetworkInformationException) { return new[]{"Loopback  127.0.0.1"}; }
+            catch (NetworkInformationException) { return new[] { "Loopback  127.0.0.1" }; }
         }
-        public static void HostLan(string name) => self.OpenLan(name,"127.0.0.1",true);
-        public static void JoinLan(string name,string ipv4) => self.OpenLan(name,ipv4,false);
-        void OpenLan(string name,string address,bool server)
+
+        public static void Browse(NetworkMode mode, string location = null)
         {
+            if (!self || self.pending || self.connected) return;
+            try
+            {
+                if (self.wire == null || self.mode != mode)
+                {
+                    self.Clear();
+                    self.mode = mode;
+                    self.wire = NetworkAdapters.Create(mode);
+                }
+                Status = "";
+                self.wire.Browse(location);
+            }
+            catch (Exception ex) { self.Fail(ex.Message); }
+        }
+
+        public static void Host(NetworkMode mode, string roomName, string password, string location = null)
+        {
+            if (!GameSettings.TryPlayerName(roomName, out var name))
+            { Status = "Укажите название комнаты от 1 до 32 символов."; return; }
+            self.Open(true, new LobbyInfo
+            {
+                mode = mode, id = Guid.NewGuid().ToString("N"), name = name, location = location ?? "",
+                locked = !string.IsNullOrEmpty(password), capacity = Capacity, players = 1, stage = "Лобби"
+            }, password);
+        }
+
+        public static void Join(LobbyInfo room, string password)
+        {
+            if (room == null || string.IsNullOrEmpty(room.id))
+            { Status = "Выберите комнату."; return; }
+            self.Open(false, room, password);
+        }
+
+        public static void JoinLan(string name, string ipv4, string password = "")
+        {
+            if (!IPAddress.TryParse(ipv4, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork ||
+                ip.ToString() != ipv4)
+            { Status = "Введите полный IPv4-адрес хоста."; return; }
+            Join(new LobbyInfo { mode = NetworkMode.Lan, id = ipv4, location = ipv4 }, password);
+        }
+
+        void Open(bool server, LobbyInfo info, string secret)
+        {
+            if (connected || pending) return;
+            if (!GameSettings.TryPlayerName(GameSettings.Data.playerName, out var name))
+            { Status = "Укажите имя перед подключением."; return; }
+            if (Encoding.UTF8.GetByteCount(secret ?? "") > 64)
+            { Status = "Пароль может занимать до 64 байт UTF-8."; return; }
             Clear();
-            if (!IPAddress.TryParse(address,out var ip) || ip.AddressFamily!=AddressFamily.InterNetwork || address.Trim()!=ip.ToString())
-            { Status="Введите полный IPv4-адрес хоста."; return; }
-            Begin(server,false,InstallationId,name);
-            var lan=new LanWire();
-            wire=lan;
-            try { lan.Open(server,address); }
-            catch(Exception ex) { Fail(ex.Message); }
-        }
-        void Begin(bool server,bool viaSteam,string id,string name)
-        {
-            host=server; steam=viaSteam; pending=true; deadline=Now+25; localId=id;
-            localName=Bound(name,32);
-            if (string.IsNullOrWhiteSpace(localName)) localName="Кот";
-            Status=server?"Создание лобби...":"Подключение...";
-        }
-        internal static void HostOnline()
-        {
-            if (!self || !self.pending || !self.host) return;
-            self.connected=true; self.pending=false; Status="";
-            Expedition.I.HostReady(self.localId,self.localName);
-            self.StartAudio();
-            self.PublishSteam();
-            Debug.Log("MeowDeep: host ready / "+(self.steam?"Steam + Photon":"LAN Tugboat"));
-        }
-        void StartAudio()
-        {
-            if (steam) StartPhotonVoice();
-            else { lanVoice=new LanVoice(); lanVoice.Start(); }
-        }
-        internal static void Identify()
-        {
-            var hello = new Hello {protocol=Protocol,id=self.localId,name=self.localName};
-            self.wire.ToServer(new RadioPacket(RadioOp.Hello,JsonUtility.ToJson(hello),self.steam?self.MakeTicket():null),true);
-        }
-        internal static void PeerArrived(int peer) { if (self.host && !self.roster.ContainsKey(peer)) self.waiting[peer]=Now+12; }
-        internal static void PeerLeft(int peer)
-        {
-            self.waiting.Remove(peer); self.quotas.Remove(peer);
-            self.EndPeerAuth(peer);
-            if (!self.roster.TryGetValue(peer,out var id)) return;
-            self.roster.Remove(peer); self.lanVoice?.Forget(id); Expedition.I.Depart(id);
-        }
-        internal static void FromGuest(int peer,RadioPacket packet)
-        {
-            if (!self || !self.host || !self.connected) return;
-            if (!self.roster.TryGetValue(peer,out var id))
+            host = server;
+            mode = info.mode;
+            localName = name;
+            password = secret ?? "";
+            room = info;
+            pending = true;
+            deadline = Now + 45;
+            Status = server ? "Создание лобби..." : "Подключение...";
+            try
             {
-                if (packet.op==RadioOp.Hello && self.waiting.ContainsKey(peer)) self.Handshake(peer,packet);
-                return;
+                string id = GetIdentity().Id;
+                if (host) PrepareAdmission();
+                wire = NetworkAdapters.Create(mode);
+                wire.Open(server, info, id);
             }
-            switch(packet.op)
-            {
-                case RadioOp.Input:
-                    if (!string.IsNullOrEmpty(packet.text) && packet.text.Length<=1024)
-                    {
-                        try { Expedition.I.HostInput(id,JsonUtility.FromJson<PilotInput>(packet.text)); }
-                        catch (ArgumentException) { self.Reject(peer,"Некорректная команда движения."); }
-                    }
-                    break;
-                case RadioOp.Chat:
-                    if (packet.text?.Length<=240 && self.AllowChat(peer)) self.RouteChat(id,packet.text);
-                    break;
-                case RadioOp.Voice:
-                    if (!self.steam && packet.data?.Length==LanVoice.Block) self.RouteVoice(id,packet.data);
-                    break;
-                case RadioOp.Command:
-                    if (packet.text?.Length<=256 && self.AllowChat(peer))
-                        self.wire.ToPeer(peer,new RadioPacket(RadioOp.Output,DirectorConsole.OnRemoteCommand(id,packet.text)),true);
-                    break;
-            }
+            catch (Exception ex) { Fail(ex.Message); }
         }
-        void Handshake(int peer,RadioPacket packet)
+
+        public static void HostOnline()
         {
-            if (string.IsNullOrEmpty(packet.text) || packet.text.Length>512) { Reject(peer,"Некорректное рукопожатие."); return; }
-            Hello hello;
-            try { hello=JsonUtility.FromJson<Hello>(packet.text); }
-            catch(ArgumentException) { Reject(peer,"Некорректное рукопожатие."); return; }
-            if (hello==null || hello.protocol!=Protocol) { Reject(peer,"Несовместимая версия протокола."); return; }
-            if (steam) { CheckSteamIdentity(peer,hello,packet.data); return; }
-            if (!Guid.TryParseExact(hello.id,"D",out var guid)) { Reject(peer,"Недействительный ID установки."); return; }
-            AdmitPeer(peer,guid.ToString("D"),hello.name);
+            if (!self || !self.pending || !self.host || self.migrating) return;
+            self.connected = true;
+            self.pending = false;
+            self.hostId = LocalId;
+            Status = "";
+            Expedition.I.HostReady(LocalId, self.localName);
+            self.StartVoice();
+            Debug.Log("MeowDeep: host ready / " + TransportName);
         }
-        void Reject(int peer,string message)
+
+        void StartVoice()
         {
-            waiting.Remove(peer);
-            wire?.ToPeer(peer,new RadioPacket(RadioOp.Refused,message),true);
-            wire?.DisconnectPeer(peer);
+            if (voiceStarted) return;
+            voiceStarted = true;
+            try { wire.EnableVoice(); }
+            catch (Exception error) { ReportVoiceStatus(error.Message); }
         }
-        void AdmitPeer(int peer,string id,string name)
+
+        public static void QueueFailure(string reason)
         {
-            if (!waiting.Remove(peer) || wire==null) return;
-            if (!Expedition.I.Admit(id,Bound(name,32),out var reason)) { Reject(peer,reason); return; }
-            roster.Add(peer,id);
-            wire.ToPeer(peer,new RadioPacket(RadioOp.Welcome,id),true);
-            wire.ToPeer(peer,Snapshot(Expedition.I.State),true);
+            if (self && self.wire != null && self.deferredFailure == null)
+                self.deferredFailure = string.IsNullOrWhiteSpace(reason) ? "Соединение закрыто." : reason;
         }
-        internal static void FromHost(RadioPacket packet)
-        {
-            if (!self || self.host) return;
-            if (packet.op==RadioOp.Refused) { QueueFailure(Clean(packet.text)); return; }
-            if (packet.op==RadioOp.Welcome && self.pending && packet.text==self.localId)
-            {
-                self.pending=false; self.connected=true; Status="";
-                Expedition.I.ClientReady(self.localId); self.StartAudio();
-                Debug.Log("MeowDeep: guest admitted");
-                return;
-            }
-            if (!self.connected) return;
-            switch(packet.op)
-            {
-                case RadioOp.Snapshot:
-                    try
-                    {
-                        var state=UnpackWorld(packet.data);
-                        if (state!=null) Expedition.I.ApplySnapshot(state);
-                    }
-                    catch (System.IO.InvalidDataException) { QueueFailure("Повреждён снимок игровой сессии."); }
-                    catch (ArgumentException) { QueueFailure("Недействительный снимок игровой сессии."); }
-                    break;
-                case RadioOp.Chat: Remember(JsonUtility.FromJson<ChatLine>(packet.text)); break;
-                case RadioOp.Voice: self.lanVoice?.Receive(packet.text,packet.data); break;
-                case RadioOp.Output: DirectorConsole.Print(Clean(packet.text)); break;
-            }
-        }
-        internal static RadioPacket Snapshot(WorldState state)
-        {
-            var data=Encoding.UTF8.GetBytes(JsonUtility.ToJson(state));
-            using var buffer=new System.IO.MemoryStream();
-            using (var compressed=new System.IO.Compression.DeflateStream(buffer,System.IO.Compression.CompressionLevel.Fastest,true))
-                compressed.Write(data,0,data.Length);
-            return new RadioPacket(RadioOp.Snapshot,null,buffer.ToArray());
-        }
-        internal static WorldState UnpackWorld(byte[] bytes)
-        {
-            if (bytes==null || bytes.Length==0 || bytes.Length>MaxPackedWorld) return null;
-            using var source=new System.IO.MemoryStream(bytes);
-            using var stream=new System.IO.Compression.DeflateStream(source,System.IO.Compression.CompressionMode.Decompress);
-            using var reader=new System.IO.StreamReader(stream,Encoding.UTF8);
-            var text=new StringBuilder();
-            var chunk=new char[2048];
-            int length;
-            while ((length=reader.Read(chunk,0,chunk.Length))>0)
-            {
-                if (text.Length+length>MaxWorldText) return null;
-                text.Append(chunk,0,length);
-            }
-            return JsonUtility.FromJson<WorldState>(text.ToString());
-        }
-        public static void Broadcast(WorldState state)
-        {
-            if (!self || !self.connected || !self.host) return;
-            self.PublishSteam();
-            if (self.roster.Count==0) return;
-            var packet=Snapshot(state);
-            foreach(int peer in self.roster.Keys) self.wire.ToPeer(peer,packet,false);
-        }
-        public static void Send(PilotInput input)
-        {
-            if (!self || !self.connected || self.host) return;
-            bool action=input.jump || input.interact || input.drop || input.colorSelection!=0 || input.emote!=0 || input.leaveWardrobe;
-            self.wire.ToServer(new RadioPacket(RadioOp.Input,JsonUtility.ToJson(input)),action);
-        }
-        public static void SendConsoleCommand(string command)
-        {
-            if (IsConnected && !self.host) self.wire.ToServer(new RadioPacket(RadioOp.Command,Bound(command,256)),true);
-        }
-        bool AllowChat(int peer)
-        {
-            if (!quotas.TryGetValue(peer,out var times)) quotas[peer]=times=new Queue<double>();
-            while(times.Count>0 && times.Peek()<=Now-1) times.Dequeue();
-            if (times.Count>=4) return false;
-            times.Enqueue(Now); return true;
-        }
-        internal static bool ChatAudience(bool deadSender,bool deadReceiver) => !deadSender || deadReceiver;
-        public static void SendChat(string value)
-        {
-            string line=Bound(value,240);
-            if (line.Length==0 || !Expedition.I) return;
-            if (Expedition.I.IsHost) self.RouteChat(Expedition.I.LocalId,line);
-            else if (IsConnected) self.wire.ToServer(new RadioPacket(RadioOp.Chat,line),true);
-        }
-        void RouteChat(string id,string text)
-        {
-            var world=Expedition.I.State;
-            var actor=world.Find(id);
-            if (actor==null) return;
-            var line=new ChatLine{sender=id,name=Bound(actor.name,32),text=Bound(text,240),dead=actor.hp<=0};
-            if (line.text.Length==0) return;
-            if (ChatAudience(line.dead,world.Find(Expedition.I.LocalId)?.hp<=0)) Remember(line);
-            var packet=new RadioPacket(RadioOp.Chat,JsonUtility.ToJson(line));
-            foreach(var entry in roster)
-                if (ChatAudience(line.dead,world.Find(entry.Value)?.hp<=0)) wire.ToPeer(entry.Key,packet,true);
-        }
-        static void Remember(ChatLine line)
-        {
-            if (line==null) return;
-            if (history.Count==64) history.RemoveAt(0);
-            history.Add(line);
-        }
-        internal static void MicrophoneFrame(byte[] data)
-        {
-            if (!IsConnected || self.steam) return;
-            if (self.host) self.RouteVoice(self.localId,data);
-            else self.wire.ToServer(new RadioPacket(RadioOp.Voice,null,data),false);
-        }
-        void RouteVoice(string sender,byte[] data)
-        {
-            var world=Expedition.I.State;
-            var actor=world.Find(sender);
-            if (actor==null) return;
-            var packet=new RadioPacket(RadioOp.Voice,sender,data);
-            bool dead=actor.hp<=0;
-            foreach (var peer in roster)
-            {
-                var recipient=world.Find(peer.Value);
-                if (recipient!=null && recipient.id!=sender && (recipient.hp<=0)==dead) wire.ToPeer(peer.Key,packet,false);
-            }
-            if (sender!=localId && (world.Find(localId)?.hp<=0)==dead) lanVoice?.Receive(sender,data);
-        }
-        internal static void QueueFailure(string reason)
-        { if (self && string.IsNullOrEmpty(self.deferredFailure)) self.deferredFailure=reason; }
+
         void Fail(string reason)
         {
-            bool wasConnected=connected;
+            bool wasConnected = connected;
             Clear();
-            Status=Clean(reason);
-            Debug.Log("MeowDeep radio: "+Status);
+            Status = Clean(reason);
+            Debug.Log("MeowDeep radio: " + Status);
             if (wasConnected && Expedition.I) Expedition.I.Disconnected(Status);
         }
+
         public static void Cancel() => Stop();
         public static void Stop() { if (self) self.Clear(); }
+
         void Clear()
         {
-            bool hadSession=connected;
-            connected=pending=false; deferredFailure=null;
-            lanVoice?.Dispose(); lanVoice=null;
-            wire?.Dispose(); wire=null;
-            LeaveSteam();
-            waiting.Clear(); quotas.Clear(); roster.Clear(); history.Clear();
-            steam=host=false; Status="";
-            if (hadSession) Debug.Log("MeowDeep: radio stopped");
+            var previous = wire;
+            wire = null;
+            connected = pending = host = migrating = false;
+            deferredFailure = hostId = password = voiceRoom = null;
+            salt = null; roomKey = null; answerNonce = clientNonce = expectedHost = null;
+            room = null;
+            waiting.Clear(); bindings.Clear(); quotas.Clear(); roster.Clear(); history.Clear();
+            previous?.Dispose();
+            Status = "";
         }
+
         void Update()
         {
-            TickSteam();
-            if (deferredFailure!=null) { Fail(deferredFailure); return; }
-            if (pending && Now>deadline) { Fail("Время ожидания соединения истекло."); return; }
-            if (host && waiting.Count>0)
-            {
-                expired.Clear();
-                foreach (var peer in waiting) if (peer.Value<Now) expired.Add(peer.Key);
-                foreach (int peer in expired) Reject(peer,"Время ожидания рукопожатия истекло.");
-            }
-            if (connected) lanVoice?.Tick();
+            if (wire == null) return;
+            wire.Tick();
+            if (deferredFailure != null) { Fail(deferredFailure); return; }
+            if ((pending || migrating) && Now > deadline) { Fail("Время ожидания соединения истекло."); return; }
+            if (host && connected && CanAdvance) TickAdmission();
         }
     }
 }

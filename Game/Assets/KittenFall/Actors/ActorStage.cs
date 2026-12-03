@@ -16,7 +16,7 @@ namespace MeowDeep
         WorldMap map;
         Camera playerCamera;
         CrewMember lastSnapshot;
-        int sequence, acknowledged = -1, spectator = -1;
+        int sequence, acknowledged = -1, spectator = -1, hostEpoch;
         float yaw, pitch;
         Quaternion impactLook;
         bool initializedLook, jump, use, drop;
@@ -124,7 +124,7 @@ namespace MeowDeep
                 impactLook = CrewMotion.Look(actor);
                 initializedLook = true;
             }
-            if (GameScreen.BlocksInput || DirectorActive || session.State.transitioning)
+            if (GameScreen.BlocksInput || DirectorActive || session.State.transitioning || !RadioLink.CanAdvance)
             {
                 jump = use = drop = false;
                 return;
@@ -157,7 +157,20 @@ namespace MeowDeep
         void FixedUpdate()
         {
             if (!GetActor(out var session, out var actor) || !initializedLook || session.State.transitioning) return;
-            if (!actor.CanAct)
+            if (hostEpoch != session.State.hostEpoch)
+            {
+                hostEpoch = session.State.hostEpoch;
+                unconfirmed.Clear();
+                lastSnapshot = null;
+                acknowledged = -1;
+                yaw = actor.yaw;
+                pitch = actor.pitch;
+                impactLook = CrewMotion.Look(actor);
+                jump = use = drop = false;
+                CrewMotion.SelectedEmote = 0;
+            }
+            sequence = Mathf.Max(sequence, actor.lastInput);
+            if (!actor.CanAct || !RadioLink.CanAdvance)
             {
                 unconfirmed.Clear();
                 acknowledged = -1;
@@ -223,14 +236,18 @@ namespace MeowDeep
             predicted.exhausted = source.exhausted;
             predicted.height = source.height;
             predicted.crouchHold = source.crouchHold;
+            predicted.noiseTravel = source.noiseTravel;
         }
 
         void LateUpdate()
         {
             if (!GetActor(out var session, out var local)) return;
             var party = session.State.crew;
+            bool usePrediction = !session.IsHost && RadioLink.CanAdvance && local.CanAct && acknowledged >= 0 &&
+                hostEpoch == session.State.hostEpoch && predicted.id == local.id;
             bool firstPerson = local.hp > 0;
             if (firstPerson) spectator = -1;
+            else if (spectator < 0 && !local.participated && local.reaction == CrewReaction.Normal) spectator = 0;
             CrewMember watching = firstPerson || spectator < 0 ? local : Spectate(party) ?? local;
             bool wardrobe = GameScreen.WardrobeOpen && !DirectorActive && firstPerson && local.CanAct;
             foreach (var member in party)
@@ -238,9 +255,9 @@ namespace MeowDeep
                 var body = Body(member);
                 if (!body) continue;
                 var displayed = member;
-                if (member == local && !session.IsHost && predicted.id == local.id && local.CanAct && acknowledged >= 0)
-                    displayed = predicted;
-                body.Present(displayed, !DirectorActive && firstPerson && member == local && !wardrobe, session.IsHost);
+                if (member == local && usePrediction) displayed = predicted;
+                body.Present(displayed, !DirectorActive && firstPerson && member == local && !wardrobe,
+                    session.IsHost && RadioLink.CanAdvance);
             }
             removed.Clear();
             foreach (var pair in bodies)
@@ -269,7 +286,7 @@ namespace MeowDeep
                 return;
             }
 
-            var target = local.CanAct && !session.IsHost && acknowledged >= 0 && predicted.id == local.id ? predicted : local;
+            var target = usePrediction ? predicted : local;
             float recovery = local.reaction == CrewReaction.GetUp
                 ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.45f, 1f, local.reactionTime / local.reactionDuration)) : 0f;
             if (local.CanAct) impactLook = Quaternion.Euler(pitch, yaw, 0);

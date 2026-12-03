@@ -1,44 +1,57 @@
 namespace MeowDeep
 {
-    // The three quick slots are the whole inventory of the local player. Keys 1-3 select a slot;
-    // pressing the selected key again returns to empty hands. An artifact always stays in the hands
-    // and cannot be put into a slot. Items are names for now, filled later by the shop.
     public static class Hotbar
     {
-        public const int Size = 3;
-        public const int Hands = 0;
-        static readonly string[] slots = new string[Size];
+        public const int Size = 3, Hands = 0;
+        static CrewMember preview = new CrewMember();
+        static CrewMember Local => Expedition.I ? Expedition.I.State.Find(Expedition.I.LocalId) : preview;
 
-        public static int Selected { get; private set; } = Hands;
+        public static int Selected => Local?.selectedSlot ?? Hands;
+        public static string Item(int slot) => slot is >= 1 and <= Size ? Local?.quickSlots[slot - 1] : null;
 
-        public static string Item(int slot) => slot is >= 1 and <= Size ? slots[slot - 1] : null;
+        public static bool Put(string item) => Put(Local, item);
 
-        public static bool Put(string item)
+        public static bool Put(CrewMember actor, string item)
         {
+            if (actor == null || string.IsNullOrWhiteSpace(item) || item.Length > 64 ||
+                Expedition.I && (!Expedition.I.IsHost || !RadioLink.CanAdvance ||
+                Expedition.I.State.Find(actor.id) != actor)) return false;
             for (int i = 0; i < Size; i++)
-                if (string.IsNullOrEmpty(slots[i])) { slots[i] = item; return true; }
+            {
+                if (!string.IsNullOrEmpty(actor.quickSlots[i])) continue;
+                actor.quickSlots[i] = item;
+                return true;
+            }
             return false;
         }
 
-        // Returns false when the hands carry an artifact, which blocks the quick slots.
         public static bool Select(int slot, CrewMember local)
         {
-            if (slot is < 1 or > Size || local == null || local.hp <= 0) return false;
-            if (local.held != 0) { Selected = Hands; return false; }
-            Selected = Selected == slot ? Hands : slot;
+            if (Expedition.I) return Local == local && Expedition.I.ChooseQuickSlot(slot);
+            if (local != null) preview = local;
+            return Toggle(local, slot);
+        }
+
+        internal static bool Toggle(CrewMember actor, int slot)
+        {
+            if (slot is < 1 or > Size || actor == null || !actor.CanAct) return false;
+            if (actor.held != 0) { actor.selectedSlot = Hands; return false; }
+            actor.selectedSlot = actor.selectedSlot == slot ? Hands : slot;
             return true;
         }
 
-        // A picked-up artifact takes the hands, so the slot selection falls back to them.
         public static void Sync(CrewMember local)
         {
-            if (local != null && local.held != 0) Selected = Hands;
+            if (!Expedition.I && local != null) preview = local;
+            if (local != null && local.held != 0) local.selectedSlot = Hands;
         }
 
-        public static void Clear()
+        public static void Clear() => preview = new CrewMember();
+
+        internal static bool Valid(string[] slots, int selection, int coins)
         {
-            for (int i = 0; i < Size; i++) slots[i] = null;
-            Selected = Hands;
+            if (slots == null || slots.Length != Size || selection < Hands || selection > Size || coins < 0) return false;
+            return System.Array.TrueForAll(slots, item => item == null || item.Length <= 64);
         }
     }
 }

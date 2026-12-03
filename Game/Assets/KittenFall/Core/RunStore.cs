@@ -15,14 +15,24 @@ namespace MeowDeep
     public sealed class EntryHealth
     {
         public string id;
-        public int hp;
+        public int hp, selectedSlot, coins;
+        public string[] quickSlots;
+
+        public void Restore(CrewMember member)
+        {
+            member.hp = hp;
+            member.quickSlots = quickSlots != null && quickSlots.Length == Hotbar.Size
+                ? (string[])quickSlots.Clone() : new string[Hotbar.Size];
+            member.selectedSlot = selectedSlot;
+            member.coins = coins;
+        }
     }
 
     [Serializable]
     public sealed class RunCheckpoint
     {
         public int version, floor, difficulty, delivered;
-        public string savedUtc;
+        public string savedUtc, runId;
         public bool finished;
         public EntryHealth[] health;
 
@@ -32,28 +42,43 @@ namespace MeowDeep
             return member == null ? 100 : member.hp;
         }
 
-        public static RunCheckpoint AtEntry(int floor, int difficulty, int delivered, CrewMember[] crew)
+        public void Restore(CrewMember member)
+        {
+            var saved = Array.Find(health, entry => entry.id == member.id);
+            if (saved == null) member.hp = 100;
+            else saved.Restore(member);
+        }
+
+        public static RunCheckpoint AtEntry(int floor, int difficulty, int delivered, CrewMember[] crew, string runId = null)
         {
             return new RunCheckpoint
             {
-                version = 1, floor = floor, difficulty = difficulty, delivered = delivered,
+                version = 2, floor = floor, difficulty = difficulty, delivered = delivered,
+                runId = runId ?? Guid.NewGuid().ToString("N"),
                 savedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture),
-                health = Array.ConvertAll(crew, member => new EntryHealth { id = member.id, hp = member.hp })
+                health = Array.ConvertAll(crew, member => new EntryHealth
+                {
+                    id = member.id, hp = member.hp, selectedSlot = member.selectedSlot, coins = member.coins,
+                    quickSlots = (string[])member.quickSlots.Clone()
+                })
             };
         }
 
         internal bool Valid()
         {
-            if (version != 1 || floor < 1 || floor > 5 || difficulty < 1 || difficulty == int.MaxValue ||
+            if ((version != 1 && version != 2) || (!string.IsNullOrEmpty(runId) && !Guid.TryParseExact(runId, "N", out _)) ||
+                floor < 1 || floor > 5 || difficulty < 1 || difficulty == int.MaxValue ||
                 delivered != (1 << (floor - 1)) - 1 || (finished && floor != 5) ||
-                health == null || health.Length == 0 || health.Length > 6 ||
+                health == null || health.Length == 0 || health.Length > 256 ||
                 !DateTimeOffset.TryParseExact(savedUtc, "o", CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind, out _))
                 return false;
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (var member in health)
                 if (member == null || string.IsNullOrWhiteSpace(member.id) || !ids.Add(member.id) ||
-                    member.hp < 0 || member.hp > 100)
+                    member.hp < 0 || member.hp > 100 ||
+                    (version == 2 || member.quickSlots?.Length > 0 || member.selectedSlot != 0 || member.coins != 0) &&
+                    !Hotbar.Valid(member.quickSlots, member.selectedSlot, member.coins))
                     return false;
             return true;
         }
@@ -66,6 +91,8 @@ namespace MeowDeep
         public int floor => checkpoint?.floor ?? 0;
         public int difficulty => checkpoint?.difficulty ?? 0;
         public string savedUtc => checkpoint?.savedUtc ?? "";
+        internal string RunId => checkpoint == null ? null : string.IsNullOrEmpty(checkpoint.runId)
+            ? revision.Substring(0, 32).ToLowerInvariant() : checkpoint.runId;
         internal readonly string revision;
         internal readonly RunCheckpoint checkpoint;
 
@@ -84,19 +111,47 @@ namespace MeowDeep
     // The digest belongs to the actual bytes, including damaged data a player agreed to replace.
     public sealed class RunStore
     {
-        [Serializable] private sealed class Progress { public int version, unlocked; }
+        [Serializable] private sealed class Progress
+        {
+            public int version = 1, unlocked = 1;
+            public string[] wins = Array.Empty<string>();
+        }
 
         readonly string directory;
         readonly string mutexName;
-        public static string UserData => GameSettings.UserData;
+        public static string UserData => RadioLink.ProfileUserData;
 #if UNITY_EDITOR
         public static string TestUserDataOverride { get; set; }
 #endif
 
-        public RunStore(string userData, bool test)
+        public RunStore(string userData, bool test) : this(Path.Combine(userData, test ? "test-runs" : "runs")) {}
+
+        RunStore(string root)
         {
-            directory = Path.GetFullPath(Path.Combine(userData, test ? "test-runs" : "runs"));
+            directory = Path.GetFullPath(root);
             mutexName = "MeowDeep.Runs." + Digest(Encoding.UTF8.GetBytes(directory.ToUpperInvariant()));
+        }
+
+        internal RunStore Recovery(string runId)
+        {
+            if (!Guid.TryParseExact(runId, "N", out _)) throw new ArgumentException("Некорректный идентификатор забега.");
+            return new RunStore(Path.Combine(directory, "recovered", runId));
+        }
+
+        internal RunCheckpoint[] Recovered()
+        {
+            string root = Path.Combine(directory, "recovered");
+            if (!Directory.Exists(root)) return Array.Empty<RunCheckpoint>();
+            var available = new List<RunCheckpoint>();
+            foreach (var folder in Directory.EnumerateDirectories(root))
+            {
+                string id = Path.GetFileName(folder);
+                if (!Guid.TryParseExact(id, "N", out _)) continue;
+                var slot = Recovery(id).Read(1);
+                if (slot.status == SlotCondition.Active && slot.checkpoint.runId == id) available.Add(slot.checkpoint);
+            }
+            available.Sort((a, b) => string.CompareOrdinal(b.savedUtc, a.savedUtc));
+            return available.ToArray();
         }
 
         static string Digest(byte[] bytes)
@@ -143,18 +198,21 @@ namespace MeowDeep
             return new SlotInfo(number, result.finished ? SlotCondition.Finished : SlotCondition.Active, revision, result);
         }
 
-        public int Unlocked
+        Progress ReadProgress()
         {
-            get
-            {
-                string path = Path.Combine(directory, "progress.json");
-                if (!File.Exists(path)) return 1;
-                Progress progress;
-                try { progress = JsonUtility.FromJson<Progress>(File.ReadAllText(path)); }
-                catch (ArgumentException) { return 1; }
-                return progress != null && progress.version == 1 ? Math.Max(progress.unlocked, 1) : 1;
-            }
+            string path = Path.Combine(directory, "progress.json");
+            if (!File.Exists(path)) return new Progress();
+            Progress progress;
+            try { progress = JsonUtility.FromJson<Progress>(File.ReadAllText(path)); }
+            catch (ArgumentException error) { throw new IOException("Повреждён личный прогресс.", error); }
+            if (progress == null || progress.version != 1 || progress.unlocked < 1)
+                throw new IOException("Неизвестный формат личного прогресса.");
+            progress.wins ??= Array.Empty<string>();
+            return progress;
         }
+
+        public int Unlocked => ReadProgress().unlocked;
+        public int Victories => ReadProgress().wins.Length;
 
         static void AtomicWrite(string path, string value)
         {
@@ -173,9 +231,8 @@ namespace MeowDeep
             finally { if (File.Exists(pending)) File.Delete(pending); }
         }
 
-        SlotInfo Change(SlotInfo expected, Action change)
+        T Locked<T>(Func<T> change)
         {
-            if (expected == null) throw new ArgumentNullException(nameof(expected));
             using (var gate = new Mutex(false, mutexName))
             {
                 bool acquired;
@@ -184,15 +241,39 @@ namespace MeowDeep
                 if (!acquired) throw new IOException("Хранилище занято. Повторите действие.");
                 try
                 {
-                    if (!expected.SameVersion(Read(expected.number)))
-                        throw new IOException("Слот изменился. Выберите его заново.");
                     Directory.CreateDirectory(directory);
-                    change();
-                    return Read(expected.number);
+                    return change();
                 }
                 finally { gate.ReleaseMutex(); }
             }
         }
+
+        SlotInfo Change(SlotInfo expected, Action change)
+        {
+            if (expected == null) throw new ArgumentNullException(nameof(expected));
+            return Locked(() =>
+            {
+                if (!expected.SameVersion(Read(expected.number)))
+                    throw new IOException("Слот изменился. Выберите его заново.");
+                change();
+                return Read(expected.number);
+            });
+        }
+
+        void AddVictory(string runId, int difficulty)
+        {
+            if (!Guid.TryParseExact(runId, "N", out _) || difficulty < 1 || difficulty == int.MaxValue)
+                throw new ArgumentException("Некорректная победа.");
+            var progress = ReadProgress();
+            if (Array.IndexOf(progress.wins, runId) >= 0) return;
+            Array.Resize(ref progress.wins, progress.wins.Length + 1);
+            progress.wins[progress.wins.Length - 1] = runId;
+            progress.unlocked = Math.Max(progress.unlocked, difficulty + 1);
+            AtomicWrite(Path.Combine(directory, "progress.json"), JsonUtility.ToJson(progress, true));
+        }
+
+        public void RecordVictory(string runId, int difficulty) =>
+            Locked(() => { AddVictory(runId, difficulty); return true; });
 
         public SlotInfo Save(SlotInfo expected, RunCheckpoint entry)
         {
@@ -200,7 +281,25 @@ namespace MeowDeep
             return Change(expected, () => AtomicWrite(SlotPath(expected.number), JsonUtility.ToJson(entry, true)));
         }
 
-        public SlotInfo Complete(SlotInfo expected)
+        internal SlotInfo SaveTransferred(SlotInfo expected, RunCheckpoint entry)
+        {
+            if (expected.status == SlotCondition.Empty) return Save(expected, entry);
+            if (expected.RunId != entry.runId)
+                throw new IOException("Файл для переданного забега уже занят.");
+            if (expected.status == SlotCondition.Active && expected.floor <= entry.floor)
+                return Save(expected, entry);
+            // The successor can have a newer disk entry than the last snapshot committed by the network.
+            var current = Read(expected.number);
+            if (!expected.SameVersion(current)) throw new IOException("Слот изменился.");
+            return current;
+        }
+
+        internal void LoseAtFloor(SlotInfo entry, int floor)
+        {
+            if (entry.status == SlotCondition.Active && entry.floor <= floor) Wipe(entry);
+        }
+
+        public SlotInfo Complete(SlotInfo expected, bool award = true, RunStore personalProgress = null)
         {
             if (expected.status == SlotCondition.Finished) return expected;
             if (expected.status != SlotCondition.Active || expected.floor != 5)
@@ -208,9 +307,13 @@ namespace MeowDeep
             return Change(expected, () =>
             {
                 var entry = expected.checkpoint;
-                var progress = new Progress { version = 1, unlocked = Math.Max(Unlocked, entry.difficulty + 1) };
-                // If interrupted after writing progress, replaying the victory computes the same maximum.
-                AtomicWrite(Path.Combine(directory, "progress.json"), JsonUtility.ToJson(progress, true));
+                if (award)
+                {
+                    string runId = string.IsNullOrEmpty(entry.runId)
+                        ? expected.revision.Substring(0, 32).ToLowerInvariant() : entry.runId;
+                    if (personalProgress == null || personalProgress == this) AddVictory(runId, entry.difficulty);
+                    else personalProgress.RecordVictory(runId, entry.difficulty);
+                }
                 var completed = JsonUtility.FromJson<RunCheckpoint>(JsonUtility.ToJson(entry));
                 completed.finished = true;
                 completed.savedUtc = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);

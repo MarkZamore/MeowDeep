@@ -131,7 +131,14 @@ namespace MeowDeep
                 ? Vector3.ClampMagnitude(actor.velocity, push.magnitude) : push;
             actor.velocity.y = grounded ? -1f : (result & CollisionFlags.Above) != 0 && nextVertical > 0f ? 0f : nextVertical;
             if (grounded && !crouch && actor.CanAct)
-                view.TrackNoise(ActorTuning.Horizontal(actor.position - previous).magnitude, actor.sprinting);
+            {
+                actor.noiseTravel += ActorTuning.Horizontal(actor.position - previous).magnitude;
+                if (actor.noiseTravel >= ActorTuning.StepDistance)
+                {
+                    actor.noiseTravel %= ActorTuning.StepDistance;
+                    Noise(actor.position, actor.sprinting ? ActorTuning.RunningNoise : ActorTuning.WalkingNoise);
+                }
+            }
         }
 
         static bool Headroom(CrewMember actor, CharacterController controller)

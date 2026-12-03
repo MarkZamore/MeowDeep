@@ -40,12 +40,15 @@ namespace MeowDeep.Tests
             mouse = InputSystem.AddDevice<Mouse>("Expedition mouse");
             keyboard.MakeCurrent();
             mouse.MakeCurrent();
+            storage = Path.Combine(Application.temporaryCachePath, "MeowDeepJourney", Guid.NewGuid().ToString("N"));
+            GameSettings.UseTestDirectory(storage);
+            GameSettings.Data.playerName = "Рысь";
+            GameSettings.Data.nameConfirmed = true;
             originalBindings = GameSettings.Data.bindings;
             originalSensitivity = GameSettings.Data.sensitivity;
             GameSettings.Data.bindings = CrewControls.Repair(null);
             GameSettings.Data.sensitivity = 1f;
             Time.timeScale = 1f;
-            storage = Path.Combine(Application.temporaryCachePath, "MeowDeepJourney", Guid.NewGuid().ToString("N"));
             RunStore.TestUserDataOverride = storage;
             if (Session && !string.IsNullOrEmpty(Session.LocalId)) { Session.Leave(); yield return null; }
             yield return SceneManager.LoadSceneAsync("Intro");
@@ -62,6 +65,7 @@ namespace MeowDeep.Tests
             if (Session) Session.Leave();
             yield return null;
             RunStore.TestUserDataOverride = null;
+            GameSettings.UseTestDirectory(null);
             if (storage != null && Directory.Exists(storage)) Directory.Delete(storage, true);
             if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
             if (mouse != null && mouse.added) InputSystem.RemoveDevice(mouse);

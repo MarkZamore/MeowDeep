@@ -19,7 +19,7 @@ namespace MeowDeep
         Quaternion restRotation, headRest, leftRest, rightRest;
         Renderer[] surfaces;
         MaterialPropertyBlock ink;
-        float stepTravel, noiseTravel;
+        float stepTravel;
         int foot, lastColor = -1, lastAnimation;
         Vector3 previousVisual;
         bool initialized, wasHidden;
@@ -88,16 +88,6 @@ namespace MeowDeep
             Controller.center = new Vector3(0, h * .5f, 0);
         }
 
-        internal void TrackNoise(float distance, bool sprint)
-        {
-            noiseTravel += distance;
-            while (noiseTravel >= ActorTuning.StepDistance)
-            {
-                noiseTravel -= ActorTuning.StepDistance;
-                CrewMotion.Noise(transform.position, sprint ? ActorTuning.RunningNoise : ActorTuning.WalkingNoise);
-            }
-        }
-
         internal Vector3 BodyCenter => ragdoll.Center;
 
         internal Vector3 FirstPersonEye(CrewMember actor, float recovery)
@@ -120,6 +110,8 @@ namespace MeowDeep
 
         internal void StartDeath(CrewMember actor, Vector3 direction)
         {
+            if (!ragdoll.Active && actor.reaction == CrewReaction.Ragdoll)
+                StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
             if (ragdoll.Active)
             {
                 if (direction.sqrMagnitude > 0f) ragdoll.DeathImpulse(direction * ActorTuning.DeathImpulse);
@@ -127,17 +119,18 @@ namespace MeowDeep
             else StartPhysics(actor, direction, ActorTuning.DeathImpulse);
             actor.reaction = CrewReaction.Ragdoll;
             actor.reactionTime = 0;
+            actor.ragdollStillTime = 0;
             actor.ragdollPose = ragdoll.Capture();
         }
 
-        void StartPhysics(CrewMember actor, Vector3 direction, float speed)
+        void StartPhysics(CrewMember actor, Vector3 direction, float speed, RagdollJointPose[] pose = null)
         {
             if (actor.reaction != CrewReaction.GetUp) Place(actor.position);
             Controller.enabled = false;
             if (animator) animator.enabled = false;
             var velocity = actor.velocity + direction * speed;
             velocity.y = Mathf.Clamp(velocity.y, -ActorTuning.MaxRagdollSpeed, ActorTuning.MaxKnockbackLift);
-            ragdoll.Begin(Vector3.ClampMagnitude(velocity, ActorTuning.MaxRagdollSpeed), direction, 5f);
+            ragdoll.Begin(Vector3.ClampMagnitude(velocity, ActorTuning.MaxRagdollSpeed), direction, 5f, pose);
             actor.grounded = actor.sprinting = false;
             actor.velocity = actor.knockback = Vector3.zero;
         }
@@ -160,10 +153,11 @@ namespace MeowDeep
                     actor.ragdollPose = ragdoll.Capture();
                     break;
                 case CrewReaction.Ragdoll:
+                    if (!ragdoll.Active) StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
                     actor.ragdollPose = ragdoll.Capture();
                     actor.position = ragdoll.FeetEstimate;
                     if (actor.hp > 0 && actor.reactionTime >= ActorTuning.RagdollTime &&
-                        ragdoll.TryStand(Controller, actor.yaw, dt, out var feet, out var yaw, out var pose))
+                        ragdoll.TryStand(Controller, actor.yaw, dt, ref actor.ragdollStillTime, out var feet, out var yaw, out var pose))
                     {
                         ragdoll.Present(null, true);
                         ragdoll.End();
@@ -189,6 +183,10 @@ namespace MeowDeep
         internal void Present(CrewMember actor, bool firstPerson, bool simulated)
         {
             if (!initialized) return;
+            if (ragdoll.Active && (!simulated || actor.reaction != CrewReaction.Ragdoll)) ragdoll.End();
+            bool observer = actor.hp <= 0 && !actor.participated && actor.reaction == CrewReaction.Normal;
+            if (visual.gameObject.activeSelf == observer) visual.gameObject.SetActive(!observer);
+            if (observer) { Controller.enabled = false; return; }
             if (wasHidden != firstPerson)
             {
                 foreach (var surface in surfaces)
@@ -204,8 +202,11 @@ namespace MeowDeep
             {
                 Controller.enabled = false;
                 if (animator) animator.enabled = false;
-                if (actor.hp <= 0 && simulated && !ragdoll.Active)
-                    StartDeath(actor, Vector3.zero);
+                if (simulated && !ragdoll.Active)
+                {
+                    if (actor.reaction == CrewReaction.Ragdoll) StartPhysics(actor, Vector3.zero, 0f, actor.ragdollPose);
+                    else StartDeath(actor, Vector3.zero);
+                }
                 ragdoll.Present(actor.ragdollPose, ragdoll.Active);
                 displayedReaction = CrewReaction.Ragdoll;
                 return;

@@ -9,7 +9,7 @@ namespace MeowDeep
     [DefaultExecutionOrder(-400)]
     public sealed partial class GameScreen : MonoBehaviour
     {
-        enum ScreenPage { Play, Main, Transport, Lan, Steam, Connecting, Settings, Pause, Peers, Addresses, Slots, Run, Overwrite, Colors, Shop, Quit, Leave, Chat, Emotes }
+        enum ScreenPage { Play, Name, Main, Transport, Create, Catalog, Password, Connecting, Settings, Pause, Peers, Addresses, Slots, Run, Recovered, Overwrite, Colors, Shop, Quit, Leave, Chat, Emotes }
         struct Control
         {
             public string id;
@@ -58,7 +58,6 @@ namespace MeowDeep
             instance=this; DontDestroyOnLoad(gameObject);
             SceneManager.sceneLoaded+=Entered;
             Expedition.PanelRequested+=RequestPanel;
-            RadioLink.SteamFormRequested+=SteamRequested;
             charcoal = MakePaper();
         }
         void Start() { GameSettings.Apply(); }
@@ -66,7 +65,6 @@ namespace MeowDeep
         {
             SceneManager.sceneLoaded-=Entered;
             Expedition.PanelRequested-=RequestPanel;
-            RadioLink.SteamFormRequested-=SteamRequested;
             if (charcoal) Destroy(charcoal);
             if (signalGrain) Destroy(signalGrain);
             if (instance==this) instance=null;
@@ -74,7 +72,10 @@ namespace MeowDeep
         void Entered(Scene loaded, LoadSceneMode _)
         {
             scene = loaded.name; carried.Clear();
-            Show(scene == "Menu" ? ScreenPage.Main : ScreenPage.Play);
+            roomPassword = "";
+            selectedRoom = null;
+            if (scene == "Menu" && !GameSettings.Data.nameConfirmed) OpenName();
+            else Show(scene == "Menu" ? ScreenPage.Main : ScreenPage.Play);
             performers = scene == "Menu" ? MenuPerformers.Locate() : null;
             if (page==ScreenPage.Main && !string.IsNullOrWhiteSpace(RadioLink.Status)) Notify(RadioLink.Status);
         }
@@ -84,12 +85,6 @@ namespace MeowDeep
             if (which=="Slots") { difficulty=1; unlocked=Mathf.Max(1,Expedition.I.Unlocked); Show(ScreenPage.Slots); }
             else if (which=="Colors") Show(ScreenPage.Colors);
             else if (which=="Shop") Show(ScreenPage.Shop);
-        }
-        void SteamRequested(bool join,string id)
-        {
-            guest=join;
-            if (!string.IsNullOrEmpty(id)) GameSettings.Data.steamId=id;
-            Show(ScreenPage.Steam);
         }
         void Show(ScreenPage next)
         {
@@ -177,15 +172,16 @@ namespace MeowDeep
                 }
                 return;
             }
-            if (page==ScreenPage.Steam && RadioLink.Busy)
-            {
-                connectionFrom=ScreenPage.Steam; connectionBusy=true; Show(ScreenPage.Connecting);
-            }
             if (page==ScreenPage.Connecting)
             {
                 if (RadioLink.Busy) connectionBusy=true;
                 else if (!RadioLink.IsConnected && (connectionBusy || !string.IsNullOrWhiteSpace(RadioLink.Status)))
-                { Show(connectionFrom); Notify(RadioLink.Status); }
+                {
+                    var reason=RadioLink.Status;
+                    Show(connectionFrom);
+                    if (page==ScreenPage.Catalog) RefreshCatalog();
+                    Notify(reason);
+                }
             }
             if (kb==null) return;
             bool prev=kb.upArrowKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame && kb.shiftKey.isPressed;
@@ -247,15 +243,24 @@ namespace MeowDeep
         {
             switch(page)
             {
+                case ScreenPage.Name:
+                    if (GameSettings.Data.nameConfirmed) Show(ScreenPage.Settings);
+                    else { quitFrom=page; Show(ScreenPage.Quit); }
+                    break;
                 case ScreenPage.Main: quitFrom=page; Show(ScreenPage.Quit); break;
                 case ScreenPage.Play: if (WorldMap.Current) Show(ScreenPage.Pause); break;
                 case ScreenPage.Transport: Show(ScreenPage.Main); break;
-                case ScreenPage.Lan: Show(ScreenPage.Transport); break;
-                case ScreenPage.Steam: RadioLink.Cancel(); Show(ScreenPage.Transport); break;
-                case ScreenPage.Connecting: RadioLink.Cancel(); Show(connectionFrom); break;
+                case ScreenPage.Create: case ScreenPage.Catalog:
+                    roomPassword=""; selectedRoom=null; RadioLink.Cancel(); Show(ScreenPage.Transport); break;
+                case ScreenPage.Password: roomPassword=""; Show(ScreenPage.Catalog); RefreshCatalog(); break;
+                case ScreenPage.Connecting:
+                    RadioLink.Cancel(); Show(connectionFrom);
+                    if (page==ScreenPage.Catalog) RefreshCatalog();
+                    break;
                 case ScreenPage.Settings: GameSettings.Save(); Show(settingsFrom); break;
                 case ScreenPage.Run: Show(ScreenPage.Slots); break;
-                case ScreenPage.Overwrite: Show(ScreenPage.Run); break;
+                case ScreenPage.Recovered: Show(ScreenPage.Run); break;
+                case ScreenPage.Overwrite: Show(recoveredId!=null?ScreenPage.Recovered:ScreenPage.Run); break;
                 case ScreenPage.Leave: case ScreenPage.Peers: case ScreenPage.Addresses: Show(ScreenPage.Pause); break;
                 case ScreenPage.Quit: Show(quitFrom); break;
                 default: Show(ScreenPage.Play); break;
@@ -409,13 +414,14 @@ namespace MeowDeep
         }
         void ActionRow(string id,string caption,Action act) => Button(Row(),id,caption,act);
         void Note(string line,float height=36) => Text(Row(height),line,19,Muted,TextAnchor.MiddleLeft,false,true);
-        void Field(string id,string caption,ref string value,int length=64)
+        void Field(string id,string caption,ref string value,int length=64,bool password=false)
         {
             var line=Row(); Text(new Rect(line.x,line.y,178,line.height),caption,19,Paper);
             var rect=new Rect(line.x+180,line.y,line.width-180,line.height);
             Register(id,rect,null,null,true);
             if (focused==id) Box(new Rect(rect.x-2,rect.y-2,rect.width+4,rect.height+4),Brass);
-            GUI.SetNextControlName(id); value=GUI.TextField(rect,value??"",length,input);
+            GUI.SetNextControlName(id);
+            value=password?GUI.PasswordField(rect,value??"",'●',length,input):GUI.TextField(rect,value??"",length,input);
         }
     }
 }

@@ -57,6 +57,28 @@ namespace MeowDeep.Tests
             Assert.False(input.sprint || input.jump || input.interact || input.drop);
         }
 
+        [Test] public void WardrobeAndQuickSlotEdgesSurviveNewerMotionAndAreConsumedOnce()
+        {
+            var controls = new Expedition.Controls();
+            var actor = new CrewMember();
+            var close = new PilotInput { sequence = 4, leaveWardrobe = true };
+            var select = new PilotInput { sequence = 5, quickSlot = 2 };
+            var motion = new PilotInput { sequence = 6, yaw = 35 };
+            Assert.True(close.HasAction && select.HasAction);
+            Assert.False(motion.HasAction);
+            controls.Receive(motion, 1);
+            controls.Receive(close, 1);
+            controls.Receive(close, 1);
+            controls.Receive(select, 1);
+            var first = controls.Read(1, actor, out _);
+            Assert.True(first.leaveWardrobe);
+            Assert.AreEqual(35, first.yaw);
+            var second = controls.Read(1, actor, out _);
+            Assert.False(second.leaveWardrobe);
+            Assert.AreEqual(2, second.quickSlot);
+            Assert.False(controls.Read(1, actor, out _).HasAction);
+        }
+
         [Test] public void TwoPlayersKeepHealthByIdentityAcrossReopen()
         {
             var saved = RunCheckpoint.AtEntry(3, 2, 3, crew);
@@ -81,6 +103,29 @@ namespace MeowDeep.Tests
             Assert.Throws<IOException>(() => disk.Save(older, RunCheckpoint.AtEntry(1, 1, 0, crew)));
             Assert.Throws<IOException>(() => disk.Wipe(older));
             Assert.True(newer.SameVersion(disk.Read(1)));
+        }
+
+        [Test] public void EntryGearAndWalletRoundTripByIdentityAndLegacySavesUseEmptySlots()
+        {
+            var player = new CrewMember { id = "owner", coins = 42, selectedSlot = 2,
+                quickSlots = new[] { "Фонарь", "Бинт", "Карта" } };
+            var entry = RunCheckpoint.AtEntry(2, 1, 1, new[] { player });
+            var slot = disk.Save(disk.Read(1), entry);
+            player.quickSlots[0] = "";
+            slot.checkpoint.Restore(player);
+            Assert.AreEqual("Фонарь", player.quickSlots[0]);
+            Assert.AreEqual(42, player.coins);
+            Assert.AreEqual(2, player.selectedSlot);
+            var old = RunCheckpoint.AtEntry(2, 1, 1, crew);
+            old.version = 1;
+            foreach (var member in old.health) member.quickSlots = null;
+            var legacy = disk.Save(disk.Read(2), old);
+            var returned = new CrewMember { id = "first", coins = 7 };
+            legacy.checkpoint.Restore(returned);
+            Assert.AreEqual(75, returned.hp);
+            Assert.AreEqual(0, returned.coins);
+            Assert.That(returned.quickSlots, Has.Length.EqualTo(3));
+            Assert.That(returned.quickSlots, Is.All.Null.Or.Empty);
         }
 
         [Test] public void CorruptSaveNeedsItsOwnRevisionToReplace()
@@ -116,6 +161,67 @@ namespace MeowDeep.Tests
             Assert.False(RelicRules.Take(b, item));
             Assert.AreEqual("a", item.owner);
             Assert.AreEqual(0, b.held);
+        }
+
+        [Test] public void PersonalWinsSurviveReplayAndPreserveLegacyDifficulty()
+        {
+            var folder = Path.Combine(temp, "runs");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "progress.json"), "{\"version\":1,\"unlocked\":4}");
+            string run = Guid.NewGuid().ToString("N");
+            disk.RecordVictory(run, 1);
+            new RunStore(temp, false).RecordVictory(run, 1);
+            Assert.AreEqual(1, disk.Victories);
+            Assert.AreEqual(4, disk.Unlocked);
+            disk.RecordVictory(Guid.NewGuid().ToString("N"), 4);
+            Assert.AreEqual(2, disk.Victories);
+            Assert.AreEqual(5, disk.Unlocked);
+            Assert.AreEqual(0, new RunStore(temp, true).Victories);
+        }
+
+        [Test] public void SpectatorHostCanFinishTransferredSlotWithoutPersonalReward()
+        {
+            var entry = disk.Save(disk.Read(1), RunCheckpoint.AtEntry(5, 4, 15, crew));
+            Assert.AreEqual(SlotCondition.Finished, disk.Complete(entry, false).status);
+            Assert.AreEqual(0, disk.Victories);
+            Assert.AreEqual(1, disk.Unlocked);
+        }
+
+        [Test] public void IncompleteWatcherMemoryAndMismatchedRunEntriesCannotResume()
+        {
+            var world = new WorldState { phase = "Lobby", watcher = new WatcherState() };
+            Assert.True(world.MigrationDataValid());
+            world.watcher.noticed = new[] { "crew" };
+            Assert.False(world.MigrationDataValid());
+            world.watcher.attention = new[] { .5f };
+            Assert.True(world.MigrationDataValid());
+            world.watcher.visitAges = new[] { float.NaN };
+            Assert.False(world.MigrationDataValid());
+            world.watcher = null;
+            world.entry = RunCheckpoint.AtEntry(3, 1, 3, crew);
+            world.runId = world.entry.runId;
+            world.floor = 4;
+            world.slot = 1;
+            world.phase = "Dungeon";
+            Assert.False(world.MigrationDataValid());
+            world.floor = 3;
+            Assert.True(world.MigrationDataValid());
+        }
+
+        [Test] public void OlderMigrationAndDefeatKeepTheSuccessorsLaterOrFinishedCheckpoint()
+        {
+            var older = RunCheckpoint.AtEntry(4, 1, 7, crew);
+            var recovered = disk.Recovery(older.runId);
+            var next = RunCheckpoint.AtEntry(5, 1, 15, crew, older.runId);
+            var ahead = recovered.Save(recovered.Read(1), next);
+            var bound = recovered.SaveTransferred(ahead, older);
+            recovered.LoseAtFloor(bound, older.floor);
+            Assert.True(ahead.SameVersion(recovered.Read(1)));
+            var finished = recovered.Complete(ahead, false);
+            bound = recovered.SaveTransferred(finished, older);
+            recovered.LoseAtFloor(bound, 5);
+            Assert.True(finished.SameVersion(recovered.Read(1)));
+            Assert.Throws<IOException>(() => recovered.SaveTransferred(bound, RunCheckpoint.AtEntry(5, 1, 15, crew)));
         }
 
         [Test] public void FiveDistinctFragmentsOneKeyAndManualHandoff()

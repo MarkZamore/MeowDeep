@@ -10,10 +10,10 @@
 
 ## Установка из Git
 
-Клонируй проект с установленным Git LFS и выполни `git lfs pull`. Пять файлов `Game/Assets/Textures/Meowdeep/Meowdeep_Stage*.fbx` содержат геометрию игровых помещений. До первого открытия в Unity установи официальный Photon Voice SDK 2.65. Используй официальный пакет с Photon Realtime 4. Для проекта нужны Python 3.11+ и Git LFS. [Загрузка Photon SDK](https://www.photonengine.com/sdks#voice) Остальные пакеты восстанавливает Unity Package Manager по `Game/Packages/packages-lock.json`.
+Клонируй проект с установленным Git LFS и выполни `git lfs pull`. Пять файлов `Game/Assets/Textures/Meowdeep/Meowdeep_Stage*.fbx` содержат геометрию игровых помещений. Для установки из корня нужны Git и Python 3.11+. До первого открытия Unity установи MetaVoiceChat. Unity Package Manager восстановит FishNet 4.7.3 и остальные пакеты по `Game/Packages/packages-lock.json`. Для полной Windows-сборки также выполни шаги раздела «Установка и проверка сети».
 
 ```powershell
-python Tools/Dependencies/InstallPhoton.py "$env:USERPROFILE/Desktop/photon-voice-sdk_v2.65.unitypackage"
+python Tools/Dependencies/InstallMetaVoice.py
 ```
 
 ## Где менять игру
@@ -21,7 +21,7 @@ python Tools/Dependencies/InstallPhoton.py "$env:USERPROFILE/Desktop/photon-voic
 - [Core](Game/Assets/KittenFall/Core) содержит состояние отряда, выбор слота, чекпоинты, правила переноса артефактов и переходов. Решения о сдаче предмета, здоровье и смене этажа принадлежат хосту. Соло использует ту же сессию.
 - [Actors](Game/Assets/KittenFall/Actors) отвечает за управление от первого лица, выносливость, присед, подсадку и наблюдение. В `ActorTuning.cs` собраны параметры, а `WatcherBrain.cs` управляет патрулём и реакцией на световые лучи видимости и шум.
 - [UI](Game/Assets/KittenFall/UI), [Cinema](Game/Assets/KittenFall/Cinema) и [Audio](Game/Assets/KittenFall/Audio) отвечают за интерфейс, переходы, музыку и обратную связь. Сочетание Input System и IMGUI требует Active Input Handling = Both. Для фона сетевой сессии включён Run In Background.
-- [Network](Game/Assets/KittenFall/Network) содержит два сетевых режима. LAN работает по IPv4 на UDP 7770 через FishNet/Tugboat и использует Unity Microphone. В Steam лобби и приглашения ведёт Steam Matchmaking, игровые сообщения передаёт Photon Realtime, голос обрабатывает Photon Voice. Для прототипа Steam использует App ID 480. Для проверки Photon нужен доступ в интернет.
+- [Network](Game/Assets/KittenFall/Network) содержит два сетевых режима. LAN использует FishNet/Tugboat и MetaVoiceChat. Интернет использует Fusion Host Mode и Photon Voice. Хост принимает участника в мир и голосовой канал после проверки пароля и числа мест. Каталог показывает стадию игры, число участников и адрес или регион.
 - [World](Game/Assets/KittenFall/World) отображает артефакты и состояние выходов по данным сессии. [WorldAuthor.cs](Game/Assets/KittenFall/Editor/WorldAuthor.cs) размещает игровые станции, точки рождения и запекает навигацию. [StageKits.cs](Game/Assets/KittenFall/Editor/StageKits.cs) собирает комнаты из модулей. Сохранённые сцены и префабы редактируются в обычном Unity Editor. Полная регенерация заново записывает эти сцены и префабы, поэтому перед ней учитывай ручные изменения.
 - После правки комнат выбери `MeowDeep/Rebuild floors from room layouts`. Команда собирает пять сцен из сохранённых Layout и оставляет предыдущие сцены с навигацией в `Build/SceneBackups`.
 - Для обновления проходов на одном этаже открой его сцену, выполни `MeowDeep/Bake navigation for active floor` и сохрани сцену.
@@ -60,17 +60,31 @@ Animator Controller может содержать состояния `HitReactio
 
 ## Установка и проверка сети
 
-Установщик проверяет SHA-256 и извлекает клиент Realtime, аудиокодек Opus, библиотеки Voice и их метаданные в `Game/Assets/Photon`. Это локальная зависимость для разработки. Для проверки отдельной рабочей копии укажите `--project <путь-к-Game>`. Повторный запуск сверяет уже установленные файлы.
+Для LAN установщик извлекает из фиксированного коммита MetaVoiceChat микрофон, воспроизведение через AudioSource, кодек Concentus и лицензии в `Game/Assets/MetaVoiceChat/Runtime`. Для установки без сети передай `--source <локальный-клон-MetaVoiceChat>`, для другого Unity-проекта укажи `--project <путь-к-Game>`. Повторный запуск сверяет файлы с ревизией. [Исходники MetaVoiceChat](https://github.com/Metater/MetaVoiceChat/tree/4aa1feb2db10eb7f8028261674f54c0268056c7d)
 
-Unity Package Manager устанавливает FishNet и Steamworks.NET по манифесту и lock-файлу проекта. LAN использует Tugboat на UDP 7770. В режиме Steam клиент Steam должен быть открыт под учётной записью. Spacewar использует App ID 480. Windows-плагин ранней инициализации собирается скриптом `Game/Assets/KittenFall/Network/Native~/build.cmd` из x64 Native Tools.
+Игра открывает сетевое соединение, когда игрок ищет сетевое лобби, создаёт его или подключается. Из соло можно вернуться в меню и выбрать сеть в том же процессе. При выходе из каталога LAN поиск закрывает свой UDP-сокет.
 
-Для Photon Cloud игре выделены два клиентских App ID, отдельно для Realtime и Voice. Они заданы в `Game/Assets/KittenFall/Network/Photon/PhotonRoom.cs`. Steam Matchmaking отдаёт приглашённым участникам имя комнаты и регион Photon. Владелец лобби проверяет игровые запросы и билеты Steam. Photon Voice воспроизводит речь у аватара напарника и разделяет живых участников и наблюдателей.
+LAN использует IPv4. Начальный хост принимает игровые подключения Tugboat на UDP 7770. Каталог и адресные запросы используют UDP 7771. После смены хоста каталог показывает заранее проверенный игровой порт преемника. Если связь оборвалась в группе из двух игроков, продолжить забег сможет назначенный преемник после истечения полномочий прежнего хоста. Участники в Radmin VPN подключаются по IPv4 виртуального адаптера хоста. [Справка Radmin VPN](https://www.radmin-vpn.com/help/)
 
-При распространении используется собранный Windows Player. Уведомления из пакета о лицензиях Opus и WebRTC находятся в папке данных сборки. Доступ к исходной поставке SDK предоставляется издателем. [Условия Photon](https://www.photonengine.com/terms/licenseterms)
+Для интернета скачай официальный Fusion SDK 2.1.4 Stable Build 2500 и импортируй пакет в проект. При обновлении старой копии заранее перенеси прежний `Game/Assets/Photon` вместе с `Photon.meta` в резервную папку вне проекта. Открой в Unity `Tools > Fusion > Fusion Hub > Addons`, нажми Install рядом с Voice и заверши настройку во вкладке Voice. Этой версии Fusion соответствует Unity Voice SDK Realtime5 2.65. После импорта обоих пакетов закрой Editor и выполни команду привязки адаптера. [Версии и загрузка SDK](https://doc.photonengine.com/fusion/v2/getting-started/sdk-download) · [Установка Voice через Fusion Hub](https://doc.photonengine.com/voice/v2/getting-started/voice-for-fusion)
+
+```powershell
+python Game/Assets/KittenFall/Network/Photon/InstallBridge.py --project Game
+```
+
+Для установки в закрытый проект из двух уже скачанных официальных пакетов используй команду ниже. Она проверит SHA-256 обоих пакетов, установит MetaVoiceChat, импортирует Fusion и Voice через Unity Editor и вызовет настройку адаптера. Журналы импорта сохраняются в `Game/Logs`.
+
+```powershell
+./Tools/Dependencies/SetupNetwork.ps1 -Fusion "$env:USERPROFILE/Downloads/photon-fusion-2.1.4-stable-2500.unitypackage" -Voice "$env:USERPROFILE/Downloads/photon-voice-sdk_realtime5_v2.65.unitypackage"
+```
+
+Скрипт адаптера заполняет в PhotonAppSettings поля App Id Fusion и App Id Voice клиентскими идентификаторами приложений игры. Для своих приложений передай ему `--fusion-id <UUID> --voice-id <UUID>`. Все экземпляры Player для проверки должны использовать одну пару идентификаторов и один регион. В лобби максимум шесть игроков, включая хоста. Для двух независимых профилей на одном ПК используй отдельные каталоги Player с собственными `UserData`. Для проверки миграции заверши процесс хоста в диспетчере задач и проверь продолжение забега у оставшихся участников.
+
+Сборка копирует лицензии MetaVoiceChat, Concentus, NanoSockets, Opus и WebRTC в `MeowDeep_Data/ThirdParty`. SDK и локально установленные исходники библиотек остаются за пределами Git. [Условия Photon](https://www.photonengine.com/terms/licenseterms)
 
 ### Вместимость
 
-В одной игровой партии шесть мест, включая хоста. В Steam каждый участник занимает подключение к Realtime и ещё одно при подключении к Voice. Для созданных приложений выбран бесплатный план разработки на 20 одновременных подключений к каждому сервису. На джеме четыре полных отряда потребуют 24 подключения к каждому сервису, если все используют голос. Для публичного запуска условия и ёмкость обоих приложений проверяют в Photon Dashboard. Соло и LAN работают независимо от этих квот. [Тарифы Realtime](https://www.photonengine.com/realtime/pricing) и [тарифы Voice](https://www.photonengine.com/voice/pricing).
+В интернет-игре каждый участник занимает подключение к Fusion и ещё одно при подключении к Voice. Четыре полных отряда с голосом потребуют 24 подключения к каждому сервису. Перед публикацией сверь лимиты обоих приложений в Photon Dashboard. Соло и LAN работают автономно. [Photon Dashboard](https://dashboard.photonengine.com/)
 
 ## Консоль и полигон
 
@@ -78,7 +92,7 @@ Unity Package Manager устанавливает FishNet и Steamworks.NET по 
 
 ### Доступ
 
-`help` перечисляет действия для текущего режима. `status` показывает фазу и этаж, `players` выводит постоянные ID и здоровье, `net stats` показывает транспорт и задержку. Из главного меню работают `connect 127.0.0.1` и `connect steam <ID>`.
+`help` перечисляет действия для текущего режима. `status` показывает фазу и этаж, `players` выводит постоянные ID и здоровье, `net stats` показывает транспорт и задержку. Из главного меню команда `connect 127.0.0.1` подключается к открытому LAN-лобби. Для комнаты с паролем используй меню подключения.
 
 `role dev` в меню выбирает тестовые слоты и протокол для следующей сессии. На уже начатом забеге хост может включить инструменты для текущей сессии. В сети хост выдаёт право командой `role grant <ID гостя>` и снимает его через `role revoke <ID гостя>`. Команды гостя, меняющие мир, выполняет хост после проверки подключения и текущих прав. `role user` возвращает обычное управление.
 
@@ -107,3 +121,5 @@ Unity Package Manager устанавливает FishNet и Steamworks.NET по 
 Не делай полный игровой прогон без необходимости. В Unity проверяй только те участки игры, которые ещё не проверены и требуют проверки именно в Unity. Для правок механик используй подходящие проверки Edit Mode для правил и Play Mode для поведения в сцене. Если нужен полный соло-сценарий, он охватывает пять этажей, ключ, финал и открытие сложности.
 
 Сетевые сценарии для Windows находятся в `Tools/NetworkQA`, проверки обычного Player — в `Tools/PlayerQA`. Записывай режим, число процессов, подготовленное состояние и фактический результат. [Отчёт первого выпуска](https://github.com/MarkZamore/MeowDeep/releases/tag/prerelease-1).
+
+Для проверки смены хоста собери временный Player командой `./Tools/NetworkQA/Lan/BuildLanQA.ps1`. Передай выведенный путь к EXE в `python Tools/NetworkQA/Lan/run.py <путь-к-EXE> --mode lan --checks migration`. Для Fusion выбери `--mode internet`. Каждый клиент получает собственный каталог профиля. Сценарий проверяет повторный вход, владельца артефакта, быстрые ячейки и сохранение исходных файлов занятых слотов. Проверка `endpoints` в обычном Windows Player отслеживает сокеты от запуска игры до открытия и закрытия каталога LAN. [Команды для обычного Player](Tools/PlayerQA/README.md)

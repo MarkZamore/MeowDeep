@@ -30,7 +30,6 @@ namespace MeowDeep
         readonly RaycastHit[] groundHits = new RaycastHit[24];
         readonly RagdollJointPose[] snapshot;
         readonly GameObject physics;
-        float stillTime;
         bool receivedPose;
 
         public bool Active { get; private set; }
@@ -177,25 +176,28 @@ namespace MeowDeep
             return part;
         }
 
-        public void Begin(Vector3 velocity, Vector3 direction, float pitchSpeed)
+        public void Begin(Vector3 velocity, Vector3 direction, float pitchSpeed, RagdollJointPose[] pose = null)
         {
             if (Active) return;
             Active = true;
-            stillTime = 0;
+            bool resume = pose != null && pose.Length == parts.Count;
             physics.SetActive(true);
-            foreach (var part in parts)
+            for (int i = 0; i < parts.Count; i++)
             {
-                part.body.position = part.bone.position;
-                part.body.rotation = part.bone.rotation * part.basis;
+                var part = parts[i];
+                part.body.position = resume ? pose[i].position : part.bone.position;
+                part.body.rotation = (resume ? pose[i].rotation : part.bone.rotation) * part.basis;
             }
             Physics.SyncTransforms();
-            foreach (var part in parts)
+            for (int i = 0; i < parts.Count; i++)
             {
+                var part = parts[i];
                 part.body.isKinematic = false;
                 part.body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-                part.body.linearVelocity = velocity;
+                part.body.linearVelocity = resume ? pose[i].linearVelocity : velocity;
+                part.body.angularVelocity = resume ? pose[i].angularVelocity : Vector3.zero;
             }
-            chest.body.angularVelocity = Vector3.Cross(Vector3.up, ActorTuning.Horizontal(direction).normalized) * pitchSpeed;
+            if (!resume) chest.body.angularVelocity = Vector3.Cross(Vector3.up, ActorTuning.Horizontal(direction).normalized) * pitchSpeed;
         }
 
         public void DeathImpulse(Vector3 impulse)
@@ -209,6 +211,8 @@ namespace MeowDeep
             {
                 snapshot[i].position = parts[i].body.position;
                 snapshot[i].rotation = parts[i].body.rotation * Quaternion.Inverse(parts[i].basis);
+                snapshot[i].linearVelocity = parts[i].body.linearVelocity;
+                snapshot[i].angularVelocity = parts[i].body.angularVelocity;
             }
             return snapshot;
         }
@@ -272,7 +276,7 @@ namespace MeowDeep
                     Quaternion.Slerp(part.blendFrom.rotation, part.animationTarget.rotation, weight));
         }
 
-        public bool TryStand(CharacterController controller, float yaw, float dt, out Vector3 feet, out float heading,
+        public bool TryStand(CharacterController controller, float yaw, float dt, ref float stillTime, out Vector3 feet, out float heading,
             out RagdollBodyPose pose)
         {
             feet = default;

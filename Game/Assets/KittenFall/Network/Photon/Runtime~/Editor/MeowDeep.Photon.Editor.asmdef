@@ -1,0 +1,5 @@
+{
+  "name": "MeowDeep.Photon.Editor",
+  "references": ["MeowDeep.Photon", "Fusion.Unity"],
+  "includePlatforms": ["Editor"]
+}

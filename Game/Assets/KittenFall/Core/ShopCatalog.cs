@@ -21,7 +21,6 @@ namespace MeowDeep
             new ShopItem("Предмет 3", 50),
         };
 
-        // No coins are earned yet. Replace this with the crew's wallet when the economy exists.
-        public static int Coins => 0;
+        public static int Coins => Expedition.I ? Expedition.I.State.Find(Expedition.I.LocalId)?.coins ?? 0 : 0;
     }
 }

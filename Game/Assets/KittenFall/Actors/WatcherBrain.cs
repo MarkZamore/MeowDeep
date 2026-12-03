@@ -27,7 +27,7 @@ namespace MeowDeep
         string mode = Patrol, victim = "", lastVisualMode;
         Vector3 clue, destination, lastProgress;
         Vector3[] corners = Array.Empty<Vector3>();
-        int corner, node = -1, animationState;
+        int corner, node = -1, animationState, authorityEpoch;
         float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, visualTime, checkKeyAfter;
         bool struck, deployed, inspectedCover, forcefulStrike;
 
@@ -90,7 +90,7 @@ namespace MeowDeep
 
         public bool DeployInLab()
         {
-            if (!map || map.floor != 6 || !Expedition.I || !Expedition.I.IsHost) return false;
+            if (!map || map.floor != 6 || !Expedition.I || !Expedition.I.IsHost || !RadioLink.CanAdvance) return false;
             var crew = Expedition.I.State.crew;
             if (SafeSpawn(map.enemy, crew)) { Place(map.enemy); return true; }
             foreach (var point in map.patrol)
@@ -128,10 +128,14 @@ namespace MeowDeep
             ResetProgress();
         }
 
-        void FixedUpdate()
+        internal void Tick(Expedition session, float dt)
         {
-            var session = Expedition.I;
-            if (!map || !session || !session.IsHost || session.State.scene != gameObject.scene.name || session.State.transitioning) return;
+            if (!map || session.State.scene != gameObject.scene.name) return;
+            if (authorityEpoch != session.State.hostEpoch)
+            {
+                authorityEpoch = session.State.hostEpoch;
+                if (session.State.watcher != null) Restore(session.State);
+            }
             if (!deployed)
             {
                 if (map.floor != 6) Place(map.enemy);
@@ -142,11 +146,80 @@ namespace MeowDeep
                     if (!DeployInLab()) return;
                 }
             }
-            float dt = Time.fixedDeltaTime;
             Decide(session.State, dt);
+            if (session.State.transitioning) return;
             session.State.enemyPosition = transform.position;
             session.State.enemyYaw = transform.eulerAngles.y;
             session.State.enemyMode = mode;
+        }
+
+        internal WatcherState Capture()
+        {
+            // Snapshot relative durations because each Player has its own Unity clock.
+            var state = new WatcherState
+            {
+                deployed = deployed, struck = struck, inspectedCover = inspectedCover, forcefulStrike = forcefulStrike, victim = victim,
+                clue = clue, destination = destination, lastProgress = lastProgress, corners = corners,
+                corner = corner, node = node, pause = pause, remainingSearch = remainingSearch,
+                strikeTime = strikeTime, pathRefresh = pathRefresh, progressTime = progressTime,
+                spawnRetry = Mathf.Max(0, spawnRetry - Time.time),
+                checkKeyAfter = Mathf.Max(0, checkKeyAfter - Time.time),
+                noticed = new string[attention.Count], attention = new float[attention.Count],
+                visited = new int[visited.Count], visitAges = new float[visited.Count],
+                rememberedCover = new Vector3[remembered.Count]
+            };
+            int i = 0;
+            foreach (var sample in attention)
+            {
+                state.noticed[i] = sample.Key;
+                state.attention[i++] = sample.Value;
+            }
+            i = 0;
+            foreach (var sample in visited)
+            {
+                state.visited[i] = sample.Key;
+                state.visitAges[i++] = Mathf.Max(0, Time.time - sample.Value);
+            }
+            i = 0;
+            foreach (var cover in remembered) state.rememberedCover[i++] = cover.transform.position;
+            return state;
+        }
+
+        internal void Restore(WorldState world)
+        {
+            var saved = world.watcher;
+            if (saved == null || !saved.Valid()) return;
+            authorityEpoch = world.hostEpoch;
+            capsule.enabled = false;
+            transform.SetPositionAndRotation(world.enemyPosition, Quaternion.Euler(0, world.enemyYaw, 0));
+            deployed = saved.deployed;
+            capsule.enabled = deployed;
+            skin.gameObject.SetActive(deployed);
+            mode = string.IsNullOrEmpty(world.enemyMode) ? Patrol : world.enemyMode;
+            victim = saved.victim;
+            clue = saved.clue;
+            destination = saved.destination;
+            lastProgress = saved.lastProgress;
+            corners = saved.corners ?? Array.Empty<Vector3>();
+            corner = saved.corner;
+            node = saved.node;
+            pause = saved.pause;
+            remainingSearch = saved.remainingSearch;
+            strikeTime = saved.strikeTime;
+            pathRefresh = saved.pathRefresh;
+            progressTime = saved.progressTime;
+            spawnRetry = Time.time + saved.spawnRetry;
+            checkKeyAfter = Time.time + saved.checkKeyAfter;
+            struck = saved.struck;
+            forcefulStrike = saved.forcefulStrike;
+            inspectedCover = saved.inspectedCover;
+            attention.Clear();
+            visited.Clear();
+            remembered.Clear();
+            for (int i = 0; i < saved.noticed.Length; ++i) attention[saved.noticed[i]] = saved.attention[i];
+            for (int i = 0; i < saved.visited.Length; ++i) visited[saved.visited[i]] = Time.time - saved.visitAges[i];
+            foreach (var cover in Hideout.Active)
+                if (Array.IndexOf(saved.rememberedCover, cover.transform.position) >= 0) remembered.Add(cover);
         }
 
         void Decide(WorldState state, float dt)
@@ -238,7 +311,7 @@ namespace MeowDeep
 
         void Heard(Vector3 source, float radius)
         {
-            if (!deployed || mode == Chase || mode == Attack || !Expedition.I || !Expedition.I.IsHost) return;
+            if (!deployed || mode == Chase || mode == Attack || !Expedition.I || !Expedition.I.IsHost || !RadioLink.CanAdvance) return;
             if (FlatDistance(transform.position, source) <= radius) InvestigateClue(source);
         }
 

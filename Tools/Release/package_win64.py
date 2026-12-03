@@ -15,7 +15,7 @@ from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 PLAYER = "MeowDeep.exe"
 DATA = "MeowDeep_Data"
-ROOT_FILES = {PLAYER, "UnityPlayer.dll", "UnityCrashHandler64.exe", "steam_appid.txt", "FishNet.SDK.Id"}
+ROOT_FILES = {PLAYER, "UnityPlayer.dll", "UnityCrashHandler64.exe", "FishNet.SDK.Id"}
 RUNTIME_DIRS = {DATA, "MonoBleedingEdge", "D3D12"}
 EXPECTED = ROOT_FILES | {
     "D3D12/D3D12Core.dll",
@@ -24,11 +24,17 @@ EXPECTED = ROOT_FILES | {
     f"{DATA}/globalgamemanagers",
     f"{DATA}/Managed/MeowDeep.dll",
     *(f"{DATA}/Managed/{assembly}.dll" for assembly in (
-        "MeowDeep.Photon", "PhotonRealtime", "Photon3Unity3D", "PhotonVoice.API", "PhotonVoice"
+        "FishNet.Runtime", "MetaVoiceChat.Runtime", "Concentus", "MeowDeep.Photon",
+        "Fusion.Runtime", "Fusion.Unity", "Fusion.Realtime", "Fusion.Sockets", "PhotonClient", "Photon.Realtime",
+        "PhotonVoice.Fusion", "PhotonVoice.API", "PhotonVoice"
     )),
     *(f"{DATA}/Plugins/x86_64/{dll}" for dll in (
-        "GfxPluginKittenFallSteam.dll", "steam_api64.dll", "MeowDeepFootage.dll",
-        "lib_burst_generated.dll", "opus_egpv.dll"
+        "MeowDeepFootage.dll",
+        "lib_burst_generated.dll", "nanosockets.dll", "opus_egpv.dll"
+    )),
+    *(f"{DATA}/ThirdParty/{notice}" for notice in (
+        "MetaVoiceChat-LICENSE.txt", "Concentus-LICENSE.txt", "libnanosockets_LICENSE.txt",
+        "opus-COPYING", "WebRTC-LICENSE.txt"
     )),
 }
 
@@ -51,6 +57,8 @@ def validate_names(names):
             raise ValueError(f"Invalid ZIP path: {name}")
         if diagnostics(name) or (name not in ROOT_FILES and p.parts[0] not in RUNTIME_DIRS):
             raise ValueError(f"Unexpected release file: {name}")
+        if "steam" in p.name.casefold() or p.name.casefold() == "photon3unity3d.dll":
+            raise ValueError(f"Obsolete network component in release: {name}")
     if missing := EXPECTED.difference(names):
         raise ValueError("Missing release files: " + ", ".join(sorted(missing)))
 
@@ -252,8 +260,6 @@ def validate_zip(path):
     with ZipFile(path) as bundle:
         names = bundle.namelist()
         validate_names(names)
-        if bundle.read("steam_appid.txt").strip() != b"480":
-            raise ValueError("Expected Steam App ID 480.")
         strings = set()
         for (kind, _, _), value in resources(bundle.read(PLAYER)).items():
             if kind == 16:

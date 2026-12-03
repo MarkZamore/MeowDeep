@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -14,10 +15,18 @@ namespace MeowDeep.Tests
     public class DirectorLabTests
     {
         Keyboard keyboard, original;
+#if UNITY_EDITOR
+        string testDirectory;
+#endif
 
         [UnitySetUp]
         public IEnumerator Begin()
         {
+#if UNITY_EDITOR
+            testDirectory = Path.Combine(Application.temporaryCachePath, "MeowDeep-Console-" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(testDirectory);
+            GameSettings.UseTestDirectory(testDirectory);
+#endif
             original = Keyboard.current;
             keyboard = InputSystem.AddDevice<Keyboard>();
             keyboard.MakeCurrent();
@@ -35,6 +44,10 @@ namespace MeowDeep.Tests
             ScreenCinema.Cancel();
             Expedition.I.Leave();
             yield return null;
+#if UNITY_EDITOR
+            GameSettings.UseTestDirectory(null);
+            Directory.Delete(testDirectory, true);
+#endif
         }
 
         IEnumerator Key(Key key)
@@ -70,6 +83,10 @@ namespace MeowDeep.Tests
             bool Gui(KeyCode key, EventType type) => (bool)handler.Invoke(console,
                 new object[] { new Event { keyCode = key, type = type } });
 
+#if UNITY_EDITOR
+            Assert.False(Gui(KeyCode.F10, EventType.KeyDown), "Choose a player name before opening the menu console.");
+            Assert.True(GameSettings.ConfirmPlayerName("Рысь"));
+#endif
             Expedition.I.State.transitioning = true;
             try { Assert.False(Gui(KeyCode.F10, EventType.KeyDown)); }
             finally { Expedition.I.State.transitioning = false; }
