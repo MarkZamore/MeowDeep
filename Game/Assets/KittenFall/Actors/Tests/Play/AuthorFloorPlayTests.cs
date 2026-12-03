@@ -63,12 +63,47 @@ namespace MeowDeep.Tests
             finally { Object.DestroyImmediate(blockingBox); }
             Use(gate);
             Assert.False(game.State.gateOpen);
+            var firstChest = KeyChest.Of(chests[0]);
+            Assert.True(firstChest.HasLid, "The fused lid of the artist chest is cut off.");
+            Assert.False(firstChest.KeyVisible, "The key hides under the closed lid.");
             Use(chests[0]);
+            Assert.True(KeyRules.LidOpen(game.State,0));
+            Assert.False(KeyRules.Taken(game.State,0), "The first use only opens the chest.");
+            yield return new WaitForSeconds(.9f);
+            Assert.That(Mathf.Abs(firstChest.LidAngle), Is.GreaterThan(100f));
+            Assert.True(firstChest.KeyVisible, "The key lies in the open chest.");
+            var chestBox = chests[0].GetComponentInChildren<Collider>().bounds;
+            Assert.True(chestBox.Contains(firstChest.KeySpot), "The key lies inside the chest.");
+            var boards = firstChest.GetComponentsInChildren<MeshRenderer>().Where(r => r.name.EndsWith("ining")).ToArray();
+            Assert.AreEqual(2, boards.Length, "The body and the lid are lined.");
+            foreach (var board in boards)
+            {
+                var lining = board.sharedMaterial;
+                Assert.That(lining.GetFloat("_Metallic"), Is.Zero, board.name + " is matte wood, not metal.");
+                Assert.That(lining.GetFloat("_Smoothness"), Is.LessThan(.2f), board.name + " does not mirror the room.");
+                Assert.AreSame(Texture2D.blackTexture, lining.GetTexture("_MetallicGlossMap"));
+            }
             Use(chests[0]);
-            Use(gate);
             Assert.AreEqual(1,game.State.keyChests);
+            Assert.AreEqual(1,KeyRules.Carried(actor), "The key goes into the inventory.");
+            Assert.AreEqual(KeyRules.Key(0),LootKinds.InPaws(actor), "Empty paws hold the key.");
+            yield return null;
+            Assert.False(firstChest.KeyVisible);
+            Use(gate);
+            Assert.AreEqual(1,game.State.gateKeys);
+            Assert.AreEqual(0,KeyRules.Carried(actor), "The key stays in the gate.");
             Assert.False(game.State.gateOpen);
             Use(chests[1]);
+            Use(chests[1]);
+            Assert.AreEqual(KeyRules.Key(1),LootKinds.InPaws(actor));
+            game.Drop(actor.id);
+            var loose = game.State.loot.Single(entry => entry.kind == LootKinds.GateKey);
+            Assert.AreEqual(0,KeyRules.Carried(actor), "Q drops the key like any other item.");
+            game.Recover(loose);
+            Assert.False(game.State.loot.Any(entry => entry.kind == LootKinds.GateKey));
+            Assert.False(KeyRules.Taken(game.State,1), "A lost key returns to its chest.");
+            Use(chests[1]);
+            Assert.AreEqual(1,KeyRules.Carried(actor));
             Use(gate);
             Assert.True(game.State.gateOpen);
             var carried = game.State.items[0];

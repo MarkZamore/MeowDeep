@@ -73,7 +73,7 @@ namespace MeowDeep
         }
 
         // A new floor, the lobby or a reset of the polygon returns every cat, so souls and payments expire.
-        // The lobby's test cube stays in the lobby.
+        // The lobby's test cube stays in the lobby, and gate keys stay on their floor.
         void ForgetSouls()
         {
             State.loot = Array.Empty<Loot>();
@@ -83,7 +83,7 @@ namespace MeowDeep
 
             static void ResetRebirth(CrewMember member)
             {
-                ClearSlots(member, item => LootKinds.IsSoul(item, out _) || LootKinds.LobbyOnly(item));
+                ClearSlots(member, item => LootKinds.IsSoul(item, out _) || LootKinds.FloorOnly(item));
                 member.rebirthPaid = false;
                 member.rebirthIn = 0;
             }

@@ -182,7 +182,7 @@ namespace MeowDeep
                 if (kind.box)
                 {
                     var cube = node.AddComponent<BoxCollider>();
-                    cube.size = Vector3.one * (2f * kind.radius);
+                    cube.size = kind.size;
                     shape = cube;
                 }
                 else
@@ -347,11 +347,12 @@ namespace MeowDeep
                     pawViews[actor.id] = view = Visual(kind, false);
                     pawKinds[actor.id] = kind;
                 }
+                var tilt = Quaternion.Euler(LootKinds.Find(kind).heldPitch, 0, 0);
                 if (actor.id == game.LocalId && camera && !ActorStage.DirectorActive)
-                    view.transform.SetPositionAndRotation(camera.transform.TransformPoint(.2f, -.21f, .52f), camera.transform.rotation);
+                    view.transform.SetPositionAndRotation(camera.transform.TransformPoint(.2f, -.21f, .52f), camera.transform.rotation * tilt);
                 else
                     view.transform.SetPositionAndRotation(CrewMotion.Eyes(actor) + CrewMotion.Look(actor) * new Vector3(.21f, -.24f, .52f),
-                        Quaternion.Euler(0, actor.yaw, 0));
+                        Quaternion.Euler(0, actor.yaw, 0) * tilt);
             }
             staleNames.Clear();
             foreach (var pair in pawViews)
