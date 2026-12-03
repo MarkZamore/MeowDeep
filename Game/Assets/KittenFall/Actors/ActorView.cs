@@ -313,6 +313,13 @@ namespace MeowDeep
 
         static bool Finite(Vector3 v) => float.IsFinite(v.x) && float.IsFinite(v.y) && float.IsFinite(v.z);
 
+        internal void ShowFirstPersonBodyInMirror(bool visible)
+        {
+            if (!wasHidden) return;
+            foreach (var surface in surfaces)
+                surface.shadowCastingMode = visible ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+        }
+
         internal void Present(CrewMember actor, bool firstPerson, bool simulated)
         {
             if (!initialized) return;

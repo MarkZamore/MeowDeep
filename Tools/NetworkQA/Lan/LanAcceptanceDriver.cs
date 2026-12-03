@@ -200,8 +200,11 @@ namespace MeowDeep.Acceptance
                     foreach (var member in session.State.crew)
                         if (member.hp > 0) member.biteProtection = 120;
                     break;
+                case "prepare-run": RequireHost();
+                    if (!session.SelectSlot(1, 1, false, false)) throw new InvalidOperationException(session.Message);
+                    break;
                 case "choose-run": RequireHost();
-                    if(!session.SelectSlot(1,1,false,true)) throw new InvalidOperationException(session.Message);
+                    if(!session.SelectSlot(1,1,false,true) || !session.Depart()) throw new InvalidOperationException(session.Message);
                     break;
                 case "encounter-checkpoint":
                     RequireHost();
@@ -218,7 +221,7 @@ namespace MeowDeep.Acceptance
                     var checkpointStore = new RunStore(GameSettings.UserData, session.State.test);
                     checkpointStore.Save(checkpointStore.Read(1),
                         RunCheckpoint.AtEntry(5, 1, 15, session.State.crew, prepared.runId));
-                    if (!session.SelectSlot(1, 1, true, false)) throw new InvalidOperationException(session.Message);
+                    if (!session.SelectSlot(1, 1, true, false) || !session.Depart()) throw new InvalidOperationException(session.Message);
                     break;
                 case "touch-rat":
                     RequireHost();

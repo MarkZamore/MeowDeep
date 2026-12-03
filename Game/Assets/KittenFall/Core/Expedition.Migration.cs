@@ -26,7 +26,7 @@ namespace MeowDeep
             {
                 var source = Disk.Recovery(runId).Read(1);
                 return source.status == SlotCondition.Active && source.RunId == runId &&
-                    Launch(slot, source.difficulty, false, replace, source);
+                    Prepare(slot, source.difficulty, false, replace, source);
             }
             catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); return false; }
         }
@@ -81,6 +81,7 @@ namespace MeowDeep
             // Transport retains its immutable copy until the next generation commits a new snapshot.
             State = JsonUtility.FromJson<WorldState>(JsonUtility.ToJson(checkpoint));
             ++State.hostEpoch;
+            prepared = default;
             IsHost = true;
             controls.Clear();
             ClearLocalActions();

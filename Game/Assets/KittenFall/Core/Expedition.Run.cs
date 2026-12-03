@@ -12,6 +12,9 @@ namespace MeowDeep
         double nextAwardRetry;
         bool storeTest, transferred;
         SlotInfo entryOnDisk;
+        // This choice belongs to the current host's disk. It is never included in a network snapshot.
+        (SlotInfo slot, int difficulty, bool resume, bool replace, SlotInfo recovery) prepared;
+        public bool HasPreparedRun => prepared.slot != null;
         readonly Dictionary<int, SlotInfo> shown = new Dictionary<int, SlotInfo>();
 
         RunStore Disk
@@ -77,6 +80,7 @@ namespace MeowDeep
 
         void ForgetRun()
         {
+            prepared = default;
             disk = runDisk = null;
             transferred = false;
             creditedVictory = null;
@@ -102,15 +106,34 @@ namespace MeowDeep
         }
 
         public bool SelectSlot(int slot, int difficulty, bool resume, bool replace) =>
-            Launch(slot, difficulty, resume, replace, null);
+            Prepare(slot, difficulty, resume, replace, null);
 
-        bool Launch(int slot, int difficulty, bool resume, bool replace, SlotInfo recovery)
+        bool Prepare(int slot, int difficulty, bool resume, bool replace, SlotInfo recovery)
         {
-            if (!IsHost || !RadioLink.CanAdvance || State.phase != "Lobby" || State.transitioning || slot is < 1 or > 3)
+            if (slot is < 1 or > 3 || !CanConfigureRun) return false;
+            return ApplySelection(Slot(slot), difficulty, resume, replace, recovery, false);
+        }
+
+        bool CanConfigureRun => IsHost && RadioLink.CanAdvance && State.phase == "Lobby" && !State.transitioning;
+
+        public bool Depart()
+        {
+            if (!CanConfigureRun) return false;
+            var choice = prepared;
+            if (choice.slot == null)
+            {
+                Message = "Сначала выберите забег у верстака.";
                 return false;
+            }
+            prepared = default;
+            return ApplySelection(choice.slot, choice.difficulty, choice.resume, choice.replace, choice.recovery, true);
+        }
+
+        bool ApplySelection(SlotInfo viewed, int difficulty, bool resume, bool replace, SlotInfo recovery, bool depart)
+        {
             try
             {
-                var viewed = Slot(slot);
+                int slot = viewed.number;
                 var current = Disk.Read(slot);
                 if (!current.SameVersion(viewed))
                 {
@@ -129,6 +152,11 @@ namespace MeowDeep
                     return false;
                 }
 
+                if (recovery != null && !recovery.SameVersion(Disk.Recovery(recovery.RunId).Read(1)))
+                {
+                    Message = "Переданный забег изменился. Выберите его заново.";
+                    return false;
+                }
                 var source = recovery ?? (resume ? current : null);
                 RunCheckpoint entry;
                 if (source == null)
@@ -150,6 +178,12 @@ namespace MeowDeep
                         Message = "У подключённых участников нет живого персонажа в этой контрольной точке.";
                         return false;
                     }
+                }
+                if (!depart)
+                {
+                    prepared = (current, difficulty, resume, replace, recovery);
+                    Message = "Слот " + slot + " выбран. Откройте дверь «Спуск».";
+                    return true;
                 }
                 entryOnDisk = Disk.Save(current, entry);
                 runDisk = Disk;

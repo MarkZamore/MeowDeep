@@ -13,73 +13,65 @@ namespace MeowDeep.EditorTools
 {
     internal static class WorldAuthor
     {
+        // Rebuild only Lobby from the artist prefab, keeping the scene and navigation GUIDs.
+        public static void RebuildLobby()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+                UnityEditor.SceneManagement.NewSceneSetup.EmptyScene, UnityEditor.SceneManagement.NewSceneMode.Single);
+            Lobby();
+            if (!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene, JamProject.ScenePath("Lobby")))
+                throw new InvalidOperationException("Could not save Lobby.");
+        }
+
         internal static void Lobby()
         {
-            JamProject.Daylight();
-            var root = new GameObject("Departure hall");
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(.49f, .36f, .25f);
+            RenderSettings.ambientEquatorColor = new Color(.38f, .27f, .18f);
+            RenderSettings.ambientGroundColor = new Color(.23f, .16f, .11f);
+            var root = new GameObject("Зал ночной гильдии");
             var map = root.AddComponent<WorldMap>();
-            map.floor=0;
-            var group = root.transform;
-            Shape("Terrazzo",PrimitiveType.Cube,group,new Vector3(0,-.22f,0),new Vector3(28,.44f,20),"Chalk");
-            // The brass lines run flush with the floor and indicate the paths from the spawn pads.
-            for (int i=-2;i<=2;i++)
-                Shape("Inlay",PrimitiveType.Cube,group,new Vector3(0,.001f,i*4),new Vector3(27,.002f,.035f),"Brass",false);
-            Border(group,new Vector3(0,2,10),new Vector3(28,4,.3f));
-            Border(group,new Vector3(0,2,-10),new Vector3(28,4,.3f));
-            Border(group,new Vector3(14,2,0),new Vector3(.3f,4,20));
-            Border(group,new Vector3(-14,2,0),new Vector3(.3f,4,20));
-            map.spawns = new Vector3[6];
-            for(int i=0;i<6;i++)
-            {
-                var p=new Vector3(-11+i%3*2.6f,.10f,6-i/3*2.6f);
-                map.spawns[i] = p+Vector3.up*.12f;
-                Shape("Spawn pad "+(i+1),PrimitiveType.Cube,group,p,new Vector3(2.25f,.20f,2.25f),"Paper");
-                Shape("Brass roundel",PrimitiveType.Cylinder,group,p+Vector3.up*.102f,new Vector3(.75f,.004f,.75f),"Brass",false);
-            }
-            // Placeholder shop stand. The run starts from the desk with everyone in the lobby.
-            map.shop = new Vector3(9,.56f,5);
-            var shop = Shape("Shop stand",PrimitiveType.Cube,group,map.shop,Vector3.one*1.12f,"Brass");
-            shop.AddComponent<Station>().kind = StationKind.Shop;
-            Inscription(group,new Vector3(9,1.39f,5),"МАГАЗИН", .12f);
-            map.slots = new Vector3(10,.65f,-5.3f);
-            var desk = Shape("Run desk",PrimitiveType.Cube,group,map.slots,new Vector3(1.9f,1.28f,1.05f),"Slate");
-            desk.AddComponent<Station>().kind=StationKind.Slots;
-            for(int i=-1;i<=1;i++)
-                Shape("Slot lamp",PrimitiveType.Cylinder,desk.transform,new Vector3(i*.24f,.52f,0),new Vector3(.09f,.025f,.18f),"Glass",false);
-            Inscription(group,new Vector3(10,1.57f,-5.3f),"ЖУРНАЛ ЗАБЕГОВ", .085f);
-            map.color = new Vector3(-10,.02f,-6);
-            var swatch = Shape("Fur color",PrimitiveType.Cube,group,map.color,new Vector3(3,.08f,3),"Ink");
-            swatch.AddComponent<Station>().kind = StationKind.Color;
-            Shape("Spare platform",PrimitiveType.Cube,group,new Vector3(.3f,.11f,-4.6f),new Vector3(7,.22f,5),"Paper");
-            // A loose test cube to try picking up, dropping and throwing, ahead of the spawn pads.
-            map.testCube = new Vector3(-3.4f,0,4.7f);
-            Bake(root,"Lobby");
-            // Crates move, so they stay out of the navigation bake.
-            ReachAssets.Stock("Lobby");
-            PuzzleAssets.Stock("Lobby");
-            JamProject.CameraAt(map.spawns[0]+Vector3.up, map.shop);
+            var art = Place("Assets/MeowdeepLobby/MeowdeepLobby.prefab", Vector3.zero, root.transform).transform;
+            Transform Marker(string name) => art.Find("InteractionPoints/Interact_" + name);
+            void StationOn(string name, StationKind kind) => art.Find(name).gameObject.AddComponent<Station>().kind = kind;
+            var pads = Enumerable.Range(1, 6).Select(i => art.Find($"SpawnPoints/Spawn_Player_{i:00}")).ToArray();
+            map.spawns = pads.Select(pad => pad.position + Vector3.up * .025f).ToArray();
+            map.lobbySpawnYaw = pads[0].eulerAngles.y;
+            map.shop = Marker("Shop").position;
+            map.color = Marker("Wardrobe").position;
+            map.slots = Marker("RunSettings").position;
+            map.exit = Marker("LevelStart").position;
+            map.lobbyDoor = art.Find("Door");
+            StationOn("Door", StationKind.Departure);
+            StationOn("Colliders/Furniture_55", StationKind.Shop);
+            StationOn("Colliders/Furniture_94", StationKind.Slots);
+            StationOn("Colliders/Furniture_83", StationKind.Color);
+            // The wardrobe also responds when looking back at its interaction area from the aisle.
+            var wardrobe = Marker("Wardrobe");
+            var zone = wardrobe.gameObject.AddComponent<BoxCollider>();
+            zone.isTrigger = true;
+            zone.size = new Vector3(2.3f, 1.1f, 2.3f);
+            zone.center = Vector3.up * .55f;
+            wardrobe.gameObject.AddComponent<Station>().kind = StationKind.Color;
+            ConfigureMirror(art, map);
+            Bake(root, "Lobby");
+            JamProject.CameraAt(map.spawns[0] + Vector3.up, map.exit + Vector3.up);
         }
 
-        static void Inscription(Transform group,Vector3 at,string value,float scale)
+        static void ConfigureMirror(Transform art, WorldMap map)
         {
-            var go = new GameObject(value);
-            go.transform.SetParent(group,false);
-            go.transform.position = at;
-            go.transform.rotation = Quaternion.Euler(0,90,0);
-            var label=go.AddComponent<TextMesh>();
-            label.font = GameTypography.Font;
-            go.GetComponent<MeshRenderer>().sharedMaterial = label.font.material;
-            label.text=value; label.fontSize=80; label.characterSize=scale;
-            label.anchor=TextAnchor.MiddleCenter; label.alignment=TextAlignment.Center;
-            label.color=new Color(.18f,.16f,.135f);
-        }
-
-        static void Border(Transform parent,Vector3 center,Vector3 size)
-        {
-            var boundary = new GameObject("Boundary");
-            boundary.transform.SetParent(parent,false);
-            boundary.transform.position=center;
-            boundary.AddComponent<BoxCollider>().size=size;
+            var glass = art.Find("Geometry/SM_MirrorGlass").GetComponent<MeshRenderer>();
+            // The artist mounted this upright pane flush with the east wall.
+            var bounds = glass.bounds;
+            if (bounds.size.x >= Mathf.Min(bounds.size.y, bounds.size.z) * .1f)
+                throw new InvalidOperationException("Expected the wardrobe glass on the east wall.");
+            var mirror = new GameObject("Wardrobe mirror").AddComponent<LobbyMirror>();
+            mirror.transform.SetParent(map.transform, false);
+            mirror.transform.SetPositionAndRotation(bounds.center - Vector3.right * bounds.extents.x,
+                Quaternion.LookRotation(Vector3.left, Vector3.up));
+            mirror.size = new Vector2(bounds.size.z, bounds.size.y);
+            mirror.glass = glass;
+            mirror.shader = Asset<Shader>("Assets/KittenFall/World/LobbyMirror.shader");
         }
 
         internal static void Floor(int n)

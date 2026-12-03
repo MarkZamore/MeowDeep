@@ -576,16 +576,19 @@ class Session:
         self.check("network-only-after-selection", not failures, failed_phases=failures)
 
     def departure(self):
-        # Initial pad looks east. Come south after passing the colour station, then face the desk.
-        for key, seconds in (("w",3.0),("d",3.06),("w",2.15)):
+        # The first cushion faces the door. Cross the central aisle before turning toward the workbench.
+        for key, seconds in (("w",1.65),("d",1.72)):
             self.key(key,seconds)
-        self.until("aim-at-slot", ("Выбрать забег",), 3)
+        self.until("aim-at-slot", ("Настроить забег",), 3)
         self.key("e")
         self.until("choose-slot", ("Слот 1",))
         self.choose("Слот 1",0)
         self.until("choose-run", ("Новый забег",))
         self.choose("Новый забег",2)
-        # The run starts at once with everyone in the lobby. There is no launch cube or countdown.
+        self.key("a",1.24)
+        self.key("w",.34)
+        self.until("ready-to-depart", ("Открыть дверь",), 4)
+        self.key("e")
         save_dir = self.exe.parent/"UserData/runs"
         end = time.monotonic()+40
         while time.monotonic()<end:
