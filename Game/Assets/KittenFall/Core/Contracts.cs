@@ -99,7 +99,7 @@ namespace MeowDeep
         public bool reachLeft, reachRight; // Held paw buttons: the matching arm stretches while pressed.
         public bool leaveWardrobe; // The fur colour panel closed: step off the wardrobe tile.
         public int emote; // 0 = none, 1..4 select a pose.
-        public float toss; // 0 = none, otherwise the throw charge in (0, 1] when the interact key was released.
+        public float toss; // 0 = none, otherwise the throw charge in (0, 1] when the throw key was released.
         public readonly bool HasAction => jump || drop || interact || emote != 0 || colorSelection != 0 || quickSlot != 0 ||
             leaveWardrobe || toss > 0;
     }

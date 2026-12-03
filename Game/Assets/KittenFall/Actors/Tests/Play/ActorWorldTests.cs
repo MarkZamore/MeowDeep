@@ -141,11 +141,28 @@ namespace MeowDeep.Tests
                 ground.transform.position = Field + Vector3.down * .12f;
                 ground.transform.localScale = new Vector3(8, .24f, 8);
                 Physics.SyncTransforms();
-                Assert.That(Apex(false), Is.InRange(.29f, .39f));
+                Assert.That(Apex(false), Is.InRange(ActorTuning.JumpHeight - .05f, ActorTuning.JumpHeight + .05f));
                 // Both attempts use the same physical start point. Retire the former collision body.
                 var first = map.GetComponentInChildren<ActorView>();
                 if (first) first.Controller.enabled = false;
                 Assert.That(Apex(true), Is.InRange(1.83f, 1.96f));
+
+                // A jump spends stamina, and a cat without enough of it stays on the ground.
+                var tired = new CrewMember
+                {
+                    id = "tired", position = Field + new Vector3(0, .03f, 2.5f), stamina = ActorTuning.JumpCost * .5f
+                };
+                Expedition.I.State.crew = new[] { tired };
+                for (int i = 0; i < 10; i++) CrewMotion.Step(tired, default, .02f);
+                Assert.True(tired.grounded);
+                float stand = tired.position.y;
+                CrewMotion.Step(tired, new PilotInput { jump = true }, .02f);
+                for (int i = 0; i < 10; i++) CrewMotion.Step(tired, default, .02f);
+                Assert.That(tired.position.y - stand, Is.LessThan(.02f), "Without stamina the cat cannot jump.");
+                tired.stamina = ActorTuning.StaminaCapacity;
+                CrewMotion.Step(tired, new PilotInput { jump = true }, .02f);
+                Assert.That(tired.stamina, Is.EqualTo(ActorTuning.StaminaCapacity - ActorTuning.JumpCost).Within(.02f));
+                Assert.False(tired.grounded, "A rested cat jumps.");
             }
             finally
             {

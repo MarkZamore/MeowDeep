@@ -180,7 +180,7 @@ class Acceptance:
         # broadcast-only query so its success cannot be attributed to that loopback probe.
         nonce = uuid.uuid4().hex
         prefix = b"MeowDeep:list:3 "
-        message = prefix + json.dumps({"protocol":"MeowDeep-6","nonce":nonce}).encode("utf-8")
+        message = prefix + json.dumps({"protocol":"MeowDeep-7","nonce":nonce}).encode("utf-8")
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
             client.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
             client.settimeout(.5)

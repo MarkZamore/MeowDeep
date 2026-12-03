@@ -28,6 +28,30 @@ namespace MeowDeep.Tests
             Assert.AreEqual(Hotbar.Hands, Hotbar.Selected);
         }
 
+        [Test] public void PawsAreEmptyOnlyWithoutAnArtifactOrASelectedItem()
+        {
+            var cat = new CrewMember { id = "cat" };
+            cat.quickSlots[1] = LootKinds.Slot(LootKinds.TestCube, "");
+            Assert.True(LootKinds.PawsEmpty(cat), "An item in the grid leaves the paws free.");
+            cat.selectedSlot = 2;
+            Assert.False(LootKinds.PawsEmpty(cat), "The selected item is in the paws.");
+            cat.selectedSlot = 3;
+            Assert.True(LootKinds.PawsEmpty(cat), "An empty selected slot holds nothing.");
+            cat.selectedSlot = Hotbar.Hands;
+            cat.held = 2;
+            Assert.False(LootKinds.PawsEmpty(cat), "An artifact fills the paws.");
+        }
+
+        [Test] public void TheTestCubeIsAnItemThatStaysInTheLobby()
+        {
+            string cube = LootKinds.Slot(LootKinds.TestCube, "");
+            Assert.True(LootKinds.Parse(cube, out var kind, out _));
+            Assert.True(LootKinds.Find(kind).box);
+            Assert.True(LootKinds.LobbyOnly(cube));
+            Assert.False(LootKinds.LobbyOnly(LootKinds.SoulOf("cat")));
+            Assert.AreEqual("Тестовый куб", LootKinds.Label(cube));
+        }
+
         [Test] public void ThreeSlotsAreTheWholeInventory()
         {
             Assert.True(Hotbar.Put("Предмет 1"));

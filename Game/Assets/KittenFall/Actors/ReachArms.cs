@@ -186,7 +186,8 @@ namespace MeowDeep
         // Host: advance both paws for one physics step after the cat has moved from the feet position before.
         internal void Simulate(CrewMember actor, PilotInput input, float dt, Vector3 before)
         {
-            bool free = actor.CanAct && actor.held == 0;
+            // An item in the paws, an artifact or the selected quick slot, keeps both stretching paws folded.
+            bool free = actor.CanAct && LootKinds.PawsEmpty(actor);
             var settings = Settings;
             Tether(actor, before, dt);
             var frame = ArmFrame.Of(actor);
@@ -340,7 +341,9 @@ namespace MeowDeep
             {
                 var anchor = grip.body ? grip.body.position + grip.body.rotation * grip.local :
                     grip.frame ? ArmRules.FromFrame(grip.frame, grip.local) : shoulder;
-                if (!grip.frame || !grip.frame.gameObject.activeInHierarchy || ArmRules.Overstretched(shoulder, anchor, s))
+                // Out of stamina, the paws let their loads go.
+                if (!grip.frame || !grip.frame.gameObject.activeInHierarchy || ArmRules.Overstretched(shoulder, anchor, s) ||
+                    grip.kind == ArmGrip.Prop && actor.stamina <= 0f)
                     grip.Clear();
                 else
                 {
@@ -359,16 +362,17 @@ namespace MeowDeep
             state.target = 0;
             state.normal = Vector3.zero;
             bool touched = ArmRules.Probe(frame, leftPaw, s, state.extend, out state.hand, out var contact);
-            if (reaching && touched && Take(frame, contact, grip, s))
+            if (reaching && touched && Take(frame, contact, grip, s, actor.stamina >= ActorTuning.CarryMinStamina))
                 return Step(actor, frame, leftPaw, true, state, grip, s, 0f);
             return state;
         }
 
         // The grip point is where the paw touches the surface. Draw pulls the drawn paw back out of it.
-        bool Take(in ArmFrame frame, RaycastHit contact, Grip grip, in ArmSettings s)
+        // A tired cat's paw only rests on a loose prop until some stamina has returned.
+        bool Take(in ArmFrame frame, RaycastHit contact, Grip grip, in ArmSettings s, bool canCarry)
         {
             var kind = ArmRules.Classify(contact.collider, frame.self);
-            if (kind == ArmGrip.None) return false;
+            if (kind == ArmGrip.None || kind == ArmGrip.Prop && !canCarry) return false;
             grip.kind = kind;
             grip.body = null;
             grip.target = 0;
@@ -501,7 +505,7 @@ namespace MeowDeep
         // Every machine: draw both paws. The local cat predicts its open paws from its own buttons and view.
         internal void Present(CrewMember actor, bool local, float yaw, float pitch, float dt)
         {
-            if (!actor.CanAct || actor.held != 0)
+            if (!actor.CanAct || !LootKinds.PawsEmpty(actor))
             {
                 Hide();
                 return;

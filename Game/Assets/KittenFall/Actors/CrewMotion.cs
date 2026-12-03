@@ -104,7 +104,7 @@ namespace MeowDeep
                 dt * (ActorTuning.StandingHeight - ActorTuning.CrouchHeight) / postureDuration);
             view.Resize(actor.height);
             Vector3 direction = ActorTuning.Wish(input.move, actor.yaw);
-            actor.sprinting = ActorTuning.Sprint(input.sprint, direction.sqrMagnitude > .0001f, crouch, dt,
+            actor.sprinting = ActorTuning.Sprint(input.sprint, direction.sqrMagnitude > .0001f, crouch, CarryCost(actor), dt,
                 ref actor.stamina, ref actor.exhausted);
             float speed = ActorTuning.WalkSpeed * (crouch ? ActorTuning.CrouchMultiplier : actor.sprinting ? ActorTuning.SprintMultiplier : 1f);
             if (actor.held == 4) speed *= ActorTuning.HeavyMultiplier;
@@ -112,7 +112,11 @@ namespace MeowDeep
             var velocity = Vector3.MoveTowards(horizontal, direction * speed, dt * (direction.sqrMagnitude > .0001f
                 ? ActorTuning.Acceleration : ActorTuning.Deceleration));
             float vertical = actor.grounded && actor.velocity.y < 0 ? -1f : actor.velocity.y;
-            if (input.jump && actor.grounded) vertical = ActorTuning.JumpSpeed(HasBoost(actor));
+            if (input.jump && actor.grounded && ActorTuning.CanJump(actor.stamina))
+            {
+                vertical = ActorTuning.JumpSpeed(HasBoost(actor));
+                ActorTuning.Spend(ref actor.stamina, ActorTuning.JumpCost);
+            }
             float nextVertical = vertical - ActorTuning.Gravity * dt;
             // Keep the horizontal impulse through the flight and brake when the capsule lands.
             Vector3 push = actor.grounded && vertical <= 0f
@@ -151,6 +155,25 @@ namespace MeowDeep
             for (int i = 0; i < count; i++)
                 if (hits[i].collider != controller) return false;
             return true;
+        }
+
+        // Stamina per second for the loose props in the paws, from the arm states every machine has.
+        // Both paws on one prop carry its mass once.
+        internal static float CarryCost(CrewMember actor)
+        {
+            bool left = actor.leftArm.grip == ArmGrip.Prop, right = actor.rightArm.grip == ArmGrip.Prop;
+            if (!left && !right) return 0f;
+            float mass = left ? PropMass(actor.leftArm.target) : 0f;
+            if (right && !(left && actor.rightArm.target != 0 && actor.rightArm.target == actor.leftArm.target))
+                mass += PropMass(actor.rightArm.target);
+            return ActorTuning.CarryCost((left ? 1 : 0) + (right ? 1 : 0), mass);
+        }
+
+        // A rigid body without PhysicsProp counts as a light crate.
+        static float PropMass(int id)
+        {
+            var prop = PhysicsProp.Find(id);
+            return prop ? prop.Weight : 6f;
         }
 
         static bool HasBoost(CrewMember actor)

@@ -4,14 +4,24 @@ namespace MeowDeep
 {
     public static class ActorTuning
     {
-        public const float WalkSpeed = 3.7f;
-        public const float SprintMultiplier = 1.65f;
-        public const float CrouchMultiplier = .45f;
+        public const float WalkSpeed = 3.4f;             // m/s
+        public const float SprintMultiplier = 1.7f;      // 5.8 m/s
+        public const float CrouchMultiplier = .49f;      // 1.67 m/s, as before the slower walk.
         public const float HeavyMultiplier = .55f;
         public const float Acceleration = 46f;
         public const float Deceleration = 42f;
+        // Stamina: seconds of sprinting. Sprinting, loads in the paws, jumps and throws spend it;
+        // it recovers only while nothing spends it.
         public const float StaminaCapacity = 4f;
         public const float StaminaRecovery = .45f;
+        public const float SprintCost = 1f;              // Per second of sprinting.
+        public const float CarryPawCost = .2f;           // Per second for each paw that grips a loose prop,
+        public const float CarryMassCost = .02f;         // plus this per second for every kilogram held.
+        public const float CarryMinStamina = .5f;        // A paw drops its load at zero and grips again only from here.
+        public const float JumpCost = .4f;               // A jump needs this much and spends it.
+        public const float TossMinCost = .15f;           // A throw spends from the lightest
+        public const float TossMaxCost = 1.2f;           // to the strongest charge,
+        public const float TossHeavyCost = 1.5f;         // times this for the lead weight.
         public const float CapsuleRadius = .25f;
         public const float StandingHeight = 1.55f;
         public const float CrouchHeight = .85f;
@@ -20,8 +30,8 @@ namespace MeowDeep
         public const float CrouchUpTime = .15f;
         public const float StandingEye = 1.10f;
         public const float CrouchEye = .70f;
-        public const float JumpHeight = .34f;
-        public const float JumpTime = .55f;
+        public const float JumpHeight = .42f;
+        public const float JumpTime = .64f;              // Gravity 8.2 m/s²: a little floatier than before.
         public const float Gravity = 8f * JumpHeight / (JumpTime * JumpTime);
         public const float BoostHeight = 1.9f;
         public const float BoostRange = .95f;
@@ -88,7 +98,7 @@ namespace MeowDeep
         public const float LungingBiteForce = 1.75f;  // A strike out of a chase: about 6.5 m and a 1.2 m peak.
         public const float HideMargin = .35f;
 
-        // Items. The charge grows while the interact key is held with something in the paws.
+        // Items. The charge grows while the throw key is held with something in the paws.
         public const float TossChargeTime = 1.1f;
         public const float TossMinSpeed = 3.2f;
         public const float TossMaxSpeed = 12.5f;
@@ -102,6 +112,27 @@ namespace MeowDeep
 
         public static float TossSpeed(float charge, bool heavy)
             => Mathf.Lerp(TossMinSpeed, TossMaxSpeed, Mathf.Clamp01(charge)) * (heavy ? TossHeavyShare : 1f);
+
+        // A stronger throw spends more stamina.
+        public static float TossCost(float charge, bool heavy)
+            => Mathf.Lerp(TossMinCost, TossMaxCost, Mathf.Clamp01(charge)) * (heavy ? TossHeavyCost : 1f);
+
+        // A tired cat throws only as hard as its stamina allows. With less than the lightest throw costs,
+        // it still drops the item forward at the lowest charge.
+        public static float AffordableToss(float charge, float stamina, bool heavy)
+        {
+            charge = Mathf.Clamp01(charge);
+            if (TossCost(charge, heavy) <= stamina) return charge;
+            float scale = heavy ? TossHeavyCost : 1f;
+            return Mathf.Clamp01(Mathf.InverseLerp(TossMinCost * scale, TossMaxCost * scale, stamina));
+        }
+
+        // Stamina per second for loads in the paws: each paw on a loose prop and the mass of every held prop.
+        public static float CarryCost(int paws, float mass) => paws <= 0 ? 0f : paws * CarryPawCost + Mathf.Max(0f, mass) * CarryMassCost;
+
+        public static bool CanJump(float stamina) => stamina >= JumpCost;
+
+        public static void Spend(ref float reserve, float amount) => reserve = Mathf.Clamp(reserve - amount, 0f, StaminaCapacity);
 
         public static Vector3 Launch(Vector3 direction, float force)
         {
@@ -165,10 +196,15 @@ namespace MeowDeep
         }
 
         public static bool Sprint(bool requested, bool moving, bool crouched, float dt, ref float reserve, ref bool exhausted)
+            => Sprint(requested, moving, crouched, 0f, dt, ref reserve, ref exhausted);
+
+        // `carry` is the stamina per second the paws spend on their loads. Nothing recovers while anything spends.
+        public static bool Sprint(bool requested, bool moving, bool crouched, float carry, float dt, ref float reserve, ref bool exhausted)
         {
             if (!requested) exhausted = false;
             bool run = requested && moving && !crouched && !exhausted && reserve > 0;
-            reserve = Mathf.Clamp(reserve + (run ? -1 : StaminaRecovery) * dt, 0, StaminaCapacity);
+            float spend = (run ? SprintCost : 0f) + Mathf.Max(0f, carry);
+            reserve = Mathf.Clamp(reserve + (spend > 0f ? -spend : StaminaRecovery) * dt, 0, StaminaCapacity);
             if (run && reserve <= 0f) exhausted = true;
             return run;
         }
