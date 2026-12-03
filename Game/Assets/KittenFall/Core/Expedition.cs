@@ -248,11 +248,12 @@ namespace MeowDeep
             State.openedChests = 0;
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
+            State.props = Array.Empty<PropState>();
             State.sockets = State.fusedParts = 0;
             State.exitOpen = false;
             State.enemyMode = "";
             controls.Clear();
-            foreach (var actor in State.crew) actor.held = 0;
+            foreach (var actor in State.crew) { actor.held = 0; actor.leftArm = actor.rightArm = default; }
             colorContact = false;
             BroadcastSoon();
             LoadMap(scene, finale);
@@ -309,6 +310,7 @@ namespace MeowDeep
             State.enemyMode = State.floor == 0 ? "" : "Patrol";
             EncounterDirector.For(map)?.FillRoster(State);
             CreateItems(map);
+            State.props = PhysicsProp.Collect(map.gameObject.scene);
             State.transitioning = false;
             BroadcastSoon();
         }
@@ -325,6 +327,7 @@ namespace MeowDeep
             actor.emote = -1;
             actor.grounded = true;
             actor.crouched = actor.sprinting = actor.exhausted = false;
+            actor.leftArm = actor.rightArm = default;
             actor.ResetReaction();
         }
 
@@ -415,6 +418,7 @@ namespace MeowDeep
         void Simulate(WorldMap map, float dt)
         {
             if (State.phase == "Dungeon" && NoSurvivors()) BeginDefeat();
+            PhysicsProp.Capture(State);
             var crew = State.crew;
             foreach (var actor in crew)
             {
@@ -424,6 +428,7 @@ namespace MeowDeep
                 actor.emoteTime = Mathf.Max(0, actor.emoteTime - dt);
                 if (actor.reaction != CrewReaction.Normal)
                     ActorStage.Body(actor)?.AdvanceReaction(actor, dt);
+                if (!actor.CanAct) ActorStage.Body(actor)?.Arms?.Release(actor);
                 if (actor.hp <= 0) continue;
                 if (!actor.CanAct)
                 {
@@ -440,6 +445,7 @@ namespace MeowDeep
                 }
                 if (input.quickSlot != 0) Hotbar.Toggle(actor, input.quickSlot);
                 CrewMotion.Step(actor, input, dt);
+                ActorStage.Body(actor)?.Arms?.Simulate(actor, input, dt);
                 if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
                 if (input.colorSelection is 1 or 2 && State.phase == "Lobby" && NearColor(actor, map))
                     actor.color = input.colorSelection - 1;

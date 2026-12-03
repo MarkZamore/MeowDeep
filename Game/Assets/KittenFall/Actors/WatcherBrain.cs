@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
-[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MeowDeep.Actor.PlayTests")]
-
 namespace MeowDeep
 {
     [DefaultExecutionOrder(150)]

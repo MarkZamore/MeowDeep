@@ -14,6 +14,20 @@ namespace MeowDeep
         public Vector3 linearVelocity, angularVelocity;
     }
 
+    // What a stretched paw holds. Surfaces and partners only anchor the paw; props take its pull.
+    public enum ArmGrip { None, Surface, Crew, Prop }
+
+    [Serializable]
+    public struct ArmState
+    {
+        public float extend; // 0 = folded and hidden, 1 = fully stretched.
+        public ArmGrip grip;
+        // Crew: partner index + 1. Prop: prop id. 0: the hand is in world space.
+        public int target;
+        // World point of the paw, or a point in the target's frame (position and rotation, no scale).
+        public Vector3 hand;
+    }
+
     [Serializable]
     public sealed class CrewMember
     {
@@ -33,6 +47,7 @@ namespace MeowDeep
         public Vector3 hitDirection, reactionDirection, knockback;
         public float reactionTime, reactionDuration;
         public bool fallForward;
+        public ArmState leftArm, rightArm;
         public bool CanAct => hp > 0 && reaction == CrewReaction.Normal;
 
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -74,6 +89,7 @@ namespace MeowDeep
         public Vector2 move;
         public float yaw, pitch;
         public bool sprint, crouch, jump, interact, drop;
+        public bool reachLeft, reachRight; // Held paw buttons: the matching arm stretches while pressed.
         public bool leaveWardrobe; // The fur colour panel closed: step off the wardrobe tile.
         public int emote; // 0 = none, 1..4 select a pose.
         public readonly bool HasAction => jump || drop || interact || emote != 0 || colorSelection != 0 || quickSlot != 0 || leaveWardrobe;
@@ -87,6 +103,15 @@ namespace MeowDeep
         public string owner = "";
         public Vector3 position;
         public bool active;
+    }
+
+    // A host-simulated physics prop, such as a crate.
+    [Serializable]
+    public sealed class PropState
+    {
+        public int id;
+        public Vector3 position;
+        public Quaternion rotation = Quaternion.identity;
     }
 
     [Serializable]
@@ -150,6 +175,7 @@ namespace MeowDeep
         public bool exitOpen, transitioning, test;
         public CrewMember[] crew = Array.Empty<CrewMember>();
         public Relic[] items = Array.Empty<Relic>();
+        public PropState[] props = Array.Empty<PropState>();
         public Vector3 enemyPosition;
         public float enemyYaw;
         public string enemyMode = "";
