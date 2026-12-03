@@ -456,7 +456,7 @@ namespace MeowDeep
                 ActorStage.Body(actor)?.Arms?.Simulate(actor, input, dt, feet);
                 ActorStage.Body(actor)?.NoteFooting(actor);
                 if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
-                if (input.colorSelection is 1 or 2 && State.phase == "Lobby" && NearColor(actor, map))
+                if (input.colorSelection is >= 1 and <= CrewMember.CoatCount && State.phase == "Lobby" && NearColor(actor, map))
                     actor.color = input.colorSelection - 1;
                 if (input.leaveWardrobe && State.phase == "Lobby" && NearColor(actor, map)) StepOffWardrobe(actor, map);
                 if (action.drop || action.interact || action.toss > 0)
@@ -565,7 +565,7 @@ namespace MeowDeep
 
         public void ChooseColor(int color)
         {
-            if (color < 0 || color > 1 || waitingForMap || State.transitioning || State.phase != "Lobby" ||
+            if (color < 0 || color >= CrewMember.CoatCount || waitingForMap || State.transitioning || State.phase != "Lobby" ||
                 IsHost && !RadioLink.CanAdvance) return;
             var actor = State.Find(LocalId);
             if (actor == null || !actor.CanAct || WorldMap.Current == null || !NearColor(actor, WorldMap.Current)) return;

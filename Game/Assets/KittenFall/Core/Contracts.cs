@@ -33,6 +33,7 @@ namespace MeowDeep
     [Serializable]
     public sealed class CrewMember
     {
+        public const int CoatCount = 6;
         public string id, name;
         public int index, color, held, emote = -1, hp = 100, lastInput;
         public Vector3 position, velocity;

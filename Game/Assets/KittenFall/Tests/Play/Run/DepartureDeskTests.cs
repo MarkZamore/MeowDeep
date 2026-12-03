@@ -81,11 +81,15 @@ namespace MeowDeep.Tests
             Local.velocity = Vector3.zero;
             yield return Until(() => GameScreen.CurrentPage == "Colors");
             Assert.True(GameScreen.WardrobeOpen);
-            Session.ChooseColor(1);
-            Assert.AreEqual(1, Local.color);
+            for (int color = 0; color < CrewMember.CoatCount; color++)
+            {
+                Session.ChooseColor(color);
+                Assert.AreEqual(color, Local.color);
+            }
+            Assert.AreEqual(5, Local.color);
             Session.LeaveWardrobe();
             yield return Until(() => new Vector2(Local.position.x - map.color.x, Local.position.z - map.color.z).magnitude > 2f);
-            Assert.AreEqual(1, Local.color);
+            Assert.AreEqual(5, Local.color);
             Assert.AreEqual("Lobby", Session.State.scene);
         }
 
@@ -98,14 +102,14 @@ namespace MeowDeep.Tests
             guest.velocity = Vector3.zero;
             int originalHostColor = Local.color;
             var action = new PilotInput { sequence = 1, sceneEpoch = Session.State.sceneEpoch,
-                hostEpoch = Session.State.hostEpoch - 1, colorSelection = 2, leaveWardrobe = true, quickSlot = 3 };
+                hostEpoch = Session.State.hostEpoch - 1, colorSelection = 6, leaveWardrobe = true, quickSlot = 3 };
             Session.HostInput(guest.id, action);
             yield return new WaitForFixedUpdate();
             Assert.AreEqual(0, guest.color);
             Assert.AreEqual(0, guest.selectedSlot);
             action.hostEpoch = Session.State.hostEpoch;
             Session.HostInput(guest.id, action);
-            yield return Until(() => guest.color == 1 && guest.selectedSlot == 3);
+            yield return Until(() => guest.color == 5 && guest.selectedSlot == 3);
             Assert.Greater(new Vector2(guest.position.x - map.color.x, guest.position.z - map.color.z).magnitude, 2);
             Assert.AreEqual(originalHostColor, Local.color);
             Assert.AreEqual(0, Local.selectedSlot);
