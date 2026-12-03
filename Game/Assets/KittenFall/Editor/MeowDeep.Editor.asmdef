@@ -1,5 +1,5 @@
 {
  "name":"MeowDeep.Editor",
- "references":["MeowDeep","Unity.AI.Navigation","Unity.RenderPipelines.Core.Runtime","Unity.RenderPipelines.Universal.Runtime"],
+ "references":["MeowDeep","Unity.AI.Navigation","Unity.RenderPipelines.Universal.Runtime"],
  "includePlatforms":["Editor"]
 }

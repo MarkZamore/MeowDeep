@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Unity.AI.Navigation;
 using UnityEditor;
@@ -100,17 +99,7 @@ namespace MeowDeep.EditorTools
             {
                 var layout = Place($"Assets/Rooms/Floor{n}/Layout.prefab",Vector3.zero,root.transform);
                 StageLayouts.Configure(map,layout.transform);
-                var atmosphere = root.AddComponent<FloorAtmosphere>();
-                if (n == 1)
-                {
-                    var fogProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Floor1Fog.asset");
-                    if (!fogProfile) throw new FileNotFoundException("Missing the Floor1 fog profile.");
-                    atmosphere.useLegacyFog = false;
-                    var fog = new GameObject("Floor1 Fog").AddComponent<Volume>();
-                    fog.transform.SetParent(root.transform, false);
-                    fog.isGlobal = true;
-                    fog.sharedProfile = fogProfile;
-                }
+                root.AddComponent<FloorAtmosphere>();
             }
             var fixtureRoot = new GameObject("Fixtures").transform;
             fixtureRoot.SetParent(root.transform,false);
