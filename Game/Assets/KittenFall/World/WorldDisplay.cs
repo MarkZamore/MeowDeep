@@ -56,6 +56,12 @@ namespace MeowDeep
                     var camera = ActorStage.PlayerCamera.transform;
                     view.transform.SetPositionAndRotation(camera.TransformPoint(.21f,-.24f,.48f),camera.rotation);
                 }
+                else if (carrier == null && relic.loose && LooseItems.Current)
+                {
+                    // Dropped or thrown: the host's rigid body owns the pose.
+                    LooseItems.Current.Pose(relic, out var position, out var rotation);
+                    view.transform.SetPositionAndRotation(position, rotation);
+                }
                 else
                 {
                     view.transform.position = relic.position;

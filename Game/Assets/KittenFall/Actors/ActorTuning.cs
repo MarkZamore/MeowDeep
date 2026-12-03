@@ -42,9 +42,17 @@ namespace MeowDeep
         public const float KnockbackLiftPerForce = 1.45f;
         public const float MaxKnockbackLift = 1.4f;
         public const float KnockbackDeceleration = 10f;
+        // From this force on a blow throws the cat as a ragdoll along a ballistic arc.
         public const float KnockdownThreshold = 1f;
+        public const float LaunchSpeedPerForce = 3.6f;   // Horizontal m/s per unit of force.
+        public const float LaunchLiftPerForce = 2.8f;    // Upward m/s per unit of force.
+        public const float MaxLaunchSpeed = 7.2f;
+        public const float MaxLaunchLift = 5.4f;
+        public const float LaunchSpin = 6.5f;            // rad/s: the struck chest leads, the paws trail.
+        public const float LaunchChestBoost = 1.18f;     // The point of impact moves faster than the limbs.
+        public const float DownedPushShare = .6f;        // A cat already on the ground takes this share of a new launch.
         public const float DeathImpulse = 1.5f;
-        public const float MaxRagdollSpeed = 4f;
+        public const float MaxRagdollSpeed = 12f;
         public const float RagdollTime = .55f;
         public const float RagdollLinearStability = .22f;
         public const float RagdollAngularStability = .8f;
@@ -67,9 +75,32 @@ namespace MeowDeep
         public const float AttackDuration = .72f;
         public const float HitProtection = 1.25f;
         public const int BiteDamage = 25;
-        public const float BiteForce = .8f;
-        public const float LungingBiteForce = 1.45f;
+        public const float BiteForce = 1.2f;          // About 3.5 m of flight and a 0.6 m peak.
+        public const float LungingBiteForce = 1.75f;  // A strike out of a chase: about 6.5 m and a 1.2 m peak.
         public const float HideMargin = .35f;
+
+        // Items. The charge grows while the interact key is held with something in the paws.
+        public const float TossChargeTime = 1.1f;
+        public const float TossMinSpeed = 3.2f;
+        public const float TossMaxSpeed = 12.5f;
+        public const float TossMinLift = .7f;
+        public const float TossMaxLift = 1.8f;
+        public const float TossHeavyShare = .55f;     // The lead weight leaves the paws slower.
+        public const float DropForward = .9f;
+        public const float TossShake = .006f;         // Metres of camera tremor at full charge.
+        public const float RebirthDelay = 1.8f;       // Solo: seconds between death and the incubator's return.
+        public const float RebirthProtection = 2f;
+
+        public static float TossSpeed(float charge, bool heavy)
+            => Mathf.Lerp(TossMinSpeed, TossMaxSpeed, Mathf.Clamp01(charge)) * (heavy ? TossHeavyShare : 1f);
+
+        public static Vector3 Launch(Vector3 direction, float force)
+        {
+            var horizontal = Horizontal(direction);
+            if (horizontal.sqrMagnitude < .0001f || force < KnockdownThreshold) return Vector3.zero;
+            return horizontal.normalized * Mathf.Min(force * LaunchSpeedPerForce, MaxLaunchSpeed) +
+                Vector3.up * Mathf.Min(force * LaunchLiftPerForce, MaxLaunchLift);
+        }
 
         public readonly struct Vision
         {

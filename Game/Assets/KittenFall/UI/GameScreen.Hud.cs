@@ -24,8 +24,35 @@ namespace MeowDeep
                 case StationKind.Part: return local.held==0?"Подобрать артефакт":"Руки заняты";
                 case StationKind.HandIn: return local.held>0?"Передать предмет":"Узел передачи";
                 case StationKind.Exit: return Expedition.I.State.exitOpen?"Соберитесь на площадке":"Выход закрыт";
+                case StationKind.Loot: return LootHint(target.index,local);
+                case StationKind.Incubator: return IncubatorHint(target.GetComponentInParent<Incubator>(),local);
                 default: return "";
             }
+        }
+        static string LootHint(int id,CrewMember local)
+        {
+            var loot=Array.Find(Expedition.I.State.loot,entry=>entry.id==id);
+            if (loot==null) return "";
+            string name=LootKinds.Label(LootKinds.Slot(loot.kind,loot.tag));
+            return Hotbar.FreeSlot(local)!=0?"Подобрать: "+name:"Инвентарь полон";
+        }
+        static string IncubatorHint(Incubator incubator,CrewMember local)
+        {
+            if (!incubator) return "";
+            var game=Expedition.I;
+            int price=incubator.Price;
+            string cost=price+" "+ShopCatalog.Currency;
+            if (game.IsSolo)
+            {
+                if (local.rebirthPaid) return "Возрождение оплачено до конца этажа";
+                return local.coins>=price?"Оплатить возрождение: "+cost:"Возрождение стоит "+cost;
+            }
+            string slot=LootKinds.InPaws(local);
+            if (!LootKinds.IsSoul(slot,out _)) return "Возьмите в лапы душу павшего кота";
+            var fallen=game.SoulInPaws(local);
+            if (fallen==null) return "Этого кота нет в отряде";
+            if (fallen.hp>0) return fallen.name+" уже в строю";
+            return local.coins>=price?"Возродить "+fallen.name+": "+cost:"Нужно "+cost+" для возрождения";
         }
         void Hud()
         {
@@ -73,6 +100,14 @@ namespace MeowDeep
             if (local.hp>0)
             {
                 Box(new Rect(canvas.center.x-2,canvas.center.y-2,4,4),new Color(.95f,.94f,.88f,.9f));
+                float charge=ActorStage.TossCharge;
+                if (charge>=0)
+                {
+                    // The throw strength fills under the crosshair while the interact key is held.
+                    var bar=new Rect(canvas.center.x-62,canvas.center.y+22,124,7);
+                    Box(new Rect(bar.x-2,bar.y-2,bar.width+4,bar.height+4),new Color(.016f,.024f,.028f,.72f));
+                    Gauge(bar,charge,Color.Lerp(new Color(.63f,.77f,.68f),new Color(.93f,.42f,.22f),charge*charge));
+                }
                 var target=CrewMotion.Aim(local);
                 string action=Hint(target,local);
                 if (!string.IsNullOrEmpty(action))
@@ -97,17 +132,24 @@ namespace MeowDeep
             }
             else
             {
-                string spectator = state.phase=="Dungeon" && !local.participated
+                string spectator = local.rebirthIn>0 ? "Инкубатор возвращает вас…" :
+                    state.phase=="Dungeon" && !local.participated
                     ? (state.floor<5 ? "Вы войдёте в игру на следующем этаже." : "Вы войдёте в игру после возврата в лобби.")
                     : "Вы наблюдаете за отрядом.";
                 Text(new Rect(left,meter.y+34,right-left,41),spectator,16,Muted,TextAnchor.MiddleLeft,false,true);
             }
-            if(local.held>0 && local.held<Relics.Length)
+            string paws=local.held>0 && local.held<Relics.Length ? Relics[local.held] :
+                LootKinds.InPaws(local) is { } loot ? LootKinds.Label(loot) : null;
+            if(paws!=null && local.hp>0)
             {
-                var item=new Rect(w-pad-280,h-pad-49,280,49);
+                var item=new Rect(w-pad-330,h-pad-70,330,70);
                 Box(item,Glass);
-                Text(item,Relics[local.held]+"    ["+CrewControls.Label("drop")+"]",20,Paper,TextAnchor.MiddleCenter);
+                Text(new Rect(item.x,item.y+4,item.width,34),paws,20,Paper,TextAnchor.MiddleCenter);
+                Text(new Rect(item.x,item.y+36,item.width,28),"["+CrewControls.Label("drop")+"] уронить    [держать "+
+                    CrewControls.Label("interact")+"] бросить",15,Muted,TextAnchor.MiddleCenter);
             }
+            if(game.IsSolo && local.rebirthPaid && local.hp>0)
+                Text(new Rect(meter.x,meter.y-30,meter.width,26),"Инкубатор оплачен",15,Brass,TextAnchor.MiddleLeft,true);
             if (RadioLink.Migrating)
             {
                 var rect=new Rect(canvas.center.x-200,24,400,54);
@@ -120,7 +162,7 @@ namespace MeowDeep
             string metrics=(GameSettings.Data.showFps?Mathf.RoundToInt(fps)+" FPS   ":"")+
                            (GameSettings.Data.showPing?RadioLink.Ping+" мс":"");
             if(!string.IsNullOrEmpty(metrics)) Text(new Rect(w-pad-210,78,210,30),metrics,16,Muted,TextAnchor.MiddleRight);
-            if(RadioLink.SendingVoice) VoiceIndicator(w-pad-96,h-pad-49-14-46);
+            if(RadioLink.SendingVoice) VoiceIndicator(w-pad-96,h-pad-70-14-46);
             Hotbar.Sync(local);
             if(local.hp>0) QuickSlots(w,h,pad);
             DrawMessages(page==ScreenPage.Chat ? 8 : 3);
@@ -199,10 +241,15 @@ namespace MeowDeep
                 Text(new Rect(cell.x+6,cell.y+3,20,18),slot.ToString(),14,chosen?Brass:Muted,TextAnchor.UpperLeft,true);
                 string item=Hotbar.Item(slot);
                 if(!string.IsNullOrEmpty(item))
-                    Text(new Rect(cell.x+4,cell.y+18,cell.width-8,cell.height-20),item,13,Paper,TextAnchor.MiddleCenter,false,true);
+                {
+                    bool soul=LootKinds.IsSoul(item,out _);
+                    if(soul) Box(new Rect(cell.center.x-9,cell.y+8,18,18),new Color(.55f,.9f,1f,.55f+.25f*Mathf.Sin(Time.unscaledTime*3)));
+                    Text(new Rect(cell.x+4,cell.y+18,cell.width-8,cell.height-20),LootKinds.Label(item),13,Paper,TextAnchor.MiddleCenter,false,true);
+                }
             }
+            string selected=Hotbar.Item(Hotbar.Selected);
             string caption=Time.unscaledTime<notifyUntil&&!string.IsNullOrEmpty(notice)?notice:
-                Hotbar.Selected==Hotbar.Hands?"Руки":Hotbar.Item(Hotbar.Selected)??"Пусто";
+                Hotbar.Selected==Hotbar.Hands?"Руки":string.IsNullOrEmpty(selected)?"Пусто":LootKinds.Label(selected);
             Text(new Rect(canvas.center.x-200,y-30,400,26),caption,16,Muted,TextAnchor.MiddleCenter);
         }
         static void Frame(Rect r,float t,Color color)

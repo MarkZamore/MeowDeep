@@ -74,7 +74,7 @@ namespace MeowDeep
             foreach (var item in state.items)
             {
                 if (item == null || item.id is < 1 or > 6 || (relics & (1 << item.id)) != 0 ||
-                    !Finite(item.position)) return false;
+                    !item.ValidMotion()) return false;
                 relics |= 1 << item.id;
                 if (string.IsNullOrEmpty(item.owner)) continue;
                 var owner = state.Find(item.owner);

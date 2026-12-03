@@ -26,7 +26,7 @@ namespace MeowDeep.Tests
             yield return SceneManager.LoadSceneAsync("Lab");
             actor = session.State.Find(session.LocalId);
             Assert.NotNull(actor);
-            floor = Box(Start + Vector3.down * .1f, new Vector3(12f, .2f, 12f));
+            floor = Box(Start + Vector3.down * .1f, new Vector3(24f, .2f, 24f));
             actor.position = Start + Vector3.up * .03f;
             actor.yaw = 0;
             actor.velocity = Vector3.zero;
@@ -76,22 +76,46 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator StrongBlowThrowsTheCatAlongAHighArc()
+        {
+            Vector3 initial = actor.position;
+            float apex = initial.y;
+            session.Damage(actor.id, 11, Vector3.forward, 1.45f);
+            Assert.AreEqual(CrewReaction.Ragdoll, actor.reaction, "A strong blow skips the stagger and throws the cat at once.");
+            Assert.True(actor.fallForward);
+            bool rising = true;
+            for (int frame = 0; frame < 150 && actor.reaction == CrewReaction.Ragdoll; frame++)
+            {
+                yield return new WaitForFixedUpdate();
+                apex = Mathf.Max(apex, actor.position.y);
+                if (rising && actor.position.y < apex - .05f) rising = false;
+                if (!rising && actor.position.y < initial.y + .3f) break;
+            }
+            Assert.That(apex - initial.y, Is.GreaterThan(.45f), "The cat rises well above a stagger.");
+            Assert.That(actor.position.z - initial.z, Is.GreaterThan(2.2f), "The cat lands metres away along the blow.");
+            Assert.That(Mathf.Abs(actor.position.x - initial.x), Is.LessThan(1.2f));
+            Assert.AreEqual(89, actor.hp);
+        }
+
+        [UnityTest]
         public IEnumerator KnockdownWaitsForHeadroomAndDeathInterruptsRecovery()
         {
             session.Damage(actor.id, 11, Vector3.back, 1.45f);
-            Assert.AreEqual(CrewReaction.Fall, actor.reaction);
+            Assert.AreEqual(CrewReaction.Ragdoll, actor.reaction);
             Assert.False(actor.fallForward);
-            yield return WaitFor(CrewReaction.Ragdoll);
-            yield return new WaitForSeconds(.45f);
+            yield return new WaitForSeconds(.3f);
             Assert.That(actor.ragdollPose.Length, Is.GreaterThanOrEqualTo(7));
             Assert.False(View().Controller.enabled);
             AssertFirstPerson();
+            // Close the room overhead as soon as the flight ends, before the cat settles.
+            for (int frame = 0; frame < 150 && actor.position.y > Start.y + .35f; frame++) yield return new WaitForFixedUpdate();
+            Assert.AreEqual(CrewReaction.Ragdoll, actor.reaction);
 
-            obstacle = Box(new Vector3(actor.position.x, Start.y + .93f, actor.position.z), new Vector3(4f, .2f, 4f));
+            obstacle = Box(new Vector3(actor.position.x, Start.y + .93f, actor.position.z), new Vector3(10f, .2f, 10f));
             Physics.SyncTransforms();
             float elapsed = actor.reactionTime;
-            session.Damage(actor.id, 3, Vector3.forward, 2f);
-            Assert.AreEqual(elapsed, actor.reactionTime);
+            session.Damage(actor.id, 3, Vector3.forward, 1.2f);
+            Assert.AreEqual(elapsed, actor.reactionTime, "A blow on a cat that is already down pushes it without restarting recovery.");
             yield return new WaitForSeconds(1.1f);
             Assert.AreEqual(CrewReaction.Ragdoll, actor.reaction);
 

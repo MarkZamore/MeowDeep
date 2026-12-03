@@ -31,6 +31,8 @@ namespace MeowDeep
         readonly RagdollJointPose[] snapshot;
         readonly GameObject physics;
         bool receivedPose;
+        RagdollJointPose[] lastPose;
+        float poseArrived;
 
         public bool Active { get; private set; }
         public Transform Head { get; }
@@ -197,12 +199,40 @@ namespace MeowDeep
                 part.body.linearVelocity = resume ? pose[i].linearVelocity : velocity;
                 part.body.angularVelocity = resume ? pose[i].angularVelocity : Vector3.zero;
             }
-            if (!resume) chest.body.angularVelocity = Vector3.Cross(Vector3.up, ActorTuning.Horizontal(direction).normalized) * pitchSpeed;
+            if (!resume) chest.body.angularVelocity = Spin(direction, pitchSpeed);
         }
 
-        public void DeathImpulse(Vector3 impulse)
+        // A blow lands on the chest: the whole body takes the arc, the chest a little faster, and the
+        // body tips over in the direction of travel so that the head leads and the paws trail behind.
+        public void Launch(Vector3 velocity, float spin)
         {
-            chest.body.linearVelocity = Vector3.ClampMagnitude(chest.body.linearVelocity + impulse, ActorTuning.MaxRagdollSpeed);
+            if (!Active) return;
+            velocity = Vector3.ClampMagnitude(velocity, ActorTuning.MaxRagdollSpeed);
+            foreach (var part in parts)
+            {
+                var speed = part == chest ? velocity * ActorTuning.LaunchChestBoost : part == hips ? velocity : velocity * .94f;
+                part.body.linearVelocity = Vector3.ClampMagnitude(speed, ActorTuning.MaxRagdollSpeed);
+            }
+            chest.body.angularVelocity = Spin(velocity, spin);
+            hips.body.angularVelocity = Spin(velocity, spin * .7f);
+        }
+
+        // Adds a velocity change to a body that is already limp, for example a second blow or a death.
+        public void Kick(Vector3 change, float spin)
+        {
+            if (!Active) return;
+            foreach (var part in parts)
+            {
+                var gain = part == chest ? change * ActorTuning.LaunchChestBoost : change;
+                part.body.linearVelocity = Vector3.ClampMagnitude(part.body.linearVelocity + gain, ActorTuning.MaxRagdollSpeed);
+            }
+            if (spin > 0) chest.body.angularVelocity += Spin(change, spin);
+        }
+
+        static Vector3 Spin(Vector3 direction, float speed)
+        {
+            var horizontal = ActorTuning.Horizontal(direction);
+            return horizontal.sqrMagnitude < .0001f ? Vector3.zero : Vector3.Cross(Vector3.up, horizontal.normalized) * speed;
         }
 
         public RagdollJointPose[] Capture()
@@ -227,6 +257,14 @@ namespace MeowDeep
                 return;
             }
             if (pose == null || pose.Length != parts.Count) return;
+            if (!ReferenceEquals(pose, lastPose))
+            {
+                lastPose = pose;
+                poseArrived = Time.time;
+            }
+            // Snapshots arrive at 15 Hz. A thrown body moves several metres per second, so the guest
+            // continues each joint along its last velocity until the next snapshot replaces it.
+            float ahead = receivedPose ? Mathf.Min(Time.time - poseArrived, .1f) : 0f;
             float blend = receivedPose ? 1f - Mathf.Exp(-22f * Time.deltaTime) : 1f;
             // Read every previous world pose before writing an ancestor.
             foreach (var part in parts)
@@ -234,7 +272,8 @@ namespace MeowDeep
             for (int i = 0; i < parts.Count; i++)
             {
                 var part = parts[i];
-                part.bone.SetPositionAndRotation(Vector3.Lerp(part.blendFrom.position, pose[i].position, blend),
+                var target = pose[i].position + pose[i].linearVelocity * ahead;
+                part.bone.SetPositionAndRotation(Vector3.Lerp(part.blendFrom.position, target, blend),
                     Quaternion.Slerp(part.blendFrom.rotation, pose[i].rotation, blend));
             }
             receivedPose = true;
@@ -244,6 +283,7 @@ namespace MeowDeep
         {
             Active = false;
             receivedPose = false;
+            lastPose = null;
             foreach (var part in parts)
             {
                 if (part.body.isKinematic) continue;
