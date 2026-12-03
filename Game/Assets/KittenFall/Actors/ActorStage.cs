@@ -16,8 +16,9 @@ namespace MeowDeep
         WorldMap map;
         Camera playerCamera;
         CrewMember lastSnapshot;
-        int sequence, acknowledged = -1, spectator;
+        int sequence, acknowledged = -1, spectator = -1;
         float yaw, pitch;
+        Quaternion impactLook;
         bool initializedLook, jump, use, drop;
         public static bool DirectorActive { get; set; }
         public static Camera PlayerCamera => instance ? instance.playerCamera : null;
@@ -50,6 +51,7 @@ namespace MeowDeep
             lastSnapshot = null;
             map = null;
             acknowledged = -1;
+            spectator = -1;
             playerCamera = null;
             initializedLook = false;
             jump = use = drop = false;
@@ -111,6 +113,7 @@ namespace MeowDeep
             {
                 yaw = actor.yaw;
                 pitch = actor.pitch;
+                impactLook = CrewMotion.Look(actor);
                 initializedLook = true;
             }
             if (GameScreen.BlocksInput || DirectorActive || session.State.transitioning)
@@ -218,7 +221,9 @@ namespace MeowDeep
         {
             if (!GetActor(out var session, out var local)) return;
             var party = session.State.crew;
-            CrewMember watching = local.hp > 0 ? local : Spectate(party) ?? local;
+            bool firstPerson = local.hp > 0;
+            if (firstPerson) spectator = -1;
+            CrewMember watching = firstPerson || spectator < 0 ? local : Spectate(party) ?? local;
             foreach (var member in party)
             {
                 var body = Body(member);
@@ -226,7 +231,7 @@ namespace MeowDeep
                 var displayed = member;
                 if (member == local && !session.IsHost && predicted.id == local.id && local.CanAct && acknowledged >= 0)
                     displayed = predicted;
-                body.Present(displayed, !DirectorActive && member == watching, session.IsHost);
+                body.Present(displayed, !DirectorActive && firstPerson && member == local, session.IsHost);
             }
             removed.Clear();
             foreach (var pair in bodies)
@@ -236,29 +241,29 @@ namespace MeowDeep
                 if (bodies[id]) Destroy(bodies[id].gameObject);
                 bodies.Remove(id);
             }
-            if (!playerCamera || DirectorActive || watching == null) return;
-            bool firstPerson = watching.CanAct || watching.reaction == CrewReaction.Hit;
-            var target = watching == local && local.CanAct && !session.IsHost && acknowledged >= 0 &&
-                predicted.id == local.id ? predicted : watching;
-            var aim = watching == local && local.CanAct ? Quaternion.Euler(pitch, yaw, 0) : CrewMotion.Look(target);
-            if (!firstPerson && bodies.TryGetValue(watching.id, out var bodyView) && bodyView)
+            if (!playerCamera || DirectorActive) return;
+            bodies.TryGetValue(watching.id, out var bodyView);
+            if (!firstPerson)
             {
-                Vector3 center = bodyView.BodyCenter + Vector3.up * .12f;
+                Vector3 center = (bodyView ? bodyView.BodyCenter : CrewMotion.Eyes(watching)) + Vector3.up * .12f;
                 var offset = Quaternion.Euler(0, watching.yaw, 0) * new Vector3(0, .80f, -1.55f);
                 float distance = offset.magnitude;
                 if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,
                     Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
                     offset = offset.normalized * Mathf.Max(.02f, wall.distance - .05f);
-                var view = Quaternion.LookRotation(-offset, Vector3.up);
-                float stand = watching.reaction == CrewReaction.GetUp
-                    ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.5f, 1f, watching.reactionTime / watching.reactionDuration)) : 0f;
-                playerCamera.transform.SetPositionAndRotation(Vector3.Lerp(center + offset, CrewMotion.Eyes(target), stand),
-                    Quaternion.Slerp(view, aim, stand));
+                playerCamera.transform.SetPositionAndRotation(center + offset, Quaternion.LookRotation(-offset, Vector3.up));
                 return;
             }
-            float shake = Mathf.Min(watching.hurt, .26f);
+
+            var target = local.CanAct && !session.IsHost && acknowledged >= 0 && predicted.id == local.id ? predicted : local;
+            float recovery = local.reaction == CrewReaction.GetUp
+                ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.45f, 1f, local.reactionTime / local.reactionDuration)) : 0f;
+            if (local.CanAct) impactLook = Quaternion.Euler(pitch, yaw, 0);
+            var aim = Quaternion.Slerp(impactLook, CrewMotion.Look(local), recovery);
+            float shake = Mathf.Min(local.hurt, .26f);
             Vector3 recoil = aim * new Vector3(Mathf.Sin(Time.time * 78f), Mathf.Sin(Time.time * 91f), 0) * (.09f * shake);
-            playerCamera.transform.SetPositionAndRotation(CrewMotion.Eyes(target) + recoil, aim);
+            Vector3 eye = bodyView ? bodyView.FirstPersonEye(target, recovery) : CrewMotion.Eyes(target);
+            playerCamera.transform.SetPositionAndRotation(eye + recoil, aim);
         }
 
         CrewMember Spectate(CrewMember[] party)

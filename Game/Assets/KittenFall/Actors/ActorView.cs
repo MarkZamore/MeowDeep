@@ -13,7 +13,8 @@ namespace MeowDeep
         Animator animator;
         ActorRagdoll ragdoll;
         CrewReaction displayedReaction;
-        Transform head, leftArm, rightArm;
+        Transform head, leftArm, rightArm, eyeAnchor;
+        Vector3 eyeOffset;
         Vector3 restPosition;
         Quaternion restRotation, headRest, leftRest, rightRest;
         Renderer[] surfaces;
@@ -39,6 +40,8 @@ namespace MeowDeep
             if (animator) animator.applyRootMotion = false;
             ragdoll = new ActorRagdoll(transform, visual, animator);
             head = ragdoll.Head;
+            eyeAnchor = head ? head : visual;
+            eyeOffset = eyeAnchor.InverseTransformPoint(transform.position + Vector3.up * ActorTuning.StandingEye);
             leftArm = ragdoll.LeftArm;
             rightArm = ragdoll.RightArm;
             if (leftArm) leftRest = leftArm.localRotation;
@@ -97,6 +100,24 @@ namespace MeowDeep
 
         internal Vector3 BodyCenter => ragdoll.Center;
 
+        internal Vector3 FirstPersonEye(CrewMember actor, float recovery)
+        {
+            var normalEye = CrewMotion.Eyes(actor);
+            if (actor.reaction is CrewReaction.Normal or CrewReaction.Hit) return normalEye;
+
+            Vector3 anchor = eyeAnchor.position;
+            Vector3 offset = eyeAnchor.TransformPoint(eyeOffset) - anchor;
+            float length = offset.magnitude;
+            if (length > .001f && Physics.SphereCast(anchor, .06f, offset / length, out var wall, length,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                offset *= Mathf.Max(0f, wall.distance - .02f) / length;
+
+            var poseEye = anchor + offset;
+            if (actor.reaction == CrewReaction.Fall)
+                return Vector3.Lerp(normalEye, poseEye, Mathf.SmoothStep(0f, 1f, actor.reactionTime / ActorTuning.FallTime));
+            return Vector3.Lerp(poseEye, normalEye, recovery);
+        }
+
         internal void StartDeath(CrewMember actor, Vector3 direction)
         {
             if (ragdoll.Active)
@@ -126,13 +147,14 @@ namespace MeowDeep
             actor.reactionTime += dt;
             switch (actor.reaction)
             {
-                case CrewReaction.Hit when actor.reactionTime >= ActorTuning.HitTime:
+                case CrewReaction.Hit when actor.reactionTime >= ActorTuning.HitTime &&
+                    (actor.grounded || actor.reactionTime >= ActorTuning.MaxHitTime):
                     actor.reaction = CrewReaction.Normal;
                     actor.knockback = Vector3.zero;
                     actor.velocity = Vector3.up * actor.velocity.y;
                     break;
                 case CrewReaction.Fall when actor.reactionTime >= ActorTuning.FallTime:
-                    StartPhysics(actor, actor.reactionDirection, .75f);
+                    StartPhysics(actor, actor.reactionDirection, 0f);
                     actor.reaction = CrewReaction.Ragdoll;
                     actor.reactionTime = 0;
                     actor.ragdollPose = ragdoll.Capture();
@@ -167,7 +189,6 @@ namespace MeowDeep
         internal void Present(CrewMember actor, bool firstPerson, bool simulated)
         {
             if (!initialized) return;
-            firstPerson &= actor.CanAct || actor.reaction == CrewReaction.Hit;
             if (wasHidden != firstPerson)
             {
                 foreach (var surface in surfaces)

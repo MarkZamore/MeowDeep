@@ -34,11 +34,13 @@ namespace MeowDeep
         public const float BellNoise = 12f;
 
         public const float HitTime = .24f;
+        public const float MaxHitTime = .42f;
         public const float FallTime = .16f;
         public const float KnockbackPerForce = 2f;
         public const float MaxKnockbackForce = 2f;
         public const float MaxKnockbackSpeed = 3f;
-        public const float MaxKnockbackLift = .75f;
+        public const float KnockbackLiftPerForce = 1.45f;
+        public const float MaxKnockbackLift = 1.4f;
         public const float KnockbackDeceleration = 10f;
         public const float KnockdownThreshold = 1f;
         public const float DeathImpulse = 1.5f;
