@@ -179,11 +179,21 @@ namespace MeowDeep
 
         Material Lining(Material source)
         {
+            // The copy keeps the shader variants the build has. The floor atlases are metal with full gloss,
+            // read from a metallic map: a board without its UVs would turn into a mirror of the room, so the
+            // lining reads a black map instead and stays matte wood.
             var material = source ? new Material(source) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
             material.name = "Key chest lining";
             var colour = new Color(.2f, .12f, .07f);
-            if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", null);
-            if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", null);
+            foreach (var map in new[] { "_BaseMap", "_MainTex", "_BumpMap", "_ParallaxMap", "_OcclusionMap", "_EmissionMap" })
+                if (material.HasProperty(map)) material.SetTexture(map, null);
+            foreach (var map in new[] { "_MetallicGlossMap", "_SpecGlossMap" })
+                if (material.HasProperty(map)) material.SetTexture(map, Texture2D.blackTexture);
+            foreach (var (name, value) in new[] { ("_Metallic", 0f), ("_Smoothness", .08f), ("_Glossiness", .08f),
+                ("_GlossMapScale", .08f), ("_EnvironmentReflections", 0f), ("_SpecularHighlights", 0f) })
+                if (material.HasProperty(name)) material.SetFloat(name, value);
+            if (material.HasProperty("_SpecColor")) material.SetColor("_SpecColor", Color.black);
+            if (material.HasProperty("_EmissionColor")) material.SetColor("_EmissionColor", Color.black);
             if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", colour);
             if (material.HasProperty("_Color")) material.SetColor("_Color", colour);
             made.Add(material);

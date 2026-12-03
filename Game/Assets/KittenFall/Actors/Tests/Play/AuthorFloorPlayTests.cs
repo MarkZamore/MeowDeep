@@ -74,6 +74,15 @@ namespace MeowDeep.Tests
             Assert.True(firstChest.KeyVisible, "The key lies in the open chest.");
             var chestBox = chests[0].GetComponentInChildren<Collider>().bounds;
             Assert.True(chestBox.Contains(firstChest.KeySpot), "The key lies inside the chest.");
+            var boards = firstChest.GetComponentsInChildren<MeshRenderer>().Where(r => r.name.EndsWith("ining")).ToArray();
+            Assert.AreEqual(2, boards.Length, "The body and the lid are lined.");
+            foreach (var board in boards)
+            {
+                var lining = board.sharedMaterial;
+                Assert.That(lining.GetFloat("_Metallic"), Is.Zero, board.name + " is matte wood, not metal.");
+                Assert.That(lining.GetFloat("_Smoothness"), Is.LessThan(.2f), board.name + " does not mirror the room.");
+                Assert.AreSame(Texture2D.blackTexture, lining.GetTexture("_MetallicGlossMap"));
+            }
             Use(chests[0]);
             Assert.AreEqual(1,game.State.keyChests);
             Assert.AreEqual(1,KeyRules.Carried(actor), "The key goes into the inventory.");
