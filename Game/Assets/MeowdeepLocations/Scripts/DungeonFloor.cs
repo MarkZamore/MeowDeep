@@ -25,7 +25,7 @@ namespace Meowdeep.LevelAssets
             [NonSerialized] bool hasInitialIntensity;
             static readonly int Emission = Shader.PropertyToID("_EmissionColor");
 
-            public void Prepare()
+            public void Prepare(float intensityScale)
             {
                 if (light)
                 {
@@ -45,7 +45,7 @@ namespace Meowdeep.LevelAssets
                     else flame.GetPropertyBlock(edit);
                     working[i] = edit;
                 }
-                SetEmission(light && light.enabled ? light.intensity / referenceIntensity : 0);
+                SetEmission(light && light.enabled ? light.intensity / (referenceIntensity * intensityScale) : 0);
             }
 
             void SetEmission(float ratio)
@@ -60,14 +60,15 @@ namespace Meowdeep.LevelAssets
                 }
             }
 
-            public void Tick(float time)
+            public void Tick(float time, float intensityScale)
             {
                 if (!light || !light.isActiveAndEnabled) { SetEmission(0); return; }
                 if (interval <= 0f || intensities == null || intensities.Length < 2) return;
                 float frame = Mathf.Repeat(time / interval, intensities.Length);
                 int i = Mathf.FloorToInt(frame);
-                light.intensity = Mathf.Lerp(intensities[i], intensities[(i + 1) % intensities.Length], frame - i);
-                if (referenceIntensity > 0) SetEmission(light.intensity / referenceIntensity);
+                float intensity = Mathf.Lerp(intensities[i], intensities[(i + 1) % intensities.Length], frame - i);
+                light.intensity = intensity * intensityScale;
+                if (referenceIntensity > 0) SetEmission(intensity / referenceIntensity);
             }
 
             public void Restore()
@@ -81,6 +82,9 @@ namespace Meowdeep.LevelAssets
         }
 
         public TorchCycle[] torches;
+        float torchIntensityScale = 1f;
+
+        internal void SetTorchIntensityScale(float scale) => torchIntensityScale = scale;
 
         public LocationAnchor FindAnchor(string id)
         {
@@ -93,14 +97,14 @@ namespace Meowdeep.LevelAssets
         void OnEnable()
         {
             if (torches == null) return;
-            foreach (var torch in torches) torch?.Prepare();
+            foreach (var torch in torches) torch?.Prepare(torchIntensityScale);
         }
 
         void Update()
         {
             if (!Application.IsPlaying(gameObject) || torches == null) return;
             float now = Time.time;
-            foreach (var torch in torches) torch?.Tick(now);
+            foreach (var torch in torches) torch?.Tick(now,torchIntensityScale);
         }
 
         void OnDisable()
