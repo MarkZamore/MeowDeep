@@ -128,6 +128,42 @@ namespace MeowDeep.Tests
             Assert.True(disk.Read(1).SameVersion(replacement));
         }
 
+        [UnityTest] public IEnumerator LobbyTestCubeIsPickedUpThrownForStaminaAndStaysInTheLobby()
+        {
+            Station Cube() => Array.Find(UnityEngine.Object.FindObjectsByType<Station>(FindObjectsSortMode.None),
+                station => station.kind == StationKind.Loot);
+            Assert.AreEqual(1, Array.FindAll(Session.State.loot, entry => entry.kind == LootKinds.TestCube).Length,
+                "The lobby has exactly one test cube.");
+            yield return Until(() => Cube() != null);
+            yield return new WaitForSeconds(.6f);
+            // Stand on the floor beside the resting cube and look down at it.
+            var center = Cube().transform.position;
+            Local.position = new Vector3(center.x - 1.2f, 0f, center.z);
+            Local.yaw = 90f;
+            Local.pitch = Mathf.Atan2(CrewMotion.Eyes(Local).y - center.y, 1.2f) * Mathf.Rad2Deg;
+            Physics.SyncTransforms();
+            Assert.AreEqual(Cube(), CrewMotion.Aim(Local), "The cube cannot be reached by aiming at it.");
+            Session.Interact(Session.LocalId);
+            Assert.AreEqual(LootKinds.Slot(LootKinds.TestCube, ""), LootKinds.InPaws(Local), "The cube goes into the paws.");
+            Assert.False(LootKinds.PawsEmpty(Local));
+            Assert.IsEmpty(Session.State.loot);
+
+            Local.stamina = ActorTuning.StaminaCapacity;
+            Session.Toss(Session.LocalId, 1f);
+            Assert.True(LootKinds.PawsEmpty(Local), "The throw empties the paws.");
+            Assert.That(Local.stamina, Is.EqualTo(ActorTuning.StaminaCapacity - ActorTuning.TossMaxCost).Within(.001f),
+                "A full throw spends its stamina.");
+            Assert.AreEqual(1, Session.State.loot.Length);
+            Assert.True(Session.State.loot[0].loose);
+
+            // A cube still in the inventory when the run starts stays behind.
+            Local.quickSlots[0] = LootKinds.Slot(LootKinds.TestCube, "");
+            Assert.True(Session.SelectSlot(1, 1, false, false));
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
+            Assert.False(Array.Exists(Local.quickSlots, LootKinds.LobbyOnly), "The test cube left the lobby.");
+            Assert.False(Array.Exists(Session.State.loot, entry => entry.kind == LootKinds.TestCube));
+        }
+
         [UnityTest] public IEnumerator NewRunStartsAtOnceWithTheWholeLobby()
         {
             Assert.True(Session.Admit("test-guest", "Уголёк", out var reason), reason);

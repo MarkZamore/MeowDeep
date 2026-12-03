@@ -7,9 +7,29 @@ namespace MeowDeep
 {
     public static class CrewControls
     {
-        public static readonly string[] Actions = { "forward","back","left","right","sprint","crouch","jump","interact","drop","radio","emote","reachLeft","reachRight" };
-        public static readonly string[] Captions = { "Вперёд","Назад","Влево","Вправо","Бег","Присед","Прыжок","Взаимодействие","Положить предмет","Рация","Эмоции","Левая лапа","Правая лапа" };
-        static readonly string[] DefaultKeys = { "W","S","A","D","LeftShift","LeftCtrl","Space","E","Q","V","G","Mouse1","Mouse2" };
+        // Append new actions at the end: saved settings keep their bindings by position.
+        public static readonly string[] Actions = { "forward","back","left","right","sprint","crouch","jump","interact","drop","radio","emote","reachLeft","reachRight","throw" };
+        public static readonly string[] Captions = { "Вперёд","Назад","Влево","Вправо","Бег","Присед","Прыжок","Взаимодействие","Положить предмет","Рация","Эмоции","Левая лапа","Правая лапа","Бросок" };
+        static readonly string[] DefaultKeys = { "W","S","A","D","LeftShift","LeftCtrl","Space","E","Q","V","B","Mouse1","Mouse2","G" };
+
+        // Version 2: the throw moved from holding E to its own key, G, which used to open the emotes.
+        public const int Version = 2;
+
+        // Brings bindings saved by an older version up to date before Repair fills in what is missing.
+        public static string[] Upgrade(string[] source, int version)
+        {
+            if (source == null || version >= Version) return source;
+            var keys = (string[])source.Clone();
+            int emote = Array.IndexOf(Actions, "emote"), toss = Array.IndexOf(Actions, "throw");
+            // The emotes give G to the new throw key unless the player had already moved them elsewhere.
+            if (version < 2 && keys.Length <= toss && emote < keys.Length && keys[emote] == "G")
+            {
+                Array.Resize(ref keys, Actions.Length);
+                keys[emote] = null;
+                keys[toss] = "G";
+            }
+            return keys;
+        }
 
         public static string[] Repair(string[] source)
         {

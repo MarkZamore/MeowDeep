@@ -17,6 +17,7 @@ namespace MeowDeep
         public float masterVolume = .85f, musicVolume = .55f, worldVolume = .85f, voiceVolume = 1f, uiVolume = .8f;
         public int radioMode = 2;
         public string[] bindings;
+        public int controlsVersion; // CrewControls.Version of the saved bindings; 0 in files from before it existed.
     }
 
     public static class GameSettings
@@ -137,7 +138,8 @@ namespace MeowDeep
                 data.sensitivity = Mathf.Clamp(data.sensitivity, .1f, 3f);
                 data.brightness = Mathf.Clamp(data.brightness, .5f, 1.5f);
                 data.radioMode = Mathf.Clamp(data.radioMode, 0, 2);
-                data.bindings = CrewControls.Repair(data.bindings);
+                data.bindings = CrewControls.Repair(CrewControls.Upgrade(data.bindings, data.controlsVersion));
+                data.controlsVersion = CrewControls.Version;
                 if (fresh) Write();
             }
             finally { gate.ReleaseMutex(); }

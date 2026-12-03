@@ -4,33 +4,40 @@ namespace MeowDeep
 {
     // Describes an item that is not an artifact. To add a new one, append a line to All and put a
     // visual prefab named after `visual` in a Resources/MeowDeep folder. Such items fall, can be dropped
-    // with the drop key, thrown with the interact key, and stored in a quick slot as "<kind>:<tag>".
+    // with the drop key, thrown with the throw key, and stored in a quick slot as "<kind>:<tag>".
     public readonly struct LootKind
     {
         public readonly string id, caption, visual;
         public readonly float mass, radius;
+        public readonly bool box; // The loose body is a cube with edges of 2 * radius instead of a ball.
 
-        public LootKind(string id, string caption, string visual, float mass, float radius)
+        public LootKind(string id, string caption, string visual, float mass, float radius, bool box = false)
         {
             this.id = id;
             this.caption = caption;
             this.visual = visual;
             this.mass = mass;
             this.radius = radius;
+            this.box = box;
         }
     }
 
     public static class LootKinds
     {
         public const string Soul = "soul";
+        public const string TestCube = "cube";
         public const int MaxLoose = 32;
 
         public static readonly LootKind[] All =
         {
             new LootKind(Soul, "Душа", "Soul", .3f, .13f),
+            new LootKind(TestCube, "Тестовый куб", "TestCube", 1f, .12f, true),
         };
 
         public static bool Known(string kind) => Array.Exists(All, entry => entry.id == kind);
+
+        // The test cube lies in the lobby to try picking up, dropping and throwing. It never leaves the lobby.
+        public static bool LobbyOnly(string slot) => Parse(slot, out var kind, out _) && kind == TestCube;
 
         public static LootKind Find(string kind)
         {
@@ -67,6 +74,9 @@ namespace MeowDeep
             string item = actor.quickSlots[actor.selectedSlot - 1];
             return Parse(item, out _, out _) ? item : null;
         }
+
+        // The stretching paws work only while the paws hold nothing: an item waits in its quick slot meanwhile.
+        public static bool PawsEmpty(CrewMember actor) => actor != null && actor.held == 0 && InPaws(actor) == null;
 
         public static string Label(string slot)
         {

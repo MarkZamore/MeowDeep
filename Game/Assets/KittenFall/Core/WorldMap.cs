@@ -25,6 +25,8 @@ namespace MeowDeep
         }
         public Vector3 handIn, exit, key, enemy, slots, color;
         [FormerlySerializedAs("cube")] public Vector3 shop;
+        // Lobby: where the test cube lies on the floor. The host drops it onto the floor below this point.
+        public Vector3 testCube;
         private void OnEnable() => Current = this;
         private void OnDisable() { if (Current == this) Current = null; }
     }

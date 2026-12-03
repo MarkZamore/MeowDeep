@@ -49,7 +49,7 @@ namespace MeowDeep
         public static int Ping => self ? self.wire?.Ping ?? 0 : 0;
         public static string Status { get; private set; } = "";
         public static bool SendingVoice => IsConnected && self.wire.Talking;
-        public static string Protocol => Expedition.I && Expedition.I.TestMode ? "MeowDeep-7-test" : "MeowDeep-7";
+        public static string Protocol => Expedition.I && Expedition.I.TestMode ? "MeowDeep-8-test" : "MeowDeep-8";
         public static string LocalId => self ? self.identity?.Id : null;
         public static string HostId => self ? self.hostId : null;
         public static string RoomPassword => self?.password ?? "";

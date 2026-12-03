@@ -3610,6 +3610,7 @@ MonoBehaviour:
   slots: {x: 10, y: 0.65, z: -5.3}
   color: {x: -10, y: 0.02, z: -6}
   shop: {x: 9, y: 0.56, z: 5}
+  testCube: {x: -3.4, y: 0, z: 4.7}
 --- !u!4 &2117715934
 Transform:
   m_ObjectHideFlags: 0

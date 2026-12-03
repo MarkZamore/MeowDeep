@@ -50,6 +50,8 @@ namespace MeowDeep.EditorTools
             var swatch = Shape("Fur color",PrimitiveType.Cube,group,map.color,new Vector3(3,.08f,3),"Ink");
             swatch.AddComponent<Station>().kind = StationKind.Color;
             Shape("Spare platform",PrimitiveType.Cube,group,new Vector3(.3f,.11f,-4.6f),new Vector3(7,.22f,5),"Paper");
+            // A loose test cube to try picking up, dropping and throwing, ahead of the spawn pads.
+            map.testCube = new Vector3(-3.4f,0,4.7f);
             Bake(root,"Lobby");
             // Crates move, so they stay out of the navigation bake.
             ReachAssets.Stock("Lobby");

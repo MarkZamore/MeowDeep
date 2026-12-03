@@ -130,19 +130,27 @@ namespace MeowDeep
             else ReleaseFromPaws(actor, Vector3.zero, false);
         }
 
-        // E held and released: the longer the charge, the faster and farther the throw.
+        // G held and released: the longer the charge, the faster and farther the throw and the more stamina
+        // it takes. A tired cat throws only as hard as its stamina pays for.
         public void Toss(string id, float charge)
         {
             if (!IsHost || !RadioLink.CanAdvance || !Finite(charge)) return;
             var actor = State.Find(id);
-            if (actor == null || !actor.CanAct) return;
-            charge = Mathf.Clamp01(charge);
-            var aim = CrewMotion.Look(actor) * Vector3.forward;
+            if (actor == null || !actor.CanAct || LootKinds.PawsEmpty(actor)) return;
             bool heavy = actor.held == 4;
+            charge = ActorTuning.AffordableToss(charge, actor.stamina, heavy);
+            var aim = CrewMotion.Look(actor) * Vector3.forward;
             var throwVelocity = aim * ActorTuning.TossSpeed(charge, heavy) +
                 Vector3.up * Mathf.Lerp(ActorTuning.TossMinLift, ActorTuning.TossMaxLift, charge) * (heavy ? ActorTuning.TossHeavyShare : 1f);
-            if (actor.held != 0) Release(actor, Item(actor.held), throwVelocity, true, .16f);
-            else ReleaseFromPaws(actor, throwVelocity, true);
+            bool thrown;
+            if (actor.held != 0)
+            {
+                var item = Item(actor.held);
+                thrown = item != null;
+                if (thrown) Release(actor, item, throwVelocity, true, .16f);
+            }
+            else thrown = ReleaseFromPaws(actor, throwVelocity, true);
+            if (thrown) ActorTuning.Spend(ref actor.stamina, ActorTuning.TossCost(charge, heavy));
         }
 
         void DropHeldItem(CrewMember actor, Vector3 extra)
@@ -190,15 +198,16 @@ namespace MeowDeep
         }
 
         // The item in the selected quick slot leaves the inventory and becomes a loose item.
-        void ReleaseFromPaws(CrewMember actor, Vector3 velocity, bool thrown)
+        bool ReleaseFromPaws(CrewMember actor, Vector3 velocity, bool thrown)
         {
             string slot = LootKinds.InPaws(actor);
-            if (slot == null || !LootKinds.Parse(slot, out var kind, out var tag)) return;
+            if (slot == null || !LootKinds.Parse(slot, out var kind, out var tag)) return false;
             var loot = SpawnLoot(kind, tag);
-            if (loot == null) return;
+            if (loot == null) return false;
             actor.quickSlots[actor.selectedSlot - 1] = null;
             actor.selectedSlot = Hotbar.Hands;
             Launch(loot, actor, velocity, thrown, LootKinds.Find(kind).radius);
+            return true;
         }
 
         Loot SpawnLoot(string kind, string tag)
@@ -211,6 +220,28 @@ namespace MeowDeep
         }
 
         Loot FindLoot(int id) => Array.Find(State.loot, entry => entry.id == id);
+
+        // The lobby keeps one test cube: loose on the floor or in some cat's quick slot.
+        void PlaceTestCube(WorldMap map)
+        {
+            if (Array.Exists(State.loot, entry => entry.kind == LootKinds.TestCube) ||
+                Array.Exists(State.crew, member => Array.Exists(member.quickSlots, LootKinds.LobbyOnly))) return;
+            var cube = SpawnLoot(LootKinds.TestCube, "");
+            if (cube != null) RestTestCube(cube, map);
+        }
+
+        static void RestTestCube(Loot cube, WorldMap map)
+        {
+            var spot = map.testCube;
+            if (Physics.Raycast(spot + Vector3.up * 2f, Vector3.down, out var ground, 4f,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                spot = ground.point;
+            cube.position = spot + Vector3.up * (LootKinds.Find(LootKinds.TestCube).radius + .02f);
+            cube.rotation = Quaternion.Euler(0, 30, 0);
+            cube.velocity = cube.spin = Vector3.zero;
+            cube.loose = true;
+            cube.toss++;
+        }
 
         void RemoveLoot(Predicate<Loot> match)
         {
@@ -241,6 +272,12 @@ namespace MeowDeep
                 relic.rotation = Quaternion.identity;
                 relic.loose = false;
             }
+            else if (item is Loot { kind: LootKinds.TestCube } cube)
+            {
+                RestTestCube(cube, WorldMap.Current);
+                BroadcastSoon();
+                return;
+            }
             else if (item is Loot loot)
             {
                 var owner = loot.kind == LootKinds.Soul ? State.Find(loot.tag) : null;
@@ -259,24 +296,6 @@ namespace MeowDeep
             if (!IsHost) return;
             item.thud++;
             CrewMotion.Noise(at, Mathf.Clamp(speed * 1.6f, 3f, ActorTuning.DropNoise));
-        }
-
-        // Whether E with something in the paws acts on the aimed target instead of starting a throw.
-        // The local screen asks this before it sends either command, so both sides agree.
-        internal bool UsableWhileHolding(CrewMember actor)
-        {
-            if (actor == null || !actor.CanAct) return false;
-            var target = CrewMotion.Aim(actor);
-            if (!target) return actor.held != 0 && State.phase == "Lab" && CrewMotion.AimedPartner(actor) is { } partner &&
-                partner.CanAct && partner.held == 0;
-            switch (target.kind)
-            {
-                case StationKind.Socket: return actor.held is >= 1 and <= 5;
-                case StationKind.HandIn: return actor.held != 0;
-                case StationKind.Incubator: return true;
-                case StationKind.Loot: return Hotbar.FreeSlot(actor) != 0;
-                default: return false;
-            }
         }
 
         bool Pass(CrewMember from, CrewMember to)
@@ -310,7 +329,8 @@ namespace MeowDeep
             }
             if (State.phase == "Lobby")
             {
-                if (id == LocalId && target.kind == StationKind.Slots)
+                if (target.kind == StationKind.Loot) PickLoot(actor, target.index);
+                else if (id == LocalId && target.kind == StationKind.Slots)
                 {
                     shown.Clear();
                     PanelRequested?.Invoke("Slots");

@@ -179,9 +179,18 @@ namespace MeowDeep
             if (item is Loot loot)
             {
                 var kind = LootKinds.Find(loot.kind);
-                var sphere = node.AddComponent<SphereCollider>();
-                sphere.radius = kind.radius;
-                shape = sphere;
+                if (kind.box)
+                {
+                    var cube = node.AddComponent<BoxCollider>();
+                    cube.size = Vector3.one * (2f * kind.radius);
+                    shape = cube;
+                }
+                else
+                {
+                    var sphere = node.AddComponent<SphereCollider>();
+                    sphere.radius = kind.radius;
+                    shape = sphere;
+                }
                 mass = kind.mass;
             }
             else
@@ -377,7 +386,7 @@ namespace MeowDeep
             return view;
         }
 
-        // The kind's visual prefab from Resources/MeowDeep, or a plain sphere while it has none.
+        // The kind's visual prefab from Resources/MeowDeep, or a plain ball or cube while it has none.
         GameObject Visual(string kind, bool world)
         {
             var entry = LootKinds.Find(kind);
@@ -386,7 +395,7 @@ namespace MeowDeep
             if (prefab) view = Instantiate(prefab, transform, false);
             else
             {
-                view = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                view = GameObject.CreatePrimitive(entry.box ? PrimitiveType.Cube : PrimitiveType.Sphere);
                 Destroy(view.GetComponent<Collider>());
                 view.transform.SetParent(transform, false);
                 view.transform.localScale = Vector3.one * entry.radius * 2f;

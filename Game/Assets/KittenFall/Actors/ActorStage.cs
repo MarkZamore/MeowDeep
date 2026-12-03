@@ -22,9 +22,17 @@ namespace MeowDeep
         bool initializedLook, jump, use, drop, reachLeft, reachRight;
         public static bool DirectorActive { get; set; }
         public static Camera PlayerCamera => instance ? instance.playerCamera : null;
-        // The throw charge in [0, 1] while the interact key is held with an item in the paws, otherwise -1.
-        public static float TossCharge => instance && instance.chargeStarted >= 0
-            ? Mathf.Clamp01((Time.time - instance.chargeStarted) / ActorTuning.TossChargeTime) : -1f;
+        // The throw charge in [0, 1] while the throw key is held with an item in the paws, otherwise -1.
+        // It grows only as far as the local cat's stamina pays for.
+        public static float TossCharge => instance && instance.chargeStarted >= 0 ? instance.Charge() : -1f;
+
+        float Charge()
+        {
+            float charge = Mathf.Clamp01((Time.time - chargeStarted) / ActorTuning.TossChargeTime);
+            var session = Expedition.I;
+            var actor = session ? session.State.Find(session.LocalId) : null;
+            return actor == null ? charge : ActorTuning.AffordableToss(charge, actor.stamina, actor.held == 4);
+        }
 
         // The paw buttons that the local cat sent with its last input.
         internal static bool Reaching(bool left) => instance && (left ? instance.reachLeft : instance.reachRight);
@@ -108,12 +116,10 @@ namespace MeowDeep
             playerCamera.nearClipPlane = .035f;
             playerCamera.fieldOfView = 72;
             EncounterDirector.For(map);
-            if (map.floor > 0)
-            {
-                var items = new GameObject("Свободные предметы");
-                items.transform.SetParent(map.transform, false);
-                items.AddComponent<LooseItems>();
-            }
+            // Every map has loose items: artifacts and souls on the floors, the test cube in the lobby.
+            var items = new GameObject("Свободные предметы");
+            items.transform.SetParent(map.transform, false);
+            items.AddComponent<LooseItems>();
         }
 
         bool GetActor(out Expedition session, out CrewMember actor)
@@ -164,35 +170,18 @@ namespace MeowDeep
             }
             jump |= CrewControls.Pressed("jump");
             drop |= CrewControls.Pressed("drop");
-            bool holding = actor.held != 0 || LootKinds.InPaws(actor) != null;
-            // With something in the paws, E acts on a target that accepts it; anywhere else it charges a throw.
-            if (CrewControls.Pressed("interact"))
-            {
-                if (holding && !UsableNow(session, actor)) chargeStarted = Time.time;
-                else use = true;
-            }
+            use |= CrewControls.Pressed("interact");
+            bool holding = !LootKinds.PawsEmpty(actor);
+            // With something in the paws, holding the throw key charges a throw; releasing it throws.
+            if (holding && CrewControls.Pressed("throw")) chargeStarted = Time.time;
             if (chargeStarted >= 0)
             {
                 if (!holding || drop) chargeStarted = -1f;
-                else if (!CrewControls.Held("interact"))
+                else if (!CrewControls.Held("throw"))
                 {
                     toss = Mathf.Max(.01f, TossCharge);
                     chargeStarted = -1f;
                 }
-            }
-        }
-
-        // Asks the session with the view direction the next input will carry.
-        bool UsableNow(Expedition session, CrewMember actor)
-        {
-            float savedYaw = actor.yaw, savedPitch = actor.pitch;
-            actor.yaw = yaw;
-            actor.pitch = pitch;
-            try { return session.UsableWhileHolding(actor); }
-            finally
-            {
-                actor.yaw = savedYaw;
-                actor.pitch = savedPitch;
             }
         }
 
@@ -273,6 +262,9 @@ namespace MeowDeep
             predicted.index = source.index;
             predicted.color = source.color;
             predicted.held = source.held;
+            // The quick slots decide whether the paws are empty, so the own paws hide while holding an item.
+            predicted.selectedSlot = source.selectedSlot;
+            predicted.quickSlots = source.quickSlots;
             predicted.emote = source.emote;
             predicted.hp = source.hp;
             predicted.position = source.position;

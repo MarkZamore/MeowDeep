@@ -107,6 +107,67 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void AnItemInThePawsKeepsBothPawsFoldedUntilItGoesBackToItsSlot()
+        {
+            var actor = Cat("holder", 0, Field, 42f);
+            Expedition.I.State.crew = new[] { actor };
+            var arms = Arms(actor);
+            var crate = Crate(Field + new Vector3(0, .3f, .85f), 6f);
+            actor.quickSlots[0] = LootKinds.Slot(LootKinds.TestCube, "");
+            actor.selectedSlot = 1;
+            var both = new PilotInput { reachLeft = true, reachRight = true, pitch = 42f };
+            Run(arms, actor, both, 15);
+            Assert.That(actor.leftArm.extend + actor.rightArm.extend, Is.Zero, "The paws stay folded while holding the cube.");
+            Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.None));
+            arms.Present(actor, false, 0, 42f, Step);
+            Assert.False(arms.Visible(true) || arms.Visible(false), "Folded paws are not drawn.");
+
+            // The cube goes back to its quick slot: the paws work again, and taking an item lets their load go.
+            actor.selectedSlot = Hotbar.Hands;
+            Run(arms, actor, both, 15);
+            Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.Prop), "Empty paws grip the crate.");
+            actor.selectedSlot = 1;
+            Run(arms, actor, both, 1);
+            Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.None));
+            Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.None), "Taking an item drops what the paws held.");
+            Object.DestroyImmediate(crate.gameObject);
+        }
+
+        [Test]
+        public void CarryingSpendsStaminaAndATiredPawDropsItsLoad()
+        {
+            var actor = Cat("porter", 0, Field + Vector3.up * .03f, 42f);
+            Expedition.I.State.crew = new[] { actor };
+            var arms = Arms(actor);
+            var crate = Crate(Field + new Vector3(0, .3f, .85f), 6f);
+            var reach = new PilotInput { reachRight = true, pitch = 42f };
+            Run(arms, actor, reach, 15);
+            Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.Prop));
+            Assert.That(CrewMotion.CarryCost(actor), Is.EqualTo(ActorTuning.CarryCost(1, 6f)).Within(.001f));
+            float start = actor.stamina;
+            for (int i = 0; i < 50; i++)
+            {
+                var feet = actor.position;
+                CrewMotion.Step(actor, reach, Step);
+                arms.Simulate(actor, reach, Step, feet);
+                Physics.Simulate(Step);
+            }
+            Assert.That(actor.stamina, Is.EqualTo(start - ActorTuning.CarryCost(1, 6f)).Within(.03f), "A second of carrying costs stamina.");
+
+            actor.stamina = 0f;
+            Run(arms, actor, reach, 1);
+            Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.None), "An exhausted paw lets the crate go.");
+            actor.stamina = ActorTuning.CarryMinStamina * .5f;
+            Run(arms, actor, reach, 20);
+            Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.None), "A tired paw only rests on the crate.");
+            actor.stamina = ActorTuning.CarryMinStamina;
+            for (int i = 0; i < 30 && arms.Holding(false) != ArmGrip.Prop; i++) Run(arms, actor, reach, 1);
+            Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.Prop), "With some stamina back the paw grips again.");
+            Run(arms, actor, default, 2);
+            Object.DestroyImmediate(crate.gameObject);
+        }
+
+        [Test]
         public void PawAnchorsOnWallsAndPartnersWithoutMovingThemAndLetsGoWhenStretched()
         {
             var actor = Cat("climber", 0, Field);
