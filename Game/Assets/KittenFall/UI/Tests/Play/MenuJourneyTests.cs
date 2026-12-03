@@ -86,12 +86,42 @@ namespace MeowDeep.Tests
         public IEnumerator IndependentSoloActionOpensTheThreeDimensionalLobby()
         {
             yield return ConfirmSuggestedName();
+            var shot = Camera.main.GetComponent<MenuArrival>();
+            Assert.NotNull(shot);
+            var spawn = shot.spawn.position;
+            var yaw = shot.spawn.eulerAngles.y;
+            var camera = Camera.main;
+            var opening = camera.transform.position;
             yield return Tap(Key.DownArrow);
             yield return Tap(Key.DownArrow);
             yield return Tap(Key.Enter);
+            Assert.IsTrue(ScreenCinema.BlocksInput);
+            bool passed = false;
+            float turnStarted = 0, turnFinished = 0;
+            float deadline = Time.realtimeSinceStartup + 12;
+            while (shot && Time.realtimeSinceStartup < deadline)
+            {
+                if (!shot.left.activeSelf)
+                {
+                    Assert.IsFalse(shot.right.activeSelf);
+                    Assert.IsTrue(shot.lead.gameObject.activeSelf);
+                    Assert.Greater(Vector3.Distance(opening, camera.transform.position), 2);
+                    if (!passed) turnStarted = Time.unscaledTime;
+                    if (turnFinished == 0 && Vector3.Angle(camera.transform.forward, shot.spawn.forward) < 1)
+                        turnFinished = Time.unscaledTime;
+                    passed = true;
+                }
+                yield return null;
+            }
+            Assert.IsTrue(passed, "The camera must pass between the lead and right kitten before the cut.");
+            Assert.Greater(turnFinished - turnStarted, 2.8f, "The turn should ease around the cat over several seconds.");
             yield return AwaitPage("Play");
             Assert.AreEqual("Lobby",SceneManager.GetActiveScene().name);
             Assert.IsNotNull(WorldMap.Current);
+            Assert.That(Vector3.Distance(spawn, WorldMap.Current.spawns[0]), Is.LessThan(.04f));
+            Assert.That(new Vector2(spawn.x, spawn.z).magnitude, Is.LessThan(.01f));
+            Assert.That(Mathf.Abs(Mathf.DeltaAngle(yaw, Camera.main.transform.eulerAngles.y)), Is.LessThan(1));
+            Assert.That(Camera.main.fieldOfView, Is.EqualTo(ActorTuning.PlayerFieldOfView));
             Assert.IsTrue(Expedition.I.IsSolo);
         }
         [UnityTest]

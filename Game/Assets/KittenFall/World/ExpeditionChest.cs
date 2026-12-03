@@ -4,30 +4,40 @@ namespace MeowDeep
 {
     public sealed class ExpeditionChest : MonoBehaviour
     {
-        public Transform lid;
+        public Transform lid, contents;
+        public Vector3 hingeAxis = Vector3.right;
+        GameObject keyView, gearView;
+        string shownGear;
 
-        public static bool Open(WorldState state, CrewMember actor, int index, int chestCount,
-            System.Func<string, bool> wakeMimic)
+        GameObject DisplayItem(string kind, Vector3 offset)
         {
-            if (index < 0 || index >= chestCount || index >= 32 || !actor.CanAct) return false;
-            int bit = 1 << index;
-            if ((state.openedChests & bit) != 0) return false;
-            if (index == state.mimicChestIndex)
-            {
-                if (!wakeMimic(actor.id)) return false;
-            }
-            else if (actor.coins < int.MaxValue) actor.coins++;
-            state.openedChests |= bit;
-            return true;
+            var prefab = Resources.Load<GameObject>("MeowDeep/" + LootKinds.Find(kind).visual);
+            var item = Instantiate(prefab, contents, false);
+            item.transform.localPosition = offset;
+            item.transform.localRotation = Quaternion.Euler(0, 18f, 0);
+            item.transform.localScale *= .62f;
+            return item;
         }
 
-        internal void Show(bool opened, bool mimic)
+        internal void Show(WorldState state, int index)
         {
-            bool visible = !(opened && mimic);
+            bool opened = ChestRules.Opened(state, index);
+            bool visible = !(opened && index == state.mimicChestIndex);
             if (gameObject.activeSelf != visible) gameObject.SetActive(visible);
             if (!visible) return;
-            var rotation = opened ? Quaternion.Euler(100,0,0) : Quaternion.identity;
+            var rotation = opened ? Quaternion.AngleAxis(100f, hingeAxis) : Quaternion.identity;
             lid.localRotation = Quaternion.RotateTowards(lid.localRotation, rotation, 240f * Time.deltaTime);
+            int key = ChestRules.KeyAt(state, index);
+            bool showKey = opened && key >= 0 && KeyRules.KeyShown(state, key, true);
+            if (showKey && !keyView) keyView = DisplayItem(LootKinds.GateKey, Vector3.left * .20f);
+            if (keyView && keyView.activeSelf != showKey) keyView.SetActive(showKey);
+            string gear = ChestRules.AvailableGear(state, index);
+            if (gear != shownGear)
+            {
+                if (gearView) { gearView.SetActive(false); Destroy(gearView); }
+                gearView = gear == null ? null : DisplayItem(gear, Vector3.right * .20f + Vector3.up * .12f);
+                shownGear = gear;
+            }
         }
     }
 }

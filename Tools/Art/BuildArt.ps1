@@ -38,6 +38,7 @@ try {
         Invoke-ModelScript 'traveller.py'
         Invoke-ModelScript 'relics.py'
         Invoke-ModelScript 'shop_items.py'
+        Invoke-ModelScript 'expedition_chest.py'
         Invoke-PaintScript 'graphics.py'
         Invoke-PaintScript 'unity_art.py'
     }

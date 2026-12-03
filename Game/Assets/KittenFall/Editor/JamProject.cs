@@ -93,25 +93,43 @@ namespace MeowDeep.EditorTools
             RenderSettings.sun = sun;
         }
 
+        public static void RebuildMenu()
+        {
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            MenuStudio();
+            if (!EditorSceneManager.SaveScene(scene, ScenePath("Menu")))
+                throw new IOException("Could not save Menu.");
+        }
+
         static void MenuStudio()
         {
-            Daylight();
-            var camera = CameraAt(new Vector3(0,1.66f,-7),new Vector3(0,1,0));
-            camera.orthographic = true; camera.orthographicSize = 1.68f;
-            camera.backgroundColor = new Color(.53f,.55f,.54f);
-            Shape("Studio",PrimitiveType.Cube,null,new Vector3(0,-.14f,0),new Vector3(80,.28f,70),"Mica");
-            Shape("Backdrop",PrimitiveType.Cube,null,new Vector3(0,4.5f,6),new Vector3(40,9,.3f),"Chalk");
-            Shape("Plinth",PrimitiveType.Cube,null,new Vector3(2.17f,.26f,2),new Vector3(.85f,.52f,.8f),"Chalk");
-            var positions = new[]{new Vector3(.92f,0,-.82f),new Vector3(-.04f,0,1.5f),new Vector3(2.17f,.52f,2)};
-            float[] scales = {1.48f,.99f,.83f};
-            for (int i=0; i<3; i++)
+            var hall = WorldAuthor.GuildHall();
+            var spawn = hall.Find("SpawnPoints/Spawn_Player_01");
+            var camera = CameraAt(spawn.position + new Vector3(1.25f, 2.65f, -4.55f), spawn.position + Vector3.up);
+            camera.fieldOfView = 55f;
+            var shot = camera.gameObject.AddComponent<MenuArrival>();
+            shot.spawn = spawn;
+
+            GameObject Cat(int number, Vector3 feet, float size, float yaw)
             {
-                var cat = Place(Cast+"/Cat.prefab",positions[i]);
-                cat.name = "MenuCat" + (i+1);
-                cat.transform.localScale = Vector3.one * scales[i];
-                cat.transform.rotation = Quaternion.Euler(0,195+i*8,0);
+                var cat = Place(Cast + "/Cat.prefab", feet);
+                cat.name = "MenuCat" + number;
+                cat.transform.localScale = Vector3.one * size;
+                cat.transform.rotation = Quaternion.Euler(0, yaw, 0);
+                return cat;
             }
-            Lamp("Cool rim",LightType.Point,new Vector3(2.4f,3.4f,1.8f),new Color(.61f,.85f,1),3f,8f);
+            shot.lead = Cat(1, spawn.position, ActorTuning.CatScale, spawn.eulerAngles.y + 7).transform;
+            shot.left = Cat(2, spawn.position + new Vector3(-1.68f, 0, .12f), 1.68f, 165);
+            // The right kitten stands on an existing cushion at the back of the hall.
+            var cushion = hall.Find("Colliders/Cushion_01").GetComponent<BoxCollider>();
+            var top = cushion.transform.TransformPoint(cushion.center + Vector3.up * (cushion.size.y * .5f));
+            shot.right = Cat(3, top, 1.85f, 202);
+            shot.portraitLight = Lamp("Guild portrait light", LightType.Spot,
+                spawn.position + new Vector3(-.8f, 3.35f, -2.8f), new Color(1, .91f, .80f), 18f, 11f);
+            shot.portraitLight.transform.LookAt(spawn.position + new Vector3(.1f, .85f, .7f));
+            shot.portraitLight.spotAngle = 100;
+            shot.portraitLight.innerSpotAngle = 72;
+            shot.Frame(camera, 16f / 9f);
         }
 
         internal static string ScenePath(string name) => Root+"/Scenes/"+name+".unity";

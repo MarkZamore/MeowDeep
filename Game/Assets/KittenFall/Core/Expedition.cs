@@ -251,6 +251,8 @@ namespace MeowDeep
             State.mimicChestIndex = -1;
             State.openedChests = State.keyChests = State.openDoors = State.reversedDoors = State.voiceSwitches = 0;
             State.keyChestsOpen = State.gateKeys = 0;
+            State.keyChestMask = State.claimedChestGear = 0;
+            State.chestGear = Array.Empty<ChestGear>();
             State.gateOpen = false;
             State.defeatRemaining = -1;
             State.items = Array.Empty<Relic>();
@@ -273,6 +275,7 @@ namespace MeowDeep
             waitingForMap = true;
             if (finale) ScreenCinema.Finale();
             else if (FloorNumber(scene) is >= 1 and <= 5) ScreenCinema.Travel(scene);
+            else if (scene == "Lobby" && IsHost && SceneManager.GetActiveScene().name == "Menu" && ScreenCinema.EnterLobby()) return;
             else SceneManager.LoadScene(scene);
         }
 
@@ -317,6 +320,7 @@ namespace MeowDeep
             State.enemyYaw = 90;
             State.enemyMode = State.floor == 0 ? "" : "Patrol";
             EncounterDirector.For(map)?.FillRoster(State);
+            ChestRules.Layout(State, map.chests.Length);
             CreateItems(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
             State.switches = Mechanism.Collect(map.gameObject.scene);
@@ -327,7 +331,7 @@ namespace MeowDeep
         static void Place(CrewMember actor, WorldMap map)
         {
             if (map.spawns.Length > 0) actor.position = map.spawns[Mathf.Min(actor.index, map.spawns.Length - 1)];
-            actor.yaw = map.floor == 0 ? map.lobbySpawnYaw : 90;
+            actor.yaw = map.gameObject.scene.name == "Lobby" ? map.lobbySpawnYaw : 90;
             actor.pitch = actor.flash = actor.hurt = actor.crouchHold = actor.emoteTime = 0;
             actor.carryElapsed = actor.biteProtection = actor.noiseTravel = 0;
             actor.clubRecovery = 0;

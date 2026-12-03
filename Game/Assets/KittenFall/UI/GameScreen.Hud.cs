@@ -20,29 +20,32 @@ namespace MeowDeep
                 case StationKind.Departure: return !host ? "Спуск открывает хост" :
                     Expedition.I.HasPreparedRun ? "Открыть дверь и начать спуск" : "Сначала выберите забег у верстака";
                 case StationKind.Shop: return "Открыть магазин";
-                case StationKind.KeyChest: return KeyChestHint(target,local);
                 case StationKind.Gate: return GateHint(local);
                 case StationKind.Door: return (Expedition.I.State.openDoors & (1 << target.index)) == 0 ? "Открыть дверь" : "Закрыть дверь";
                 case StationKind.Chest:
-                    return (Expedition.I.State.openedChests & (1 << target.index)) == 0 ? "Открыть сундук" : "";
+                    return ChestHint(target.index,local);
                 case StationKind.Color: return "Цвет шерсти";
                 case StationKind.Socket: return local.held is >=1 and <=5?"Вставить артефакт":"Гнездо сборки";
                 case StationKind.Key: return local.held==0?"Подобрать ключ":"Руки заняты";
                 case StationKind.Part: return local.held==0?"Подобрать артефакт":"Руки заняты";
-                case StationKind.HandIn: return local.held>0?"Передать предмет":"Узел передачи";
+                case StationKind.HandIn: return !KeyRules.Unlocked(Expedition.I.State)?"Сначала откройте решётку":
+                    local.held>0?"Передать предмет":"Узел передачи";
                 case StationKind.Exit: return Expedition.I.State.exitOpen?"Соберитесь на площадке":"Выход закрыт";
                 case StationKind.Loot: return LootHint(target.index,local);
                 case StationKind.Incubator: return IncubatorHint(target.GetComponentInParent<Incubator>(),local);
                 default: return "";
             }
         }
-        static string KeyChestHint(Station target,CrewMember local)
+        static string ChestHint(int index,CrewMember local)
         {
             var state=Expedition.I.State;
-            if (KeyRules.Taken(state,target.index)) return "Сундук пуст";
-            var chest=KeyChest.Of(target);
-            if (chest&&chest.HasLid&&!KeyRules.LidOpen(state,target.index)) return "Открыть сундук";
-            return Hotbar.FreeSlot(local)!=0?"Взять ключ от решётки":"Инвентарь полон";
+            if (!ChestRules.Opened(state,index)) return "Открыть сундук";
+            int key=ChestRules.KeyAt(state,index);
+            var gear=ChestRules.AvailableGear(state,index);
+            string item=key>=0 && KeyRules.KeyShown(state,key,true)?LootKinds.Find(LootKinds.GateKey).caption:
+                gear==null?null:LootKinds.Find(gear).caption;
+            if (item==null) return "Сундук пуст";
+            return Hotbar.FreeSlot(local)!=0?"Взять: "+item:"Инвентарь полон";
         }
         static string GateHint(CrewMember local)
         {
@@ -51,7 +54,7 @@ namespace MeowDeep
             if (KeyRules.Unlocked(state)) return "Открыть решётку";
             int carried=KeyRules.Carried(local);
             if (carried>0) return carried==1&&state.gateKeys==0?"Вставить ключ (нужен ещё один)":"Вставить ключи";
-            return state.gateKeys!=0?"Нужен второй ключ":"Найдите ключи в обоих сундуках";
+            return state.gateKeys!=0?"Нужен второй ключ":"Найдите два ключа в сундуках";
         }
         static string LootHint(int id,CrewMember local)
         {

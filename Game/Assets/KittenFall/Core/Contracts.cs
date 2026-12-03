@@ -220,6 +220,9 @@ namespace MeowDeep
         public bool gateOpen;
         public int voiceSwitches; // VoiceSwitch.index bits flipped from their starting state by spoken commands.
         public int openedChests, mimicChestIndex = -1;
+        public int keyChestMask, claimedChestGear;
+        public ChestGear[] chestGear = Array.Empty<ChestGear>();
+        public bool chestGearFound;
         public float defeatRemaining = -1f;
         public bool exitOpen, transitioning, test;
         public CrewMember[] crew = Array.Empty<CrewMember>();
@@ -239,7 +242,8 @@ namespace MeowDeep
             if (crew == null || absent == null || Array.Exists(crew, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
                 Array.Exists(absent, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
                 float.IsNaN(defeatRemaining) || float.IsInfinity(defeatRemaining)) return false;
-            if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || winners == null || winners.Length > 6) return false;
+            if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || !ChestRules.Valid(this) ||
+                winners == null || winners.Length > 6) return false;
             if (items == null || Array.Exists(items, item => item == null || !item.ValidMotion())) return false;
             if (switches == null || switches.Length > 1024) return false;
             if (loot == null || loot.Length > LootKinds.MaxLoose || nextLoot < 0) return false;

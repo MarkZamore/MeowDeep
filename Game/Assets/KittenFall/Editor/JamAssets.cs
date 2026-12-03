@@ -97,58 +97,39 @@ namespace MeowDeep.EditorTools
 
         internal static void BuildChest()
         {
+            var model = Asset<GameObject>("Assets/MeowArt/Models/ExpeditionChest.fbx");
             var chest = new GameObject("ExpeditionChest");
-            var body = chest.transform;
-            void Board(string name, Transform parent, Vector3 center, Vector3 size, string material)
-                => Shape(name, PrimitiveType.Cube, parent, center, size, material, false);
-
-            Board("Floor", body, new Vector3(0,.08f,0), new Vector3(1.06f,.12f,.72f), "Pine");
-            foreach (int side in new[] { -1, 1 })
-            {
-                Board("End panel", body, new Vector3(side*.496f,.30f,0), new Vector3(.068f,.40f,.69f), "Leather");
-                Board("Long panel", body, new Vector3(0,.30f,side*.337f), new Vector3(.94f,.40f,.054f), "Pine");
-                Board("Protective rim", body, new Vector3(0,.485f,side*.357f), new Vector3(1.06f,.04f,.028f), "Copper");
-                foreach (int band in new[] { -1, 1 })
-                    Board("Iron binding", body, new Vector3(band*.34f,.285f,side*.364f),
-                        new Vector3(.068f,.40f,.024f), "Oxide");
-            }
-
+            var meshes = model.GetComponentsInChildren<MeshFilter>();
+            var markers = model.GetComponentsInChildren<Transform>();
             var hinge = new GameObject("Hinged lid").transform;
-            hinge.SetParent(body, false);
-            hinge.localPosition = new Vector3(0,.51f,.36f);
-            // Five staves follow an elliptical arch between the front lip and the hinge.
-            Vector3 Edge(int i)
+            hinge.SetParent(chest.transform, false);
+            hinge.localPosition = meshes.Single(mesh => mesh.name == "ChestLid").transform.position;
+            var contents = new GameObject("Contents").transform;
+            contents.SetParent(chest.transform, false);
+            contents.localPosition = markers.Single(t => t.name == "ChestContents").position;
+            foreach (var mesh in meshes)
             {
-                float angle = Mathf.Lerp(-Mathf.PI*.5f, Mathf.PI*.5f, i/5f);
-                return new Vector3(0,.165f*Mathf.Cos(angle),.36f*Mathf.Sin(angle)-.36f);
+                bool moving = mesh.name.StartsWith("ChestLid", StringComparison.Ordinal);
+                var parent = moving ? hinge : chest.transform;
+                var visual = new GameObject(mesh.name, typeof(MeshFilter), typeof(MeshRenderer));
+                visual.transform.SetParent(parent, false);
+                visual.transform.localPosition = mesh.transform.position - (moving ? hinge.localPosition : Vector3.zero);
+                visual.transform.localRotation = mesh.transform.rotation;
+                visual.transform.localScale = mesh.transform.lossyScale;
+                visual.GetComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
+                visual.GetComponent<MeshRenderer>().sharedMaterials = mesh.GetComponent<MeshRenderer>().sharedMaterials;
             }
-            for (int i = 0; i < 5; i++)
-            {
-                var a = Edge(i);
-                var b = Edge(i+1);
-                var rotation = Quaternion.Euler(-Mathf.Atan2(b.y-a.y,b.z-a.z)*Mathf.Rad2Deg,0,0);
-                var center = (a+b)*.5f;
-                float depth = Vector3.Distance(a,b);
-                var stave = Shape("Lid stave", PrimitiveType.Cube, hinge, center,
-                    new Vector3(1.07f,.046f,depth+.005f), "Pine", false);
-                stave.transform.localRotation = rotation;
-                foreach (int side in new[] { -1, 1 })
-                {
-                    var strap = Shape("Lid binding", PrimitiveType.Cube, hinge,
-                        center + Vector3.right*(side*.34f) + rotation*Vector3.up*.028f,
-                        new Vector3(.07f,.018f,depth+.01f), "Oxide", false);
-                    strap.transform.localRotation = rotation;
-                }
-            }
-            Board("Lock plate", hinge, new Vector3(0,-.025f,-.738f), new Vector3(.105f,.145f,.026f), "Brass");
-            Board("Keyhole", hinge, new Vector3(0,-.047f,-.754f), new Vector3(.021f,.039f,.009f), "Ink");
             var collider = chest.AddComponent<BoxCollider>();
-            collider.center = new Vector3(0,.325f,0);
-            collider.size = new Vector3(1.09f,.65f,.77f);
+            collider.center = new Vector3(0, .34f, 0);
+            collider.size = new Vector3(.94f, .68f, .75f);
             chest.AddComponent<Station>().kind = StationKind.Chest;
-            chest.AddComponent<ExpeditionChest>().lid = hinge;
-            if (!AssetDatabase.IsValidFolder(Fixtures + "/Resources")) AssetDatabase.CreateFolder(Fixtures, "Resources");
-            SavePrefab(chest, Fixtures + "/Resources/ExpeditionChest.prefab");
+            var fixture = chest.AddComponent<ExpeditionChest>();
+            fixture.lid = hinge;
+            fixture.contents = contents;
+            var hingeAxis = (markers.Single(t => t.name == "ChestHingeRight").position - hinge.localPosition).normalized;
+            var towardFront = contents.localPosition - hinge.localPosition;
+            fixture.hingeAxis = Vector3.Cross(hingeAxis, towardFront).y < 0 ? -hingeAxis : hingeAxis;
+            SavePrefab(chest, ChestPlacement.Prefab);
         }
 
         private static void MakeStand(string name, bool receiver)

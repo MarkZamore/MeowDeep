@@ -13,6 +13,7 @@ namespace MeowDeep
         static ScreenCinema instance;
         static int consumedFrame = -1;
         Coroutine routine;
+        MenuArrival arrival;
         bool active, skip, canSkip;
         string title;
         float veil, blend;
@@ -54,6 +55,29 @@ namespace MeowDeep
         {
             Boot(); instance.Run(instance.CrossFloor(destination,arrived));
         }
+        public static bool EnterLobby()
+        {
+            var camera = Camera.main;
+            if (!camera || !camera.TryGetComponent<MenuArrival>(out var shot)) return false;
+            Boot();
+            instance.Run(instance.FlyIntoLobby(shot));
+            return true;
+        }
+
+        IEnumerator FlyIntoLobby(MenuArrival shot)
+        {
+            arrival = shot;
+            shot.Begin();
+            tone = Color.black;
+            yield return Animate(MenuArrival.Duration, t => veil = shot.Sample(t * MenuArrival.Duration));
+            yield return SceneManager.LoadSceneAsync("Lobby");
+            // ActorStage positions the player's camera in LateUpdate after the map has placed the crew.
+            while (!ActorStage.PlayerCamera || Expedition.I.State.transitioning) yield return null;
+            yield return null;
+            yield return Animate(.16f, t => veil = 1 - t);
+            ResetView();
+        }
+
         public static void Finale(Action arrived = null)
         {
             Boot(); instance.Run(instance.Sequence(true,arrived));
@@ -71,6 +95,8 @@ namespace MeowDeep
         }
         void ResetView()
         {
+            if (arrival) arrival.Restore();
+            arrival = null;
             active = canSkip = skip = false;
             first = second = null; title = ""; veil = blend = 0;
             consumedFrame = Time.frameCount;
