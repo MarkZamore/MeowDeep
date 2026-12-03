@@ -44,7 +44,13 @@ namespace MeowDeep
             animator = visual.GetComponentInChildren<Animator>();
             Place(member.position);
             transform.rotation = Quaternion.Euler(0, member.yaw, 0);
-            if (animator) animator.applyRootMotion = false;
+            if (animator)
+            {
+                animator.applyRootMotion = false;
+                // The own cat draws only its shadow in first person, and the wardrobe mirror renders outside camera
+                // culling. A culled Animator would freeze the running cat there.
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
             ragdoll = new ActorRagdoll(transform, visual, animator);
             head = ragdoll.Head;
             eyeAnchor = head ? head : visual;
@@ -335,7 +341,8 @@ namespace MeowDeep
                 surface.shadowCastingMode = visible ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
         }
 
-        internal void Present(CrewMember actor, bool firstPerson, bool simulated)
+        // `facing` turns only the drawn body, for example towards the wardrobe camera; the cat keeps its heading.
+        internal void Present(CrewMember actor, bool firstPerson, bool simulated, float? facing = null)
         {
             if (!initialized) return;
             if (ragdoll.Active && (!simulated || actor.reaction != CrewReaction.Ragdoll)) ragdoll.End();
@@ -382,7 +389,7 @@ namespace MeowDeep
             Resize(actor.height);
             Place(actor.position);
             Controller.enabled = actor.reaction != CrewReaction.GetUp;
-            transform.rotation = Quaternion.Euler(0, actor.yaw, 0);
+            transform.rotation = Quaternion.Euler(0, facing ?? actor.yaw, 0);
             if (actor.reaction != CrewReaction.Normal)
             {
                 PresentReaction(actor);
