@@ -1,4 +1,4 @@
-"""Render four silent chapter illustrations using the original MeowDeep art library."""
+"""Render the two ending illustrations using the original MeowDeep art library."""
 import bpy
 import math
 import random
@@ -75,24 +75,6 @@ def sigil(m,center,extent,mat):
              (x+.15*r*nz,y,z-.15*r*nx),(x,y-.085*extent,z)]
         m.piece(pts,[(0,1,3),(3,1,2),(2,1,0)],mat)
 
-def door(m):
-    m.rod((0,3.12,1.62),(0,2.94,1.62),1.62,"Ink",64)
-    m.rod((0,2.94,1.62),(0,2.90,1.62),1.45,"Oxide",64)
-    for r,w,mat in ((1.66,.10,"Ink"),(1.57,.062,"Brass"),(1.41,.032,"Brass"),(.76,.025,"Copper"),(.42,.020,"Ember")):
-        ring(m,(0,2.84,1.62),r,w,mat)
-    for j in range(36):
-        a=math.tau*j/36
-        r=1.27 if j%3 else 1.18
-        m.rod((r*math.cos(a),2.82,1.62+r*math.sin(a)),
-              (1.37*math.cos(a),2.82,1.62+1.37*math.sin(a)),.012 if j%3 else .019,"Brass",6)
-    for j in range(6):
-        a=math.tau*j/6
-        m.rod((.50*math.cos(a),2.836,1.62+.50*math.sin(a)),
-              (1.16*math.cos(a+.34),2.836,1.62+1.16*math.sin(a+.34)),.019,"Ink",6)
-    sigil(m,(0,2.77,1.62),.54,"Brass")
-    for x in (-2.0,2.0):m.box((x,3.0,1.64),(.55,.8,3.28),"Slate",.07)
-    m.box((0,3.01,3.48),(4.8,1,.42),"Mica",.08)
-
 def room(stage,interior=True):
     kit=load_set(f"Meowdeep_Stage{stage:02d}")
     for x in range(-1,2):
@@ -118,44 +100,6 @@ def beacon(m,where,r=.37):
         a=j*math.tau/5
         xx=x+r*math.cos(a); zz=z+r*math.sin(a)
         m.oval((xx,y,zz),(.049,.037,.049),"Glass",10,6)
-
-def intro_one():
-    world((.15,.24,.37),.32)
-    kit=room(1)
-    m=Mesh();door(m)
-    for x in (-2.23,2.23):
-        put(kit["Lamp"],(x,2.43,.68),scale=1.3)
-        light("Gate amber","POINT",(x,2.1,1.19),80,(1,.41,.14),.16,(0,0,0))
-    put(kit["Prop"],(-3,1.12,0),-.19)
-    cat((-1.00,.06,0),angle=2.93)
-    wisps(m,81,100,(-3,-.5,.2),(3,2.7,3.0));m.obj("The first seal")
-    light("Gate rim","AREA",(-2,-.2,4.5),420,(.31,.69,.73),4,(0,2,1.4))
-    light("Surveyor rim","AREA",(-1.2,1.9,2.3),120,(1,.58,.25),1.4,(-1,0,.7))
-    light("Soft dusk","AREA",(3.1,-2.3,2.2),160,(.53,.64,.83),3,(0,.3,.8))
-    camera((2.8,-4.75,1.13),(-.05,1.70,1.42),34)
-
-def intro_two():
-    world((.26,.35,.49),.35)
-    kit=room(2)
-    put(kit["Wall"],(0,2.8,0))
-    cat((-.39,.07,.0),angle=.24,pose="Hold")
-    m=Mesh()
-    m.box((.16,-.48,.48),(2.15,.8,.13),"Pine",.042)
-    m.box((.19,-.52,.56),(.74,.53,.028),"Paper",.016)
-    # A punched map of the descent.
-    for k in range(5):
-        x=-.10+.14*k;y=-.47+.074*math.sin(k*1.9)
-        m.rod((x,y,.575),(x,y,.585),.026,"Oxide",8)
-        if k:
-            px=-.10+.14*(k-1);py=-.47+.074*math.sin((k-1)*1.9)
-            m.rod((px,py,.58),(x,y,.58),.008,"Copper",5)
-    put(kit["Lamp"],(.66,-.56,.545),scale=.69)
-    m.obj("Survey table")
-    light("Map lamp","POINT",(.64,-.55,.84),24,(1,.51,.20),.10,(0,0,0))
-    light("Archive skylight","AREA",(-1.9,-1.5,2.5),160,(.43,.68,.85),2.3,(-.35,0,.8))
-    light("Back contour","AREA",(-.8,1.5,1.9),180,(1,.61,.28),1.8,(-.3,0,.9))
-    light("Spines","AREA",(1.6,.6,1.8),48,(1,.52,.25),2,(0,2.8,1.4))
-    camera((.9,-2.42,1.43),(-.03,-.03,.86),45)
 
 def final_one():
     world((.10,.20,.27),.30)
@@ -236,7 +180,7 @@ def render(name,fn):
     bpy.ops.render.render(write_still=True)
     print("Rendered",name,flush=True)
 
-pairs=(("Intro1",intro_one),("Intro2",intro_two),("Final1",final_one),("Final2",final_two))
+pairs=(("Final1",final_one),("Final2",final_two))
 selected=sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
 for name,fn in pairs:
     if not selected or name in selected:
