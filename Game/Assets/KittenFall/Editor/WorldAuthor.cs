@@ -26,9 +26,9 @@ namespace MeowDeep.EditorTools
         internal static void Lobby()
         {
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(.44f, .41f, .38f);
-            RenderSettings.ambientEquatorColor = new Color(.35f, .30f, .25f);
-            RenderSettings.ambientGroundColor = new Color(.22f, .18f, .15f);
+            RenderSettings.ambientSkyColor = new Color(.49f, .36f, .25f);
+            RenderSettings.ambientEquatorColor = new Color(.38f, .27f, .18f);
+            RenderSettings.ambientGroundColor = new Color(.23f, .16f, .11f);
             var root = new GameObject("Зал ночной гильдии");
             var map = root.AddComponent<WorldMap>();
             var art = Place("Assets/MeowdeepLobby/MeowdeepLobby.prefab", Vector3.zero, root.transform).transform;
@@ -53,8 +53,25 @@ namespace MeowDeep.EditorTools
             zone.size = new Vector3(2.3f, 1.1f, 2.3f);
             zone.center = Vector3.up * .55f;
             wardrobe.gameObject.AddComponent<Station>().kind = StationKind.Color;
+            ConfigureMirror(art, map);
             Bake(root, "Lobby");
             JamProject.CameraAt(map.spawns[0] + Vector3.up, map.exit + Vector3.up);
+        }
+
+        static void ConfigureMirror(Transform art, WorldMap map)
+        {
+            var glass = art.Find("Geometry/SM_MirrorGlass").GetComponent<MeshRenderer>();
+            // The artist mounted this upright pane flush with the east wall.
+            var bounds = glass.bounds;
+            if (bounds.size.x >= Mathf.Min(bounds.size.y, bounds.size.z) * .1f)
+                throw new InvalidOperationException("Expected the wardrobe glass on the east wall.");
+            var mirror = new GameObject("Wardrobe mirror").AddComponent<LobbyMirror>();
+            mirror.transform.SetParent(map.transform, false);
+            mirror.transform.SetPositionAndRotation(bounds.center - Vector3.right * bounds.extents.x,
+                Quaternion.LookRotation(Vector3.left, Vector3.up));
+            mirror.size = new Vector2(bounds.size.z, bounds.size.y);
+            mirror.glass = glass;
+            mirror.shader = Asset<Shader>("Assets/KittenFall/World/LobbyMirror.shader");
         }
 
         internal static void Floor(int n)
