@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MeowDeep
 {
-    public sealed class FloorDoor : MonoBehaviour
+    public sealed class FloorDoor : MonoBehaviour, IVoiceTarget
     {
         public LocationMotion motion;
         public Collider leaf;
@@ -30,19 +30,50 @@ namespace MeowDeep
         bool Touches(Vector3 feet, float radius) =>
             doorway.SqrDistance(feet + Vector3.up * .5f) < radius * radius;
 
+        void OnEnable() => VoiceTargets.Add(this);
+        void OnDisable() => VoiceTargets.Remove(this);
+
+        // A cat, an enemy or a loose body stands in the doorway, so the leaf cannot close.
+        bool Occupied(WorldState state)
+        {
+            foreach (var actor in state.crew)
+                if (actor.hp > 0 && Touches(actor.position, .45f)) return true;
+            foreach (var enemy in state.watchers)
+                if (enemy.deployed && Touches(enemy.position, .65f)) return true;
+            foreach (var collider in Physics.OverlapBox(doorway.center, doorway.extents, Quaternion.identity,
+                Physics.AllLayers, QueryTriggerInteraction.Ignore))
+                if (collider.attachedRigidbody && !collider.transform.IsChildOf(transform)) return true;
+            return false;
+        }
+
+        public Vector3 VoicePoint => doorway.center;
+
+        // Doors answer "открой" and "закрой". The gate also rises and lowers, but on a floor only once both keys are found.
+        public bool Accepts(WorldState state, VoiceCommand command)
+        {
+            if (gate)
+            {
+                bool unlocked = state.phase != "Dungeon" || state.keyChests == 3;
+                if (command is VoiceCommand.Open or VoiceCommand.Raise) return !state.gateOpen && unlocked;
+                return command is VoiceCommand.Close or VoiceCommand.Lower && state.gateOpen && !Occupied(state);
+            }
+            bool open = (state.openDoors & (1 << index)) != 0;
+            return command == VoiceCommand.Open && !open || command == VoiceCommand.Close && open && !Occupied(state);
+        }
+
+        public void Obey(WorldState state, VoiceCommand command, CrewMember speaker)
+        {
+            if (!Accepts(state, command)) return;
+            if (gate) state.gateOpen = command is VoiceCommand.Open or VoiceCommand.Raise;
+            else Use(state, speaker.position);
+        }
+
         public void Use(WorldState state, Vector3 from)
         {
             int bit = 1 << index;
             if ((state.openDoors & bit) != 0)
             {
-                foreach (var actor in state.crew)
-                    if (actor.hp > 0 && Touches(actor.position, .45f)) return;
-                foreach (var enemy in state.watchers)
-                    if (enemy.deployed && Touches(enemy.position, .65f)) return;
-                foreach (var collider in Physics.OverlapBox(doorway.center, doorway.extents, Quaternion.identity,
-                    Physics.AllLayers, QueryTriggerInteraction.Ignore))
-                    if (collider.attachedRigidbody && !collider.transform.IsChildOf(transform)) return;
-                state.openDoors &= ~bit;
+                if (!Occupied(state)) state.openDoors &= ~bit;
                 return;
             }
             OpenAwayFrom(state, from, bit);

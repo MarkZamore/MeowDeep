@@ -308,6 +308,15 @@ namespace MeowDeep
                 }
                 return;
             }
+            if (State.phase == VoiceRoom.Phase && target.kind is StationKind.Door or StationKind.Gate)
+            {
+                // The test room has no keys: the gate obeys the same words as by voice, the door also opens by hand.
+                if (target.GetComponent<FloorDoor>() is FloorDoor fixture)
+                    fixture.Obey(State, fixture.gate ? (State.gateOpen ? VoiceCommand.Lower : VoiceCommand.Raise)
+                        : (State.openDoors & (1 << fixture.index)) == 0 ? VoiceCommand.Open : VoiceCommand.Close, actor);
+                BroadcastSoon();
+                return;
+            }
             if (State.phase != "Dungeon") return;
             switch (target.kind)
             {

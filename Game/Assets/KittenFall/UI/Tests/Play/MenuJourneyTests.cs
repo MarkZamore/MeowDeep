@@ -66,12 +66,12 @@ namespace MeowDeep.Tests
             Assert.IsTrue(GameSettings.Data.nameConfirmed);
         }
         [UnityTest]
-        public IEnumerator IntroEscapeIsConsumedAndAllFiveMenuActionsCanReceiveKeyboardFocus()
+        public IEnumerator IntroEscapeIsConsumedAndAllSixMenuActionsCanReceiveKeyboardFocus()
         {
             yield return ConfirmSuggestedName();
             Assert.AreEqual("Menu",SceneManager.GetActiveScene().name);
             Assert.AreEqual("home0",GameScreen.CurrentFocus);
-            for(int i=1;i<=4;i++)
+            for(int i=1;i<=5;i++)
             {
                 yield return Tap(Key.DownArrow);
                 Assert.AreEqual("home"+i,GameScreen.CurrentFocus);
@@ -93,6 +93,68 @@ namespace MeowDeep.Tests
             Assert.AreEqual("Lobby",SceneManager.GetActiveScene().name);
             Assert.IsNotNull(WorldMap.Current);
             Assert.IsTrue(Expedition.I.IsSolo);
+        }
+        [UnityTest]
+        public IEnumerator VoiceCheckOpensTheSpeechRoomWhereTheLampObeysAPhrase()
+        {
+            yield return ConfirmSuggestedName();
+            for(int i=0;i<3;i++) yield return Tap(Key.DownArrow);
+            Assert.AreEqual("home3",GameScreen.CurrentFocus);
+            yield return Tap(Key.Enter);
+            yield return AwaitPage("Play");
+            Assert.AreEqual(VoiceRoom.Scene,SceneManager.GetActiveScene().name);
+            Assert.IsTrue(Expedition.I.IsSolo);
+            Assert.AreEqual(VoiceRoom.Phase,Expedition.I.State.phase);
+            float limit=Time.realtimeSinceStartup+10;
+            while (Expedition.I.State.transitioning && Time.realtimeSinceStartup<limit) yield return null;
+            // The cat starts facing the lamp, the only target that answers "погаси".
+            Assert.AreEqual(VoiceCommand.Dark,VoiceEar.Simulate("погаси свет"));
+            while ((Expedition.I.State.voiceSwitches & 1)==0 && Time.realtimeSinceStartup<limit) yield return null;
+            Assert.AreEqual(1,Expedition.I.State.voiceSwitches & 1);
+            Assert.AreEqual(VoiceCommand.None,VoiceEar.Simulate("где ключ"));
+            Assert.IsNotNull(VoiceRoom.Guard);
+            // In front of the door to the guard room, "открой" opens it.
+            var cat=Expedition.I.State.crew[0];
+            cat.position=new Vector3(3.6f,.05f,0);
+            cat.yaw=90;
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(0,Expedition.I.State.openDoors & 1);
+            Assert.AreEqual(VoiceCommand.Open,VoiceEar.Simulate("открой"));
+            limit=Time.realtimeSinceStartup+5;
+            while ((Expedition.I.State.openDoors & 1)==0 && Time.realtimeSinceStartup<limit) yield return null;
+            Assert.AreEqual(1,Expedition.I.State.openDoors & 1);
+            // The niche door listens only once its lever is on: "переключи" throws the lever, then "открой" opens the door.
+            var lever=UnityEngine.Object.FindAnyObjectByType<PuzzleLever>();
+            var puzzle=UnityEngine.Object.FindAnyObjectByType<PuzzleDoor>();
+            Assert.IsNotNull(lever);
+            Assert.IsNotNull(puzzle);
+            cat.position=new Vector3(3,.05f,-3.2f);
+            cat.yaw=180;
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(VoiceCommand.Open,VoiceEar.Simulate("открой"));
+            yield return new WaitForSeconds(.5f);
+            Assert.IsFalse(puzzle.Active,"The door must stay shut while the lever is off.");
+            cat.position=new Vector3(1,.05f,-1.5f);
+            yield return new WaitForSeconds(.3f);
+            Assert.IsFalse(lever.Active);
+            Assert.AreEqual(VoiceCommand.Pull,VoiceEar.Simulate("переключи"));
+            limit=Time.realtimeSinceStartup+5;
+            while (!lever.Active && Time.realtimeSinceStartup<limit) yield return null;
+            Assert.IsTrue(lever.Active,$"Lever tilt {lever.Tilt:0.0}");
+            Assert.IsFalse(puzzle.Active,"The lever alone must not open a voice-locked door.");
+            cat.position=new Vector3(3,.05f,-3.2f);
+            yield return new WaitForSeconds(.3f);
+            Assert.AreEqual(VoiceCommand.Open,VoiceEar.Simulate("открой"));
+            limit=Time.realtimeSinceStartup+5;
+            while (puzzle.Progress<1 && Time.realtimeSinceStartup<limit) yield return null;
+            Assert.IsTrue(puzzle.Active);
+            Assert.AreEqual(1f,puzzle.Progress,1e-3f);
+            // With Tools/Dependencies/InstallVosk.py run, the Russian model loads for real speech.
+            if (!File.Exists(Path.Combine(Application.dataPath,"Vosk","Plugins","x86_64","libvosk.dll"))) yield break;
+            limit=Time.realtimeSinceStartup+20;
+            while (!VoiceEar.Recognizing && Time.realtimeSinceStartup<limit) yield return null;
+            Assert.IsTrue(VoiceEar.Recognizing,VoiceEar.Status);
+            StringAssert.StartsWith("Модель готова",VoiceEar.Status);
         }
         [UnityTest]
         public IEnumerator NameCannotBeSkippedAndIsRequestedOnlyOnceAfterConfirmation()
