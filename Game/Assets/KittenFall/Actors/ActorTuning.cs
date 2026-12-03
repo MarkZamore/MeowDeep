@@ -58,6 +58,15 @@ namespace MeowDeep
         public const float RagdollAngularStability = .8f;
         public const float RagdollStabilityTime = .24f;
         public const float RagdollOrientationThreshold = .44f;
+        public const float StandSearchStep = .2f;        // Spacing of the spots tried around a cat pinned under furniture,
+        public const float StandSearchNear = 1.6f;       // up to this distance,
+        public const float StandSearchFarStep = .4f;     // then wider apart
+        public const float StandSearchRadius = 4f;       // up to this distance.
+        public const float RagdollRescueTime = 3.5f;     // A cat still unable to stand by then is lifted to the nearest free spot.
+        public const float VoidRescueTime = .35f;        // Seconds with no ground below before a cat is brought back.
+        public const float GetUpRoomWait = 1.5f;         // A finished get-up waits this long for headroom, then moves aside.
+        public const float RescueSpeed = 3f;             // m/s: a body still flying faster is left to land first.
+        public const float VoidDepth = 60f;              // Metres of empty space below that count as outside the level.
         public const float GetUpTime = 1f;
         public const float GetUpBlend = .22f;
         public const float DefeatDelay = 2.3f;
