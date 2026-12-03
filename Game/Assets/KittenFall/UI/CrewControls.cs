@@ -7,9 +7,9 @@ namespace MeowDeep
 {
     public static class CrewControls
     {
-        public static readonly string[] Actions = { "forward","back","left","right","sprint","crouch","jump","interact","drop","radio","emote" };
-        public static readonly string[] Captions = { "Вперёд","Назад","Влево","Вправо","Бег","Присед","Прыжок","Взаимодействие","Положить предмет","Рация","Эмоции" };
-        static readonly string[] DefaultKeys = { "W","S","A","D","LeftShift","LeftCtrl","Space","E","Q","V","G" };
+        public static readonly string[] Actions = { "forward","back","left","right","sprint","crouch","jump","interact","drop","radio","emote","reachLeft","reachRight" };
+        public static readonly string[] Captions = { "Вперёд","Назад","Влево","Вправо","Бег","Присед","Прыжок","Взаимодействие","Положить предмет","Рация","Эмоции","Левая лапа","Правая лапа" };
+        static readonly string[] DefaultKeys = { "W","S","A","D","LeftShift","LeftCtrl","Space","E","Q","V","G","Mouse1","Mouse2" };
 
         public static string[] Repair(string[] source)
         {

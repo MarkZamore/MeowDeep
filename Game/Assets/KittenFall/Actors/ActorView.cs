@@ -8,6 +8,7 @@ namespace MeowDeep
     {
         public string Id { get; private set; }
         public CharacterController Controller { get; private set; }
+        internal ReachArms Arms { get; private set; }
 
         Transform visual;
         Animator animator;
@@ -50,6 +51,7 @@ namespace MeowDeep
             restRotation = visual.localRotation;
             if (head) headRest = head.localRotation;
             surfaces = visual.GetComponentsInChildren<Renderer>();
+            Arms = ReachArms.Attach(transform);
             ink = new MaterialPropertyBlock();
             previousVisual = member.position;
             initialized = true;
@@ -324,9 +326,21 @@ namespace MeowDeep
             return ActorTuning.GetUpTime;
         }
 
+        // The paws are drawn apart from the body, which hides from its own first-person camera.
+        internal void PresentArms(CrewMember actor, bool local, float yaw, float pitch)
+        {
+            if (initialized && Arms) Arms.Present(actor, local, yaw, pitch, Time.deltaTime);
+        }
+
         void ApplyFur(int color)
         {
-            foreach (var surface in surfaces)
+            Tint(surfaces, color);
+            if (Arms) Tint(Arms.Surfaces(), color);
+        }
+
+        void Tint(System.Collections.Generic.IEnumerable<Renderer> renderers, int color)
+        {
+            foreach (var surface in renderers)
             {
                 var slots = surface.sharedMaterials;
                 for (int i = 0; i < slots.Length; i++)

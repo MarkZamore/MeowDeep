@@ -19,9 +19,12 @@ namespace MeowDeep
         int sequence, acknowledged = -1, spectator = -1, hostEpoch;
         float yaw, pitch;
         Quaternion impactLook;
-        bool initializedLook, jump, use, drop;
+        bool initializedLook, jump, use, drop, reachLeft, reachRight;
         public static bool DirectorActive { get; set; }
         public static Camera PlayerCamera => instance ? instance.playerCamera : null;
+
+        // The paw buttons that the local cat sent with its last input.
+        internal static bool Reaching(bool left) => instance && (left ? instance.reachLeft : instance.reachRight);
 
         // Turns the local view, for example after the wardrobe moves the cat.
         internal static void Face(float newYaw, float newPitch = 0)
@@ -62,7 +65,7 @@ namespace MeowDeep
             spectator = -1;
             playerCamera = null;
             initializedLook = false;
-            jump = use = drop = false;
+            jump = use = drop = reachLeft = reachRight = false;
             DirectorActive = false;
             CrewMotion.SelectedEmote = 0;
         }
@@ -174,18 +177,21 @@ namespace MeowDeep
             {
                 unconfirmed.Clear();
                 acknowledged = -1;
-                jump = use = drop = false;
+                jump = use = drop = reachLeft = reachRight = false;
                 yaw = actor.yaw;
                 pitch = actor.pitch;
                 CrewMotion.SelectedEmote = 0;
                 return;
             }
             var input = new PilotInput { sequence = ++sequence, yaw = yaw, pitch = pitch };
+            reachLeft = reachRight = false;
             if (!GameScreen.BlocksInput && !DirectorActive)
             {
                 input.move = new Vector2(Axis("right", "left"), Axis("forward", "back"));
                 input.sprint = CrewControls.Held("sprint");
                 input.crouch = CrewControls.Held("crouch");
+                input.reachLeft = reachLeft = CrewControls.Held("reachLeft");
+                input.reachRight = reachRight = CrewControls.Held("reachRight");
                 input.jump = jump;
                 input.interact = use;
                 input.drop = drop;
@@ -258,6 +264,17 @@ namespace MeowDeep
                 if (member == local && usePrediction) displayed = predicted;
                 body.Present(displayed, !DirectorActive && firstPerson && member == local && !wardrobe,
                     session.IsHost && RadioLink.CanAdvance);
+            }
+            // Paws can hold partners, so draw them once every body stands in its final place.
+            foreach (var member in party)
+            {
+                if (!bodies.TryGetValue(member.id, out var body) || !body) continue;
+                bool own = member == local && local.CanAct && !DirectorActive;
+                var displayed = member == local && !session.IsHost && predicted.id == local.id && local.CanAct && acknowledged >= 0
+                    ? predicted : member;
+                // The own paws use the arm states from the snapshot and the current mouse angles.
+                if (displayed != member) { predicted.leftArm = member.leftArm; predicted.rightArm = member.rightArm; }
+                body.PresentArms(displayed, own, own ? yaw : member.yaw, own ? pitch : member.pitch);
             }
             removed.Clear();
             foreach (var pair in bodies)
