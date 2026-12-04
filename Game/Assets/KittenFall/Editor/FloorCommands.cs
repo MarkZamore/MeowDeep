@@ -21,6 +21,8 @@ namespace MeowDeep.EditorTools
         static string ScenePath(int floor) => JamProject.ScenePath(SceneName(floor));
         static string NavPath(int floor) => JamAssets.Root + "/Navigation/" + SceneName(floor) + ".asset";
         static string VisibilityPath(int floor) => JamAssets.Root + "/Scenes/" + SceneName(floor) + "/OcclusionCullingData.asset";
+        // The current Barracks regressed in sustained frame-time tests. A manual bake opts replacement art in.
+        internal static bool AutoBakeVisibility(int floor) => floor != 5 || File.Exists(VisibilityPath(floor));
 
         // Selective authoring entry point for -executeMethod. Preserve the saved room
         // templates, imported modular art, network prefabs and unrelated scenes.
@@ -236,7 +238,7 @@ namespace MeowDeep.EditorTools
                     }
                     finally { EditorSceneManager.CloseScene(fresh, true); }
                 }
-                BakeSavedFloors(targets);
+                BakeSavedFloors(targets.Where(AutoBakeVisibility).ToArray());
             }
             catch
             {
