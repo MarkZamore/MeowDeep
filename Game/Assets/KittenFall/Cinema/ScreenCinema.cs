@@ -23,6 +23,8 @@ namespace MeowDeep
         GUIStyle subtitleStyle;
         GUIStyle skipStyle;
         int caption = -1;
+        int introIncoming = -1;
+        AsyncOperation introMenu;
         AudioSource narrator;
         GUIStyle slideNumberStyle;
         const int IntroDuration = 58;
@@ -114,7 +116,9 @@ namespace MeowDeep
             if (arrival) arrival.Restore();
             arrival = null;
             active = canSkip = skip = false;
-            caption = -1;
+            caption = introIncoming = -1;
+            if (introMenu != null) introMenu.allowSceneActivation = true;
+            introMenu = null;
             if (narrator) narrator.Stop();
             first = second = null; title = ""; veil = blend = 0;
             consumedFrame = Time.frameCount;
@@ -156,6 +160,7 @@ namespace MeowDeep
         IEnumerator PlayIntro()
         {
             canSkip = true;
+            tone = Color.black;
             if (!narrator)
             {
                 narrator = gameObject.AddComponent<AudioSource>();
@@ -168,20 +173,58 @@ namespace MeowDeep
             if (!narrator.clip) Debug.LogWarning("Missing MeowDeep intro narration.", this);
             double start = IntroClock() + (narrator.clip ? .05 : 0);
             if (narrator.clip) narrator.PlayScheduled(start);
-            for (int i = 0; i < Intro.Length && !skip; i++)
+            while (!skip)
             {
-                while (!skip && IntroClock() < start + Intro[i].start) yield return null;
-                if (!skip) caption = i;
+                double elapsed = IntroClock() - start;
+                if (elapsed >= IntroDuration) break;
+                if (elapsed >= Intro[Intro.Length - 1].start && introMenu == null)
+                {
+                    introMenu = SceneManager.LoadSceneAsync("Menu");
+                    introMenu.allowSceneActivation = false;
+                }
+                if (elapsed >= 0) PresentIntro(elapsed);
+                yield return null;
             }
-            while (!skip && IntroClock() < start + IntroDuration) yield return null;
             narrator.Stop();
-            caption = -1;
+            caption = introIncoming = -1;
+            veil = skip ? 0 : 1;
             canSkip = false;
-            yield return SceneManager.LoadSceneAsync("Menu");
+            if (introMenu == null) introMenu = SceneManager.LoadSceneAsync("Menu");
+            introMenu.allowSceneActivation = true;
+            if (!introMenu.isDone) yield return introMenu;
             ResetView();
         }
 
         double IntroClock() => narrator.clip ? AudioSettings.dspTime : Time.realtimeSinceStartupAsDouble;
+
+        void PresentIntro(double elapsed)
+        {
+            float menuAt = IntroDuration - Fade;
+            if (elapsed >= menuAt)
+            {
+                caption = introIncoming = -1;
+                introMenu.allowSceneActivation = true;
+                veil = introMenu.isDone ? Mathf.Clamp01((float)((IntroDuration - elapsed) / Fade)) : 1;
+                return;
+            }
+
+            caption = 0;
+            introIncoming = -1;
+            for (int i = 1; i < Intro.Length; i++)
+            {
+                double offset = elapsed - Intro[i].start;
+                if (offset >= 0) caption = i;
+                if (offset < -Cross / 2) break;
+                if (offset < Cross / 2)
+                {
+                    introIncoming = i;
+                    blend = Mathf.Clamp01((float)(offset / Cross + .5));
+                    break;
+                }
+            }
+            veil = Mathf.Max(Mathf.Clamp01(1 - (float)(elapsed / Fade)),
+                Mathf.Clamp01(1 - (float)((menuAt - elapsed) / Fade)));
+        }
 
         IEnumerator PlayFinale(Action arrived)
         {
@@ -233,7 +276,15 @@ namespace MeowDeep
                 };
                 slideNumberStyle.fontSize = Mathf.Clamp(Screen.width / 21, 20, 96);
                 slideNumberStyle.normal.textColor = Color.black;
-                GUI.Label(rect, $"Слайд №{caption + 1}", slideNumberStyle);
+                int outgoing = introIncoming >= 0 ? introIncoming - 1 : caption;
+                GUI.Label(rect, $"Слайд №{outgoing + 1}", slideNumberStyle);
+                if (introIncoming >= 0)
+                {
+                    GUI.color = new Color(1, 1, 1, blend);
+                    GUI.DrawTexture(rect, Texture2D.whiteTexture);
+                    GUI.Label(rect, $"Слайд №{introIncoming + 1}", slideNumberStyle);
+                    GUI.color = Color.white;
+                }
 
                 subtitleStyle ??= new GUIStyle(GUI.skin.label)
                 {
