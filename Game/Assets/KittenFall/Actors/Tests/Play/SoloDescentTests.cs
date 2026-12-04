@@ -334,13 +334,13 @@ namespace MeowDeep.Tests
             yield return Ready("Lobby");
             Assert.True(Session.IsSolo);
             Assert.AreEqual(1, Session.Unlocked);
-            yield return Use(StationKind.Shop);
-            yield return Choose("Shop", "back");
-            Assert.That(GameScreen.CurrentPage, Is.EqualTo("Play"));
             yield return Use(StationKind.Slots);
             yield return Choose("Slots", "slot1");
             yield return Choose("Run", "new");
             Assert.True(Session.HasPreparedRun);
+            yield return Use(StationKind.Shop);
+            yield return Choose("Shop", "back");
+            Assert.That(GameScreen.CurrentPage, Is.EqualTo("Play"));
             yield return Use(StationKind.Departure);
             Assert.AreEqual(1, Session.State.slot);
             Assert.True(Session.State.transitioning || Scene == "Floor1");
@@ -350,7 +350,7 @@ namespace MeowDeep.Tests
                 yield return Ready("Floor" + floor);
                 Assert.That(Session.State.delivered, Is.EqualTo((1 << (floor - 1)) - 1));
                 Assert.That(new RunStore(storage, true).Read(1).floor, Is.EqualTo(floor), "Checkpoint floor");
-                for (int key = 0; key < KeyRules.Chests; key++)
+                for (int key = 0; key < KeyRules.Required(Session.State); key++)
                 {
                     int chest = Enumerable.Range(0, WorldMap.Current.chests.Length)
                         .Single(index => ChestRules.KeyAt(Session.State, index) == key);
@@ -409,7 +409,16 @@ namespace MeowDeep.Tests
                 Assert.True(Session.State.exitOpen);
                 Assert.Zero(Cat.held);
                 Debug.Log($"MeowDeep traversal: Floor{floor}, HP={Cat.hp}, mask={Session.State.sockets}, exit open");
-                yield return WalkTo(WorldMap.Current.exit, true);
+                var map = WorldMap.Current;
+                var exit = map.exit;
+                if (floor < 5)
+                {
+                    var deck = map.LiftDeck;
+                    Assert.NotNull(deck);
+                    Assert.True(deck.Raycast(new Ray(deck.bounds.center + Vector3.up * 2f, Vector3.down), out var feet, 4f));
+                    exit = feet.point;
+                }
+                yield return WalkTo(exit, true);
             }
             yield return Ready("Lobby", 25);
             Assert.AreEqual(1, Session.State.victory);

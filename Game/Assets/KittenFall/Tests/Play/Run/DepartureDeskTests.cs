@@ -586,7 +586,7 @@ namespace MeowDeep.Tests
             Assert.AreEqual(0, Session.State.Find("test-guest").hp);
             Session.State.exitOpen = true;
             Session.State.delivered |= 8;
-            Local.position = WorldMap.Current.exit;
+            Local.position = LiftPoint(WorldMap.Current);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor5" && !Session.State.transitioning);
             Assert.AreEqual(65, Local.hp);
             Assert.AreEqual(100, Session.State.Find("test-guest").hp);
@@ -634,7 +634,7 @@ namespace MeowDeep.Tests
             Assert.False(Session.Admit(former.id, "Другой", out _));
             for (int i = 0; i < 3; ++i) Assert.True(Session.Admit("extra" + i, "Кот", out reason), reason);
             Assert.False(Session.Admit("seventh", "Лишний", out _));
-            Local.position = restored.position = WorldMap.Current.exit;
+            Local.position = restored.position = LiftPoint(WorldMap.Current);
             Session.State.exitOpen = true;
             Session.State.delivered = 1;
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor2" && !Session.State.transitioning);
@@ -697,7 +697,7 @@ namespace MeowDeep.Tests
             Assert.True(Session.Admit("successor", "Рысь", out var reason), reason);
             var successor = Session.State.Find("successor");
             successor.hp = 73;
-            successor.coins = 37;
+            successor.ImportCoins(37, 2);
             Assert.True(Hotbar.Put(successor, "Фонарь"));
             Assert.True(Hotbar.Put(successor, "Бинт"));
             Assert.True(Hotbar.Put(successor, "Карта"));
