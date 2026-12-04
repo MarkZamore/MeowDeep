@@ -295,7 +295,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5714901314596975892, guid: ffec7d2243ccf524694baa8ac3872aa8, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.271
+      value: 1.610729
       objectReference: {fileID: 0}
     - target: {fileID: 5714901314596975892, guid: ffec7d2243ccf524694baa8ac3872aa8, type: 3}
       propertyPath: m_LocalPosition.z
@@ -358,7 +358,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 495843191056322695, guid: 0ef91538d7d7afe48951af4fd87f1c05, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.271
+      value: 1.610729
       objectReference: {fileID: 0}
     - target: {fileID: 495843191056322695, guid: 0ef91538d7d7afe48951af4fd87f1c05, type: 3}
       propertyPath: m_LocalPosition.z
@@ -437,7 +437,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6465026802952262168, guid: 628a5b2d68315a84aa9d9fac5ffaa996, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.271
+      value: 1.610729
       objectReference: {fileID: 0}
     - target: {fileID: 6465026802952262168, guid: 628a5b2d68315a84aa9d9fac5ffaa996, type: 3}
       propertyPath: m_LocalPosition.z
@@ -815,7 +815,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7131071741147806010, guid: c94389e5d60fdd64f80549dca14df71f, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.271
+      value: 1.610729
       objectReference: {fileID: 0}
     - target: {fileID: 7131071741147806010, guid: c94389e5d60fdd64f80549dca14df71f, type: 3}
       propertyPath: m_LocalPosition.z
@@ -973,11 +973,11 @@ MonoBehaviour:
   - {x: 29.6386, y: 0.030004025, z: 2.6597998}
   - {x: 29.880001, y: 0.030004025, z: -1.1700001}
   parts:
-  - {x: -23.8, y: 2.271, z: 8.650001}
-  - {x: -23.8, y: 2.271, z: 8.650001}
-  - {x: -23.8, y: 2.271, z: 8.650001}
-  - {x: -23.8, y: 2.271, z: 8.650001}
-  - {x: -23.8, y: 2.271, z: 8.650001}
+  - {x: -23.8, y: 1.610729, z: 8.650001}
+  - {x: -23.8, y: 1.610729, z: 8.650001}
+  - {x: -23.8, y: 1.610729, z: 8.650001}
+  - {x: -23.8, y: 1.610729, z: 8.650001}
+  - {x: -23.8, y: 1.610729, z: 8.650001}
   sockets: []
   patrol:
   - {x: -18.6, y: 0.030004025, z: 15.900001}
@@ -1061,7 +1061,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7691817471009075833, guid: 119a6e15ef588cf4d91826513bf006d0, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.271
+      value: 1.610729
       objectReference: {fileID: 0}
     - target: {fileID: 7691817471009075833, guid: 119a6e15ef588cf4d91826513bf006d0, type: 3}
       propertyPath: m_LocalPosition.z

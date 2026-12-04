@@ -38,7 +38,7 @@ namespace MeowDeep
 
         Vector3 cageRest;
         Rigidbody cageBody;
-        BoxCollider cageShape;
+        float cageHeight;
         float progress;
 
         protected override int Pass => 1;
@@ -91,7 +91,8 @@ namespace MeowDeep
             if (!cage) return;
             cageRest = cage.localPosition;
             cageBody = cage.GetComponent<Rigidbody>();
-            cageShape = cage.GetComponent<BoxCollider>();
+            var shield = cage.GetComponent<BoxCollider>();
+            cageHeight = shield ? shield.bounds.size.y + .02f : .6f;
             if (cageBody) cageBody.isKinematic = true;
         }
 
@@ -157,15 +158,13 @@ namespace MeowDeep
             if (progress == goal) return;
             progress = Mathf.MoveTowards(progress, goal, dt / openTime);
             if (Mathf.Abs(progress - goal) < 1e-4f) progress = goal;
-            float depth = (travel > 0f ? travel : CageHeight) * MechanismRules.Ease(progress);
-            var local = cageRest + Vector3.down * (depth / Mathf.Max(.0001f, Scale));
+            float depth = (travel > 0f ? travel : cageHeight) * MechanismRules.Ease(progress);
+            var local = cageRest + cage.parent.InverseTransformVector(Vector3.down * depth);
+            cage.gameObject.SetActive(progress < 1f);
             var world = cage.parent ? cage.parent.TransformPoint(local) : local;
             if (cageBody && cageBody.isKinematic && cageBody.gameObject.activeInHierarchy) cageBody.MovePosition(world);
             else cage.localPosition = local;
         }
-
-        float CageHeight => cageShape ? Mathf.Abs(cageShape.size.y * cage.lossyScale.y) + .02f : .6f;
-        float Scale => cage.parent ? Mathf.Abs(cage.parent.lossyScale.y) : 1f;
 
         void OnDrawGizmos()
         {
