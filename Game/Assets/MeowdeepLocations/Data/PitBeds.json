@@ -1,0 +1,324 @@
+{
+ "pits": [
+  {
+   "floor": 1,
+   "trigger": "F01_pit_0464",
+   "stakes": "F01_Pit1_Stakes",
+   "stoneBed": "F01_Pit1_Base",
+   "stakeCount": 125,
+   "baseY": -7.38,
+   "highestPointY": -5.090246471486459,
+   "tiltDegrees": [
+    3.8002713139384,
+    23.758803440070245
+   ],
+   "model": "Models/PitBeds/Floor01_PitBeds.fbx",
+   "materials": {
+    "wood": {
+     "material": "F01_A11_Opaque",
+     "sourceMaterial": "Служебный ход • дуб",
+     "donor": "F01_static_0451"
+    },
+    "stone": {
+     "material": "F01_A00_Opaque",
+     "sourceMaterial": "Колонны • тёсаный порфир",
+     "donor": "F01_static_0718"
+    }
+   },
+   "lights": [
+    {
+     "name": "F01_Pit1_Bounce",
+     "position": [
+      14.74999942779541,
+      -3.9400000953674312,
+      -37.68926193237305
+     ],
+     "linearColor": [
+      1.0,
+      0.5028864741325378,
+      0.19120168685913086
+     ],
+     "range": 3.820000171661377,
+     "sourceWatts": 84.0
+    },
+    {
+     "name": "F01_Pit1_Bounce.001",
+     "position": [
+      14.74999942779541,
+      -3.9400000953674312,
+      -43.3421745300293
+     ],
+     "linearColor": [
+      1.0,
+      0.5028864741325378,
+      0.19120168685913086
+     ],
+     "range": 3.820000171661377,
+     "sourceWatts": 84.0
+    }
+   ]
+  },
+  {
+   "floor": 2,
+   "trigger": "F02_pit_0381",
+   "stakes": "F02_Pit1_Stakes",
+   "stoneBed": "F02_Pit1_Base",
+   "stakeCount": 156,
+   "baseY": -5.68,
+   "highestPointY": -3.390148616187474,
+   "tiltDegrees": [
+    4.154307933002647,
+    23.85727592242598
+   ],
+   "model": "Models/PitBeds/Floor02_PitBeds.fbx",
+   "materials": {
+    "wood": {
+     "material": "F02_A02_Opaque",
+     "sourceMaterial": "Библиотека • орех для мебели",
+     "donor": "F02_carry_crate_0277"
+    },
+    "stone": {
+     "material": "F02_A02_Opaque",
+     "sourceMaterial": "Колонны • тёсаный порфир",
+     "donor": "F02_static_0021"
+    }
+   },
+   "lights": [
+    {
+     "name": "F02_Pit1_Bounce",
+     "position": [
+      -2.9780000686645507,
+      -2.2399998092651363,
+      12.97670087814331
+     ],
+     "linearColor": [
+      1.0,
+      0.5,
+      0.23999999463558197
+     ],
+     "range": 2.119999885559082,
+     "sourceWatts": 84.0
+    }
+   ]
+  },
+  {
+   "floor": 3,
+   "trigger": "F03_pit_0118",
+   "stakes": "F03_Pit1_Stakes",
+   "stoneBed": "F03_Pit1_Base",
+   "stakeCount": 130,
+   "baseY": -7.43,
+   "highestPointY": -5.143207416549086,
+   "tiltDegrees": [
+    3.3552358172365815,
+    23.8584001397838
+   ],
+   "model": "Models/PitBeds/Floor03_PitBeds.fbx",
+   "materials": {
+    "wood": {
+     "material": "F03_A03_Opaque",
+     "sourceMaterial": "Дуб • тёмный • ящик",
+     "donor": "F03_carry_crate_0286"
+    },
+    "stone": {
+     "material": "F03_A00_Opaque",
+     "sourceMaterial": "Алхимия • дымчато-сливовый сланец",
+     "donor": "F03_static_0405"
+    }
+   },
+   "lights": [
+    {
+     "name": "F03_Pit1_Bounce",
+     "position": [
+      -13.434000587463379,
+      -3.9899998092651363,
+      -17.904299278259277
+     ],
+     "linearColor": [
+      0.25999999046325684,
+      0.8700000047683716,
+      0.36000001430511475
+     ],
+     "range": 3.869999885559082,
+     "sourceWatts": 65.0
+    }
+   ]
+  },
+  {
+   "floor": 4,
+   "trigger": "F04_pit_0092",
+   "stakes": "F04_Pit1_Stakes",
+   "stoneBed": "F04_Pit1_Base",
+   "stakeCount": 84,
+   "baseY": -6.98,
+   "highestPointY": -4.7102187485567395,
+   "tiltDegrees": [
+    4.342776820425261,
+    23.971882072483403
+   ],
+   "model": "Models/PitBeds/Floor04_PitBeds.fbx",
+   "materials": {
+    "wood": {
+     "material": "F04_A03_Opaque",
+     "sourceMaterial": "Смотрительская • мокрый дуб • ящичные доски",
+     "donor": "F04_carry_crate_0658"
+    },
+    "stone": {
+     "material": "F04_U00_Glass270",
+     "sourceMaterial": "Стоки • мутная зеленоватая вода",
+     "donor": "F04_Pit1_Base"
+    }
+   },
+   "lights": [
+    {
+     "name": "F04_Pit1_Bounce",
+     "position": [
+      5.317424869537353,
+      -3.5399999999999996,
+      -12.25710075378418
+     ],
+     "linearColor": [
+      0.25999999046325684,
+      0.8700000047683716,
+      0.36000001430511475
+     ],
+     "range": 3.4200000762939453,
+     "sourceWatts": 65.0
+    }
+   ],
+   "bedModel": "Models/Refresh/Floor04_Refresh.fbx"
+  },
+  {
+   "floor": 4,
+   "trigger": "F04_pit_0093",
+   "stakes": "F04_Pit2_Stakes",
+   "stoneBed": "F04_Pit2_Base",
+   "stakeCount": 108,
+   "baseY": -6.98,
+   "highestPointY": -4.691171327345238,
+   "tiltDegrees": [
+    3.4051917732927697,
+    23.648146988887287
+   ],
+   "model": "Models/PitBeds/Floor04_PitBeds.fbx",
+   "materials": {
+    "wood": {
+     "material": "F04_A03_Opaque",
+     "sourceMaterial": "Смотрительская • мокрый дуб • ящичные доски",
+     "donor": "F04_carry_crate_0658"
+    },
+    "stone": {
+     "material": "F04_U00_Glass270",
+     "sourceMaterial": "Стоки • мутная зеленоватая вода",
+     "donor": "F04_Pit2_Base"
+    }
+   },
+   "lights": [
+    {
+     "name": "F04_Pit2_Bounce",
+     "position": [
+      3.685000419616699,
+      -3.5399999999999996,
+      15.746101055145264
+     ],
+     "linearColor": [
+      0.25999999046325684,
+      0.8700000047683716,
+      0.36000001430511475
+     ],
+     "range": 3.4200000762939453,
+     "sourceWatts": 65.0
+    }
+   ],
+   "bedModel": "Models/Refresh/Floor04_Refresh.fbx"
+  },
+  {
+   "floor": 5,
+   "trigger": "F05_pit_0130",
+   "stakes": "F05_Pit1_Stakes",
+   "stoneBed": "F05_Pit1_Base",
+   "stakeCount": 624,
+   "baseY": -6.88,
+   "highestPointY": -4.59069445306876,
+   "tiltDegrees": [
+    3.7714185678224665,
+    23.982353302164356
+   ],
+   "model": "Models/PitBeds/Floor05_PitBeds.fbx",
+   "materials": {
+    "wood": {
+     "material": "F05_A03_Opaque",
+     "sourceMaterial": "Арсенал • дуб • волокна ящика",
+     "donor": "F05_carry_crate_0281"
+    },
+    "stone": {
+     "material": "F05_A00_Opaque",
+     "sourceMaterial": "Казармы • дымчатый бут • привязка по форме",
+     "donor": "F05_static_0682"
+    }
+   },
+   "lights": [
+    {
+     "name": "F05_Pit1_Bounce",
+     "position": [
+      19.498799438476563,
+      -3.4400000953674312,
+      13.786350002288819
+     ],
+     "linearColor": [
+      1.0,
+      0.32777801156044006,
+      0.10461600124835968
+     ],
+     "range": 3.320000171661377,
+     "sourceWatts": 84.0
+    },
+    {
+     "name": "F05_Pit1_Bounce.001",
+     "position": [
+      19.498799438476563,
+      -3.4400000953674312,
+      8.388749599456787
+     ],
+     "linearColor": [
+      1.0,
+      0.32777801156044006,
+      0.10461600124835968
+     ],
+     "range": 3.320000171661377,
+     "sourceWatts": 84.0
+    },
+    {
+     "name": "F05_Pit1_Bounce.002",
+     "position": [
+      14.10119903564453,
+      -3.4400000953674312,
+      13.786350002288819
+     ],
+     "linearColor": [
+      1.0,
+      0.32777801156044006,
+      0.10461600124835968
+     ],
+     "range": 3.320000171661377,
+     "sourceWatts": 84.0
+    },
+    {
+     "name": "F05_Pit1_Bounce.003",
+     "position": [
+      14.10119903564453,
+      -3.4400000953674312,
+      8.388749599456787
+     ],
+     "linearColor": [
+      1.0,
+      0.32777801156044006,
+      0.10461600124835968
+     ],
+     "range": 3.320000171661377,
+     "sourceWatts": 84.0
+    }
+   ]
+  }
+ ]
+}

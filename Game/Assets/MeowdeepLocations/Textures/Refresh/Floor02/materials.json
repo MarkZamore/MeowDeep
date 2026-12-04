@@ -1,0 +1,24 @@
+{
+  "materials": [
+    {
+      "name": "F02_U00_Opaque",
+      "base": "F02_U00_Base.png",
+      "normal": "F02_U00_Normal.png",
+      "mask": "F02_U00_MetalSmooth.png",
+      "emission": "",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F02_U00_Glass270",
+      "base": "F02_U00_Base.png",
+      "normal": "F02_U00_Normal.png",
+      "mask": "F02_U00_MetalSmooth.png",
+      "emission": "",
+      "emissionScale": 8.0,
+      "alpha": 0.27,
+      "transparent": true
+    }
+  ]
+}
