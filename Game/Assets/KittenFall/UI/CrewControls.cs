@@ -9,13 +9,14 @@ namespace MeowDeep
     {
         // Append new actions at the end: saved settings keep their bindings by position.
         // The drop key also throws: a tap lets the item slip out of the paws, holding it charges a throw.
-        public static readonly string[] Actions = { "forward","back","left","right","sprint","crouch","jump","interact","drop","radio","emote","reachLeft","reachRight" };
-        public static readonly string[] Captions = { "Вперёд","Назад","Влево","Вправо","Бег","Присед","Прыжок","Взаимодействие","Уронить / бросить","Рация","Эмоции","Левая лапа","Правая лапа" };
-        static readonly string[] DefaultKeys = { "W","S","A","D","LeftShift","LeftCtrl","Space","E","Q","V","B","Mouse1","Mouse2" };
+        public static readonly string[] Actions = { "forward","back","left","right","sprint","crouch","jump","interact","drop","radio","emote","reachLeft","reachRight","navigationTrail" };
+        public static readonly string[] Captions = { "Вперёд","Назад","Влево","Вправо","Бег","Присед","Прыжок","Взаимодействие","Уронить / бросить","Рация","Эмоции","Левая лапа","Правая лапа","Навигационный след" };
+        static readonly string[] DefaultKeys = { "W","S","A","D","LeftShift","LeftCtrl","Space","E","Q","V","B","Mouse1","Mouse2","T" };
 
         // Version 2: the throw moved from holding E to its own key, G, which used to open the emotes.
         // Version 3: the throw joined the drop key, so its separate binding at the end is gone.
-        public const int Version = 3;
+        // Version 4 puts navigation after the paws.
+        public const int Version = 4;
 
         // Brings bindings saved by an older version up to date before Repair fills in what is missing.
         public static string[] Upgrade(string[] source, int version)
@@ -26,7 +27,7 @@ namespace MeowDeep
             // Version 1 opened the emotes with G; they move to their current default unless the player chose a key.
             if (version < 2 && emote < keys.Length && keys[emote] == "G") keys[emote] = null;
             // The former throw binding sat right after the paws.
-            if (keys.Length > Actions.Length) Array.Resize(ref keys, Actions.Length);
+            if (version < 3 && keys.Length >= Actions.Length) Array.Resize(ref keys, Actions.Length - 1);
             return keys;
         }
 

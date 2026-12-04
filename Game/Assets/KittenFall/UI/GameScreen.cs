@@ -83,6 +83,7 @@ namespace MeowDeep
             Expedition.PanelRequested-=RequestPanel;
             if (charcoal) Destroy(charcoal);
             if (signalGrain) Destroy(signalGrain);
+            DisposeNavigation();
             if (instance==this) instance=null;
         }
         void Entered(Scene loaded, LoadSceneMode _)
@@ -146,6 +147,7 @@ namespace MeowDeep
             // cut scene that was open when the cat stepped on it, and stepping off closes it.
             // "Готово" or Esc hides it until the cat steps off the rug or uses the wardrobe again.
             var session = Expedition.I;
+            navigation.Tick(WorldMap.Current, session?.State, Local);
             if (session?.OnWardrobeRug != true) rugDismissed = false;
             if (page == ScreenPage.Colors && session?.WardrobeInReach != true)
                 Show(ScreenPage.Play);
@@ -202,6 +204,9 @@ namespace MeowDeep
             {
                 if (!WorldMap.Current) return;
                 if (enter) { chatDraft=""; Show(ScreenPage.Chat); pendingField="draft"; }
+                else if (!ActorStage.DirectorActive && RadioLink.CanAdvance &&
+                    NavigationTrail.Available(WorldMap.Current, session?.State) && CrewControls.Pressed(NavigationTrail.Action))
+                    navigation.Activate(WorldMap.Current, session?.State, Local);
                 else if (QuickSlotPressed(kb) > 0)
                 {
                     if (!Hotbar.Select(QuickSlotPressed(kb),Local) && Local?.held>0) Notify("Артефакт нельзя убрать в инвентарь.");
