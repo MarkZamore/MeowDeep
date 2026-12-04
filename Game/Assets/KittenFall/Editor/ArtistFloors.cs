@@ -79,9 +79,20 @@ namespace MeowDeep.EditorTools
 
         static void PlaceElevatorReceiver(Transform layout, int floor)
         {
-            var button = layout.GetComponentInChildren<DungeonFloor>().anchors.Single(a => a.role == "elevator_button");
-            button.gameObject.SetActive(false);
-            PrefabUtility.RecordPrefabInstancePropertyModifications(button.gameObject);
+            var art = layout.GetComponentInChildren<DungeonFloor>();
+            var button = art.anchors.Single(a => a.role == "elevator_button");
+            HidePanelPart(button.gameObject);
+            // The artist exported the control panel body as static scenery beside the button.
+            var bodyName = floor switch
+            {
+                1 => "F01_static_0293",
+                2 => "F02_static_0145",
+                3 => "F03_static_0020",
+                4 => "F04_static_0020",
+                _ => throw new ArgumentOutOfRangeException(nameof(floor))
+            };
+            var body = art.transform.Find("Geometry/" + bodyName);
+            if (body) HidePanelPart(body.gameObject);
             if (layout.Find("Receiver")) return;
             // Put the stand beside the cabin entrance, clear of the cabin and its passage.
             var position = floor switch
@@ -92,6 +103,12 @@ namespace MeowDeep.EditorTools
                 _ => new Vector3(24.1f, 0f, -12.85f)
             };
             JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab", position, layout);
+        }
+
+        static void HidePanelPart(GameObject part)
+        {
+            part.SetActive(false);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(part);
         }
 
         // Patch the saved layouts and the station position in the four scenes without regenerating the dungeon.
