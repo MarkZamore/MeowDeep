@@ -452,6 +452,11 @@ namespace MeowDeep
             if (capture==null && pointerInside && rect.Contains(current.mousePosition) && (current.type==EventType.MouseDown || (current.type==EventType.MouseMove && page!=ScreenPage.Main)))
                 Focus(id,isField);
         }
+        // The compact button art ends in diamond tips: captions stay between them.
+        const float ButtonInset = .075f;
+        // The icon card art: the icon frame spans .064-.208 of the width, the text field starts after the divider.
+        const float CardIconCenter = .136f, CardText = .275f, CardTextEnd = .915f;
+
         void Button(Rect rect,string id,string value,Action action,bool home=false,Texture2D icon=null,string detail=null)
         {
             Theme.Adjust(id, ref rect, ref value);
@@ -461,6 +466,12 @@ namespace MeowDeep
                 : (active ? Theme.buttonFocused : detail != null ? Theme.roomCard : Theme.buttonImage);
             Theme.Control(rect, image, active, home);
             var inside = new Rect(rect.x + 12, rect.y + 2, rect.width - 24, rect.height - 4);
+            if (!home)
+            {
+                float edge = Mathf.Max(12, rect.width * ButtonInset);
+                inside.xMin = rect.x + edge;
+                inside.xMax = rect.xMax - edge;
+            }
             if (home)
             {
                 float marker = Mathf.Min(rect.height * .31f, 24);
@@ -472,10 +483,12 @@ namespace MeowDeep
             }
             if (detail!=null)
             {
-                float iconCenter = rect.x + rect.width * .103f;
-                if (icon) GUI.DrawTexture(new Rect(iconCenter - 22, rect.center.y - 22, 44, 44), icon, ScaleMode.ScaleToFit);
-                float labelX = rect.x + Mathf.Max(75, rect.width * .22f);
-                float labelWidth = inside.xMax - labelX - 6;
+                float iconCenter = rect.x + rect.width * CardIconCenter;
+                float iconSize = Mathf.Min(44, rect.height * .7f);
+                if (icon) GUI.DrawTexture(new Rect(iconCenter - iconSize / 2, rect.center.y - iconSize / 2, iconSize, iconSize),
+                    icon, ScaleMode.ScaleToFit);
+                float labelX = rect.x + rect.width * CardText;
+                float labelWidth = rect.x + rect.width * CardTextEnd - labelX;
                 Text(new Rect(labelX, inside.y+4, labelWidth, 27), value, 20, Paper);
                 Text(new Rect(labelX, inside.y+29, labelWidth, 22), detail, 16, Muted);
             }

@@ -138,6 +138,9 @@ namespace MeowDeep
         public const float AttackRange = .90f;
         public const float AttackWindup = .26f;
         public const float AttackDuration = .72f;
+        // After a strike the enemy waits this long before the next one. A knocked-down cat is never bitten: the pause
+        // starts again once it is back on its feet, so it always gets the chance to stand and run.
+        public const float AttackCooldown = .5f;
         public const float ClubStun = 2.5f, ClubRecovery = 3.5f, ClubSwing = .28f;
         public const float HitProtection = 1.25f;
         public const int BiteDamage = 25;

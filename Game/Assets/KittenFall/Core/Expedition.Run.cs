@@ -266,22 +266,28 @@ namespace MeowDeep
             }
         }
 
+        // State.elevatorVisitors lists the living cats that stand on the lift's wooden deck right now.
         void MarkElevatorVisitors(WorldMap map)
         {
             State.elevatorVisitors ??= Array.Empty<string>();
-            if (State.elevatorVisitors.Length >= 250)
-                State.elevatorVisitors = Array.FindAll(State.elevatorVisitors, id => State.Find(id) != null);
+            int aboard = 0;
+            bool changed = false;
             foreach (var actor in State.crew)
             {
-                if (actor.hp <= 0 || !map.StandingOnLift(actor) ||
-                    Array.IndexOf(State.elevatorVisitors, actor.id) >= 0) continue;
-                int count = State.elevatorVisitors.Length;
-                Array.Resize(ref State.elevatorVisitors, count + 1);
-                State.elevatorVisitors[count] = actor.id;
-                BroadcastSoon();
+                bool inside = actor.hp > 0 && map.StandingOnLift(actor);
+                if (inside) aboard++;
+                if (inside != Array.IndexOf(State.elevatorVisitors, actor.id) >= 0) changed = true;
             }
+            if (!changed && aboard == State.elevatorVisitors.Length) return;
+            var riders = new string[aboard];
+            aboard = 0;
+            foreach (var actor in State.crew)
+                if (actor.hp > 0 && map.StandingOnLift(actor)) riders[aboard++] = actor.id;
+            State.elevatorVisitors = riders;
+            BroadcastSoon();
         }
 
+        // The lift leaves only with the whole living squad inside at once.
         internal static bool AllLivingVisited(CrewMember[] crew, string[] visitors)
         {
             bool living = false;

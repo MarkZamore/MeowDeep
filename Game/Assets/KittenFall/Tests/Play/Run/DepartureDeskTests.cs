@@ -102,20 +102,21 @@ namespace MeowDeep.Tests
             Assert.That(Local.coins, Is.EqualTo(12));
         }
 
-        [UnityTest] public IEnumerator TheLiftRemembersVisitsAndRestartRestoresTheEntry()
+        [UnityTest] public IEnumerator TheLiftLeavesWithTheWholeSquadInsideAndRestartRestoresTheEntry()
         {
             Assert.True(Session.Admit("lift-guest", "Барс", out _));
             Assert.True(Session.SelectSlot(1, 1, false, false));
             Assert.True(Session.Depart());
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
                 !Session.State.transitioning && !ScreenCinema.BlocksInput, "floor one");
+            Assert.That(ScreenCinema.FloorCard, Is.EqualTo("Этаж 1"), "The floor card greets the squad.");
             var state = Session.State;
             var map = WorldMap.Current;
             var guest = state.Find("lift-guest");
             Local.hp = 50;
             state.gateKeys = 1;
             Local.position = LiftPoint(map);
-            yield return Until(() => Array.IndexOf(state.elevatorVisitors, Local.id) >= 0, "the host's first lift visit");
+            yield return Until(() => Array.IndexOf(state.elevatorVisitors, Local.id) >= 0, "the host in the lift");
             Assert.True(Session.RestartFloor());
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
                 !Session.State.transitioning && !ScreenCinema.BlocksInput, "the restarted floor");
@@ -123,15 +124,74 @@ namespace MeowDeep.Tests
             Assert.That(state.gateKeys, Is.Zero);
             Assert.That(state.elevatorVisitors, Is.Empty);
 
-            Local.position = LiftPoint(WorldMap.Current);
-            yield return Until(() => Array.IndexOf(state.elevatorVisitors, Local.id) >= 0, "the host's lift visit");
-            Local.position = WorldMap.Current.spawns[0];
             state.exitOpen = true;
             state.delivered = 1;
-            yield return new WaitForSeconds(.2f);
-            Assert.That(state.floor, Is.EqualTo(1), "The guest still has to visit.");
+            Local.position = LiftPoint(WorldMap.Current);
+            yield return Until(() => Array.IndexOf(state.elevatorVisitors, Local.id) >= 0, "the host in the lift");
+            yield return new WaitForSeconds(.3f);
+            Assert.That(state.floor, Is.EqualTo(1), "The guest is not in the lift yet.");
+            StringAssert.Contains("1 из 2", GameScreen.LiftCall(state, Local));
+            // A cat that stepped in once and left again does not count: the squad must stand inside together.
+            Local.position = WorldMap.Current.spawns[0];
+            yield return Until(() => Array.IndexOf(state.elevatorVisitors, Local.id) < 0, "the host leaving the lift");
             guest.position = LiftPoint(WorldMap.Current);
-            yield return Until(() => state.floor == 2, "transition after both visits");
+            yield return new WaitForSeconds(.3f);
+            Assert.That(state.floor, Is.EqualTo(1), "The host left the lift.");
+            Local.position = LiftPoint(WorldMap.Current) + WorldMap.Current.LiftDoorway * -.6f;
+            yield return Until(() => state.floor == 2, "the lift leaving with both cats inside");
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor2" &&
+                !Session.State.transitioning && !ScreenCinema.BlocksInput, "floor two");
+            Assert.That(ScreenCinema.FloorCard, Is.EqualTo("Этаж 2"));
+            map = WorldMap.Current;
+            float facing = Quaternion.LookRotation(map.LiftDoorway).eulerAngles.y;
+            foreach (var cat in new[] { Local, guest })
+            {
+                Assert.True(map.StandingOnLift(cat), $"{cat.name} arrives in the lift");
+                Assert.That(Mathf.Abs(Mathf.DeltaAngle(cat.yaw, facing)), Is.LessThan(1f), $"{cat.name} faces the doorway");
+            }
+            Assert.That(state.exitOpen, Is.False, "Arriving in the lift does not leave the new floor.");
+        }
+
+        [UnityTest] public IEnumerator TheSquadArrivesInTheLiftFacingItsOpenDoorway()
+        {
+            for (int floor = 2; floor <= 5; floor++)
+            {
+                Session.Leave();
+                yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
+                yield return SceneManager.LoadSceneAsync("Floor" + floor);
+                yield return Until(() => !Session.State.transitioning && WorldMap.Current);
+                Physics.SyncTransforms();
+                var map = WorldMap.Current;
+                Assert.NotNull(map.LiftDeck, map.name);
+                var pads = new Vector3[6];
+                for (int i = 0; i < pads.Length; i++)
+                {
+                    Assert.True(map.LiftPad(i, out pads[i], out float yaw), $"{map.name} pad {i}");
+                    var probe = new CrewMember { position = pads[i], grounded = true };
+                    Assert.True(map.StandingOnLift(probe), $"{map.name} pad {i} is on the deck");
+                    for (int j = 0; j < i; j++)
+                        Assert.That(Vector3.Distance(pads[i], pads[j]), Is.GreaterThan(.9f), $"{map.name} pads {i} and {j}");
+                    // The preview cat of the directly opened floor already stands on its own pad: only cats may share the room.
+                    float radius = ActorTuning.CapsuleRadius;
+                    var blockers = Physics.OverlapCapsule(pads[i] + Vector3.up * (radius + .06f), pads[i] + Vector3.up * (1.5f - radius),
+                        radius, ~0, QueryTriggerInteraction.Ignore);
+                    foreach (var blocker in blockers)
+                        Assert.NotNull(blocker.GetComponentInParent<ActorView>(), $"{map.name} pad {i} is blocked by {blocker.name}");
+                    // Every cat faces the doorway, and the middle of each row looks straight out through it.
+                    var forward = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+                    Assert.That(Vector3.Angle(forward, map.LiftDoorway), Is.LessThan(1f));
+                    if (i % 3 == 0)
+                        foreach (var sight in Physics.RaycastAll(pads[i] + Vector3.up * 1.1f, forward, 3f, ~0, QueryTriggerInteraction.Ignore))
+                            Assert.NotNull(sight.collider.GetComponentInParent<ActorView>(),
+                                $"{map.name} pad {i} looks at {sight.collider.name}");
+                }
+                // The host of the opened floor arrived on its pad, facing out of the lift.
+                var host = Local;
+                Assert.That(Vector3.Distance(ActorTuning.Horizontal(host.position), ActorTuning.Horizontal(pads[Mathf.Clamp(host.index, 0, 5)])),
+                    Is.LessThan(.3f), $"{map.name} host on its pad");
+                Assert.That(Vector3.Angle(Quaternion.Euler(0, host.yaw, 0) * Vector3.forward, map.LiftDoorway), Is.LessThan(1f),
+                    $"{map.name} host faces the doorway");
+            }
         }
 
         [UnityTest] public IEnumerator APrepaidSoloIncubatorReturnsToItsFloorOnce()
