@@ -26,7 +26,7 @@ namespace MeowDeep
         Renderer[] surfaces;
         CatAppearance appearance;
         float stepTravel;
-        int foot, lastColor = -1, lastAnimation;
+        int foot, lastColor = -1, lastAnimation, heardHp = -1;
         Vector3 previousVisual;
         bool initialized, wasHidden;
         Vector3 safeFeet;
@@ -374,6 +374,7 @@ namespace MeowDeep
         internal void Present(CrewMember actor, bool firstPerson, bool simulated, float? facing = null, ActorPose? pose = null)
         {
             if (!initialized) return;
+            HearDamage(actor);
             DrawnPose = pose ?? ActorPose.Of(actor);
             if (pose == null)
             {
@@ -453,15 +454,30 @@ namespace MeowDeep
             Pose(actor);
             float distance = ActorTuning.Horizontal(actor.position - previousVisual).magnitude;
             previousVisual = actor.position;
-            if (distance < 2f && actor.grounded && !actor.crouched)
+            if (distance < 2f && actor.grounded)
             {
+                // A crouching cat takes shorter, softer steps.
+                float stride = actor.crouched ? ActorTuning.CrouchStepDistance : ActorTuning.StepDistance;
                 stepTravel += distance;
-                while (stepTravel >= ActorTuning.StepDistance)
+                while (stepTravel >= stride)
                 {
-                    stepTravel -= ActorTuning.StepDistance;
-                    Soundscape.Step(actor.position, foot++ % 3);
+                    stepTravel -= stride;
+                    if (actor.crouched) Soundscape.Sneak(actor.position, foot++ % 3);
+                    else Soundscape.Step(actor.position, foot++ % 3);
                 }
             }
+        }
+
+        // Every machine: health the snapshot takes away is a blow the cat feels, and an enemy striking beside it
+        // adds the knock of its blow.
+        void HearDamage(CrewMember actor)
+        {
+            int last = heardHp;
+            heardHp = actor.hp;
+            if (last <= actor.hp || Expedition.I?.State.phase != "Dungeon") return;
+            Soundscape.Hurt(actor.position);
+            var enemy = WatcherBrain.StrikingNear(actor.position);
+            if (enemy) Soundscape.EnemyHit(Vector3.Lerp(enemy.transform.position, actor.position, .6f) + Vector3.up * .6f);
         }
 
         void PresentReaction(CrewMember actor)

@@ -30,7 +30,12 @@ namespace MeowDeep
             bool opened = ChestRules.Opened(state, index);
             int key = ChestRules.KeyAt(state, index);
             bool showKey = opened && KeyRules.KeyShown(state, key, true);
-            if (showedState && opened && !wasOpen) revealPending = key >= 0 && index != state.mimicChestIndex;
+            if (showedState && opened && !wasOpen)
+            {
+                revealPending = key >= 0 && index != state.mimicChestIndex;
+                // The latches and the lid; a mimic makes its own entrance instead.
+                if (index != state.mimicChestIndex) Soundscape.ChestOpen(transform.position);
+            }
             if (!opened) revealPending = false;
             showedState = true;
             wasOpen = opened;

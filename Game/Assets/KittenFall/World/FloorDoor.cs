@@ -37,6 +37,8 @@ namespace MeowDeep
         float pawSpin, bodySpin, voiceGoal = float.NaN, voiceUntil, rollAfter, brokeAt;
         int paws;
         bool broken, primed;
+        AudioSource creak;
+        float creakAngle = float.NaN, creakSpeed;
 
         int Bit => 1 << index;
         public bool Broken => broken;
@@ -604,7 +606,12 @@ namespace MeowDeep
                 motion.SetOpenFraction(fraction);
                 return;
             }
-            if (!measured || game.IsHost && RadioLink.CanAdvance) return;
+            if (!measured) return;
+            if (game.IsHost && RadioLink.CanAdvance)
+            {
+                Creak(angle);
+                return;
+            }
             // Guests draw the leaf from the snapshot.
             if (body.interpolation != RigidbodyInterpolation.None) body.interpolation = RigidbodyInterpolation.None;
             posed = float.NaN;
@@ -625,6 +632,7 @@ namespace MeowDeep
                         Quaternion.Slerp(motion.transform.rotation, debris.rotation, blend));
                 }
                 primed = true;
+                Creak(0f);
                 return;
             }
             angle = Stored(state, index);
@@ -632,6 +640,33 @@ namespace MeowDeep
             shown = primed ? Mathf.Lerp(shown, angle, 1f - Mathf.Exp(-18f * Time.deltaTime)) : angle;
             primed = true;
             Pose(shown, false);
+            Creak(shown);
+        }
+
+        // Every machine: the hinge creaks while the leaf turns, a paw drags it, a body pushes it or it swings on by
+        // itself. The faster it turns, the louder and higher the creak; a broken leaf has no hinge left to creak.
+        void Creak(float drawn)
+        {
+            float dt = Time.deltaTime;
+            float rate = broken || dt <= 0f || float.IsNaN(creakAngle) ? 0f : Mathf.Abs(drawn - creakAngle) * shape.openAngle / dt;
+            creakAngle = drawn;
+            // The host turns the leaf in physics steps, so a frame may show no turn at all: smooth over a few frames.
+            creakSpeed = Mathf.Lerp(creakSpeed, rate, 1f - Mathf.Exp(-(rate > creakSpeed ? 14f : 6f) * dt));
+            float level = Mathf.InverseLerp(ActorTuning.DoorCreakQuiet, ActorTuning.DoorCreakLoud, creakSpeed);
+            if (level <= 0f)
+            {
+                if (creak && creak.isPlaying) creak.Stop();
+                return;
+            }
+            if (!creak) creak = Soundscape.AttachCreak(motion.transform, leaf.bounds.center);
+            if (!creak) return;
+            if (!creak.isPlaying)
+            {
+                creak.time = Random.Range(0f, creak.clip.length * .9f);
+                creak.Play();
+            }
+            creak.volume = ActorTuning.DoorCreakGain * Mathf.Sqrt(level);
+            creak.pitch = Mathf.Lerp(.85f, 1.2f, level);
         }
     }
 }

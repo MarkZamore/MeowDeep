@@ -11,6 +11,19 @@ namespace MeowDeep
         static readonly List<WatcherBrain> instances = new List<WatcherBrain>();
         public static WatcherBrain Current => instances.Count > 0 ? instances[0] : null;
         internal static IReadOnlyList<WatcherBrain> All => instances;
+        // Every machine: the enemy whose attack is on show within reach of `point`, if any.
+        internal static WatcherBrain StrikingNear(Vector3 point)
+        {
+            WatcherBrain nearest = null;
+            float best = (ActorTuning.AttackRange + 1f) * (ActorTuning.AttackRange + 1f);
+            foreach (var enemy in instances)
+            {
+                if (!enemy || enemy.mode != Attack) continue;
+                float distance = (enemy.transform.position - point).sqrMagnitude;
+                if (distance < best) { best = distance; nearest = enemy; }
+            }
+            return nearest;
+        }
         // A body that stands in the world: door leaves stop short of it.
         internal bool Solid => deployed && !Disguised && capsule && capsule.enabled;
         internal Collider Body => capsule;

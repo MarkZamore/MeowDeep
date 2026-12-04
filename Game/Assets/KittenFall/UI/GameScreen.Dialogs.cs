@@ -80,6 +80,7 @@ namespace MeowDeep
                     _ => ""
                 };
                 if (result.Length>0) Notify(result);
+                if (local.shopResult==ShopResult.Purchased) Soundscape.Purchase();
             }
             Panel(ShopCatalog.Title, 100 + 48 + goods.Length * 68 + 52 + 48 + 24);
             Note("Монеты:  "+ShopCatalog.Coins,42);

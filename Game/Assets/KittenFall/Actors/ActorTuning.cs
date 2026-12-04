@@ -84,6 +84,7 @@ namespace MeowDeep
         public const float BoostRange = .95f;
         public const float MaxPitch = 78f;
         public const float StepDistance = 1.65f;
+        public const float CrouchStepDistance = .8f;     // About two soft steps a second at the crouch speed.
         public const float WalkingNoise = 3f;
         public const float RunningNoise = 6f;
         public const float LandingNoise = 8f;
@@ -171,6 +172,10 @@ namespace MeowDeep
         public const float DoorBounce = .3f;            // Share of its speed a leaf keeps when it strikes its stop.
         public const float DoorLatchAngle = 4f;         // A slow leaf this close to the frame latches shut.
         public const float DoorLatchSpeed = 30f;        // °/s.
+        // The hinge creaks while the leaf turns: silent below the first speed, full at the second, never loud.
+        public const float DoorCreakQuiet = 6f;         // °/s
+        public const float DoorCreakLoud = 160f;        // °/s
+        public const float DoorCreakGain = .42f;
         public const float DoorVoiceSpeed = 140f;       // °/s: a spoken word swings the leaf open or shut.
         public const float EnemyDoorSpeed = 150f;       // °/s: an enemy shoves a leaf out of its path.
         public const float RatDoorSpeed = 90f;

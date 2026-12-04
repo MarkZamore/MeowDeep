@@ -99,7 +99,9 @@ namespace MeowDeep.Tests
             foreach(string path in new[]{"music/menu-loop","music/dungeon-loop","ambience/room-tone",
                     "sfx/step-stone-01","sfx/step-stone-02","sfx/step-stone-03","sfx/ingredient-pickup",
                     "sfx/enemy-step-01","sfx/enemy-step-02","sfx/enemy-step-03","sfx/item-thud","sfx/door-break",
-                    "sfx/enemy-alert","sfx/relic-bell","ui/ui-hover","ui/ui-click"})
+                    "sfx/enemy-alert","sfx/relic-bell","ui/ui-hover","ui/ui-click",
+                    "sfx/sneak-step-01","sfx/sneak-step-02","sfx/sneak-step-03","sfx/cat-hurt","sfx/enemy-hit",
+                    "sfx/chest-open","sfx/door-creak","ui/ui-purchase"})
             {
                 var clip=Resources.Load<AudioClip>("MeowAudio/"+path);
                 Assert.NotNull(clip,path);

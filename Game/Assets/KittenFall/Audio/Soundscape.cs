@@ -218,6 +218,32 @@ namespace MeowDeep
             World("item-thud", p, Mathf.Clamp01(gain), 1.2f, 15f, .9f + .2f * Mathf.Repeat(p.x * 7 + p.z * 3, 1f));
         // A door torn off its hinges: splintering wood and a heavy knock.
         public static void DoorBreak(Vector3 p) => World("door-break", p, 1f, 2f, 23f);
+        // A crouching cat steps in socks, softer and closer than the walk.
+        public static void Sneak(Vector3 p, int seq) =>
+            World("sneak-step-0" + (Mathf.Abs(seq % 3) + 1), p + Vector3.up * .15f, .5f, 1f, 7f);
+        // A cat takes damage; an enemy's blow lands with its own knock beside it.
+        public static void Hurt(Vector3 p) => World("cat-hurt", p + Vector3.up * .5f, .6f, 1.5f, 14f);
+        public static void EnemyHit(Vector3 p) => World("enemy-hit", p, .65f, 1.5f, 16f);
+        public static void ChestOpen(Vector3 p) => World("chest-open", p + Vector3.up * .4f, .7f, 1.5f, 13f);
+        // The buyer's own coins changing hands at the counter.
+        public static void Purchase() { if (instance) instance.Blip("purchase"); }
+
+        // A door leaf's creak loop. The door plays it while the leaf turns and sets its volume and pitch.
+        public static AudioSource AttachCreak(Transform leaf, Vector3 position)
+        {
+            if (!instance) return null;
+            var clip = instance.Clip("sfx/door-creak");
+            if (!clip) return null;
+            var obj = new GameObject("Скрип двери");
+            obj.transform.SetParent(leaf, false);
+            obj.transform.position = position;
+            var source = obj.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.loop = true;
+            source.volume = 0;
+            ConfigureWorld(source, 0, 1.5f, 14f);
+            return source;
+        }
 
         // A shopkeeper's voiced line from their head; a new line cuts off the previous one. Returns the clip length.
         public static float MerchantVoice(string path, Vector3 pos)

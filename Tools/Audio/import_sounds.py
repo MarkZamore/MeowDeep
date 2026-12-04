@@ -35,6 +35,13 @@ SOURCES = {
     'stone': ('Impact: Small Stone 1', 'Sheyvan', 'https://freesound.org/s/568424/', FREESOUND + '568/568424_3248005-hq.ogg'),
     'breath': ('DSGNDron_Underground Eerie Breathing Ambience 8_EM', 'newlocknew', 'https://freesound.org/s/789913/',
                FREESOUND + '789/789913_5828667-hq.ogg'),
+    'meaty': ('Meaty Damage Impact', 'modusmogulus', 'https://freesound.org/s/779805/', FREESOUND + '779/779805_15956618-hq.ogg'),
+    'impact': ('Hit_Impact', 'gulfstreamav', 'https://freesound.org/s/842508/', FREESOUND + '842/842508_18255452-hq.ogg'),
+    'chest': ('Wooden Chest Lid Latches Open', 'The_Frisbee_of_Peace', 'https://freesound.org/s/573653/',
+              FREESOUND + '573/573653_6614920-hq.ogg'),
+    'creak': ('Door Creak', 'IENBA', 'https://freesound.org/s/607912/', FREESOUND + '607/607912_9616576-hq.ogg'),
+    'socks': ('Walking In Socks', 'IENBA', 'https://freesound.org/s/864782/', FREESOUND + '864/864782_9616576-hq.ogg'),
+    'coins': ('coins - in cloth 05', 'Anthousai', 'https://freesound.org/s/336579/', FREESOUND + '336/336579_5923045-hq.ogg'),
     'moonlit': ('Moonlit Clouds', 'Tsorthan Grove', 'https://opengameart.org/content/moonlit-clouds',
                 'https://opengameart.org/sites/default/files/moonlit_clouds.wav'),
 }
@@ -127,6 +134,17 @@ def music():
     return loudness(fade(cut(x, 0, end), .02, 1.0), -24.0)
 
 
+def sneak_steps():
+    x = load('socks', 1)
+    # Soft sock steps for a crouching cat, quieter than the walk.
+    return [peak(fade(hit(x, t, .32), fade_out=.12), -12.0) for t in (1.22, 3.04, 4.70)]
+
+
+def creak():
+    # The steady middle of the first creak, folded into a loop; the door sets its volume and pitch by its speed.
+    return loudness(loop(cut(load('creak', 1), .8, 2.65), .35), -20.0, -6.0)
+
+
 def ui_click():
     return peak(fade(load('click', 1), .002, .03), -8.0)
 
@@ -144,6 +162,14 @@ RENDERS = {
     # The bell rings every 1.1 s while carried, so one shake must end before the next.
     'sfx/relic-bell': lambda: peak(fade(hit(load('collar', 1), 3.70, .94), fade_out=.25), -5.0),
     'sfx/item-thud': lambda: peak(pad(fade(load('stone', 1), .001, .02), .1), -5.5),
+    'sfx/sneak-step-01': lambda: sneak_steps()[0],
+    'sfx/sneak-step-02': lambda: sneak_steps()[1],
+    'sfx/sneak-step-03': lambda: sneak_steps()[2],
+    'sfx/cat-hurt': lambda: peak(fade(load('meaty', 1), .002, .1), -7.0),
+    'sfx/enemy-hit': lambda: peak(fade(cut(load('impact', 1), .01, .55), .002, .12), -7.0),
+    'sfx/chest-open': lambda: peak(fade(cut(load('chest', 1), .04, 1.4), .004, .15), -8.0),
+    'sfx/door-creak': creak,
+    'ui/ui-purchase': lambda: peak(fade(load('coins', 1), .002, .08), -10.0),
     'ui/ui-click': ui_click,
     'ui/ui-hover': lambda: peak(fade(pitch(ui_click(), 1.26), .002, .03), -14.0),
     'ambience/room-tone': lambda: loudness(loop(cut(load('breath', 2), .8, 21.2), 2.5), -21.7, -6.0),
@@ -166,7 +192,7 @@ AudioImporter:
     preloadAudioData: 0
   platformSettingOverrides: {{}}
   forceToMono: 0
-  normalize: 1
+  normalize: {normalize}
   loadInBackground: 0
   ambisonic: 0
   3D: 1
@@ -184,9 +210,18 @@ def write(name, samples):
         stream.setparams((samples.shape[1], 2, RATE, 0, 'NONE', 'not compressed'))
         stream.writeframes(pcm.tobytes())
     meta = dest.with_name(dest.name + '.meta')
+    # Effects keep the level rendered here. Unity's import normalisation would raise every one of them to full scale,
+    # so a soft sneak step would sound as loud as a breaking door. The music keeps it, like the dungeon loop.
+    normalize = 0 if name.startswith(('sfx/', 'ui/')) else 1
     if not meta.exists():
         # A stable GUID keeps references intact when the clip is rendered again on another machine.
-        meta.write_text(META.format(guid=uuid.uuid5(uuid.NAMESPACE_URL, 'meowdeep.audio.' + name).hex), encoding='utf-8')
+        meta.write_text(META.format(guid=uuid.uuid5(uuid.NAMESPACE_URL, 'meowdeep.audio.' + name).hex,
+                                    normalize=normalize), encoding='utf-8', newline='\n')
+    else:
+        text = meta.read_text(encoding='utf-8')
+        fixed = text.replace(f'  normalize: {1 - normalize}\n', f'  normalize: {normalize}\n')
+        if fixed != text:
+            meta.write_text(fixed, encoding='utf-8', newline='\n')
     print(f'{name}: {len(samples) / RATE:.2f} s, {samples.shape[1]} ch')
 
 
