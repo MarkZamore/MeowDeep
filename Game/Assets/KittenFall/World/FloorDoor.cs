@@ -1,46 +1,128 @@
+using System.Collections.Generic;
 using Meowdeep.LevelAssets;
 using UnityEngine;
 
 namespace MeowDeep
 {
+    // A floor door, or the floor gate. The gate rises and lowers. A door leaf swings both ways round its hinge as a
+    // body with an angle and a spin: it keeps its momentum, slows down by friction, bounces off its stops and latches
+    // shut when it comes slowly to the frame. It never turns into a cat or an enemy standing in its way.
+    // A cat's paw on the leaf turns it with the mouse (ReachArms), an enemy shoves it out of its path, a spoken word
+    // swings it open or shut. An enemy at a shut door with a cat close behind it may break the door instead: the leaf
+    // flies off its hinges as a loose rigid body, knocks down any cat it strikes and shakes the view of everyone near.
+    // The host simulates every leaf and sends its angle, or the pose of a broken leaf, in the snapshot. Guests draw it.
     public sealed class FloorDoor : MonoBehaviour, IVoiceTarget
     {
+        public const int MaxDoors = 32;
+        const float OpenShare = .06f, Skin = .02f, FlightTime = 3f;
+
         public LocationMotion motion;
         public Collider leaf;
         public bool gate;
         public int index;
-        Vector3 closedCentre, forwardSwing;
-        Quaternion swingNudge = Quaternion.identity;
+
+        static readonly List<FloorDoor> live = new List<FloorDoor>();
+        static readonly Collider[] touching = new Collider[24];
+        readonly HashSet<string> struck = new HashSet<string>();
+        readonly List<Collider> passing = new List<Collider>();
+
+        DoorRules.Leaf shape;
+        Vector3 hinge, closedCentre;
         Bounds doorway;
-        float fraction, reach;
+        Rigidbody body;
+        bool measured;
+
+        // Gate: how far it has risen. Door: the angle and spin the host simulates and the angle a guest draws.
+        float fraction, angle, spin, shown, posed = float.NaN;
+        float pawSpin, voiceGoal = float.NaN, voiceUntil, rollAfter, brokeAt;
+        int paws;
+        bool broken, primed;
+
+        int Bit => 1 << index;
+        public bool Broken => broken;
+        public float Angle => angle;
+        public Vector3 Forward => shape.across;
 
         void Awake()
         {
+            if (!motion || !leaf) return;
             doorway = leaf.bounds;
             closedCentre = doorway.center;
-            Vector3 arm = closedCentre - motion.transform.position;
+            if (gate) return;
+            hinge = motion.transform.position;
             Quaternion delta = motion.openLocalRotation * Quaternion.Inverse(motion.closedLocalRotation);
             if (motion.transform.parent)
             {
                 Quaternion frame = motion.transform.parent.rotation;
                 delta = frame * delta * Quaternion.Inverse(frame);
             }
-            forwardSwing = Vector3.ProjectOnPlane(delta * arm - arm, arm).normalized;
-            swingNudge = Quaternion.SlerpUnclamped(Quaternion.identity, delta, .05f);
-            // The leaf sweeps a circle round its hinge as far as its farthest corner.
-            var hinge = motion.transform.position;
-            foreach (float x in new[] { doorway.min.x, doorway.max.x })
-                foreach (float z in new[] { doorway.min.z, doorway.max.z })
-                    reach = Mathf.Max(reach, ActorTuning.Horizontal(new Vector3(x, 0, z) - hinge).magnitude);
+            delta.ToAngleAxis(out float turn, out var axis);
+            if (turn > 180f)
+            {
+                turn = 360f - turn;
+                axis = -axis;
+            }
+            if (turn < 1f || !float.IsFinite(axis.x))
+            {
+                turn = 90f;
+                axis = Vector3.up;
+            }
+            shape = DoorRules.Measure(Corners(), hinge, axis, turn);
+            // The leaf moves as a kinematic body, so it shoves loose props aside instead of passing through them.
+            body = motion.GetComponent<Rigidbody>();
+            if (!body) body = motion.gameObject.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            measured = true;
+        }
+
+        Vector3[] Corners()
+        {
+            var corners = new Vector3[8];
+            int i = 0;
+            if (leaf is BoxCollider box)
+            {
+                var half = box.size * .5f;
+                for (int x = -1; x <= 1; x += 2)
+                    for (int y = -1; y <= 1; y += 2)
+                        for (int z = -1; z <= 1; z += 2)
+                            corners[i++] = box.transform.TransformPoint(box.center + Vector3.Scale(half, new Vector3(x, y, z)));
+                return corners;
+            }
+            var bounds = leaf.bounds;
+            for (int x = 0; x < 2; x++)
+                for (int y = 0; y < 2; y++)
+                    for (int z = 0; z < 2; z++)
+                        corners[i++] = new Vector3(x == 0 ? bounds.min.x : bounds.max.x, y == 0 ? bounds.min.y : bounds.max.y,
+                            z == 0 ? bounds.min.z : bounds.max.z);
+            return corners;
+        }
+
+        void OnEnable()
+        {
+            live.Add(this);
+            VoiceTargets.Add(this);
+        }
+
+        void OnDisable()
+        {
+            live.Remove(this);
+            VoiceTargets.Remove(this);
+        }
+
+        // The door whose leaf a paw at `point` holds, if any.
+        internal static FloorDoor LeafAt(Vector3 point)
+        {
+            foreach (var door in live)
+                if (door.measured && !door.broken && door.leaf && door.leaf.enabled &&
+                    (door.leaf.ClosestPoint(point) - point).sqrMagnitude < .15f * .15f) return door;
+            return null;
         }
 
         bool Touches(Vector3 feet, float radius) =>
             doorway.SqrDistance(feet + Vector3.up * .5f) < radius * radius;
 
-        void OnEnable() => VoiceTargets.Add(this);
-        void OnDisable() => VoiceTargets.Remove(this);
-
-        // A cat, an enemy or a loose body stands in the doorway, so the leaf cannot close.
+        // A cat, an enemy or a loose body stands in the doorway, so the leaf cannot shut.
         // A paw reaching through the doorway does not count: it is the paw that closes the leaf.
         bool Occupied(WorldState state)
         {
@@ -48,14 +130,30 @@ namespace MeowDeep
                 if (actor.hp > 0 && Touches(actor.position, .45f)) return true;
             foreach (var enemy in state.watchers)
                 if (enemy.deployed && Touches(enemy.position, .65f)) return true;
-            foreach (var collider in Physics.OverlapBox(doorway.center, doorway.extents, Quaternion.identity,
-                Physics.AllLayers, QueryTriggerInteraction.Ignore))
-                if (collider.attachedRigidbody && !collider.transform.IsChildOf(transform) && !ReachArms.IsArm(collider))
-                    return true;
+            return LooseBodyInDoorway();
+        }
+
+        bool LooseBodyInDoorway()
+        {
+            int count = Physics.OverlapBoxNonAlloc(doorway.center, doorway.extents, touching, Quaternion.identity,
+                Physics.AllLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var collider = touching[i];
+                var other = collider.attachedRigidbody;
+                // The leaves of neighbouring doors and other authored moving parts are not loose bodies.
+                if (other && !other.GetComponent<LocationMotion>() && !collider.transform.IsChildOf(transform) &&
+                    !ReachArms.IsArm(collider) && (!motion || !collider.transform.IsChildOf(motion.transform))) return true;
+            }
             return false;
         }
 
         public Vector3 VoicePoint => doorway.center;
+
+        static float Stored(WorldState state, int index) =>
+            state.doorAngles != null && index < state.doorAngles.Length ? state.doorAngles[index] : 0f;
+
+        bool BrokenIn(WorldState state) => (state.brokenDoors & Bit) != 0;
 
         // Doors answer "открой" and "закрой". The gate also rises and lowers, but on a floor only once both keys are in it.
         public bool Accepts(WorldState state, VoiceCommand command)
@@ -66,108 +164,325 @@ namespace MeowDeep
                 if (command is VoiceCommand.Open or VoiceCommand.Raise) return !state.gateOpen && unlocked;
                 return command is VoiceCommand.Close or VoiceCommand.Lower && state.gateOpen && !Occupied(state);
             }
-            bool open = (state.openDoors & (1 << index)) != 0;
-            return command == VoiceCommand.Open && !open || command == VoiceCommand.Close && open && !Occupied(state);
+            if (BrokenIn(state)) return false;
+            float open = Mathf.Abs(Stored(state, index));
+            return command == VoiceCommand.Open && open < .5f || command == VoiceCommand.Close && open > OpenShare && !Occupied(state);
         }
 
+        // A spoken word swings the leaf: open away from the speaker, or shut.
         public void Obey(WorldState state, VoiceCommand command, CrewMember speaker)
         {
             if (!Accepts(state, command)) return;
-            if (gate) state.gateOpen = command is VoiceCommand.Open or VoiceCommand.Raise;
-            else Use(state, speaker.position);
-        }
-
-        public void Use(WorldState state, Vector3 from)
-        {
-            int bit = 1 << index;
-            if ((state.openDoors & bit) != 0)
+            if (gate)
             {
-                if (!Occupied(state)) state.openDoors &= ~bit;
+                state.gateOpen = command is VoiceCommand.Open or VoiceCommand.Raise;
                 return;
             }
-            OpenAwayFrom(state, from, bit);
+            voiceGoal = command == VoiceCommand.Open ? AwayFrom(speaker != null ? speaker.position : doorway.center) : 0f;
+            voiceUntil = Time.time + 4f;
         }
 
-        void OpenAwayFrom(WorldState state, Vector3 from, int bit)
+        // The open side away from a point: a speaker on the forward side opens the leaf to the other side.
+        int AwayFrom(Vector3 point) => Vector3.Dot(point - closedCentre, shape.across) > 0f ? -1 : 1;
+
+        // Host, from ReachArms: a paw at `grip` of a cat at `from` strokes the mouse by `stroke` degrees this step.
+        internal void Drive(Vector3 grip, Vector3 from, float stroke, float dt)
         {
-            if (Vector3.Dot(from - closedCentre, forwardSwing) > 0) state.reversedDoors |= bit;
-            else state.reversedDoors &= ~bit;
-            state.openDoors |= bit;
+            if (gate || broken || !measured) return;
+            pawSpin += DoorRules.PawSpin(grip - from, DoorRules.Turn(shape, grip - hinge), stroke, dt, shape.openAngle);
+            paws++;
         }
 
-        public bool Push(Vector3 from)
+        // Host, from WatcherBrain: an enemy walking into the leaf at `point` along `direction` shoves it out of its
+        // way. The leaf only ever turns away from the enemy, so it never swings back into it. A shut door with a cat
+        // close behind it is often broken instead. False when the leaf cannot give way.
+        internal bool Shove(WatcherBrain enemy, Vector3 point, Vector3 direction)
         {
             var game = Expedition.I;
-            if (gate || !game || !game.IsHost || !RadioLink.CanAdvance || game.State.transitioning) return false;
+            if (gate || broken || !measured || !game || !game.IsHost || !RadioLink.CanAdvance || game.State.transitioning) return false;
             var state = game.State;
-            int bit = 1 << index;
-            if ((state.openDoors & bit) == 0)
+            int side = DoorRules.ShoveSide(point - hinge, direction, shape.axis);
+            if (side == 0) return false;
+            if (Mathf.Abs(angle) < .2f && Time.time >= rollAfter && state.phase == "Dungeon" && CatBehind(state, enemy.transform.position))
             {
-                OpenAwayFrom(state, from, bit);
-                return true;
+                rollAfter = Time.time + ActorTuning.DoorBreakRetry;
+                if (Random.value < ActorTuning.DoorBreakChance)
+                {
+                    Break(state, Through(enemy.transform.position, direction));
+                    return true;
+                }
             }
-            float target = (state.reversedDoors & bit) == 0 ? 1f : -1f;
-            // Wait until the leaf reaches its destination before accepting another push.
-            if (fraction != target) return false;
-            state.reversedDoors ^= bit;
+            if (!Gives(state, side)) return false;
+            float shove = ActorTuning.EnemyDoorSpeed / shape.openAngle;
+            spin = side > 0 ? Mathf.Max(spin, shove) : Mathf.Min(spin, -shove);
+            voiceGoal = float.NaN;
             return true;
         }
 
-        // Where the leaf is heading: 0 closed, 1 open to its forward side, -1 open to the other side.
-        int Swing(WorldState state)
+        // Whether a shove at `point` along `direction` would turn the leaf, so an enemy may walk into it.
+        internal bool Yields(Vector3 point, Vector3 direction)
         {
-            if (gate) return state.gateOpen ? 1 : 0;
-            int bit = 1 << index;
-            return (state.openDoors & bit) == 0 ? 0 : (state.reversedDoors & bit) == 0 ? 1 : -1;
+            var game = Expedition.I;
+            if (gate || broken || !measured || !game) return false;
+            int side = DoorRules.ShoveSide(point - hinge, direction, shape.axis);
+            return side != 0 && Gives(game.State, side);
         }
 
-        // From closed a shove opens the leaf to the side it pushes towards; from an open side it closes the leaf.
-        // A shove further open does nothing. `along` is the shove along the way the leaf opens to its forward side.
-        public static int NextSwing(int current, float along)
+        bool Gives(WorldState state, int side)
         {
-            if (Mathf.Abs(along) < 1e-5f) return current;
-            return Mathf.Clamp(current + (along > 0f ? 1 : -1), -1, 1);
+            if (side > 0 ? angle >= .97f : angle <= -.97f) return false;
+            return !Blocked(state, angle, Mathf.Clamp(angle + side * .05f, -1f, 1f));
         }
 
-        // The way a point on the leaf moves as the leaf turns towards its forward side, at the leaf's current pose.
-        public Vector3 SwingAt(Vector3 point)
+        // A cat close to the doorway on the far side from the enemy.
+        bool CatBehind(WorldState state, Vector3 enemy)
         {
-            var arm = point - motion.transform.position;
-            return swingNudge * arm - arm;
-        }
-
-        // A cat's paw shoves the leaf at `point` along `direction`, pushing it away or pulling it closer. The leaf turns
-        // one step that way. It waits while the leaf still swings, does not close on anything in the doorway and does
-        // not open into a cat that stands where it would swing.
-        public bool Shove(WorldState state, Vector3 point, Vector3 direction)
-        {
-            if (gate || state == null) return false;
-            int current = Swing(state);
-            if (fraction != current) return false;
-            int next = NextSwing(current, Vector3.Dot(ActorTuning.Horizontal(direction), SwingAt(point)));
-            if (next == current) return false;
-            int bit = 1 << index;
-            if (next == 0)
-            {
-                if (Occupied(state)) return false;
-                state.openDoors &= ~bit;
-                return true;
-            }
+            float enemySide = Vector3.Dot(enemy - closedCentre, shape.across);
             foreach (var actor in state.crew)
-                if (actor.hp > 0 && InSwing(actor.position, next)) return false;
-            state.openDoors |= bit;
-            if (next < 0) state.reversedDoors |= bit;
-            else state.reversedDoors &= ~bit;
-            return true;
+            {
+                if (actor.hp <= 0) continue;
+                var offset = actor.position - closedCentre;
+                if (ActorTuning.Horizontal(offset).sqrMagnitude > ActorTuning.DoorBreakRadius * ActorTuning.DoorBreakRadius) continue;
+                if (Vector3.Dot(offset, shape.across) * enemySide < 0f) return true;
+            }
+            return false;
         }
 
-        // Opening to a side sweeps the leaf through a quarter circle round its hinge on that side of the doorway.
-        bool InSwing(Vector3 feet, int side)
+        // Through the doorway, away from the enemy, a little along its own stride.
+        Vector3 Through(Vector3 enemy, Vector3 direction)
         {
-            float radius = ActorTuning.CapsuleRadius;
-            var flat = ActorTuning.Horizontal(feet - motion.transform.position);
-            if (flat.sqrMagnitude > (reach + radius) * (reach + radius)) return false;
-            return Vector3.Dot(ActorTuning.Horizontal(feet - closedCentre), forwardSwing) * side > -radius;
+            var through = shape.across * (Vector3.Dot(enemy - closedCentre, shape.across) > 0f ? -1f : 1f);
+            var stride = ActorTuning.Horizontal(direction).normalized;
+            if (Vector3.Dot(stride, through) > 0f) through = (through * 2f + stride).normalized;
+            return through;
+        }
+
+        // The leaf may not turn deeper into a cat or an enemy, and does not shut on a loose body in the doorway.
+        bool Blocked(WorldState state, float from, float to)
+        {
+            if (state?.crew != null)
+                foreach (var actor in state.crew)
+                    if (actor.hp > 0 && actor.reaction != CrewReaction.Ragdoll &&
+                        Strikes(actor.position, ActorTuning.CapsuleRadius + Skin, from, to)) return true;
+            foreach (var enemy in WatcherBrain.All)
+                if (enemy && enemy.Solid && enemy.gameObject.scene == gameObject.scene &&
+                    Strikes(enemy.transform.position, ActorTuning.EnemyRadius + Skin, from, to)) return true;
+            return Mathf.Abs(to) < Mathf.Abs(from) && Mathf.Abs(to) < .3f && LooseBodyInDoorway();
+        }
+
+        bool Strikes(Vector3 feet, float radius, float from, float to) =>
+            feet.y < doorway.max.y && feet.y > doorway.min.y - 1.5f && DoorRules.Strikes(shape, hinge, feet, radius, from, to);
+
+        // Host: advance every door of the scene by one physics step, after the paws have stroked them.
+        internal static void Simulate(WorldState state, UnityEngine.SceneManagement.Scene scene, float dt)
+        {
+            for (int i = live.Count - 1; i >= 0; i--)
+                if (live[i] && live[i].gameObject.scene == scene) live[i].Step(state, dt);
+        }
+
+        internal void Step(WorldState state, float dt)
+        {
+            if (gate || !measured || dt <= 0f || state == null || index < 0 || index >= MaxDoors) return;
+            primed = true;
+            // The host moves the leaf in physics steps and draws it between them.
+            if (body.interpolation != RigidbodyInterpolation.Interpolate) body.interpolation = RigidbodyInterpolation.Interpolate;
+            if (!broken && BrokenIn(state)) Adopt(state);
+            if (broken)
+            {
+                Fly(state);
+                Publish(state);
+                return;
+            }
+            NudgedByRats(state);
+            bool driven = paws > 0;
+            if (driven)
+            {
+                spin = DoorRules.Steer(spin, pawSpin / paws, paws, dt, shape.openAngle);
+                voiceGoal = float.NaN;
+            }
+            else if (!float.IsNaN(voiceGoal))
+            {
+                driven = true;
+                float speed = ActorTuning.DoorVoiceSpeed / shape.openAngle;
+                spin = DoorRules.Steer(spin, Mathf.Clamp((voiceGoal - angle) * 5f, -speed, speed), 1, dt, shape.openAngle);
+                if (Mathf.Abs(voiceGoal - angle) < .01f || Time.time > voiceUntil) voiceGoal = float.NaN;
+            }
+            else spin = DoorRules.Coast(spin, dt, shape.openAngle);
+            paws = 0;
+            pawSpin = 0f;
+            float next = DoorRules.Advance(angle, ref spin, dt);
+            if (next != angle && Blocked(state, angle, next))
+            {
+                next = angle;
+                spin = driven ? 0f : -spin * .15f;
+            }
+            if (!driven && Mathf.Abs(next) > 0f && DoorRules.Latches(next, spin, shape.openAngle))
+            {
+                next = 0f;
+                spin = 0f;
+            }
+            angle = next;
+            if (angle != posed) Pose(angle, true);
+            posed = angle;
+            Publish(state);
+        }
+
+        // A rat of the swarm that runs into a shut leaf nudges it open away from itself.
+        void NudgedByRats(WorldState state)
+        {
+            if (Mathf.Abs(angle) > .05f || Mathf.Abs(spin) > .05f) return;
+            foreach (var enemy in state.watchers)
+            {
+                if (!enemy.deployed || enemy.disguised || enemy.ratPositions == null) continue;
+                foreach (var rat in enemy.ratPositions)
+                    if (Touches(rat, .38f))
+                    {
+                        spin = AwayFrom(rat) * ActorTuning.RatDoorSpeed / shape.openAngle;
+                        return;
+                    }
+            }
+        }
+
+        void Publish(WorldState state)
+        {
+            if (state.doorAngles == null || state.doorAngles.Length <= index)
+            {
+                var grown = new float[index + 1];
+                if (state.doorAngles != null) System.Array.Copy(state.doorAngles, grown, state.doorAngles.Length);
+                state.doorAngles = grown;
+            }
+            state.doorAngles[index] = Mathf.Round(angle * 1000f) / 1000f;
+            if (broken || Mathf.Abs(angle) > OpenShare) state.openDoors |= Bit;
+            else state.openDoors &= ~Bit;
+            if (!broken && angle < 0f) state.reversedDoors |= Bit;
+            else state.reversedDoors &= ~Bit;
+            if (!broken) return;
+            state.brokenDoors |= Bit;
+            var debris = Debris(state, true);
+            debris.position = body.position;
+            debris.rotation = body.rotation;
+        }
+
+        DoorDebris Debris(WorldState state, bool create)
+        {
+            state.doorDebris ??= System.Array.Empty<DoorDebris>();
+            foreach (var entry in state.doorDebris)
+                if (entry != null && entry.index == index) return entry;
+            if (!create) return null;
+            var added = new DoorDebris { index = index, position = body.position, rotation = body.rotation };
+            var grown = new DoorDebris[state.doorDebris.Length + 1];
+            System.Array.Copy(state.doorDebris, grown, state.doorDebris.Length);
+            grown[grown.Length - 1] = added;
+            state.doorDebris = grown;
+            return added;
+        }
+
+        void Pose(float turn, bool simulated)
+        {
+            var rotation = Quaternion.SlerpUnclamped(motion.closedLocalRotation, motion.openLocalRotation, turn);
+            var position = Vector3.Lerp(motion.closedLocalPosition, motion.openLocalPosition, Mathf.Abs(turn));
+            var parent = motion.transform.parent;
+            if (simulated && body && body.isKinematic)
+            {
+                body.MovePosition(parent ? parent.TransformPoint(position) : position);
+                body.MoveRotation(parent ? parent.rotation * rotation : rotation);
+            }
+            else motion.transform.SetLocalPositionAndRotation(position, rotation);
+        }
+
+        // The host breaks the door: the leaf leaves its hinges and flies through the doorway.
+        void Break(WorldState state, Vector3 through)
+        {
+            Loosen();
+            brokeAt = Time.time;
+            struck.Clear();
+            body.linearVelocity = through * ActorTuning.DoorBreakSpeed + Vector3.up * ActorTuning.DoorBreakLift;
+            body.angularVelocity = Vector3.Cross(Vector3.up, through) * Random.Range(3f, 6f) + shape.axis * Random.Range(-2.5f, 2.5f);
+            // The leaf starts inside its frame. Let it leave the frame before it collides with the walls round it.
+            int count = Physics.OverlapBoxNonAlloc(doorway.center, doorway.extents + Vector3.one * .05f, touching,
+                Quaternion.identity, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            passing.Clear();
+            for (int i = 0; i < count; i++)
+                if (!touching[i].attachedRigidbody && !(touching[i] is CharacterController) && touching[i] != leaf)
+                {
+                    Physics.IgnoreCollision(leaf, touching[i], true);
+                    passing.Add(touching[i]);
+                }
+            Publish(state);
+            Feedback();
+            Expedition.I?.BroadcastSoon();
+        }
+
+        void Loosen()
+        {
+            broken = true;
+            spin = 0f;
+            voiceGoal = float.NaN;
+            body.isKinematic = false;
+            body.useGravity = true;
+            body.mass = ActorTuning.DoorMass;
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        }
+
+        // A host that takes over a floor finds the door already broken: the leaf lies where the snapshot left it.
+        void Adopt(WorldState state)
+        {
+            var debris = Debris(state, false);
+            Loosen();
+            brokeAt = Time.time - FlightTime;
+            if (debris == null) return;
+            body.position = debris.position;
+            body.rotation = debris.rotation;
+            motion.transform.SetPositionAndRotation(debris.position, debris.rotation);
+        }
+
+        // Host: the flying leaf knocks down every cat it strikes once, as long as it still flies fast.
+        void Fly(WorldState state)
+        {
+            if (body.isKinematic) Loosen();
+            if (passing.Count > 0 && Time.time - brokeAt > .4f)
+            {
+                foreach (var wall in passing)
+                    if (wall) Physics.IgnoreCollision(leaf, wall, false);
+                passing.Clear();
+            }
+            if (Time.time - brokeAt > FlightTime || state.phase != "Dungeon") return;
+            var velocity = body.linearVelocity;
+            if (velocity.sqrMagnitude < ActorTuning.DoorHitSpeed * ActorTuning.DoorHitSpeed) return;
+            LeafBox(out var centre, out var half, out var rotation);
+            int count = Physics.OverlapBoxNonAlloc(centre, half + Vector3.one * .12f, touching, rotation,
+                Physics.AllLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!touching[i].TryGetComponent<ActorView>(out var view)) continue;
+                var actor = state.Find(view.Id);
+                if (actor == null || actor.hp <= 0 || actor.reaction == CrewReaction.Ragdoll || !struck.Add(actor.id)) continue;
+                Expedition.I?.Damage(actor.id, ActorTuning.DoorHitDamage, velocity, ActorTuning.DoorHitForce);
+            }
+        }
+
+        void LeafBox(out Vector3 centre, out Vector3 half, out Quaternion rotation)
+        {
+            if (leaf is BoxCollider box)
+            {
+                var t = box.transform;
+                centre = t.TransformPoint(box.center);
+                var scale = t.lossyScale;
+                half = new Vector3(Mathf.Abs(box.size.x * scale.x), Mathf.Abs(box.size.y * scale.y), Mathf.Abs(box.size.z * scale.z)) * .5f;
+                rotation = t.rotation;
+                return;
+            }
+            var bounds = leaf.bounds;
+            centre = bounds.center;
+            half = bounds.extents;
+            rotation = Quaternion.identity;
+        }
+
+        // Every machine: the crash of a breaking door shakes the view of the cats near it.
+        void Feedback()
+        {
+            ActorStage.Shake(closedCentre, ActorTuning.DoorBreakShake);
+            Soundscape.DoorBreak(closedCentre);
         }
 
         void Update()
@@ -175,21 +490,41 @@ namespace MeowDeep
             var game = Expedition.I;
             if (!game || game.State.scene != gameObject.scene.name) return;
             var state = game.State;
-            int bit = 1 << index;
-            if (!gate && game.IsHost && RadioLink.CanAdvance && !state.transitioning && (state.openDoors & bit) == 0)
-                foreach (var enemy in state.watchers)
+            if (gate)
+            {
+                float target = state.gateOpen ? 1f : 0f;
+                if (fraction == target) return;
+                fraction = Mathf.MoveTowards(fraction, target, Time.deltaTime * 3);
+                motion.SetOpenFraction(fraction);
+                return;
+            }
+            if (!measured || game.IsHost && RadioLink.CanAdvance) return;
+            // Guests draw the leaf from the snapshot.
+            if (body.interpolation != RigidbodyInterpolation.None) body.interpolation = RigidbodyInterpolation.None;
+            posed = float.NaN;
+            if (BrokenIn(state))
+            {
+                if (!broken)
                 {
-                    if (!enemy.deployed || enemy.disguised) continue;
-                    foreach (var rat in enemy.ratPositions)
-                        if (Touches(rat, .38f)) { Use(state, rat); break; }
-                    if ((state.openDoors & bit) != 0) break;
+                    broken = true;
+                    body.isKinematic = true;
+                    if (primed) Feedback();
                 }
-            float target = Swing(state);
-            if (fraction == target) return;
-            fraction = Mathf.MoveTowards(fraction, target, Time.deltaTime * 3);
-            motion.SetOpenFraction(Mathf.Abs(fraction));
-            if (fraction < 0) motion.transform.localRotation = Quaternion.SlerpUnclamped(
-                motion.closedLocalRotation, motion.openLocalRotation, fraction);
+                var debris = Debris(state, false);
+                if (debris != null)
+                {
+                    float blend = 1f - Mathf.Exp(-18f * Time.deltaTime);
+                    motion.transform.SetPositionAndRotation(Vector3.Lerp(motion.transform.position, debris.position, blend),
+                        Quaternion.Slerp(motion.transform.rotation, debris.rotation, blend));
+                }
+                primed = true;
+                return;
+            }
+            angle = Stored(state, index);
+            spin = 0f;
+            shown = primed ? Mathf.Lerp(shown, angle, 1f - Mathf.Exp(-18f * Time.deltaTime)) : angle;
+            primed = true;
+            Pose(shown, false);
         }
     }
 }

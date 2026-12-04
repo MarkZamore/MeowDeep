@@ -74,20 +74,20 @@ namespace MeowDeep.Tests
         {
             var controls = new Expedition.Controls();
             var actor = new CrewMember();
-            var close = new PilotInput { sequence = 4, leaveWardrobe = true };
+            var choose = new PilotInput { sequence = 4, colorSelection = 3 };
             var select = new PilotInput { sequence = 5, quickSlot = 2 };
             var motion = new PilotInput { sequence = 6, yaw = 35 };
-            Assert.True(close.HasAction && select.HasAction);
+            Assert.True(choose.HasAction && select.HasAction);
             Assert.False(motion.HasAction);
             controls.Receive(motion, 1);
-            controls.Receive(close, 1);
-            controls.Receive(close, 1);
+            controls.Receive(choose, 1);
+            controls.Receive(choose, 1);
             controls.Receive(select, 1);
             var first = controls.Read(1, actor, out _);
-            Assert.True(first.leaveWardrobe);
+            Assert.AreEqual(3, first.colorSelection);
             Assert.AreEqual(35, first.yaw);
             var second = controls.Read(1, actor, out _);
-            Assert.False(second.leaveWardrobe);
+            Assert.Zero(second.colorSelection);
             Assert.AreEqual(2, second.quickSlot);
             Assert.False(controls.Read(1, actor, out _).HasAction);
         }

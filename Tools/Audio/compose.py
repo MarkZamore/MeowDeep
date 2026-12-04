@@ -88,6 +88,26 @@ def foley():
     wav('ambience/room-tone', air+.10*np.sin(phase(42.5,t))+.045*np.sin(phase(85.25,t)))
 
 
+def door_break():
+    # A door torn off its hinges: a sharp crack, splinters that rattle away and the low knock of the heavy leaf.
+    # It draws from its own generator, so the other clips render exactly as before.
+    rng = np.random.default_rng(90417)
+    t = clock(1.25)
+    crack = rng.normal(0, 1, len(t)) * np.exp(-t * 38)
+    crack = np.convolve(crack, np.array([.5, .3, .2]), mode='same')
+    splinters = np.zeros(len(t))
+    for start in rng.uniform(.01, .55, 26):
+        i = int(start * RATE)
+        n = min(len(t) - i, int(RATE * rng.uniform(.012, .04)))
+        k = np.arange(n) / RATE
+        splinters[i:i+n] += rng.uniform(.15, .45) * rng.normal(0, 1, n) * np.exp(-k * 140)
+    knock = np.sin(phase(58, t) + 2.2 * np.exp(-t * 9) * np.sin(phase(29, t))) * np.exp(-t * 6.5)
+    body = sum(g * np.sin(phase(hz, t)) * np.exp(-d * t) for hz, g, d in [(143, .35, 11), (231, .22, 15), (377, .12, 22)])
+    attack = 1 - np.exp(-t * 900)
+    mix = attack * (.55 * crack + .5 * splinters + .62 * knock + .5 * body)
+    wav('sfx/door-break', mix * (.9 / np.abs(mix).max()))
+
+
 def mixer():
     groups = ['Master','Music','World','Voice','Interface']
     guid = lambda value: uuid.uuid5(uuid.NAMESPACE_DNS,'meowdeep.audio.'+value).hex
@@ -128,4 +148,5 @@ if __name__ == '__main__':
           [[None,None,24,None,None,None,None,None],[None,19,None,None,None,None,25,None],
            [None,None,None,None,28,None,None,None],[24,None,None,None,None,None,17,None]], True)
     foley()
+    door_break()
     mixer()

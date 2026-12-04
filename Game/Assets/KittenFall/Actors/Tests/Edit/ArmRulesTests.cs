@@ -198,27 +198,111 @@ namespace MeowDeep.Tests
         }
 
         [Test]
-        public void AStepTowardsAHeldDoorPushesItAndAStepBackPullsIt()
+        public void TheMouseStrokeTravelsAsAWrappedTotal()
         {
-            var toGrip = new Vector3(0, 1.2f, .9f);
-            Assert.That(ArmRules.DoorIntent(Vector3.forward, toGrip), Is.EqualTo(1), "Walking towards the paw pushes.");
-            Assert.That(ArmRules.DoorIntent(new Vector3(.5f, 0, .8f), toGrip), Is.EqualTo(1), "A slanted step still pushes.");
-            Assert.That(ArmRules.DoorIntent(Vector3.back, toGrip), Is.EqualTo(-1), "Stepping back pulls.");
-            Assert.That(ArmRules.DoorIntent(Vector3.right, toGrip), Is.Zero, "Walking along the leaf leaves it.");
-            Assert.That(ArmRules.DoorIntent(Vector3.zero, toGrip), Is.Zero, "Standing still only holds it.");
-            Assert.That(ArmRules.DoorIntent(Vector3.forward, Vector3.up), Is.Zero, "A grip right above the cat has no way to go.");
+            Assert.That(DoorRules.AddDrag(3590f, 20f), Is.EqualTo(10f).Within(.001f));
+            Assert.That(DoorRules.AddDrag(5f, -10f), Is.EqualTo(3595f).Within(.001f));
+            Assert.That(DoorRules.DragDelta(10f, 3590f), Is.EqualTo(20f).Within(.001f), "A stroke across the wrap is still short.");
+            Assert.That(DoorRules.DragDelta(3590f, 10f), Is.EqualTo(-20f).Within(.001f));
+            Assert.That(DoorRules.DragDelta(250f, 250f), Is.Zero, "A repeated input does not turn the leaf again.");
+        }
+
+        // A door like the floors' doors seen from above: the hinge at the origin, the shut leaf along +x, turning a
+        // quarter round the up axis. A positive angle swings it to -z.
+        static readonly Vector3 Hinge = Vector3.zero;
+
+        static DoorRules.Leaf TestLeaf()
+        {
+            var corners = new Vector3[8];
+            int i = 0;
+            for (int x = 0; x < 2; x++)
+                for (int y = 0; y < 2; y++)
+                    for (int z = 0; z < 2; z++)
+                        corners[i++] = new Vector3(x == 0 ? .05f : .95f, y * 2f, z == 0 ? -.03f : .03f);
+            return DoorRules.Measure(corners, Hinge, Vector3.up, 90f);
         }
 
         [Test]
-        public void AShoveOpensAClosedDoorToItsSideAndClosesAnOpenOne()
+        public void MeasureFindsTheLeafAlongItsFreeEdge()
         {
-            Assert.That(FloorDoor.NextSwing(0, .3f), Is.EqualTo(1));
-            Assert.That(FloorDoor.NextSwing(0, -.3f), Is.EqualTo(-1));
-            Assert.That(FloorDoor.NextSwing(1, -.3f), Is.EqualTo(0), "A shove back closes the leaf.");
-            Assert.That(FloorDoor.NextSwing(-1, .3f), Is.EqualTo(0));
-            Assert.That(FloorDoor.NextSwing(1, .3f), Is.EqualTo(1), "A leaf open all the way stays open.");
-            Assert.That(FloorDoor.NextSwing(-1, -.3f), Is.EqualTo(-1));
-            Assert.That(FloorDoor.NextSwing(0, 0f), Is.EqualTo(0), "A shove along the leaf does not turn it.");
+            var leaf = TestLeaf();
+            Assert.That(Vector3.Distance(leaf.along, Vector3.right), Is.LessThan(.001f));
+            Assert.That(Vector3.Distance(leaf.across, Vector3.back), Is.LessThan(.001f), "A positive angle opens the leaf to -z.");
+            Assert.That(leaf.near, Is.EqualTo(.05f).Within(.001f));
+            Assert.That(leaf.far, Is.EqualTo(.95f).Within(.001f));
+            Assert.That(leaf.half, Is.EqualTo(.03f).Within(.001f));
+            var turn = DoorRules.Turn(leaf, new Vector3(.8f, 1f, 0f));
+            Assert.That(Vector3.Distance(turn, Vector3.back * (.8f * 90f * Mathf.Deg2Rad)), Is.LessThan(.001f));
+        }
+
+        [Test]
+        public void AMouseStrokeForwardPushesTheLeafAwayAndAFasterStrokeSwingsItFaster()
+        {
+            var leaf = TestLeaf();
+            var grip = new Vector3(.8f, 1f, 0f);
+            var eye = new Vector3(.5f, 1.2f, .8f);
+            var turn = DoorRules.Turn(leaf, grip - Hinge);
+            float push = DoorRules.PawSpin(grip - eye, turn, 1f, .02f, 90f);
+            Assert.That(push, Is.GreaterThan(0f));
+            // A small step of that spin moves the gripped point away from the cat.
+            var moved = Quaternion.AngleAxis(push * .02f * 90f, Vector3.up) * (grip - Hinge) + Hinge;
+            Assert.That(ActorTuning.Horizontal(moved - eye).magnitude, Is.GreaterThan(ActorTuning.Horizontal(grip - eye).magnitude),
+                "A stroke forward pushes the leaf away from the cat.");
+            Assert.That(DoorRules.PawSpin(grip - eye, turn, -1f, .02f, 90f), Is.EqualTo(-push).Within(1e-5f), "A stroke back pulls it.");
+            Assert.That(DoorRules.PawSpin(grip - eye, turn, 2f, .02f, 90f), Is.EqualTo(push * 2f).Within(1e-4f), "A faster stroke swings it faster.");
+            float limit = ActorTuning.DoorPawSpeed / 90f;
+            Assert.That(DoorRules.PawSpin(grip - eye, turn, 500f, .02f, 90f), Is.EqualTo(limit).Within(1e-4f), "A paw has a top speed.");
+            Assert.That(DoorRules.PawSpin(grip - Hinge, turn, 3f, .02f, 90f), Is.Zero.Within(1e-4f), "A stroke along the leaf does not turn it.");
+            Assert.That(DoorRules.PawSpin(grip - eye, turn, 3f, 0f, 90f), Is.Zero);
+        }
+
+        [Test]
+        public void AFreeLeafKeepsItsMomentumSlowsDownBouncesAndLatches()
+        {
+            float spin = 5f;
+            Assert.That(DoorRules.Advance(.95f, ref spin, .02f), Is.EqualTo(1f));
+            Assert.That(spin, Is.EqualTo(-5f * ActorTuning.DoorBounce).Within(1e-5f), "The leaf bounces off its stop.");
+            spin = -5f;
+            Assert.That(DoorRules.Advance(-.95f, ref spin, .02f), Is.EqualTo(-1f));
+            Assert.That(spin, Is.GreaterThan(0f));
+            spin = 1f;
+            Assert.That(DoorRules.Advance(.2f, ref spin, .1f), Is.EqualTo(.3f).Within(1e-5f));
+            float coasting = DoorRules.Coast(1f, .1f, 90f);
+            Assert.That(coasting, Is.LessThan(1f).And.GreaterThan(.5f), "A free leaf keeps most of its spin for a moment.");
+            Assert.That(DoorRules.Coast(.1f, 1f, 90f), Is.Zero, "The hinge stops a slow leaf.");
+            Assert.That(DoorRules.Steer(0f, 2f, 1, .01f, 90f), Is.EqualTo(ActorTuning.DoorPawAcceleration / 90f * .01f).Within(1e-5f));
+            Assert.That(DoorRules.Steer(0f, 2f, 2, .01f, 90f), Is.EqualTo(ActorTuning.DoorPawAcceleration / 90f * .02f).Within(1e-5f),
+                "Two paws speed the leaf up twice as fast.");
+            Assert.True(DoorRules.Latches(.02f, .1f, 90f), "A slow leaf near the frame latches.");
+            Assert.False(DoorRules.Latches(.1f, 0f, 90f), "A leaf open wider does not.");
+            Assert.False(DoorRules.Latches(.02f, 1f, 90f), "A fast leaf swings past the latch.");
+        }
+
+        [Test]
+        public void AnEnemyShovesTheLeafTheWayItWalks()
+        {
+            var arm = new Vector3(.8f, 0f, 0f);
+            Assert.That(DoorRules.ShoveSide(arm, Vector3.back, Vector3.up), Is.EqualTo(1), "Walking to -z turns the leaf to -z.");
+            Assert.That(DoorRules.ShoveSide(arm, Vector3.forward, Vector3.up), Is.EqualTo(-1));
+            Assert.That(DoorRules.ShoveSide(arm, new Vector3(.3f, 0f, -1f), Vector3.up), Is.EqualTo(1), "A slanted stride still shoves.");
+            Assert.That(DoorRules.ShoveSide(arm, Vector3.right, Vector3.up), Is.Zero, "Walking along the leaf does not turn it.");
+            Assert.That(DoorRules.ShoveSide(Vector3.zero, Vector3.back, Vector3.up), Is.Zero, "A shove at the hinge does not turn it.");
+        }
+
+        [Test]
+        public void TheLeafStopsAtABodyButMayLeaveIt()
+        {
+            var leaf = TestLeaf();
+            var cat = new Vector3(.5f, 0f, .3f);
+            const float radius = .25f;
+            Assert.That(DoorRules.Depth(leaf, Hinge, cat, radius, 0f), Is.LessThan(0f), "The shut leaf is clear of the cat.");
+            Assert.That(DoorRules.Depth(leaf, Hinge, cat, radius, -.2f), Is.GreaterThan(0f));
+            Assert.True(DoorRules.Strikes(leaf, Hinge, cat, radius, 0f, -.2f), "The leaf may not swing into the cat.");
+            Assert.False(DoorRules.Strikes(leaf, Hinge, cat, radius, -.2f, 0f), "It may swing out of the cat.");
+            Assert.False(DoorRules.Strikes(leaf, Hinge, cat, radius, 0f, .3f), "It may swing away from the cat.");
+            // A fast step that would jump over a thin body still meets it in the middle.
+            var thin = new Vector3(.6f, 0f, .6f);
+            Assert.True(DoorRules.Strikes(leaf, Hinge, thin, .08f, 0f, -1f));
         }
     }
 }

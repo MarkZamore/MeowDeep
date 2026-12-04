@@ -55,7 +55,6 @@ namespace MeowDeep
                 input.emote = action.emote;
                 input.colorSelection = action.colorSelection;
                 input.quickSlot = action.quickSlot;
-                input.leaveWardrobe = action.leaveWardrobe;
                 input.toss = action.toss;
                 input.voiceCommand = action.voiceCommand;
                 return input;
@@ -67,7 +66,6 @@ namespace MeowDeep
         string requestedScene;
         readonly Queue<int> quickSelections = new Queue<int>();
         int lastSnapshot = -1, localColor, localSequence, localShopOrder;
-        bool localLeaveWardrobe;
         double nextBroadcast;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -252,6 +250,9 @@ namespace MeowDeep
             State.finalArtifactTaken = false;
             State.mimicChestIndex = -1;
             State.openedChests = State.keyChests = State.openDoors = State.reversedDoors = State.voiceSwitches = 0;
+            State.brokenDoors = 0;
+            State.doorAngles = Array.Empty<float>();
+            State.doorDebris = Array.Empty<DoorDebris>();
             State.keyChestsOpen = State.gateKeys = 0;
             State.keyChestMask = State.claimedChestGear = 0;
             State.chestGear = Array.Empty<ChestGear>();
@@ -382,7 +383,6 @@ namespace MeowDeep
             if (quickSelections.Count != 0) input.quickSlot = quickSelections.Dequeue();
             if (localShopOrder != 0) { input.shopOrder = localShopOrder; localShopOrder = 0; }
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
-            if (localLeaveWardrobe) { input.leaveWardrobe = true; localLeaveWardrobe = false; }
             if (queuedVoice != 0) { input.voiceCommand = queuedVoice; queuedVoice = 0; }
             if (input.interact && ShopsOpen) OpenStationPanelIfAimed(input);
             if (IsHost) HostInput(LocalId, input);
@@ -405,7 +405,7 @@ namespace MeowDeep
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning || input.sceneEpoch != State.sceneEpoch || input.hostEpoch != State.hostEpoch ||
                 input.sequence <= 0 ||
                 !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch) || !Finite(input.toss) ||
-                !Finite(input.voice)) return;
+                !Finite(input.voice) || !Finite(input.doorDrag)) return;
             var actor = State.Find(id);
             if (actor == null || !actor.CanAct) return;
             if (!controls.TryGetValue(id, out var control)) controls[id] = control = new Controls();
@@ -416,6 +416,7 @@ namespace MeowDeep
             input.move = Vector2.ClampMagnitude(input.move, 1);
             input.pitch = Mathf.Clamp(input.pitch, -78, 78);
             input.yaw = Mathf.Repeat(input.yaw, 360);
+            input.doorDrag = Mathf.Repeat(input.doorDrag, DoorRules.DragWrap);
             control.Receive(input, Time.realtimeSinceStartupAsDouble);
         }
 
@@ -479,7 +480,6 @@ namespace MeowDeep
                 if (input.colorSelection is >= 1 and <= CrewMember.CoatCount && State.phase == "Lobby" &&
                     CanChooseColor(actor, map, action.yaw, action.pitch))
                     actor.color = input.colorSelection - 1;
-                if (input.leaveWardrobe && State.phase == "Lobby" && NearColor(actor, map)) StepOffWardrobe(actor, map);
                 if (action.drop || action.interact || action.toss > 0 || action.voiceCommand != 0 ||
                     action.useItem || action.shopOrder != 0)
                 {
@@ -500,6 +500,8 @@ namespace MeowDeep
                 ApplyRelicEffect(actor, dt);
                 if (State.transitioning) return;
             }
+            // The paws have stroked the doors; now every leaf swings by one step.
+            FloorDoor.Simulate(State, map.gameObject.scene, dt);
             if (State.defeatRemaining >= 0)
             {
                 State.defeatRemaining -= dt;
@@ -530,15 +532,17 @@ namespace MeowDeep
 
         internal void BroadcastSoon() => nextBroadcast = 0;
 
-        static bool NearColor(CrewMember actor, WorldMap map)
+        // Stepping within 1.5 m of the rug opens the colour panel; it stays open, and colours are accepted, a little
+        // further out, so the panel does not flicker at the edge.
+        static bool NearColor(CrewMember actor, WorldMap map, float radius = 1.5f)
         {
             Vector3 delta = actor.position - map.color;
-            return Mathf.Abs(delta.y) < 2 && delta.x * delta.x + delta.z * delta.z < 2.25f;
+            return Mathf.Abs(delta.y) < 2 && delta.x * delta.x + delta.z * delta.z < radius * radius;
         }
 
         static bool CanChooseColor(CrewMember actor, WorldMap map, float yaw, float pitch)
         {
-            if (NearColor(actor, map)) return true;
+            if (NearColor(actor, map, WardrobeKeepRadius)) return true;
             var target = CrewMotion.Aim(actor, yaw, pitch);
             return target && target.kind == StationKind.Color;
         }
@@ -548,7 +552,6 @@ namespace MeowDeep
             quickSelections.Clear();
             localColor = 0;
             localShopOrder = 0;
-            localLeaveWardrobe = false;
             queuedVoice = 0;
         }
 
@@ -585,44 +588,35 @@ namespace MeowDeep
             return true;
         }
 
-        // The fur tile is a placeholder wardrobe. Closing its panel moves the cat beside the tile,
-        // facing the room, so the panel does not reopen at once.
-        public void LeaveWardrobe()
+        // The wardrobe rug: the fur colour panel stays open while the cat stands on the rug or aims at the wardrobe,
+        // a little beyond the radius that opens it, so it does not flicker at the edge. The cat keeps walking and
+        // looking around in first person and sees its new coat in the mirror.
+        public bool WardrobeInReach
         {
-            var actor = State.Find(LocalId);
-            var map = WorldMap.Current;
-            if (waitingForMap || State.transitioning || actor == null || !actor.CanAct || map == null ||
-                State.phase != "Lobby" || IsHost && !RadioLink.CanAdvance || !NearColor(actor, map)) return;
-            ActorStage.Face(WardrobeExitYaw(map));
-            localLeaveWardrobe = true;
+            get
+            {
+                var actor = State.Find(LocalId);
+                var map = WorldMap.Current;
+                if (!active || waitingForMap || State.transitioning || actor == null || !actor.CanAct || !map ||
+                    State.phase != "Lobby") return false;
+                if (NearColor(actor, map, WardrobeKeepRadius)) return true;
+                var target = CrewMotion.Aim(actor);
+                return target && target.kind == StationKind.Color;
+            }
         }
 
-        static float WardrobeExitYaw(WorldMap map)
-        {
-            Vector3 away = -map.color; away.y = 0;
-            if (away.sqrMagnitude < .01f) away = Vector3.forward;
-            return Quaternion.LookRotation(away).eulerAngles.y;
-        }
+        const float WardrobeKeepRadius = 1.8f;
 
-        internal static Vector3 WardrobeExit(WorldMap map)
+        // The local cat stands on the wardrobe rug, where the colour panel opens by itself.
+        public bool OnWardrobeRug
         {
-            Vector3 away = -map.color; away.y = 0;
-            away = away.sqrMagnitude < .01f ? Vector3.forward : away.normalized;
-            Vector3 spot = map.color + away * 2.6f;
-            spot.y = map.color.y + .02f;
-            if (Physics.Raycast(spot + Vector3.up * 3f, Vector3.down, out var ground, 6f,
-                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
-                spot.y = ground.point.y + .02f;
-            return spot;
-        }
-
-        void StepOffWardrobe(CrewMember actor, WorldMap map)
-        {
-            actor.position = WardrobeExit(map);
-            actor.velocity = Vector3.zero;
-            actor.yaw = WardrobeExitYaw(map);
-            actor.pitch = 0;
-            BroadcastSoon();
+            get
+            {
+                var actor = State.Find(LocalId);
+                var map = WorldMap.Current;
+                return active && !waitingForMap && !State.transitioning && actor != null && actor.CanAct && map &&
+                    State.phase == "Lobby" && NearColor(actor, map);
+            }
         }
 
         public void ChooseColor(int color)

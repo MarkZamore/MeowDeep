@@ -75,7 +75,9 @@ namespace MeowDeep
             for (int i = 0; i < count; i++)
             {
                 var hit = voiceHits[i].collider;
-                if (hit.transform.IsChildOf(target) || CrewMotion.IsActor(hit, actor.id) || hit.attachedRigidbody) continue;
+                // Loose props do not hide a target; a door leaf, which moves as a kinematic body, does.
+                if (hit.transform.IsChildOf(target) || CrewMotion.IsActor(hit, actor.id) ||
+                    hit.attachedRigidbody && !hit.attachedRigidbody.isKinematic) continue;
                 if (voiceHits[i].distance < distance - .15f) return false;
             }
             return true;

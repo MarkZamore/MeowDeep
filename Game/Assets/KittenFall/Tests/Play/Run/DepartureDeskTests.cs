@@ -16,11 +16,11 @@ namespace MeowDeep.Tests
         Expedition Session => Expedition.I;
         CrewMember Local => Session.State.Find(Session.LocalId);
 
-        static IEnumerator Until(Func<bool> condition)
+        static IEnumerator Until(Func<bool> condition, string what = "the local game")
         {
             double limit = Time.realtimeSinceStartupAsDouble + 40;
             while (!condition() && Time.realtimeSinceStartupAsDouble < limit) yield return null;
-            Assert.True(condition(), "Timed out waiting for the local game.");
+            Assert.True(condition(), "Timed out waiting for " + what + ".");
         }
 
         [UnitySetUp] public IEnumerator AtDesk()
@@ -34,6 +34,8 @@ namespace MeowDeep.Tests
             Session.TestMode = true;
             Session.HostReady("test-host", "Рысь");
             yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" && !Session.State.transitioning);
+            // Panels do not open while the arrival flight into the lobby holds the input.
+            yield return Until(() => !ScreenCinema.BlocksInput, "the lobby arrival to finish");
         }
 
         [UnityTearDown] public IEnumerator BackInMenu()
@@ -163,12 +165,12 @@ namespace MeowDeep.Tests
             CollectionAssert.AreEqual(new string[Hotbar.Size], Local.quickSlots);
         }
 
-        [UnityTest] public IEnumerator WardrobeTilePreviewsFurAndStepsOffOnClose()
+        [UnityTest] public IEnumerator WardrobeRugPreviewsFurUntilTheCatWalksOff()
         {
             var map = WorldMap.Current;
             Local.position = map.color + Vector3.up * .05f;
             Local.velocity = Vector3.zero;
-            yield return Until(() => GameScreen.CurrentPage == "Colors");
+            yield return Until(() => GameScreen.CurrentPage == "Colors", "the colour panel on the rug");
             Assert.True(GameScreen.WardrobeOpen);
             for (int color = 0; color < CrewMember.CoatCount; color++)
             {
@@ -176,8 +178,9 @@ namespace MeowDeep.Tests
                 Assert.AreEqual(color, Local.color);
             }
             Assert.AreEqual(5, Local.color);
-            Session.LeaveWardrobe();
-            yield return Until(() => new Vector2(Local.position.x - map.color.x, Local.position.z - map.color.z).magnitude > 2f);
+            Local.position = OffTheRug(map);
+            Local.velocity = Vector3.zero;
+            yield return Until(() => GameScreen.CurrentPage == "Play", "the panel to close off the rug");
             Assert.AreEqual(5, Local.color);
             Assert.AreEqual("Lobby", Session.State.scene);
 
@@ -193,6 +196,20 @@ namespace MeowDeep.Tests
                 Assert.AreEqual(2, Local.color);
             }
             finally { Expedition.PanelRequested -= TrackPanel; }
+        }
+
+        // Open floor 2.6 m from the rug towards the middle of the hall, beyond the radius that keeps the panel open.
+        static Vector3 OffTheRug(WorldMap map)
+        {
+            var away = -map.color;
+            away.y = 0;
+            away = away.sqrMagnitude < .01f ? Vector3.forward : away.normalized;
+            var spot = map.color + away * 2.6f;
+            spot.y = map.color.y + .02f;
+            if (Physics.Raycast(spot + Vector3.up * 3f, Vector3.down, out var ground, 6f,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
+                spot.y = ground.point.y + .02f;
+            return spot;
         }
 
         static void AimAtWardrobeEdge(CrewMember actor, WorldMap map)
@@ -218,7 +235,7 @@ namespace MeowDeep.Tests
             guest.velocity = Vector3.zero;
             int originalHostColor = Local.color;
             var action = new PilotInput { sequence = 1, sceneEpoch = Session.State.sceneEpoch,
-                hostEpoch = Session.State.hostEpoch - 1, colorSelection = 6, leaveWardrobe = true, quickSlot = 3 };
+                hostEpoch = Session.State.hostEpoch - 1, colorSelection = 6, quickSlot = 3 };
             Session.HostInput(guest.id, action);
             yield return new WaitForFixedUpdate();
             Assert.AreEqual(0, guest.color);
@@ -226,13 +243,14 @@ namespace MeowDeep.Tests
             action.hostEpoch = Session.State.hostEpoch;
             Session.HostInput(guest.id, action);
             yield return Until(() => guest.color == 5 && guest.selectedSlot == 3);
-            Assert.Greater(new Vector2(guest.position.x - map.color.x, guest.position.z - map.color.z).magnitude, 2);
             Assert.AreEqual(originalHostColor, Local.color);
             Assert.AreEqual(0, Local.selectedSlot);
 
+            // Off the rug the guest chooses a colour by aiming at the wardrobe.
+            guest.position = OffTheRug(map);
+            guest.velocity = Vector3.zero;
             AimAtWardrobeEdge(guest, map);
             action.sequence = 2;
-            action.leaveWardrobe = false;
             action.quickSlot = 0;
             action.colorSelection = 3;
             action.yaw = guest.yaw;

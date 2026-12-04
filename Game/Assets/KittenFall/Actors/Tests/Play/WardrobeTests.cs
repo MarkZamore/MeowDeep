@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -51,7 +52,10 @@ namespace MeowDeep.Tests
                 yield return new WaitForSecondsRealtime(.35f);
                 var texture = mirror.glass.sharedMaterial.mainTexture as RenderTexture;
                 Assert.NotNull(texture, "The glass must display the live reflection.");
-                Assert.AreEqual(256, Mathf.Max(texture.width, texture.height));
+                int side = Mathf.Max(texture.width, texture.height);
+                CollectionAssert.Contains(LobbyMirror.Sizes, side, "The texture is one of the quality steps.");
+                Assert.That(side, Is.LessThanOrEqualTo(LobbyMirror.Sizes[LobbyMirror.Step]), "The quality step caps the texture.");
+                Assert.AreEqual(side, mirror.TextureSide);
                 var skin = body.GetComponentInChildren<SkinnedMeshRenderer>();
                 Assert.AreEqual(ShadowCastingMode.ShadowsOnly, skin.shadowCastingMode);
                 var reflection = ReadPixels(texture);
@@ -81,8 +85,27 @@ namespace MeowDeep.Tests
             yield return null;
         }
 
+        // The spawn point nearest to the rug among those beyond the radius that keeps the colour panel open.
+        static Vector3 OffTheRug(WorldMap map)
+        {
+            var best = Vector3.zero;
+            float nearest = float.PositiveInfinity;
+            foreach (var spawn in map.spawns)
+            {
+                var flat = spawn - map.color;
+                flat.y = 0;
+                if (flat.magnitude > 2.2f && flat.magnitude < nearest)
+                {
+                    nearest = flat.magnitude;
+                    best = spawn;
+                }
+            }
+            Assert.That(nearest, Is.LessThan(float.PositiveInfinity), "No spawn point lies beyond the rug.");
+            return best;
+        }
+
         [UnityTest]
-        public IEnumerator WardrobeTurnsTheDrawnCatTowardsItsCamera()
+        public IEnumerator TheRugShowsTheColourPanelWhileTheCatStaysInFirstPerson()
         {
             var session = Expedition.I;
             yield return EnterLobby(session);
@@ -90,11 +113,8 @@ namespace MeowDeep.Tests
             try
             {
                 var member = session.State.Find(session.LocalId);
-                var wardrobe = WorldMap.Current.color;
-                // Walk onto the tile facing the wardrobe, away from the camera on the room side.
-                float towardsWardrobe = Quaternion.LookRotation(new Vector3(wardrobe.x, 0, wardrobe.z)).eulerAngles.y;
-                ActorStage.Face(towardsWardrobe);
-                member.yaw = towardsWardrobe;
+                var map = WorldMap.Current;
+                var wardrobe = map.color;
                 member.position = wardrobe + Vector3.up * .05f;
                 member.velocity = Vector3.zero;
                 while (!GameScreen.WardrobeOpen)
@@ -102,15 +122,59 @@ namespace MeowDeep.Tests
                     Assert.Less(Time.realtimeSinceStartup, deadline);
                     yield return null;
                 }
-                yield return new WaitForSeconds(.6f);
-                var body = ActorStage.Body(member);
-                var toCamera = ActorStage.PlayerCamera.transform.position - body.transform.position;
-                toCamera.y = 0;
-                Assert.Greater(Vector3.Dot(body.transform.forward, toCamera.normalized), .9f, "The cat must face the wardrobe camera.");
-                Assert.That(Mathf.Abs(Mathf.DeltaAngle(member.yaw, towardsWardrobe)), Is.LessThan(1f),
-                    "Only the drawn body turns: the cat still faces the wardrobe.");
+                yield return new WaitForSeconds(.4f);
+                Assert.That(Vector3.Distance(ActorStage.PlayerCamera.transform.position, CrewMotion.Eyes(member)), Is.LessThan(1f),
+                    "The view stays at the cat's face: no wardrobe camera.");
+                Assert.False(GameScreen.BlocksInput, "The cat keeps walking and looking round while the panel is open.");
                 session.ChooseColor(4);
                 Assert.AreEqual(4, member.color);
+                Assert.True(GameScreen.WardrobeOpen, "Choosing a colour keeps the panel open.");
+
+                // "Готово" hides the panel while the cat still stands on the rug.
+                var screen = Object.FindFirstObjectByType<GameScreen>();
+                typeof(GameScreen).GetMethod("Back", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(screen, null);
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.AreEqual("Play", GameScreen.CurrentPage, "The dismissed panel stays hidden on the rug.");
+
+                // Walking off the rug, looking away from the wardrobe, closes the panel.
+                var off = OffTheRug(map);
+                var away = off - wardrobe;
+                away.y = 0;
+                float yaw = Quaternion.LookRotation(away).eulerAngles.y;
+                ActorStage.Face(yaw);
+                member.yaw = yaw;
+                member.pitch = 0;
+                member.position = off;
+                member.velocity = Vector3.zero;
+                deadline = Time.realtimeSinceStartup + 5f;
+                while (GameScreen.WardrobeOpen)
+                {
+                    Assert.Less(Time.realtimeSinceStartup, deadline, "Leaving the rug closes the panel.");
+                    yield return null;
+                }
+                Assert.AreEqual("Play", GameScreen.CurrentPage);
+                Assert.AreEqual(4, member.color, "The chosen colour stays.");
+
+                for (int i = 0; i < 10; i++) yield return null;
+                Assert.AreEqual("Play", GameScreen.CurrentPage);
+
+                // Back on the rug the panel shows again, and walking off closes it.
+                member.position = wardrobe + Vector3.up * .05f;
+                member.velocity = Vector3.zero;
+                deadline = Time.realtimeSinceStartup + 5f;
+                while (!GameScreen.WardrobeOpen)
+                {
+                    Assert.Less(Time.realtimeSinceStartup, deadline, "Stepping back on the rug shows the panel again.");
+                    yield return null;
+                }
+                member.position = off;
+                member.velocity = Vector3.zero;
+                deadline = Time.realtimeSinceStartup + 5f;
+                while (GameScreen.WardrobeOpen)
+                {
+                    Assert.Less(Time.realtimeSinceStartup, deadline, "Leaving the rug closes the panel.");
+                    yield return null;
+                }
             }
             finally { session.Leave(); }
             yield return null;

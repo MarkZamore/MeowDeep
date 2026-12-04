@@ -46,7 +46,9 @@ namespace MeowDeep
         public static bool ChatOpen => instance && instance.page == ScreenPage.Chat;
         public static bool WardrobeOpen => instance && instance.page == ScreenPage.Colors;
         internal static bool ShopOpen => instance && instance.page == ScreenPage.Shop;
-        public static bool BlocksInput => ScreenCinema.BlocksInput || OverlayOpen || Time.frameCount == consumed || DirectorConsole.BlocksInput;
+        // The wardrobe panel lets the cat keep walking; it only takes the mouse (see ActorStage).
+        public static bool BlocksInput => ScreenCinema.BlocksInput || OverlayOpen && !WardrobeOpen || Time.frameCount == consumed ||
+            DirectorConsole.BlocksInput;
         public static string CurrentPage => instance ? instance.page.ToString() : "";
         public static string CurrentFocus => instance ? instance.focused : "";
         static bool ConsoleBlocksInput() => DirectorConsole.IsOpen || DirectorConsole.ConsumedFrame;
@@ -93,7 +95,7 @@ namespace MeowDeep
         {
             if (!WorldMap.Current || ScreenCinema.BlocksInput) return;
             if (which=="Slots") { difficulty=1; unlocked=Mathf.Max(1,Expedition.I.Unlocked); Show(ScreenPage.Slots); }
-            else if (which=="Colors") Show(ScreenPage.Colors);
+            else if (which=="Colors" && page==ScreenPage.Play) { rugDismissed=false; Show(ScreenPage.Colors); }
             else if (which=="Shop")
             {
                 shownShopReceipt=Local?.shopReceipt??0;
@@ -103,7 +105,6 @@ namespace MeowDeep
         }
         void Show(ScreenPage next)
         {
-            if (page==ScreenPage.Colors && next!=ScreenPage.Colors) Expedition.I?.LeaveWardrobe();
             page=next; controls.Clear();
             menuScroll = Vector2.zero;
             menuContentHeight = 0;
@@ -118,9 +119,12 @@ namespace MeowDeep
             notice=RadioLink.Clean(line??"");
             notifyUntil=Time.unscaledTime+8;
         }
+        // On the rug the right mouse button turns the view, so the cursor hides while it is held.
+        internal static bool LookingAround => WardrobeOpen && Mouse.current != null && Mouse.current.rightButton.isPressed;
+
         void CursorState()
         {
-            bool show = OverlayOpen && !ScreenCinema.BlocksInput || DirectorConsole.IsOpen;
+            bool show = OverlayOpen && !LookingAround && !ScreenCinema.BlocksInput || DirectorConsole.IsOpen;
             var state = show ? CursorLockMode.None : CursorLockMode.Locked;
             if (Cursor.lockState!=state) Cursor.lockState=state;
             if (Cursor.visible!=show) Cursor.visible=show;
@@ -130,6 +134,16 @@ namespace MeowDeep
         {
             if (page == ScreenPage.Shop && (Local?.CanAct != true || !Expedition.I.ShopsOpen))
                 Show(ScreenPage.Play);
+            // The fur panel belongs to the rug: it shows while the cat stands on the rug, also after a dialog or a
+            // cut scene that was open when the cat stepped on it, and stepping off closes it.
+            // "Готово" or Esc hides it until the cat steps off the rug or uses the wardrobe again.
+            var session = Expedition.I;
+            if (session?.OnWardrobeRug != true) rugDismissed = false;
+            if (page == ScreenPage.Colors && session?.WardrobeInReach != true)
+                Show(ScreenPage.Play);
+            else if (page == ScreenPage.Play && !rugDismissed && session && session.OnWardrobeRug && WorldMap.Current &&
+                !ScreenCinema.BlocksInput)
+                Show(ScreenPage.Colors);
             CursorState();
             fps=Mathf.Lerp(fps,1f/Mathf.Max(.001f,Time.unscaledDeltaTime),.045f);
             if (Mouse.current!=null)
@@ -288,6 +302,7 @@ namespace MeowDeep
                 case ScreenPage.Overwrite: Show(recoveredId!=null?ScreenPage.Recovered:ScreenPage.Run); break;
                 case ScreenPage.Leave: case ScreenPage.Peers: case ScreenPage.Addresses: Show(ScreenPage.Pause); break;
                 case ScreenPage.Quit: Show(quitFrom); break;
+                case ScreenPage.Colors: rugDismissed=true; Show(ScreenPage.Play); break;
                 default: Show(ScreenPage.Play); break;
             }
         }
@@ -344,11 +359,12 @@ namespace MeowDeep
             {
                 if (Event.current.type==EventType.Repaint) controls.Clear();
                 if (page==ScreenPage.Main) MainMenu();
-                else if (page==ScreenPage.Play || page==ScreenPage.Chat || page==ScreenPage.Emotes)
+                else if (page==ScreenPage.Play || page==ScreenPage.Chat || page==ScreenPage.Emotes || page==ScreenPage.Colors)
                 {
                     if (WorldMap.Current && !DirectorConsole.HideHud) { Hud(); VoiceHud(); }
                     if (page==ScreenPage.Chat) Chat();
                     if (page==ScreenPage.Emotes) Wheel();
+                    if (page==ScreenPage.Colors) Wardrobe();
                 }
                 else if (scene == "Menu") MenuDialog();
                 else Dialog();

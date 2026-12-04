@@ -135,6 +135,8 @@ namespace MeowDeep
         public static void Pickup(Vector3 p) => World("ingredient-pickup",p,.85f);
         // Placeholder impact of a dropped or thrown item until it has its own clip.
         public static void Thud(Vector3 p, float gain) => World("step-stone-0"+(Mathf.Abs(Mathf.RoundToInt(p.x*7+p.z*3)%3)+1),p,Mathf.Clamp01(gain));
+        // A door torn off its hinges: splintering wood and a heavy knock.
+        public static void DoorBreak(Vector3 p) => World("door-break",p,1f);
 
         public static AudioSource AttachBell(GameObject item)
         {

@@ -18,9 +18,7 @@ namespace MeowDeep
         Camera playerCamera;
         CrewMember lastSnapshot;
         int sequence, acknowledged = -1, spectator = -1, hostEpoch, sceneEpoch;
-        const float WardrobeTurnSpeed = 540f; // Degrees per second.
-        float yaw, pitch, pressStarted = -1f, chargeStarted = -1f, toss, wardrobeTurn;
-        bool wardrobeTurning;
+        float yaw, pitch, pressStarted = -1f, chargeStarted = -1f, toss, doorDrag, quake;
         Quaternion impactLook;
         bool initializedLook, jump, use, useItem, drop, reachLeft, reachRight;
         public static bool DirectorActive { get; set; }
@@ -68,7 +66,20 @@ namespace MeowDeep
         // The paw buttons that the local cat sent with its last input.
         internal static bool Reaching(bool left) => instance && (left ? instance.reachLeft : instance.reachRight);
 
-        // Turns the local view, for example after the wardrobe moves the cat.
+        // A paw of the local cat holds a door leaf, so the mouse stroke forward and back turns the leaf, not the view.
+        public static bool DraggingDoor { get; private set; }
+
+        // Shakes the own view, strongest beside the source and gone at ActorTuning.DoorShakeRadius.
+        internal static void Shake(Vector3 source, float strength)
+        {
+            if (!instance) return;
+            var camera = instance.playerCamera;
+            float distance = camera ? Vector3.Distance(camera.transform.position, source) : 0f;
+            float amount = strength * Mathf.Clamp01(1f - distance / ActorTuning.DoorShakeRadius);
+            instance.quake = Mathf.Clamp01(Mathf.Max(instance.quake, amount));
+        }
+
+        // Turns the local view, for example when a test or a cut places the cat.
         internal static void Face(float newYaw, float newPitch = 0)
         {
             if (!instance) return;
@@ -109,6 +120,7 @@ namespace MeowDeep
             initializedLook = false;
             ClearActions();
             sway.Reset();
+            quake = 0f;
             DirectorActive = false;
         }
 
@@ -117,6 +129,7 @@ namespace MeowDeep
             jump = use = useItem = drop = reachLeft = reachRight = false;
             pressStarted = chargeStarted = -1f;
             toss = 0;
+            DraggingDoor = false;
             CrewMotion.SelectedEmote = 0;
         }
 
@@ -199,16 +212,21 @@ namespace MeowDeep
                 ClearActions();
                 return;
             }
+            // The wardrobe panel frees the cursor to pick a coat: the cat still walks, the mouse turns the view only
+            // while the right button is held, and the buttons press the panel, not the paws.
+            bool wardrobe = GameScreen.WardrobeOpen;
+            DraggingDoor = !wardrobe && HoldsDoor(actor);
             var mouse = Mouse.current;
-            if (mouse != null)
+            if (mouse != null && (!wardrobe || GameScreen.LookingAround))
             {
                 Vector2 delta = mouse.delta.ReadValue() * (.10f * GameSettings.Data.sensitivity);
                 yaw = Mathf.Repeat(yaw + delta.x, 360f);
-                pitch = Mathf.Clamp(pitch - delta.y, -ActorTuning.MaxPitch, ActorTuning.MaxPitch);
+                if (DraggingDoor) doorDrag = DoorRules.AddDrag(doorDrag, delta.y);
+                else pitch = Mathf.Clamp(pitch - delta.y, -ActorTuning.MaxPitch, ActorTuning.MaxPitch);
             }
             jump |= CrewControls.Pressed("jump");
             use |= CrewControls.Pressed("interact");
-            useItem |= LootKinds.Parse(LootKinds.InPaws(actor), out var kind, out _) &&
+            useItem |= !wardrobe && LootKinds.Parse(LootKinds.InPaws(actor), out var kind, out _) &&
                 (kind is LootKinds.Potion or LootKinds.Club) && CrewControls.Pressed("reachLeft");
             bool holding = !LootKinds.PawsEmpty(actor);
             // Q with something in the paws: a tap drops it; held past TossHoldDelay it charges a throw,
@@ -234,6 +252,23 @@ namespace MeowDeep
                     }
                 }
             }
+        }
+
+        // A held paw button whose paw grips a door leaf, as the host reported, or has just reached one locally.
+        bool HoldsDoor(CrewMember actor)
+        {
+            if (!LootKinds.PawsEmpty(actor)) return false;
+            bodies.TryGetValue(actor.id, out var body);
+            var arms = body ? body.Arms : null;
+            for (int side = 0; side < 2; side++)
+            {
+                bool left = side == 0;
+                if (!CrewControls.Held(left ? "reachLeft" : "reachRight")) continue;
+                var arm = left ? actor.leftArm : actor.rightArm;
+                if (arm.grip == ArmGrip.Surface && arm.target == 0 && FloorDoor.LeafAt(arm.hand)) return true;
+                if (arms && arms.TouchesDoor(left)) return true;
+            }
+            return false;
         }
 
         void CheckGeneration(WorldState world, CrewMember actor)
@@ -269,7 +304,7 @@ namespace MeowDeep
                 pitch = actor.pitch;
                 return;
             }
-            var input = new PilotInput { sequence = ++sequence, yaw = yaw, pitch = pitch, voice = VoiceEar.NoiseLevel };
+            var input = new PilotInput { sequence = ++sequence, yaw = yaw, pitch = pitch, voice = VoiceEar.NoiseLevel, doorDrag = doorDrag };
             reachLeft = reachRight = false;
             // Keep the shop counter on the same eye line while the catalog captures input.
             if (GameScreen.ShopOpen) input.crouch = actor.crouched;
@@ -278,8 +313,9 @@ namespace MeowDeep
                 input.move = new Vector2(Axis("right", "left"), Axis("forward", "back"));
                 input.sprint = CrewControls.Held("sprint");
                 input.crouch = CrewControls.Held("crouch");
-                input.reachLeft = reachLeft = CrewControls.Held("reachLeft");
-                input.reachRight = reachRight = CrewControls.Held("reachRight");
+                bool paws = !GameScreen.WardrobeOpen;
+                input.reachLeft = reachLeft = paws && CrewControls.Held("reachLeft");
+                input.reachRight = reachRight = paws && CrewControls.Held("reachRight");
                 input.jump = jump;
                 input.interact = use;
                 input.useItem = useItem;
@@ -367,17 +403,6 @@ namespace MeowDeep
             if (firstPerson) spectator = -1;
             else if (spectator < 0 && !local.participated && local.reaction == CrewReaction.Normal) spectator = 0;
             CrewMember watching = firstPerson || spectator < 0 ? local : Spectate(party) ?? local;
-            bool wardrobe = GameScreen.WardrobeOpen && !DirectorActive && firstPerson && local.CanAct;
-            // In the wardrobe the own cat turns round to face the camera, which stands on the room side.
-            // Only the drawn body turns: the cat keeps facing the wardrobe, so choosing a coat still works.
-            if (wardrobe)
-            {
-                float turnTo = WardrobeFacing(local).eulerAngles.y;
-                if (!wardrobeTurning) wardrobeTurn = local.yaw;
-                wardrobeTurning = true;
-                wardrobeTurn = Mathf.MoveTowardsAngle(wardrobeTurn, turnTo, WardrobeTurnSpeed * Time.deltaTime);
-            }
-            else wardrobeTurning = false;
             foreach (var member in party)
             {
                 var body = Body(member);
@@ -392,8 +417,8 @@ namespace MeowDeep
                     else if (member != local)
                         pose = body.Presentation.Remote(displayed);
                 }
-                body.Present(displayed, !DirectorActive && firstPerson && member == local && !wardrobe,
-                    session.IsHost && RadioLink.CanAdvance, wardrobe && member == local ? wardrobeTurn : (float?)null, pose);
+                body.Present(displayed, !DirectorActive && firstPerson && member == local,
+                    session.IsHost && RadioLink.CanAdvance, null, pose);
             }
             // Paws can hold partners, so draw them once every body stands in its final place.
             foreach (var member in party)
@@ -420,18 +445,11 @@ namespace MeowDeep
                 return;
             }
             bodies.TryGetValue(watching.id, out var bodyView);
-            if (wardrobe && bodyView || !firstPerson)
-            {
-                sway.Reset();
-                playerCamera.fieldOfView = sway.FieldOfView;
-            }
-            if (wardrobe && bodyView)
-            {
-                WardrobeView(local, bodyView);
-                return;
-            }
             if (!firstPerson)
             {
+                sway.Reset();
+                quake = 0f;
+                playerCamera.fieldOfView = sway.FieldOfView;
                 if (session.IsSolo && session.State.defeatRemaining == 0) return;
                 Vector3 center = (bodyView ? bodyView.DrawnCenter : CrewMotion.Eyes(watching)) + Vector3.up * .12f;
                 var offset = Quaternion.Euler(0, bodyView ? bodyView.DrawnPose.yaw : watching.yaw, 0) * new Vector3(0, .80f, -1.55f) * ActorTuning.CatScale;
@@ -461,6 +479,16 @@ namespace MeowDeep
                 aim *= Quaternion.Euler((Mathf.PerlinNoise(t * .8f, 2.1f) - .5f) * .7f * amount, 0,
                     (Mathf.PerlinNoise(3.3f, t * .8f) - .5f) * .9f * amount);
             }
+            // A breaking door shakes the view: a quick jolt that fades within a second.
+            if (quake > 0f)
+            {
+                float jolt = quake * quake;
+                float t = Time.time * 31f;
+                recoil += aim * new Vector3(Mathf.PerlinNoise(t, 5.1f) - .5f, Mathf.PerlinNoise(8.3f, t) - .5f, 0) * (.16f * jolt);
+                aim *= Quaternion.Euler((Mathf.PerlinNoise(t, 1.7f) - .5f) * 7f * jolt, (Mathf.PerlinNoise(2.9f, t) - .5f) * 5f * jolt,
+                    (Mathf.PerlinNoise(t * .9f, 4.4f) - .5f) * 6f * jolt);
+                quake = Mathf.Max(0f, quake - Time.deltaTime * 1.1f);
+            }
             Vector3 eye = bodyView ? bodyView.FirstPersonEye(target, recovery, yaw) : CrewMotion.Eyes(target);
             // The head bobs and sways with the walk and leans into turns; a run widens the view.
             sway.Step(new ViewSway.Motion
@@ -471,32 +499,6 @@ namespace MeowDeep
             playerCamera.transform.SetPositionAndRotation(eye + recoil + Quaternion.Euler(0, yaw, 0) * sway.Offset,
                 aim * sway.Tilt);
             playerCamera.fieldOfView = sway.FieldOfView;
-        }
-
-        // Second-person view of the local cat for the fur colour panel. The cat stands in the right
-        // half of the screen; the panel takes the left half.
-        void WardrobeView(CrewMember local, ActorView model)
-        {
-            Vector3 center = model.DrawnCenter + Vector3.up * .05f;
-            Vector3 offset = WardrobeFacing(local) * new Vector3(0, .35f, 2.1f) * ActorTuning.CatScale;
-            float distance = offset.magnitude;
-            if (Physics.SphereCast(center, .10f, offset / distance, out var wall, distance,
-                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore))
-                offset = offset.normalized * Mathf.Max(.4f, wall.distance - .05f);
-            Vector3 eye = center + offset;
-            var toCat = Quaternion.LookRotation(center - eye, Vector3.up);
-            // Aim to the left of the cat so that it appears on the right side of the frame.
-            Vector3 focus = center - toCat * Vector3.right * (.42f * offset.magnitude);
-            playerCamera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye, Vector3.up));
-        }
-
-        // From the cat towards the wardrobe camera: towards the middle of the guild hall, away from the wardrobe.
-        static Quaternion WardrobeFacing(CrewMember local)
-        {
-            var map = WorldMap.Current;
-            return map && map.floor == 0 && map.color.sqrMagnitude > .01f
-                ? Quaternion.LookRotation(Vector3.ProjectOnPlane(-map.color, Vector3.up).normalized)
-                : Quaternion.Euler(0, local.yaw, 0);
         }
 
         CrewMember Spectate(CrewMember[] party)

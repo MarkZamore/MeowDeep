@@ -58,6 +58,10 @@ namespace MeowDeep.Tests
             state.gateOpen = true;
             state.openDoors = 5;
             state.reversedDoors = 4;
+            state.brokenDoors = 2;
+            state.doorAngles = new float[FloorDoor.MaxDoors];
+            for (int i = 0; i < state.doorAngles.Length; i++) state.doorAngles[i] = Mathf.Round(Sample() * 500f) / 1000f;
+            state.doorDebris = new[] { new DoorDebris { index = 1, position = Vector(), rotation = Quaternion.Euler(Vector() * 90) } };
             var kinds = new[] { EnemyKind.RatKing, EnemyKind.Mimic, EnemyKind.Golem, EnemyKind.Blind };
             state.watchers = new WatcherState[kinds.Length];
             for (int i = 0; i < kinds.Length; i++)

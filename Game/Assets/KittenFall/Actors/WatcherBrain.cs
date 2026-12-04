@@ -10,6 +10,9 @@ namespace MeowDeep
     {
         static readonly List<WatcherBrain> instances = new List<WatcherBrain>();
         public static WatcherBrain Current => instances.Count > 0 ? instances[0] : null;
+        internal static IReadOnlyList<WatcherBrain> All => instances;
+        // A body that stands in the world: door leaves stop short of it.
+        internal bool Solid => deployed && !Disguised && capsule && capsule.enabled;
         public int Id { get; private set; }
         public EnemyKind Kind { get; private set; }
         public bool Disguised { get; private set; }
@@ -563,10 +566,21 @@ namespace MeowDeep
             return progressTime < 1.1f;
         }
 
+        // Walking into a door leaf shoves it away along the stride; it never swings back into the enemy, so the
+        // enemy does not get stuck opening the same door again and again. A broken leaf on the floor is kicked aside.
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
+            var stride = ActorTuning.Horizontal(hit.moveDirection);
+            if (stride.sqrMagnitude < .04f) return;
             var door = hit.collider.GetComponentInParent<FloorDoor>();
-            if (door && hit.collider == door.leaf && door.Push(transform.position)) ResetProgress();
+            if (!door || hit.collider != door.leaf) return;
+            if (door.Broken)
+            {
+                var body = hit.collider.attachedRigidbody;
+                if (body && !body.isKinematic) body.AddForceAtPosition(stride.normalized * 60f, hit.point, ForceMode.Force);
+                return;
+            }
+            if (door.Shove(this, hit.point, stride)) ResetProgress();
         }
 
         Vector3 Bypass(Vector3 direction)
@@ -580,12 +594,20 @@ namespace MeowDeep
                     ray, hits, .65f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 bool blocked = false;
                 for (int i = 0; i < n; i++)
-                    if (hits[i].collider != capsule && hits[i].normal.y < .6f &&
-                        !(hits[i].collider.GetComponentInParent<FloorDoor>() is FloorDoor door && !door.gate) &&
+                    if (hits[i].collider != capsule && hits[i].normal.y < .6f && !Gives(hits[i], ray) &&
                         !(mode == Chase && CrewMotion.IsActor(hits[i].collider, victim))) { blocked = true; break; }
                 if (!blocked && !NavMesh.Raycast(transform.position, transform.position + ray * .35f, out _, NavMesh.AllAreas)) return ray;
             }
             return Vector3.zero;
+        }
+
+        // A door leaf ahead is no obstacle while a shove along the way would still turn it.
+        bool Gives(RaycastHit hit, Vector3 ray)
+        {
+            if (!(hit.collider.GetComponentInParent<FloorDoor>() is FloorDoor door) || door.gate || door.Broken ||
+                hit.collider != door.leaf) return false;
+            var point = hit.distance > 0f ? hit.point : hit.collider.ClosestPoint(transform.position + Vector3.up * .55f);
+            return door.Yields(point, ray);
         }
 
         void ResetProgress() { progressTime = 0; lastProgress = transform.position; }

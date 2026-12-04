@@ -379,12 +379,14 @@ namespace MeowDeep.Tests
         }
 
         // A door like the floors' doors: the leaf turns a quarter round its hinge, and the collider turns with it.
+        // A positive angle swings the leaf to -z.
         FloorDoor Door(Vector3 hinge, int index)
         {
             var root = Make(new GameObject("Paw door"));
             root.SetActive(false);
             root.transform.position = hinge;
             var motion = root.AddComponent<LocationMotion>();
+            motion.closedLocalPosition = motion.openLocalPosition = hinge;
             motion.openLocalRotation = Quaternion.Euler(0, 90, 0);
             var leaf = GameObject.CreatePrimitive(PrimitiveType.Cube);
             leaf.transform.SetParent(root.transform, false);
@@ -399,68 +401,97 @@ namespace MeowDeep.Tests
             return door;
         }
 
+        // The paws, then the door, then physics: the order of the host's step.
+        static void Run(ReachArms arms, CrewMember actor, FloorDoor door, ref PilotInput input, float stroke, int ticks)
+        {
+            var state = Expedition.I.State;
+            for (int i = 0; i < ticks; i++)
+            {
+                input.doorDrag = DoorRules.AddDrag(input.doorDrag, stroke);
+                arms.Simulate(actor, input, Step);
+                door.Step(state, Step);
+                Physics.Simulate(Step);
+            }
+        }
+
+        static float LeafZ(FloorDoor door) => door.leaf.bounds.center.z;
+
         [Test]
-        public void APawPushesADoorAwayAndPullsItTowardsTheCat()
+        public void AMouseStrokePushesADoorAwayAndPullsItTowardsTheCat()
         {
             var state = Expedition.I.State;
             int openDoors = state.openDoors, reversedDoors = state.reversedDoors;
+            var angles = state.doorAngles;
             const int index = 30;
             const int bit = 1 << index;
             try
             {
                 state.openDoors &= ~bit;
                 state.reversedDoors &= ~bit;
+                state.doorAngles = System.Array.Empty<float>();
                 // The leaf closes the doorway in front of the cat, from x -0.6 to 0.6 one metre ahead.
                 var hinge = Field + new Vector3(-.6f, 0, 1f);
                 var door = Door(hinge, index);
+                float shutZ = LeafZ(door);
                 var pusher = Cat("pusher", 0, Field);
                 state.crew = new[] { pusher };
                 var arms = Arms(pusher);
-                Run(arms, pusher, new PilotInput { reachLeft = true }, 12);
+                var input = new PilotInput { reachLeft = true };
+                Run(arms, pusher, door, ref input, 0f, 12);
                 Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.Surface), "The paw holds the leaf.");
-                Assert.Zero(state.openDoors & bit, "Holding the leaf alone does not turn it.");
-                var push = new PilotInput { reachLeft = true, move = Vector2.up };
-                Run(arms, pusher, push, 8);
-                Assert.AreNotEqual(0, state.openDoors & bit, "A step towards the paw pushes the door open.");
-                var grip = pusher.leftArm.hand;
-                var swing = (state.reversedDoors & bit) == 0 ? door.SwingAt(grip) : -door.SwingAt(grip);
-                Assert.That(Vector3.Dot(swing, grip - pusher.position), Is.GreaterThan(0f), "The leaf swings away from the cat.");
-                Run(arms, pusher, default, 12);
+                Assert.Zero(door.Angle, "Holding the leaf alone does not turn it.");
+                Run(arms, pusher, door, ref input, 3f, 8);
+                Assert.That(door.Angle, Is.LessThan(-.03f), "A stroke forward turns the leaf.");
+                Assert.That(LeafZ(door), Is.GreaterThan(shutZ + .02f), "The leaf swings away from the cat.");
+                Assert.AreNotEqual(0, state.openDoors & bit);
+                Assert.That(state.doorAngles[index], Is.EqualTo(door.Angle).Within(.001f), "The snapshot carries the angle.");
+                float released = door.Angle;
+                input = default;
+                Run(arms, pusher, door, ref input, 0f, 10);
+                Assert.That(door.Angle, Is.LessThan(released - .02f), "The leaf keeps swinging after the paw lets go.");
                 Object.DestroyImmediate(door.gameObject);
                 ActorStage.Body(pusher).Controller.enabled = false;
 
                 state.openDoors &= ~bit;
                 state.reversedDoors &= ~bit;
+                state.doorAngles = System.Array.Empty<float>();
                 door = Door(hinge, index);
-                // Close to the doorway the cat stands where the leaf would swing, so a pull waits.
+                // Close to the doorway the cat stands where the leaf swings, so a pull stops at the cat.
                 var puller = Cat("puller", 0, Field + new Vector3(0, 0, .2f));
                 state.crew = new[] { puller };
                 arms = Arms(puller);
-                var pull = new PilotInput { reachLeft = true, move = Vector2.down };
-                Run(arms, puller, new PilotInput { reachLeft = true }, 12);
+                input = new PilotInput { reachLeft = true };
+                Run(arms, puller, door, ref input, 0f, 12);
                 Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.Surface));
-                Run(arms, puller, pull, 10);
-                Assert.Zero(state.openDoors & bit, "The leaf does not swing into the cat.");
-                Run(arms, puller, default, 12);
+                Run(arms, puller, door, ref input, -3f, 30);
+                Assert.That(door.Angle, Is.GreaterThanOrEqualTo(0f).And.LessThan(.45f), "The leaf does not swing into the cat.");
+                input = default;
+                Run(arms, puller, door, ref input, 0f, 12);
+                Object.DestroyImmediate(door.gameObject);
                 ActorStage.Body(puller).Controller.enabled = false;
 
-                // Out of the leaf's way a step back pulls the door towards the cat.
+                state.openDoors &= ~bit;
+                state.reversedDoors &= ~bit;
+                state.doorAngles = System.Array.Empty<float>();
+                door = Door(hinge, index);
+                // Out of the leaf's way a stroke back pulls the door towards the cat.
                 puller = Cat("puller far", 0, Field + new Vector3(.3f, 0, -.4f));
                 state.crew = new[] { puller };
                 arms = Arms(puller);
-                Run(arms, puller, new PilotInput { reachLeft = true }, 15);
+                input = new PilotInput { reachLeft = true };
+                Run(arms, puller, door, ref input, 0f, 15);
                 Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.Surface), "The paw holds the leaf from further away.");
-                Run(arms, puller, pull, 8);
-                Assert.AreNotEqual(0, state.openDoors & bit, "A step back pulls the door open.");
-                grip = puller.leftArm.hand;
-                swing = (state.reversedDoors & bit) == 0 ? door.SwingAt(grip) : -door.SwingAt(grip);
-                Assert.That(Vector3.Dot(swing, grip - puller.position), Is.LessThan(0f), "The leaf swings towards the cat.");
-                Run(arms, puller, default, 12);
+                Run(arms, puller, door, ref input, -3f, 8);
+                Assert.That(door.Angle, Is.GreaterThan(.03f), "A stroke back turns the leaf the other way.");
+                Assert.That(LeafZ(door), Is.LessThan(shutZ - .02f), "The leaf swings towards the cat.");
+                input = default;
+                Run(arms, puller, door, ref input, 0f, 12);
             }
             finally
             {
                 state.openDoors = openDoors;
                 state.reversedDoors = reversedDoors;
+                state.doorAngles = angles;
             }
         }
     }

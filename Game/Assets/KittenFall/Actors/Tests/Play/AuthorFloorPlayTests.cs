@@ -49,19 +49,27 @@ namespace MeowDeep.Tests
             }
             var door = fixtures.First(s => s.kind == StationKind.Door).GetComponent<FloorDoor>();
             var closed = door.leaf.bounds;
+            int doorBit = 1 << door.index;
+            door.Obey(game.State, VoiceCommand.Open, actor);
+            yield return new WaitForSeconds(1.5f);
+            Assert.AreNotEqual(0, game.State.openDoors & doorBit, "The word swings the door open.");
+            Assert.That(Mathf.Abs(door.Angle), Is.GreaterThan(.8f));
             var blockingBox = GameObject.CreatePrimitive(PrimitiveType.Cube);
             try
             {
                 blockingBox.transform.position = closed.center;
                 blockingBox.AddComponent<Rigidbody>().isKinematic = true;
                 Physics.SyncTransforms();
-                door.Push(closed.center + Vector3.forward);
-                Assert.AreNotEqual(0,game.State.openDoors & (1<<door.index));
-                door.Use(game.State,actor.position);
-                Assert.AreNotEqual(0,game.State.openDoors & (1<<door.index), "Crate blocks the doorway");
+                Assert.False(door.Accepts(game.State, VoiceCommand.Close), "Crate blocks the doorway");
+                door.Obey(game.State, VoiceCommand.Close, actor);
+                yield return new WaitForSeconds(.6f);
+                Assert.AreNotEqual(0, game.State.openDoors & doorBit, "Crate blocks the doorway");
                 blockingBox.SetActive(false);
-                door.Use(game.State,actor.position);
-                Assert.Zero(game.State.openDoors & (1<<door.index));
+                Physics.SyncTransforms();
+                door.Obey(game.State, VoiceCommand.Close, actor);
+                yield return new WaitForSeconds(2f);
+                Assert.Zero(game.State.openDoors & doorBit);
+                Assert.Zero(door.Angle, "The leaf latches shut.");
             }
             finally { Object.DestroyImmediate(blockingBox); }
             Use(gate);
@@ -120,7 +128,7 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
-        public IEnumerator WatcherPushesAnOpenDoorOutOfItsPath()
+        public IEnumerator WatcherShovesAShutDoorAwayAndWalksThrough()
         {
             while (!Expedition.I) yield return null;
             var game = Expedition.I;
@@ -132,35 +140,33 @@ namespace MeowDeep.Tests
             var isolated = new GameObject("Isolated door fixture");
             isolated.transform.SetPositionAndRotation(new Vector3(250f, 50f, 250f), source.transform.parent.rotation);
             var doorObject = Object.Instantiate(source.gameObject, isolated.transform, false);
-            var body = new GameObject("Watcher testing the open door");
+            var body = new GameObject("Watcher walking through the door");
             try
             {
                 var door = doorObject.GetComponent<FloorDoor>();
+                door.index = FloorDoor.MaxDoors - 1;
+                Assert.False(WorldMap.Current.GetComponentsInChildren<FloorDoor>().Any(other => other.index == door.index));
                 var closed = door.leaf.bounds;
-                int bit = 1 << door.index;
-                door.Use(game.State, closed.center);
-                Assert.AreNotEqual(0, game.State.openDoors & bit);
-                int swing = game.State.reversedDoors & bit;
-                yield return new WaitForSeconds(.45f);
-                var open = door.leaf.bounds;
-                var approach = open.extents.x < open.extents.z ? Vector3.right : Vector3.forward;
-                Vector3 start = open.center - approach * 1.15f;
-                start.y = open.min.y + .05f;
-
+                var through = door.Forward;
+                Vector3 start = closed.center - through * 1.2f;
+                start.y = closed.min.y + .05f;
                 body.transform.position = start;
                 body.AddComponent<WatcherBrain>();
                 var capsule = body.GetComponent<CharacterController>();
                 capsule.enabled = true;
                 Physics.SyncTransforms();
-                var hit = capsule.Move(approach * 1.4f);
-                Assert.AreNotEqual(swing, game.State.reversedDoors & bit,
-                    $"Contact: {hit}, closed at {closed.center}, open at {open.center}, moved from {start} to {body.transform.position}.");
-                Assert.AreNotEqual(0, game.State.openDoors & bit);
-
-                yield return new WaitForSeconds(.8f);
-                Physics.SyncTransforms();
-                capsule.Move(approach * 1.6f);
-                Assert.That(Vector3.Dot(body.transform.position - open.center, approach), Is.GreaterThan(.2f));
+                float lowest = 0f, highest = 0f;
+                for (float time = 0f; time < 3f; time += Time.deltaTime)
+                {
+                    capsule.Move(through * (1.6f * Time.deltaTime));
+                    lowest = Mathf.Min(lowest, door.Angle);
+                    highest = Mathf.Max(highest, door.Angle);
+                    yield return null;
+                }
+                Assert.That(highest, Is.GreaterThan(.4f), "The stride shoves the leaf open.");
+                Assert.That(lowest, Is.GreaterThan(-.02f), "The leaf never swings back into the watcher.");
+                Assert.That(Vector3.Dot(body.transform.position - closed.center, through), Is.GreaterThan(.6f),
+                    $"The watcher walks through the doorway instead of getting stuck: from {start} to {body.transform.position}.");
             }
             finally
             {

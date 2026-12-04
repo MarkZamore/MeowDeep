@@ -7,8 +7,8 @@ namespace MeowDeep
     // the right button the right one. A paw grips the first solid thing it touches: it drags loose props,
     // anchors on walls and partners without lifting them, and lets go on release. A gripping paw tethers
     // the cat: it walks away only as far as the arm reaches and drags a load only if the paws can move it.
-    // A paw on a door leaf opens and closes the door: walking towards the grip pushes the leaf away from the cat,
-    // stepping back pulls it towards the cat.
+    // A paw on a door leaf opens and closes the door with the mouse: a stroke forward pushes the leaf away from the
+    // cat, a stroke back pulls it towards the cat, and a faster stroke swings it faster (FloorDoor, DoorRules).
     // The host runs the grips and the pulling forces. Every machine draws the paws from the snapshot;
     // the local cat also predicts its own open paws so they follow the mouse without delay.
     // The prefab Resources/MeowDeep/ReachArms holds the settings and the look of both paws.
@@ -60,9 +60,6 @@ namespace MeowDeep
             public Vector3 normal;    // Outward normal of the gripped face in that frame.
             public int target;
             public FloorDoor door;    // The door whose leaf this paw holds.
-            public int intent;        // The way the walk turns that leaf: 1 push, -1 pull.
-            public float pressed;     // Seconds the walk has kept that way.
-            public bool spent;        // That walk has turned the leaf already; the next turn needs a new step.
 
             public void Clear()
             {
@@ -71,9 +68,6 @@ namespace MeowDeep
                 body = null;
                 target = 0;
                 door = null;
-                intent = 0;
-                pressed = 0f;
-                spent = false;
             }
         }
 
@@ -112,6 +106,9 @@ namespace MeowDeep
         readonly Vector3[] shownHand = new Vector3[2];
         readonly float[] shownExtend = new float[2];
         readonly bool[] placed = new bool[2];
+        readonly bool[] touchingDoor = new bool[2];
+        float lastDrag;
+        bool dragged;
 
         // The fields describe a cat at its authored size; its sizes grow with ActorTuning.CatScale. The aim spread
         // does not: it must stay inside a partner's capsule, which keeps its size.
@@ -213,9 +210,12 @@ namespace MeowDeep
             var settings = Settings;
             Tether(actor, before, dt);
             var frame = ArmFrame.Of(actor);
-            var wish = ActorTuning.Wish(input.move, actor.yaw);
-            actor.leftArm = Step(actor, frame, true, free && input.reachLeft, actor.leftArm, leftGrip, settings, wish, dt);
-            actor.rightArm = Step(actor, frame, false, free && input.reachRight, actor.rightArm, rightGrip, settings, wish, dt);
+            // The mouse stroke since the previous input turns a held door leaf.
+            float stroke = dragged ? DoorRules.DragDelta(input.doorDrag, lastDrag) : 0f;
+            lastDrag = input.doorDrag;
+            dragged = true;
+            actor.leftArm = Step(actor, frame, true, free && input.reachLeft, actor.leftArm, leftGrip, settings, stroke, dt);
+            actor.rightArm = Step(actor, frame, false, free && input.reachRight, actor.rightArm, rightGrip, settings, stroke, dt);
             ForgetReleasedHolds();
             Steady(frame, settings, dt);
             PlaceHitboxes(actor, frame, settings);
@@ -362,12 +362,13 @@ namespace MeowDeep
             rightGrip.Clear();
             ForgetHolds();
             DisableHitboxes();
+            dragged = false;
             actor.leftArm = default;
             actor.rightArm = default;
         }
 
         ArmState Step(CrewMember actor, in ArmFrame frame, bool leftPaw, bool reaching, ArmState state, Grip grip,
-            in ArmSettings s, Vector3 wish, float dt)
+            in ArmSettings s, float stroke, float dt)
         {
             if (!reaching) grip.Clear();
             var shoulder = ArmRules.Shoulder(frame, leftPaw, s);
@@ -382,7 +383,7 @@ namespace MeowDeep
                 else
                 {
                     if (grip.kind == ArmGrip.Prop) Haul(actor, frame, grip, anchor, s);
-                    if (grip.door) TurnDoor(actor, grip, anchor, wish, dt);
+                    if (grip.door && dt > 0f) grip.door.Drive(anchor, frame.eye, stroke, dt);
                     state.extend = 1f;
                     state.grip = grip.kind;
                     state.target = grip.target;
@@ -398,33 +399,8 @@ namespace MeowDeep
             state.normal = Vector3.zero;
             bool touched = ArmRules.Probe(frame, leftPaw, s, state.extend, out state.hand, out var contact);
             if (reaching && touched && Take(frame, contact, grip, s, actor.stamina >= ActorTuning.CarryMinStamina))
-                return Step(actor, frame, leftPaw, true, state, grip, s, wish, 0f);
+                return Step(actor, frame, leftPaw, true, state, grip, s, stroke, 0f);
             return state;
-        }
-
-        // Host: a paw holds a door leaf. Walking towards the grip for a moment pushes the leaf away from the cat;
-        // stepping back pulls it closer. One step turns the leaf once, so a held key does not flap the door, and
-        // the door itself decides whether it can turn that way now.
-        static void TurnDoor(CrewMember actor, Grip grip, Vector3 anchor, Vector3 wish, float dt)
-        {
-            var toGrip = ActorTuning.Horizontal(anchor - actor.position);
-            int intent = ArmRules.DoorIntent(wish, toGrip);
-            if (intent != grip.intent)
-            {
-                grip.intent = intent;
-                grip.pressed = 0f;
-                grip.spent = false;
-                return;
-            }
-            if (intent == 0 || grip.spent) return;
-            grip.pressed += dt;
-            var game = Expedition.I;
-            if (grip.pressed < ActorTuning.DoorShoveTime || !game) return;
-            if (grip.door.Shove(game.State, anchor, intent > 0 ? toGrip : -toGrip))
-            {
-                grip.spent = true;
-                game.BroadcastSoon();
-            }
         }
 
         static FloorDoor DoorLeaf(Collider shape)
@@ -443,9 +419,6 @@ namespace MeowDeep
             grip.body = null;
             grip.target = 0;
             grip.door = null;
-            grip.intent = 0;
-            grip.pressed = 0f;
-            grip.spent = false;
             grip.frame = contact.collider.transform;
             switch (kind)
             {
@@ -573,6 +546,7 @@ namespace MeowDeep
             if (right) right.Show(false);
             predicted[0] = predicted[1] = 0;
             placed[0] = placed[1] = false;
+            touchingDoor[0] = touchingDoor[1] = false;
         }
 
         // Every machine: draw both paws. The local cat predicts its open paws from its own buttons and view.
@@ -594,6 +568,7 @@ namespace MeowDeep
             bool leftPaw = side == 0;
             float extend;
             Vector3 hand;
+            touchingDoor[side] = false;
             if (state.grip != ArmGrip.None && Resolve(state, out var anchor, out var normal, true))
             {
                 extend = 1f;
@@ -607,7 +582,8 @@ namespace MeowDeep
                 // Open paws follow the local buttons and mouse at once; the host confirms grips.
                 predicted[side] = ArmRules.Extend(predicted[side], pressed, s, dt);
                 extend = predicted[side];
-                ArmRules.Probe(frame, leftPaw, s, extend, out hand, out _);
+                bool touched = ArmRules.Probe(frame, leftPaw, s, extend, out hand, out var contact);
+                touchingDoor[side] = pressed && touched && DoorLeaf(contact.collider);
             }
             else
             {
@@ -656,6 +632,8 @@ namespace MeowDeep
         }
 
         internal ArmGrip Holding(bool leftPaw) => (leftPaw ? leftGrip : rightGrip).kind;
+        // The local cat's own open paw has just reached a door leaf, before the host confirms the grip.
+        internal bool TouchesDoor(bool leftPaw) => touchingDoor[leftPaw ? 0 : 1];
         internal Vector3 DrawnHand(bool leftPaw) => shownHand[leftPaw ? 0 : 1];
         internal bool Visible(bool leftPaw) => (leftPaw ? left : right) && (leftPaw ? left : right).IsShown;
     }

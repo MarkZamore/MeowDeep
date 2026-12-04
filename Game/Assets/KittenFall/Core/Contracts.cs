@@ -103,13 +103,15 @@ namespace MeowDeep
         public float yaw, pitch;
         public bool sprint, crouch, jump, interact, drop, useItem;
         public bool reachLeft, reachRight; // Held paw buttons: the matching arm stretches while pressed.
-        public bool leaveWardrobe; // The fur colour panel closed: step off the wardrobe tile.
+        // Running total of the mouse strokes, in degrees, made while a paw holds a door leaf: forward is positive.
+        // It wraps at DoorRules.DragWrap. The host turns the leaf by the stroke since the previous input.
+        public float doorDrag;
         public int emote; // 0 = none, 1..4 select a pose.
         public float toss; // 0 = none, otherwise the throw charge in (0, 1] when the throw key was released.
         public float voice; // Microphone loudness in [0, 1] while the radio key keeps it on; enemies hear it.
         public int voiceCommand; // VoiceCommand recognized from the player's speech, 0 = none.
         public readonly bool HasAction => jump || drop || interact || emote != 0 || colorSelection != 0 || quickSlot != 0 ||
-            leaveWardrobe || toss > 0 || voiceCommand != 0 || useItem || shopOrder != 0;
+            toss > 0 || voiceCommand != 0 || useItem || shopOrder != 0;
     }
 
     // Anything a cat can drop or throw. The host simulates loose items with rigid bodies and
@@ -156,6 +158,15 @@ namespace MeowDeep
         public int id;           // Unique on the current floor.
         public string kind = ""; // LootKinds.*
         public string tag = "";  // Soul: the crew ID it belongs to.
+    }
+
+    // The pose of a door leaf that an enemy broke off its hinges. The host simulates it as a loose body.
+    [Serializable]
+    public sealed class DoorDebris
+    {
+        public int index;
+        public Vector3 position;
+        public Quaternion rotation = Quaternion.identity;
     }
 
     [Serializable]
@@ -215,6 +226,12 @@ namespace MeowDeep
         public WatcherState[] watchers = Array.Empty<WatcherState>();
         public bool finalArtifactTaken;
         public int keyChests, openDoors, reversedDoors;
+        // Door leaves by FloorDoor.index: the angle as a share of the authored open turn, signed by the side it is open
+        // to, and the doors broken off their hinges with the poses of their leaves. openDoors and reversedDoors follow
+        // the angles.
+        public float[] doorAngles = Array.Empty<float>();
+        public int brokenDoors;
+        public DoorDebris[] doorDebris = Array.Empty<DoorDebris>();
         // Key chests with the lid up and keys already put into the gate, by chest index. See KeyRules.
         public int keyChestsOpen, gateKeys;
         public bool gateOpen;
@@ -237,6 +254,10 @@ namespace MeowDeep
         public string enemyMode = "";
         public CrewMember Find(string id) => Array.Find(crew, person => person.id == id);
 
+        static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
+        static bool Finite(Quaternion q) => Finite(q.x) && Finite(q.y) && Finite(q.z) && Finite(q.w);
+
         internal bool MigrationDataValid()
         {
             if (crew == null || absent == null || Array.Exists(crew, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
@@ -246,6 +267,10 @@ namespace MeowDeep
                 winners == null || winners.Length > 6) return false;
             if (items == null || Array.Exists(items, item => item == null || !item.ValidMotion())) return false;
             if (switches == null || switches.Length > 1024) return false;
+            if (doorAngles == null || doorAngles.Length > FloorDoor.MaxDoors ||
+                Array.Exists(doorAngles, value => float.IsNaN(value) || value < -1.01f || value > 1.01f)) return false;
+            if (doorDebris == null || doorDebris.Length > FloorDoor.MaxDoors || Array.Exists(doorDebris, debris => debris == null ||
+                debris.index is < 0 or >= FloorDoor.MaxDoors || !Finite(debris.position) || !Finite(debris.rotation))) return false;
             if (loot == null || loot.Length > LootKinds.MaxLoose || nextLoot < 0) return false;
             var lootIds = new System.Collections.Generic.HashSet<int>();
             foreach (var entry in loot)

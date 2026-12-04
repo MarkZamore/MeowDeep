@@ -156,8 +156,31 @@ namespace MeowDeep
         public const float TossShake = .006f;         // Metres of camera tremor at full charge.
         public const float RebirthDelay = 1.8f;       // Solo: seconds between death and the incubator's return.
         public const float RebirthProtection = 2f;
-        // A paw holding a door leaf turns it once the cat has walked towards it or stepped back for this long.
-        public const float DoorShoveTime = .08f;
+        // Doors. A paw on a leaf turns it with the mouse: forward pushes the gripped point away from the cat, back pulls
+        // it closer, and a faster stroke swings the leaf faster. A released leaf keeps its momentum and slows down.
+        public const float DoorMouseReach = .012f;      // Metres the gripped point travels per degree of mouse stroke.
+        public const float DoorPawAcceleration = 900f;  // °/s² one paw can speed up or brake a leaf.
+        public const float DoorPawSpeed = 260f;         // °/s: the fastest a paw swings a leaf.
+        public const float DoorFriction = 1.4f;         // 1/s: a free leaf loses this share of its speed per second.
+        public const float DoorHingeDrag = 18f;         // °/s²: steady friction of the hinge, so a leaf comes to rest.
+        public const float DoorBounce = .3f;            // Share of its speed a leaf keeps when it strikes its stop.
+        public const float DoorLatchAngle = 4f;         // A slow leaf this close to the frame latches shut.
+        public const float DoorLatchSpeed = 30f;        // °/s.
+        public const float DoorVoiceSpeed = 140f;       // °/s: a spoken word swings the leaf open or shut.
+        public const float EnemyDoorSpeed = 150f;       // °/s: an enemy shoves a leaf out of its path.
+        public const float RatDoorSpeed = 90f;
+        // An enemy at a shut door with a cat close behind it often breaks the door: the leaf flies off its hinges.
+        public const float DoorBreakChance = .6f;
+        public const float DoorBreakRadius = 3.5f;      // Metres from the doorway to a cat on the far side.
+        public const float DoorBreakRetry = 2.5f;       // Seconds before the same door rolls again.
+        public const float DoorBreakSpeed = 9f;         // m/s of the flying leaf.
+        public const float DoorBreakLift = 1.4f;
+        public const float DoorMass = 28f;
+        public const int DoorHitDamage = 15;
+        public const float DoorHitForce = 1.7f;         // Above KnockdownThreshold: a struck cat goes down as a ragdoll.
+        public const float DoorHitSpeed = 2.5f;         // m/s: a slower leaf no longer knocks anyone down.
+        public const float DoorBreakShake = 1f;         // Camera shake right beside a breaking door.
+        public const float DoorShakeRadius = 10f;       // The shake fades out at this distance.
 
         public static float TossSpeed(float charge, bool heavy)
             => Mathf.Lerp(TossMinSpeed, TossMaxSpeed, Mathf.Clamp01(charge)) * (heavy ? TossHeavyShare : 1f);

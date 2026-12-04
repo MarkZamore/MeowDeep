@@ -36,11 +36,10 @@ namespace MeowDeep
                 default: return "";
             }
         }
-        // A door opens with the paws, not with the use key: a paw holds the leaf, a step towards it pushes the leaf
-        // away and a step back pulls it closer.
+        // A door opens with the paws, not with the use key: a paw holds the leaf, a mouse stroke forward pushes the
+        // leaf away and a stroke back pulls it closer.
         static string DoorHint()=>
-            "["+CrewControls.Label("reachLeft")+"/"+CrewControls.Label("reachRight")+"] лапой, ["+
-            CrewControls.Label("forward")+"] от себя, ["+CrewControls.Label("back")+"] на себя";
+            "["+CrewControls.Label("reachLeft")+"/"+CrewControls.Label("reachRight")+"] лапой, мышь вперёд - от себя, назад - на себя";
         static string ChestHint(int index,CrewMember local)
         {
             var state=Expedition.I.State;

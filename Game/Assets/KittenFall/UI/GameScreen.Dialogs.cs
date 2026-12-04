@@ -40,7 +40,6 @@ namespace MeowDeep
                     else ActionRow("replace","Восстановить забег",()=>PickRecovered(true));
                     if (Time.unscaledTime<notifyUntil) Note(notice,42);
                     ActionRow("back","Назад",Back); break;
-                case ScreenPage.Colors: Wardrobe(); break;
                 case ScreenPage.Shop: Shop(); break;
                 case ScreenPage.Settings: SettingsPanel(); break;
                 case ScreenPage.Quit:
@@ -54,6 +53,7 @@ namespace MeowDeep
             }
         }
         int shownShopReceipt;
+        bool rugDismissed;
         Texture2D[] shopIcons;
 
         void Shop()
@@ -87,13 +87,14 @@ namespace MeowDeep
             Note(Time.unscaledTime<notifyUntil?notice:ShopCatalog.Coins==0?"Монеты можно найти в сундуках на этажах.":"",46);
             ActionRow("back","Закрыть",Back);
         }
-        // Wardrobe: the panel sits on the left, the cat is shown on the right.
+        // Wardrobe: the panel sits on the left while the cat stands on the rug. The cat stays in first person and sees
+        // its coat in the mirror; walking off the rug closes the panel.
         static readonly string[] Furs={"Серо-белый","Дымчатый","Шоколадный","Трёхцветный","Рыжий полосатый","Сиамский"};
         void Wardrobe()
         {
             float width=Mathf.Min(460,canvas.width*.42f);
-            Panel("Выберите цвет котика",71+42+6+Furs.Length*48+48+22,40,width,false);
-            Note("Котик справа показывает выбранный цвет.",42);
+            Panel("Выберите цвет котика",71+64+6+Furs.Length*48+48+22,40,width,false);
+            Note("Зажмите ПКМ, чтобы осмотреться. Сойдите с коврика, чтобы закрыть.",64);
             int current=Local?.color??0;
             for(int i=0;i<Furs.Length;i++)
             {
