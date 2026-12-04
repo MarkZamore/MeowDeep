@@ -8,6 +8,7 @@ namespace MeowDeep
         const float ClearCutoff = 22000f;
         static readonly RaycastHit[] hits = new RaycastHit[24];
         static int? geometry;
+        internal static int GeometryMask => geometry ??= Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew", "UI");
         sealed class Emitter
         {
             public AudioSource source;
@@ -57,7 +58,11 @@ namespace MeowDeep
         {
             bool playing = false;
             foreach (var emitter in emitters)
-                playing |= emitter.source && emitter.source.isPlaying;
+            {
+                if (!emitter.source || !emitter.source.isPlaying) continue;
+                playing = true;
+                break;
+            }
             if (!playing) return;
             float now = Time.unscaledTime;
             if (now >= nextProbe)
@@ -74,12 +79,19 @@ namespace MeowDeep
             {
                 var source = emitter.source;
                 if (!source) continue;
-                if (!Mathf.Approximately(source.volume, emitter.appliedGain)) emitter.gain = source.volume;
+                float volume = source.volume;
+                if (!Mathf.Approximately(volume, emitter.appliedGain)) emitter.gain = volume;
                 float target = emitter.gain * (1f - .65f * obstruction);
-                source.volume = emitter.appliedGain = Mathf.Lerp(source.volume, target, blend);
+                float next = Mathf.Lerp(volume, target, blend);
+                if (Mathf.Abs(next - target) < .0001f) next = target;
+                if (next != volume) source.volume = next;
+                emitter.appliedGain = next;
             }
             float cutoff = Mathf.Lerp(clearCutoff, Mathf.Min(clearCutoff, 1250f), obstruction);
-            lowPass.cutoffFrequency = Mathf.Lerp(lowPass.cutoffFrequency, cutoff, blend);
+            float previous = lowPass.cutoffFrequency;
+            float filtered = Mathf.Lerp(previous, cutoff, blend);
+            if (Mathf.Abs(filtered - cutoff) < 1f) filtered = cutoff;
+            if (filtered != previous) lowPass.cutoffFrequency = filtered;
         }
 
         void Probe(AudioListener listener)
@@ -107,9 +119,8 @@ namespace MeowDeep
             Vector3 delta = target - origin;
             float distance = delta.magnitude;
             if (distance < .5f) return 0f;
-            int mask = geometry ??= Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew", "UI");
             int count = Physics.RaycastNonAlloc(origin, delta / distance, hits, distance - .16f,
-                mask, QueryTriggerInteraction.Ignore);
+                GeometryMask, QueryTriggerInteraction.Ignore);
             float barrier = 0f;
             for (int i = 0; i < count; i++)
             {
