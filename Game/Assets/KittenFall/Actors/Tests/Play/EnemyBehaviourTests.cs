@@ -74,6 +74,7 @@ namespace MeowDeep.Tests
             {
                 Assert.False(owner.gameObject.activeInHierarchy);
                 brain.WakeMimic("opener");
+                brain.Step(new WorldState(), .5f);
             }
             foreach (var rig in rigs)
             {
@@ -164,8 +165,29 @@ namespace MeowDeep.Tests
             Assert.AreEqual("Patrol", brain.Mode);
             brain.WakeMimic(actor.id);
             Assert.False(brain.Disguised);
+            Assert.That(brain.Capture().revealIn, Is.EqualTo(.5f));
+            brain.Step(state, .49f);
+            Assert.False(brain.GetComponent<CharacterController>().enabled);
+            Assert.AreEqual(start, brain.transform.position);
+            brain.Step(state, .01f);
+            Assert.True(brain.GetComponent<CharacterController>().enabled);
+            Assert.That(brain.Capture().revealIn, Is.Zero);
             brain.Step(state, .02f);
             Assert.AreEqual("Attack", brain.Mode);
+        }
+
+        [Test]
+        public void ASearchingEnemyKeepsItsHeadingWhileTheLookAroundClipPlays()
+        {
+            var brain = Add(EnemyKind.Possessed);
+            var before = brain.transform.rotation;
+            brain.Hear(brain.transform.position, 3f, false);
+            var emptyRoom = new WorldState();
+            brain.Step(emptyRoom, .02f);
+            Assert.AreEqual("Search", brain.Mode);
+            brain.Step(emptyRoom, .6f);
+            Assert.AreEqual("Search", brain.Mode);
+            Assert.That(Quaternion.Angle(before, brain.transform.rotation), Is.Zero.Within(.001f));
         }
 
         [Test]

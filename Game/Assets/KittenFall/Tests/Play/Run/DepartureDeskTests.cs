@@ -66,6 +66,72 @@ namespace MeowDeep.Tests
             return CrewMotion.Aim(actor) == target;
         }
 
+        [UnityTest] public IEnumerator TheLiftRemembersVisitsAndRestartRestoresTheEntry()
+        {
+            Assert.True(Session.Admit("lift-guest", "Барс", out _));
+            Assert.True(Session.SelectSlot(1, 1, false, false));
+            Assert.True(Session.Depart());
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
+                !Session.State.transitioning && !ScreenCinema.BlocksInput, "floor one");
+            var state = Session.State;
+            var map = WorldMap.Current;
+            var guest = state.Find("lift-guest");
+            Local.hp = 50;
+            state.gateKeys = 1;
+            Local.position = map.exit;
+            yield return Until(() => Array.IndexOf(state.elevatorVisitors, Local.id) >= 0, "the host's first lift visit");
+            Assert.True(Session.RestartFloor());
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
+                !Session.State.transitioning && !ScreenCinema.BlocksInput, "the restarted floor");
+            Assert.That(Local.hp, Is.EqualTo(100));
+            Assert.That(state.gateKeys, Is.Zero);
+            Assert.That(state.elevatorVisitors, Is.Empty);
+
+            Local.position = WorldMap.Current.exit;
+            yield return Until(() => Array.IndexOf(state.elevatorVisitors, Local.id) >= 0, "the host's lift visit");
+            Local.position = WorldMap.Current.spawns[0];
+            state.exitOpen = true;
+            state.delivered = 1;
+            yield return new WaitForSeconds(.2f);
+            Assert.That(state.floor, Is.EqualTo(1), "The guest still has to visit.");
+            guest.position = WorldMap.Current.exit;
+            yield return Until(() => state.floor == 2, "transition after both visits");
+        }
+
+        [UnityTest] public IEnumerator APrepaidSoloIncubatorReturnsToItsFloorOnce()
+        {
+            Session.Leave();
+            yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
+            Session.TestMode = true;
+            Session.Solo();
+            yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" &&
+                !Session.State.transitioning && !ScreenCinema.BlocksInput);
+            Local.coins = 30;
+            Assert.True(Session.SelectSlot(1, 1, false, false));
+            Assert.True(Session.Depart());
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
+                !Session.State.transitioning && !ScreenCinema.BlocksInput);
+            var capsule = WorldMap.Current.GetComponentInChildren<Incubator>();
+            Assert.NotNull(capsule);
+            var use = typeof(Expedition).GetMethod("UseIncubator",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            use.Invoke(Session, new object[] { Local, capsule });
+            Assert.True(Local.rebirthPaid);
+            Assert.That(Local.coins, Is.EqualTo(30 - capsule.Price));
+            Session.State.delivered = 1;
+            Session.State.exitOpen = true;
+            Local.position = WorldMap.Current.exit;
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor2" &&
+                !Session.State.transitioning && !ScreenCinema.BlocksInput);
+            Session.Damage(Local.id, 100);
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
+                !Session.State.transitioning && !ScreenCinema.BlocksInput, "the earlier incubator floor");
+            Assert.That(Local.hp, Is.EqualTo(100));
+            Assert.False(Local.rebirthPaid);
+            Assert.That(Local.coins, Is.LessThan(30));
+            Assert.That(disk.Read(1).floor, Is.EqualTo(1));
+        }
+
         [UnityTest] public IEnumerator ShopStandOpensTheShopPanel()
         {
             Assert.True(AimAt(StationKind.Shop), "The shop cannot be reached by aiming at its collider.");

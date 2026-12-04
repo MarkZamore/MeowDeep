@@ -259,6 +259,7 @@ namespace MeowDeep
             State.chestGear = Array.Empty<ChestGear>();
             State.gateOpen = false;
             State.defeatRemaining = -1;
+            State.elevatorVisitors = Array.Empty<string>();
             State.items = Array.Empty<Relic>();
             State.props = Array.Empty<PropState>();
             State.switches = Array.Empty<bool>();
@@ -278,7 +279,12 @@ namespace MeowDeep
         {
             requestedScene = scene;
             waitingForMap = true;
-            if (finale) ScreenCinema.Finale();
+            if (finale)
+            {
+                var receiver = WorldMap.Current ? WorldMap.Current.finalReceiver : null;
+                if (receiver) receiver.OpenPortal();
+                ScreenCinema.Finale();
+            }
             else if (FloorNumber(scene) is >= 1 and <= 5) ScreenCinema.Travel(scene);
             else if (scene == "Lobby" && IsHost && SceneManager.GetActiveScene().name == "Menu" && ScreenCinema.EnterLobby()) return;
             else SceneManager.LoadScene(scene);
@@ -327,6 +333,7 @@ namespace MeowDeep
             EncounterDirector.For(map)?.FillRoster(State);
             ChestRules.Layout(State, map.chests.Length);
             CreateItems(map);
+            RestoreIncubator(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
             State.switches = Mechanism.Collect(map.gameObject.scene, out State.values);
             State.transitioning = false;

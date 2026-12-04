@@ -161,6 +161,10 @@ namespace MeowDeep.EditorTools
             // Doors, loose props and the turning bridge of a puzzle move, so they are no ground for the watchers.
             shapes.RemoveAll(s=>s.component is Collider hit && (hit.isTrigger || hit.GetComponentInParent<FloorDoor>() ||
                 hit.GetComponentInParent<PhysicsProp>() || hit.GetComponentInParent<PuzzleBridge>()));
+            // The low sill faces of the merged Barracks wall cores rasterize across doorways.
+            // The individual wall and arch colliders still define the openings in the bake.
+            if (name == "Floor5")
+                shapes.RemoveAll(source => source.component && source.component.name == "F05_static_0884");
             int water=LayerMask.NameToLayer("Water");
             for(int i=0;i<shapes.Count;i++)
             {

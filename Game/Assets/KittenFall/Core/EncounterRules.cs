@@ -30,7 +30,9 @@ namespace MeowDeep
 
         // Reserve the roster before looking for safe spawn points. A failed placement
         // keeps its type and seat through retries, late joins and host migration.
-        public static void Fill(WorldState world, int chestCount)
+        public static void Fill(WorldState world, int chestCount) => Fill(world, chestCount, null);
+
+        internal static void Fill(WorldState world, int chestCount, IReadOnlyList<int> safeChests)
         {
             if (TestDisabled)
             {
@@ -49,7 +51,7 @@ namespace MeowDeep
             var random = new Random(seed);
             var candidates = new List<EnemyKind>(pools[world.floor]);
             foreach (var slot in roster) candidates.Remove(slot.kind);
-            chestCount = Math.Min(32, chestCount);
+            chestCount = safeChests?.Count ?? Math.Min(32, chestCount);
             if (chestCount == 0) candidates.Remove(EnemyKind.Mimic);
             var slots = new List<WatcherState>(roster);
             while (slots.Count < limit)
@@ -60,7 +62,11 @@ namespace MeowDeep
                 int choice = random.Next(candidates.Count);
                 var kind = candidates[choice];
                 candidates.RemoveAt(choice);
-                if (kind == EnemyKind.Mimic) world.mimicChestIndex = random.Next(chestCount);
+                if (kind == EnemyKind.Mimic)
+                {
+                    int chest = random.Next(chestCount);
+                    world.mimicChestIndex = safeChests == null ? chest : safeChests[chest];
+                }
                 slots.Add(new WatcherState { id = slots.Count + 1, kind = kind, disguised = kind == EnemyKind.Mimic });
             }
             world.watchers = slots.ToArray();

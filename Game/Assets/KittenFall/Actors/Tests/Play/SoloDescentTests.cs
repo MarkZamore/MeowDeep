@@ -285,7 +285,7 @@ namespace MeowDeep.Tests
                 case StationKind.Part:
                 case StationKind.Key: return Cat.held == index;
                 case StationKind.Socket: return Cat.held == 0 && (Session.State.sockets & (1 << index)) != 0;
-                case StationKind.HandIn: return Session.State.exitOpen;
+                case StationKind.HandIn: return Session.State.exitOpen || Session.State.finale;
                 default: return false;
             }
         }
@@ -396,7 +396,14 @@ namespace MeowDeep.Tests
                     Assert.False(Session.State.exitOpen);
                     yield return Use(StationKind.Key, 6);
                     Assert.That(Cat.held, Is.EqualTo(6));
+                    foreach (int number in new[] { 1, 4, 5 })
+                    {
+                        var lever = WorldMap.Current.GetComponentsInChildren<FinalLever>()
+                            .Single(entry => entry.GetComponent<Station>().index == number);
+                        yield return Use(StationKind.FinalLever, number, () => lever.Active);
+                    }
                     yield return Use(StationKind.HandIn);
+                    break;
                 }
                 if (floor >= 4) Assert.True(Session.State.chestGearFound, "Required chests guarantee gear by the fourth floor.");
                 Assert.True(Session.State.exitOpen);

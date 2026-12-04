@@ -384,7 +384,8 @@ namespace MeowDeep
         static void SeatRelic(Relic relic, Station socket)
         {
             relic.position = socket.transform.position;
-            if (socket.TryGetComponent<Renderer>(out var cushion))
+            var seat = socket.kind == StationKind.HandIn ? socket.transform.Find("Halo") : socket.transform;
+            if (seat && seat.TryGetComponent<Renderer>(out var cushion))
             {
                 var bounds = cushion.bounds;
                 relic.position = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
@@ -460,9 +461,17 @@ namespace MeowDeep
                         BroadcastSoon();
                     }
                     break;
+                case StationKind.FinalLever:
+                    if (target.TryGetComponent(out FinalLever lever)) lever.Toggle();
+                    break;
                 case StationKind.HandIn:
-                    if (KeyRules.Unlocked(State) && RelicRules.Offer(State, actor, Item(actor.held)))
-                    { actor.carryElapsed = 0; BroadcastSoon(); }
+                    if (KeyRules.Unlocked(State) && FinalReceiver.Allows(target, State) &&
+                        RelicRules.Offer(State, actor, Item(actor.held)))
+                    {
+                        if (State.floor < 5) SeatRelic(Item(State.floor), target);
+                        actor.carryElapsed = 0;
+                        BroadcastSoon();
+                    }
                     break;
             }
         }

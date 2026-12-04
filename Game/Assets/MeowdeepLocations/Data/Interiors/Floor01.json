@@ -1,0 +1,5333 @@
+{
+  "hide": [
+    "F01_edit_001",
+    "F01_edit_002",
+    "F01_edit_003",
+    "F01_edit_004",
+    "F01_edit_005",
+    "F01_edit_006",
+    "F01_edit_007",
+    "F01_static_0316",
+    "F01_static_0317",
+    "F01_static_0327",
+    "F01_static_0416",
+    "F01_static_0417",
+    "F01_static_0418",
+    "F01_static_0419",
+    "F01_static_0420",
+    "F01_static_0421",
+    "F01_static_0423",
+    "F01_static_0427",
+    "F01_static_0428",
+    "F01_static_0429",
+    "F01_static_0430",
+    "F01_static_0433",
+    "F01_static_0437",
+    "F01_static_0440",
+    "F01_static_0441",
+    "F01_static_0451",
+    "F01_static_0455",
+    "F01_static_0456",
+    "F01_static_0457",
+    "F01_static_0459",
+    "F01_static_0460",
+    "F01_static_0461",
+    "F01_static_0462",
+    "F01_static_0463",
+    "F01_static_0468",
+    "F01_static_0481",
+    "F01_static_0511",
+    "F01_static_0512",
+    "F01_static_0513",
+    "F01_static_0554",
+    "F01_static_0556",
+    "F01_static_0557",
+    "F01_static_0558",
+    "F01_static_0559",
+    "F01_static_0561",
+    "F01_static_0562",
+    "F01_static_0563",
+    "F01_static_0564",
+    "F01_static_0565",
+    "F01_static_0566",
+    "F01_static_0569",
+    "F01_static_0655",
+    "F01_static_0657",
+    "F01_static_0727",
+    "F01_static_0732",
+    "F01_static_0733",
+    "F01_static_0734",
+    "F01_static_0735",
+    "F01_static_0736",
+    "F01_static_0737",
+    "F01_static_0738",
+    "F01_static_0739",
+    "F01_static_0740",
+    "F01_static_0741",
+    "F01_static_0742",
+    "F01_static_0743",
+    "F01_static_0744",
+    "F01_static_0745",
+    "F01_static_0746",
+    "F01_static_0747",
+    "F01_static_0748",
+    "F01_static_0749",
+    "F01_static_0750",
+    "F01_static_0751",
+    "F01_static_0755",
+    "F01_static_0756",
+    "F01_static_0757",
+    "F01_static_0789",
+    "F01_static_0790",
+    "F01_static_0855",
+    "F01_static_0856",
+    "F01_static_0857",
+    "F01_static_0858",
+    "F01_static_0860",
+    "F01_static_0861",
+    "F01_static_0862",
+    "F01_static_0863",
+    "F01_static_0864",
+    "F01_static_0865",
+    "F01_static_0866",
+    "F01_static_0867",
+    "F01_static_0868",
+    "F01_static_0876",
+    "F01_static_0877",
+    "F01_static_0878",
+    "F01_static_0879"
+  ],
+  "objects": [
+    {
+      "name": "Floor01_interior_0000",
+      "source": "Chalice.003",
+      "collider": false,
+      "x": 50.18906784057617,
+      "y": 0.9062728881835938,
+      "z": -20.631620407104492,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0001",
+      "source": "DresserLow.002",
+      "collider": true,
+      "x": 50.24537658691406,
+      "y": 0.37407562136650085,
+      "z": -20.741621017456055,
+      "triangles": 4350
+    },
+    {
+      "name": "Floor01_interior_0002",
+      "source": "HerbJar.003",
+      "collider": false,
+      "x": 50.33906173706055,
+      "y": 0.9311728477478027,
+      "z": -20.22661781311035,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0003",
+      "source": "HerbalBottle.003",
+      "collider": false,
+      "x": 50.34894943237305,
+      "y": 0.9745228290557861,
+      "z": -20.461612701416016,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0004",
+      "source": "Large Decor • SM_OakBarrier.001",
+      "collider": false,
+      "x": 10.904520034790039,
+      "y": 0.6294206976890564,
+      "z": -29.55494499206543,
+      "triangles": 1000
+    },
+    {
+      "name": "Floor01_interior_0005",
+      "source": "Large Decor • SM_OakBarrier.002",
+      "collider": false,
+      "x": 10.866622924804688,
+      "y": 0.6316097378730774,
+      "z": -27.302867889404297,
+      "triangles": 1000
+    },
+    {
+      "name": "Floor01_interior_0006",
+      "source": "Large Decor • SM_OakBarrier.003",
+      "collider": false,
+      "x": 10.829170227050781,
+      "y": 0.6020492911338806,
+      "z": -25.214614868164062,
+      "triangles": 1000
+    },
+    {
+      "name": "Floor01_interior_0007",
+      "source": "Large Decor • SM_PawRunner.001",
+      "collider": false,
+      "x": -0.16956067085266113,
+      "y": 0.030735015869140625,
+      "z": -42.372894287109375,
+      "triangles": 7296
+    },
+    {
+      "name": "Floor01_interior_0008",
+      "source": "Large Decor • SM_RoundRug.001",
+      "collider": false,
+      "x": 8.593531608581543,
+      "y": -0.014706309884786606,
+      "z": -26.331764221191406,
+      "triangles": 6096
+    },
+    {
+      "name": "Floor01_interior_0009",
+      "source": "Large Decor • SM_WitheredPot.001",
+      "collider": false,
+      "x": 9.962305068969727,
+      "y": 0.5265562534332275,
+      "z": -29.314048767089844,
+      "triangles": 614
+    },
+    {
+      "name": "Floor01_interior_0010",
+      "source": "OpenCodex.001",
+      "collider": false,
+      "x": 50.20838165283203,
+      "y": 0.8492946624755859,
+      "z": -21.346477508544922,
+      "triangles": 1444
+    },
+    {
+      "name": "Floor01_interior_0011",
+      "source": "SM_CabinetOpen",
+      "collider": true,
+      "x": 10.652944564819336,
+      "y": 0.781761884689331,
+      "z": -33.091251373291016,
+      "triangles": 2832
+    },
+    {
+      "name": "Floor01_interior_0012",
+      "source": "SM_DresserLow",
+      "collider": true,
+      "x": 7.0,
+      "y": 0.39033329486846924,
+      "z": -45.452598571777344,
+      "triangles": 4350
+    },
+    {
+      "name": "Floor01_interior_0013",
+      "source": "SM_StoolSquare",
+      "collider": false,
+      "x": 32.79582977294922,
+      "y": 0.22722041606903076,
+      "z": -23.420000076293945,
+      "triangles": 1126
+    },
+    {
+      "name": "Floor01_interior_0014",
+      "source": "Satchel.001",
+      "collider": false,
+      "x": 50.19324493408203,
+      "y": 0.9968956708908081,
+      "z": -19.788829803466797,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0015",
+      "source": "Wall Decor • SM_GuildPennant.001",
+      "collider": false,
+      "x": 1.026526927947998,
+      "y": 2.40413236618042,
+      "z": -45.8266716003418,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0016",
+      "source": "Wall Decor • SM_GuildPennant.002",
+      "collider": false,
+      "x": 4.886716842651367,
+      "y": 2.394052505493164,
+      "z": -45.768646240234375,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0017",
+      "source": "Wall Decor • SM_GuildPennant.003",
+      "collider": false,
+      "x": 11.23106575012207,
+      "y": 2.465421199798584,
+      "z": -24.82443618774414,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0018",
+      "source": "Wall Decor • SM_GuildPennant.004",
+      "collider": false,
+      "x": 11.262619018554688,
+      "y": 2.5066909790039062,
+      "z": -27.783416748046875,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0019",
+      "source": "Wall Decor • SM_GuildShield.001",
+      "collider": false,
+      "x": 0.22011245787143707,
+      "y": 2.8496131896972656,
+      "z": -33.35363006591797,
+      "triangles": 1112
+    },
+    {
+      "name": "Floor01_interior_0020",
+      "source": "Wall Decor • SM_GuildShield.002",
+      "collider": false,
+      "x": 0.12750573456287384,
+      "y": 1.743976354598999,
+      "z": -30.494983673095703,
+      "triangles": 1112
+    },
+    {
+      "name": "Floor01_interior_0021",
+      "source": "Wall Decor • SM_GuildShield.003",
+      "collider": false,
+      "x": 0.27274683117866516,
+      "y": 2.218715190887451,
+      "z": -31.8897762298584,
+      "triangles": 1112
+    },
+    {
+      "name": "Floor01_interior_0022",
+      "source": "Wall Decor • SM_HearthTapestry.001",
+      "collider": false,
+      "x": -1.290672779083252,
+      "y": 2.43422269821167,
+      "z": -45.8266716003418,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0023",
+      "source": "Wall Decor • SM_HearthTapestry.002",
+      "collider": false,
+      "x": 11.23106575012207,
+      "y": 2.495511531829834,
+      "z": -26.229022979736328,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0024",
+      "source": "Wall Decor • SM_WallAtlas.001",
+      "collider": false,
+      "x": 9.439534187316895,
+      "y": 1.8077397346496582,
+      "z": -45.78262710571289,
+      "triangles": 2320
+    },
+    {
+      "name": "Floor01_interior_0025",
+      "source": "Бельевой запас носильщиков · FieldJournal",
+      "collider": false,
+      "x": 17.922882080078125,
+      "y": 0.3055802583694458,
+      "z": -44.756263732910156,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0026",
+      "source": "Бельевой запас носильщиков · FieldJournal.001",
+      "collider": false,
+      "x": 18.036897659301758,
+      "y": 0.30596473813056946,
+      "z": -45.69914627075195,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0027",
+      "source": "Бельевой запас носильщиков · FoldedBlanket",
+      "collider": false,
+      "x": 17.922882080078125,
+      "y": 1.7903273105621338,
+      "z": -44.80126190185547,
+      "triangles": 4064
+    },
+    {
+      "name": "Floor01_interior_0028",
+      "source": "Бельевой запас носильщиков · OilLamp",
+      "collider": false,
+      "x": 17.922882080078125,
+      "y": 1.8749725818634033,
+      "z": -44.283748626708984,
+      "triangles": 1828
+    },
+    {
+      "name": "Floor01_interior_0029",
+      "source": "Бельевой запас носильщиков · Padlock",
+      "collider": false,
+      "x": 17.922882080078125,
+      "y": 0.29028791189193726,
+      "z": -44.283748626708984,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0030",
+      "source": "Бельевой запас носильщиков · Padlock.001",
+      "collider": false,
+      "x": 17.827713012695312,
+      "y": 2.7959845066070557,
+      "z": -46.0,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0031",
+      "source": "Бельевой запас носильщиков · RackNarrow",
+      "collider": true,
+      "x": 17.999038696289062,
+      "y": 0.54863440990448,
+      "z": -45.810001373291016,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0032",
+      "source": "Бельевой запас носильщиков · RackTall",
+      "collider": true,
+      "x": 17.87913703918457,
+      "y": 0.8592847585678101,
+      "z": -44.52000045776367,
+      "triangles": 3586
+    },
+    {
+      "name": "Floor01_interior_0033",
+      "source": "Бельевой запас носильщиков · RopeCoil",
+      "collider": false,
+      "x": 17.956905364990234,
+      "y": 0.7937031388282776,
+      "z": -44.26544952392578,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0034",
+      "source": "Бельевой запас носильщиков · RopeCoil.001",
+      "collider": false,
+      "x": 17.956905364990234,
+      "y": 1.2676588296890259,
+      "z": -44.26544952392578,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0035",
+      "source": "Бельевой запас носильщиков · RopeCoil.002",
+      "collider": false,
+      "x": 18.036895751953125,
+      "y": 1.1161956787109375,
+      "z": -45.855865478515625,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0036",
+      "source": "Бельевой запас носильщиков · RopeCoil.003",
+      "collider": false,
+      "x": 18.036897659301758,
+      "y": 0.3033916652202606,
+      "z": -46.05586242675781,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0037",
+      "source": "Бельевой запас носильщиков · Rubble",
+      "collider": false,
+      "x": 19.079137802124023,
+      "y": 0.012119847349822521,
+      "z": -44.0,
+      "triangles": 140
+    },
+    {
+      "name": "Floor01_interior_0038",
+      "source": "Бельевой запас носильщиков · Satchel",
+      "collider": false,
+      "x": 17.956905364990234,
+      "y": 0.8988397121429443,
+      "z": -44.74681091308594,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0039",
+      "source": "Бельевой запас носильщиков · Satchel.001",
+      "collider": false,
+      "x": 17.956905364990234,
+      "y": 1.3727953433990479,
+      "z": -44.74681091308594,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0040",
+      "source": "Бельевой запас носильщиков · Satchel.002",
+      "collider": false,
+      "x": 17.827713012695312,
+      "y": 2.9098997116088867,
+      "z": -46.310001373291016,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0041",
+      "source": "Бельевой запас носильщиков · Satchel.003",
+      "collider": false,
+      "x": 18.066341400146484,
+      "y": 0.8248670101165771,
+      "z": -45.60515213012695,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0042",
+      "source": "Бельевой запас носильщиков · ShortChain",
+      "collider": false,
+      "x": 17.827714920043945,
+      "y": 2.8064560890197754,
+      "z": -45.68999481201172,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0043",
+      "source": "Бельевой запас носильщиков · ShortChain.001",
+      "collider": false,
+      "x": 18.036897659301758,
+      "y": 0.7012678384780884,
+      "z": -46.05586624145508,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0044",
+      "source": "Бельевой запас носильщиков · WallShelfSingle",
+      "collider": false,
+      "x": 17.827713012695312,
+      "y": 2.6700000762939453,
+      "z": -46.0,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0045",
+      "source": "Бюро приёмки и грузовые накладные • ChairSlatted",
+      "collider": true,
+      "x": 43.80613708496094,
+      "y": 0.4635000228881836,
+      "z": -26.917896270751953,
+      "triangles": 1754
+    },
+    {
+      "name": "Floor01_interior_0046",
+      "source": "Бюро приёмки и грузовые накладные • Hourglass",
+      "collider": false,
+      "x": 44.724525451660156,
+      "y": 0.9913185834884644,
+      "z": -27.966873168945312,
+      "triangles": 1100
+    },
+    {
+      "name": "Floor01_interior_0047",
+      "source": "Бюро приёмки и грузовые накладные • InkBottle",
+      "collider": false,
+      "x": 43.84452438354492,
+      "y": 0.9448854923248291,
+      "z": -27.903873443603516,
+      "triangles": 276
+    },
+    {
+      "name": "Floor01_interior_0048",
+      "source": "Бюро приёмки и грузовые накладные • Letters",
+      "collider": false,
+      "x": 43.51952362060547,
+      "y": 0.84650719165802,
+      "z": -27.600872039794922,
+      "triangles": 1704
+    },
+    {
+      "name": "Floor01_interior_0049",
+      "source": "Бюро приёмки и грузовые накладные • OpenCodex",
+      "collider": false,
+      "x": 44.269527435302734,
+      "y": 0.885949969291687,
+      "z": -27.72687530517578,
+      "triangles": 1444
+    },
+    {
+      "name": "Floor01_interior_0050",
+      "source": "Бюро приёмки и грузовые накладные • Quill",
+      "collider": false,
+      "x": 43.20452880859375,
+      "y": 0.8469258546829224,
+      "z": -27.68087387084961,
+      "triangles": 684
+    },
+    {
+      "name": "Floor01_interior_0051",
+      "source": "Бюро приёмки и грузовые накладные • WaxSeal",
+      "collider": false,
+      "x": 43.45952606201172,
+      "y": 0.836431622505188,
+      "z": -27.90687370300293,
+      "triangles": 352
+    },
+    {
+      "name": "Floor01_interior_0052",
+      "source": "Ведомости тары · BoundCodex",
+      "collider": false,
+      "x": 30.746816635131836,
+      "y": 1.2667362689971924,
+      "z": -16.28213882446289,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0053",
+      "source": "Ведомости тары · Chamberstick",
+      "collider": false,
+      "x": 28.32675552368164,
+      "y": 0.9368881583213806,
+      "z": -15.999752044677734,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0054",
+      "source": "Ведомости тары · FieldJournal",
+      "collider": false,
+      "x": 30.65126609802246,
+      "y": 1.7403805255889893,
+      "z": -16.316162109375,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0055",
+      "source": "Ведомости тары · GuildPennant",
+      "collider": false,
+      "x": 30.360002517700195,
+      "y": 2.6029512882232666,
+      "z": -16.693954467773438,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0056",
+      "source": "Ведомости тары · InkBottle",
+      "collider": false,
+      "x": 30.283748626708984,
+      "y": 1.783782720565796,
+      "z": -16.266159057617188,
+      "triangles": 276
+    },
+    {
+      "name": "Floor01_interior_0057",
+      "source": "Ведомости тары · PawRunner",
+      "collider": false,
+      "x": 28.400001525878906,
+      "y": 0.03195638582110405,
+      "z": -14.871416091918945,
+      "triangles": 7296
+    },
+    {
+      "name": "Floor01_interior_0058",
+      "source": "Ведомости тары · RackTall",
+      "collider": true,
+      "x": 30.520002365112305,
+      "y": 0.8592844009399414,
+      "z": -16.35990333557129,
+      "triangles": 3586
+    },
+    {
+      "name": "Floor01_interior_0059",
+      "source": "Ведомости тары · SealedScroll",
+      "collider": false,
+      "x": 28.920001983642578,
+      "y": 0.8930821418762207,
+      "z": -15.99975299835205,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0060",
+      "source": "Ведомости тары · SealedScroll.001",
+      "collider": false,
+      "x": 30.340450286865234,
+      "y": 0.7913379669189453,
+      "z": -16.282142639160156,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0061",
+      "source": "Ведомости тары · SealedScroll.002",
+      "collider": false,
+      "x": 30.26544952392578,
+      "y": 1.2652935981750488,
+      "z": -16.282142639160156,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0062",
+      "source": "Ведомости тары · WaxSeal",
+      "collider": false,
+      "x": 30.75626564025879,
+      "y": 0.7456569671630859,
+      "z": -16.266162872314453,
+      "triangles": 352
+    },
+    {
+      "name": "Floor01_interior_0063",
+      "source": "Ведомости тары · WaxSeal.001",
+      "collider": false,
+      "x": 30.756263732910156,
+      "y": 0.2708340287208557,
+      "z": -16.266162872314453,
+      "triangles": 352
+    },
+    {
+      "name": "Floor01_interior_0064",
+      "source": "Ведомости тары · WayfarerMap",
+      "collider": false,
+      "x": 29.513248443603516,
+      "y": 0.8422408103942871,
+      "z": -15.999752044677734,
+      "triangles": 568
+    },
+    {
+      "name": "Floor01_interior_0065",
+      "source": "Ведомости тары · WayfarerMap.001",
+      "collider": false,
+      "x": 30.283748626708984,
+      "y": 0.2740345597267151,
+      "z": -16.316164016723633,
+      "triangles": 568
+    },
+    {
+      "name": "Floor01_interior_0066",
+      "source": "Ведомости тары · WritingDesk",
+      "collider": false,
+      "x": 28.920000076293945,
+      "y": 0.4247795045375824,
+      "z": -16.071414947509766,
+      "triangles": 4172
+    },
+    {
+      "name": "Floor01_interior_0067",
+      "source": "Верстак такелажника • HandSaw",
+      "collider": false,
+      "x": 33.6951904296875,
+      "y": 0.8960398435592651,
+      "z": -23.58356475830078,
+      "triangles": 422
+    },
+    {
+      "name": "Floor01_interior_0068",
+      "source": "Верстак такелажника • IronHook",
+      "collider": false,
+      "x": 33.69499588012695,
+      "y": 0.2671881318092346,
+      "z": -24.075000762939453,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0069",
+      "source": "Верстак такелажника • Pincers",
+      "collider": false,
+      "x": 33.66518783569336,
+      "y": 0.8859177231788635,
+      "z": -24.11556625366211,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0070",
+      "source": "Верстак такелажника • RopeCoil",
+      "collider": false,
+      "x": 33.845191955566406,
+      "y": 0.9105777740478516,
+      "z": -24.60256576538086,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0071",
+      "source": "Весы с гирями • 06.17",
+      "collider": true,
+      "x": 4.776002883911133,
+      "y": 0.9050006866455078,
+      "z": -23.976585388183594,
+      "triangles": 1260
+    },
+    {
+      "name": "Floor01_interior_0072",
+      "source": "Выдача припасов · ClayBowl",
+      "collider": false,
+      "x": 22.168651580810547,
+      "y": 1.0717501640319824,
+      "z": -8.08266830444336,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0073",
+      "source": "Выдача припасов · ClayBowl.001",
+      "collider": false,
+      "x": 22.168651580810547,
+      "y": 0.6687096357345581,
+      "z": -8.25825023651123,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0074",
+      "source": "Выдача припасов · ClayBowl.002",
+      "collider": false,
+      "x": 22.130748748779297,
+      "y": 0.29506340622901917,
+      "z": -8.861750602722168,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0075",
+      "source": "Выдача припасов · HerbBundles",
+      "collider": false,
+      "x": 22.43829345703125,
+      "y": 2.463294506072998,
+      "z": -8.640000343322754,
+      "triangles": 1356
+    },
+    {
+      "name": "Floor01_interior_0076",
+      "source": "Выдача припасов · HerbJar",
+      "collider": false,
+      "x": 22.168651580810547,
+      "y": 0.3768134117126465,
+      "z": -8.25825023651123,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0077",
+      "source": "Выдача припасов · HerbJar.001",
+      "collider": false,
+      "x": 22.38350486755371,
+      "y": 2.522484302520752,
+      "z": -6.697587013244629,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0078",
+      "source": "Выдача припасов · HerbalBottle",
+      "collider": false,
+      "x": 22.380096435546875,
+      "y": 2.547234535217285,
+      "z": -6.9800004959106445,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0079",
+      "source": "Выдача припасов · RackWide",
+      "collider": true,
+      "x": 22.16419219970703,
+      "y": 0.5095001459121704,
+      "z": -8.5600004196167,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0080",
+      "source": "Выдача припасов · Tankard",
+      "collider": false,
+      "x": 22.168651580810547,
+      "y": 1.1212501525878906,
+      "z": -9.037333488464355,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0081",
+      "source": "Выдача припасов · TeaKettle",
+      "collider": false,
+      "x": 22.168651580810547,
+      "y": 1.2159616947174072,
+      "z": -8.5600004196167,
+      "triangles": 968
+    },
+    {
+      "name": "Floor01_interior_0082",
+      "source": "Выдача припасов · WallShelfSingle",
+      "collider": false,
+      "x": 22.380094528198242,
+      "y": 2.2899999618530273,
+      "z": -6.9800004959106445,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0083",
+      "source": "Грузовая лебёдка • 08.24",
+      "collider": true,
+      "x": 7.100556373596191,
+      "y": 1.0460010766983032,
+      "z": -18.49534797668457,
+      "triangles": 2324
+    },
+    {
+      "name": "Floor01_interior_0084",
+      "source": "Грузовая тележка • 06.14",
+      "collider": true,
+      "x": 6.192045211791992,
+      "y": 0.8200004696846008,
+      "z": -35.13568115234375,
+      "triangles": 3970
+    },
+    {
+      "name": "Floor01_interior_0085",
+      "source": "Грузовая тележка • 06.15",
+      "collider": true,
+      "x": 4.443536281585693,
+      "y": 0.8199999928474426,
+      "z": -37.70627975463867,
+      "triangles": 3966
+    },
+    {
+      "name": "Floor01_interior_0086",
+      "source": "Дежурный стол на обходе · Chamberstick",
+      "collider": false,
+      "x": 39.870357513427734,
+      "y": 1.382706880569458,
+      "z": -32.217369079589844,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0087",
+      "source": "Дежурный стол на обходе · DresserTall",
+      "collider": true,
+      "x": 39.92168426513672,
+      "y": 0.6371878385543823,
+      "z": -32.0,
+      "triangles": 4156
+    },
+    {
+      "name": "Floor01_interior_0088",
+      "source": "Дежурный стол на обходе · FieldJournal",
+      "collider": false,
+      "x": 39.870361328125,
+      "y": 1.3243372440338135,
+      "z": -31.782634735107422,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0089",
+      "source": "Дежурный стол на обходе · FieldJournal.001",
+      "collider": false,
+      "x": 39.958648681640625,
+      "y": 0.7064306735992432,
+      "z": -33.46086120605469,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0090",
+      "source": "Дежурный стол на обходе · GuildPennant",
+      "collider": false,
+      "x": 40.277259826660156,
+      "y": 2.673945426940918,
+      "z": -32.959999084472656,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0091",
+      "source": "Дежурный стол на обходе · Padlock",
+      "collider": false,
+      "x": 39.92168045043945,
+      "y": 0.18336381018161774,
+      "z": -32.0,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0092",
+      "source": "Дежурный стол на обходе · Padlock.001",
+      "collider": false,
+      "x": 39.958641052246094,
+      "y": 0.2906727194786072,
+      "z": -33.119140625,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0093",
+      "source": "Дежурный стол на обходе · PawRunner",
+      "collider": false,
+      "x": 38.7216796875,
+      "y": 0.047944970428943634,
+      "z": -32.52000045776367,
+      "triangles": 7296
+    },
+    {
+      "name": "Floor01_interior_0094",
+      "source": "Дежурный стол на обходе · RackNarrow",
+      "collider": true,
+      "x": 39.99650192260742,
+      "y": 0.5486346483230591,
+      "z": -33.290000915527344,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0095",
+      "source": "Дежурный стол на обходе · RopeCoil",
+      "collider": false,
+      "x": 39.95864486694336,
+      "y": 0.7038575410842896,
+      "z": -33.119140625,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0096",
+      "source": "Дежурный стол на обходе · Satchel",
+      "collider": true,
+      "x": 39.95864486694336,
+      "y": 1.2383885383605957,
+      "z": -33.275856018066406,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0097",
+      "source": "Дежурный стол на обходе · Satchel.001",
+      "collider": false,
+      "x": 39.95864486694336,
+      "y": 0.40087151527404785,
+      "z": -33.46086120605469,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0098",
+      "source": "Закрытая тара • 01.02",
+      "collider": true,
+      "x": 39.450042724609375,
+      "y": 0.6489999890327454,
+      "z": -19.147724151611328,
+      "triangles": 2640
+    },
+    {
+      "name": "Floor01_interior_0099",
+      "source": "Закрытая тара • 07.18",
+      "collider": true,
+      "x": 32.32079315185547,
+      "y": 0.6490007042884827,
+      "z": -8.58597183227539,
+      "triangles": 2640
+    },
+    {
+      "name": "Floor01_interior_0100",
+      "source": "Закрытая тара • 07.19",
+      "collider": true,
+      "x": 30.06290626525879,
+      "y": 0.6490004658699036,
+      "z": -6.219986438751221,
+      "triangles": 2640
+    },
+    {
+      "name": "Floor01_interior_0101",
+      "source": "Закрытая тара • 07.20",
+      "collider": true,
+      "x": 33.55101776123047,
+      "y": 0.6490007042884827,
+      "z": -7.277573108673096,
+      "triangles": 2640
+    },
+    {
+      "name": "Floor01_interior_0102",
+      "source": "Запасные инструменты на приёмке • Padlock",
+      "collider": false,
+      "x": 34.21173095703125,
+      "y": 1.653484582901001,
+      "z": -25.63056182861328,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0103",
+      "source": "Запасные инструменты на приёмке • RopeCoil",
+      "collider": false,
+      "x": 34.21173095703125,
+      "y": 1.669919729232788,
+      "z": -25.310562133789062,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0104",
+      "source": "Запасные инструменты на приёмке • ScrubBrush",
+      "collider": false,
+      "x": 34.17873001098633,
+      "y": 1.6776245832443237,
+      "z": -25.93056297302246,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0105",
+      "source": "Запасные инструменты на приёмке • ShortChain",
+      "collider": false,
+      "x": 33.782188415527344,
+      "y": 0.3028255105018616,
+      "z": -23.72156524658203,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0106",
+      "source": "Запасные инструменты на приёмке • WallShelfSingle",
+      "collider": false,
+      "x": 34.239227294921875,
+      "y": 1.5199999809265137,
+      "z": -25.63056182861328,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0107",
+      "source": "Канаты на нагелях • 06",
+      "collider": true,
+      "x": -3.1282694339752197,
+      "y": 1.7212436199188232,
+      "z": -45.69612121582031,
+      "triangles": 3932
+    },
+    {
+      "name": "Floor01_interior_0108",
+      "source": "Кладовая торговца · FieldJournal",
+      "collider": false,
+      "x": 48.67626190185547,
+      "y": 0.30557990074157715,
+      "z": -27.560592651367188,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0109",
+      "source": "Кладовая торговца · FieldJournal.001",
+      "collider": false,
+      "x": 49.66914367675781,
+      "y": 1.1204349994659424,
+      "z": -28.019399642944336,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0110",
+      "source": "Кладовая торговца · FieldJournal.002",
+      "collider": false,
+      "x": 48.36499786376953,
+      "y": 0.30557987093925476,
+      "z": -27.60433578491211,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0111",
+      "source": "Кладовая торговца · FoldedBlanket",
+      "collider": false,
+      "x": 48.701255798339844,
+      "y": 1.7903268337249756,
+      "z": -27.560592651367188,
+      "triangles": 4064
+    },
+    {
+      "name": "Floor01_interior_0112",
+      "source": "Кладовая торговца · HookedKeys",
+      "collider": false,
+      "x": 48.439998626708984,
+      "y": 2.2665958404541016,
+      "z": -28.306671142578125,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0113",
+      "source": "Кладовая торговца · OilLamp",
+      "collider": false,
+      "x": 48.20375061035156,
+      "y": 1.8749721050262451,
+      "z": -27.560592651367188,
+      "triangles": 1828
+    },
+    {
+      "name": "Floor01_interior_0114",
+      "source": "Кладовая торговца · Padlock",
+      "collider": false,
+      "x": 46.922306060791016,
+      "y": 1.2620213031768799,
+      "z": -27.490798950195312,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0115",
+      "source": "Кладовая торговца · Padlock.001",
+      "collider": false,
+      "x": 49.55500030517578,
+      "y": 1.8059847354888916,
+      "z": -28.211469650268555,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0116",
+      "source": "Кладовая торговца · RackNarrow",
+      "collider": true,
+      "x": 49.72999954223633,
+      "y": 0.54863440990448,
+      "z": -28.05725860595703,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0117",
+      "source": "Кладовая торговца · RackTall",
+      "collider": true,
+      "x": 48.439998626708984,
+      "y": 0.8592844009399414,
+      "z": -27.604333877563477,
+      "triangles": 3586
+    },
+    {
+      "name": "Floor01_interior_0118",
+      "source": "Кладовая торговца · RopeCoil",
+      "collider": false,
+      "x": 48.18545150756836,
+      "y": 0.7937028408050537,
+      "z": -27.526573181152344,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0119",
+      "source": "Кладовая торговца · RopeCoil.001",
+      "collider": false,
+      "x": 48.18545150756836,
+      "y": 1.2676584720611572,
+      "z": -27.526573181152344,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0120",
+      "source": "Кладовая торговца · RopeCoil.002",
+      "collider": false,
+      "x": 48.06500244140625,
+      "y": 0.31236904859542847,
+      "z": -27.60433578491211,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0121",
+      "source": "Кладовая торговца · RopeCoil.003",
+      "collider": false,
+      "x": 48.290000915527344,
+      "y": 0.7763993144035339,
+      "z": -27.754335403442383,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0122",
+      "source": "Кладовая торговца · Rubble",
+      "collider": false,
+      "x": 48.959999084472656,
+      "y": 0.012119799852371216,
+      "z": -26.82433319091797,
+      "triangles": 140
+    },
+    {
+      "name": "Floor01_interior_0123",
+      "source": "Кладовая торговца · Satchel",
+      "collider": false,
+      "x": 48.66680145263672,
+      "y": 0.8988393545150757,
+      "z": -27.526573181152344,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0124",
+      "source": "Кладовая торговца · Satchel.001",
+      "collider": false,
+      "x": 48.66680145263672,
+      "y": 1.3727949857711792,
+      "z": -27.526573181152344,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0125",
+      "source": "Кладовая торговца · Satchel.002",
+      "collider": false,
+      "x": 50.3900032043457,
+      "y": 1.9198999404907227,
+      "z": -28.211471557617188,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0126",
+      "source": "Кладовая торговца · Satchel.003",
+      "collider": false,
+      "x": 49.67515182495117,
+      "y": 0.8248668909072876,
+      "z": -27.98995590209961,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0127",
+      "source": "Кладовая торговца · ShortChain",
+      "collider": false,
+      "x": 49.84499740600586,
+      "y": 1.8164560794830322,
+      "z": -28.211469650268555,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0128",
+      "source": "Кладовая торговца · ShortChain.001",
+      "collider": false,
+      "x": 49.72999954223633,
+      "y": 0.30080223083496094,
+      "z": -28.0572566986084,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0129",
+      "source": "Кладовая торговца · WallShelfSingle",
+      "collider": false,
+      "x": 50.07999801635742,
+      "y": 1.6800000667572021,
+      "z": -28.211467742919922,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0130",
+      "source": "Книги учёта реликвий · BookStack",
+      "collider": false,
+      "x": 24.080833435058594,
+      "y": 1.2634907960891724,
+      "z": -2.4163267612457275,
+      "triangles": 1948
+    },
+    {
+      "name": "Floor01_interior_0131",
+      "source": "Книги учёта реликвий · BookStack.001",
+      "collider": false,
+      "x": 23.930856704711914,
+      "y": 0.36617255210876465,
+      "z": 0.612982451915741,
+      "triangles": 1948
+    },
+    {
+      "name": "Floor01_interior_0132",
+      "source": "Книги учёта реликвий · BoundCodex",
+      "collider": false,
+      "x": 23.930856704711914,
+      "y": 1.7363178730010986,
+      "z": 0.19046761095523834,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0133",
+      "source": "Книги учёта реликвий · BoundCodex.001",
+      "collider": false,
+      "x": 23.964881896972656,
+      "y": 0.7927807569503784,
+      "z": 0.5562806129455566,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0134",
+      "source": "Книги учёта реликвий · BoundCodex.002",
+      "collider": false,
+      "x": 23.964881896972656,
+      "y": 1.2667365074157715,
+      "z": 0.5562806129455566,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0135",
+      "source": "Книги учёта реликвий · CabinetDouble",
+      "collider": true,
+      "x": 24.02951431274414,
+      "y": 0.5719237327575684,
+      "z": -2.023275375366211,
+      "triangles": 4260
+    },
+    {
+      "name": "Floor01_interior_0136",
+      "source": "Книги учёта реликвий · Chamberstick",
+      "collider": false,
+      "x": 24.08083724975586,
+      "y": 1.2521779537200928,
+      "z": -1.6302237510681152,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0137",
+      "source": "Книги учёта реликвий · FieldJournal",
+      "collider": false,
+      "x": 23.96487808227539,
+      "y": 0.7972546815872192,
+      "z": 0.1499178558588028,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0138",
+      "source": "Книги учёта реликвий · FieldJournal.001",
+      "collider": false,
+      "x": 23.96487808227539,
+      "y": 1.2712103128433228,
+      "z": 0.1499178558588028,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0139",
+      "source": "Книги учёта реликвий · GuildPennant",
+      "collider": false,
+      "x": 23.5450439453125,
+      "y": 2.6029515266418457,
+      "z": 0.37672483921051025,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0140",
+      "source": "Книги учёта реликвий · HearthRug",
+      "collider": false,
+      "x": 25.1295108795166,
+      "y": 0.03199155628681183,
+      "z": -1.5032753944396973,
+      "triangles": 7176
+    },
+    {
+      "name": "Floor01_interior_0141",
+      "source": "Книги учёта реликвий · Hourglass",
+      "collider": false,
+      "x": 24.080835342407227,
+      "y": 1.2916994094848633,
+      "z": -2.0582754611968994,
+      "triangles": 1100
+    },
+    {
+      "name": "Floor01_interior_0142",
+      "source": "Книги учёта реликвий · Hourglass.001",
+      "collider": false,
+      "x": 23.70061492919922,
+      "y": 1.7097846269607544,
+      "z": -4.218275547027588,
+      "triangles": 1100
+    },
+    {
+      "name": "Floor01_interior_0143",
+      "source": "Книги учёта реликвий · InkBottle",
+      "collider": false,
+      "x": 23.930858612060547,
+      "y": 1.783782958984375,
+      "z": 0.6129825711250305,
+      "triangles": 276
+    },
+    {
+      "name": "Floor01_interior_0144",
+      "source": "Книги учёта реликвий · Letters",
+      "collider": false,
+      "x": 23.70061492919922,
+      "y": 1.5929033756256104,
+      "z": -3.523275375366211,
+      "triangles": 1704
+    },
+    {
+      "name": "Floor01_interior_0145",
+      "source": "Книги учёта реликвий · Letters.001",
+      "collider": false,
+      "x": 23.930858612060547,
+      "y": 0.2776334285736084,
+      "z": 0.14046739041805267,
+      "triangles": 1704
+    },
+    {
+      "name": "Floor01_interior_0146",
+      "source": "Книги учёта реликвий · NoticeBoard",
+      "collider": false,
+      "x": 23.596162796020508,
+      "y": 1.8920466899871826,
+      "z": -2.023275375366211,
+      "triangles": 1628
+    },
+    {
+      "name": "Floor01_interior_0147",
+      "source": "Книги учёта реликвий · RackTall",
+      "collider": true,
+      "x": 23.88711166381836,
+      "y": 0.8592846393585205,
+      "z": 0.37672483921051025,
+      "triangles": 3586
+    },
+    {
+      "name": "Floor01_interior_0148",
+      "source": "Книги учёта реликвий · SealedScroll",
+      "collider": false,
+      "x": 23.70061683654785,
+      "y": 1.6173616647720337,
+      "z": -3.9082751274108887,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0149",
+      "source": "Книги учёта реликвий · WallShelfSingle",
+      "collider": false,
+      "x": 23.700618743896484,
+      "y": 1.4800000190734863,
+      "z": -3.833275318145752,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0150",
+      "source": "Крепление • Пропасть • восточная кромка.001",
+      "collider": false,
+      "x": 11.170125961303711,
+      "y": 2.126929759979248,
+      "z": -31.2647705078125,
+      "triangles": 1252
+    },
+    {
+      "name": "Floor01_interior_0151",
+      "source": "Крепление • Проход 01 • обратный путь",
+      "collider": false,
+      "x": 5.655604839324951,
+      "y": 2.3247499465942383,
+      "z": -45.61786651611328,
+      "triangles": 1252
+    },
+    {
+      "name": "Floor01_interior_0152",
+      "source": "Крепление • Проход 01 • обратный путь.001",
+      "collider": false,
+      "x": 0.13073158264160156,
+      "y": 2.4302546977996826,
+      "z": -45.61982727050781,
+      "triangles": 1252
+    },
+    {
+      "name": "Floor01_interior_0153",
+      "source": "ЛАВКА • эмаль.001",
+      "collider": false,
+      "x": 49.55175018310547,
+      "y": 0.623128354549408,
+      "z": -20.741621017456055,
+      "triangles": 560
+    },
+    {
+      "name": "Floor01_interior_0154",
+      "source": "Лавка дежурной смены · CabinetOpen",
+      "collider": true,
+      "x": 0.6890909671783447,
+      "y": 0.562637209892273,
+      "z": -51.43999481201172,
+      "triangles": 2832
+    },
+    {
+      "name": "Floor01_interior_0155",
+      "source": "Лавка дежурной смены · ClayBowl",
+      "collider": false,
+      "x": 0.738613486289978,
+      "y": 1.1730024814605713,
+      "z": -51.439998626708984,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0156",
+      "source": "Лавка дежурной смены · ClayBowl.001",
+      "collider": false,
+      "x": 0.738613486289978,
+      "y": 0.18786965310573578,
+      "z": -51.439998626708984,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0157",
+      "source": "Лавка дежурной смены · ClayBowl.002",
+      "collider": false,
+      "x": 0.7771310210227966,
+      "y": 0.6942895650863647,
+      "z": -51.220703125,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0158",
+      "source": "Лавка дежурной смены · DresserLow",
+      "collider": false,
+      "x": 0.704089343547821,
+      "y": 0.3923338055610657,
+      "z": -49.45000076293945,
+      "triangles": 4350
+    },
+    {
+      "name": "Floor01_interior_0159",
+      "source": "Лавка дежурной смены · HearthTapestry",
+      "collider": false,
+      "x": 0.3434590697288513,
+      "y": 2.033127546310425,
+      "z": -51.43999481201172,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0160",
+      "source": "Лавка дежурной смены · HerbBundles",
+      "collider": false,
+      "x": 0.2692611813545227,
+      "y": 2.2186787128448486,
+      "z": -50.0,
+      "triangles": 1356
+    },
+    {
+      "name": "Floor01_interior_0161",
+      "source": "Лавка дежурной смены · HerbJar",
+      "collider": false,
+      "x": 0.738613486289978,
+      "y": 1.2455508708953857,
+      "z": -51.824729919433594,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0162",
+      "source": "Лавка дежурной смены · HerbJar.001",
+      "collider": false,
+      "x": 0.788613498210907,
+      "y": 0.24368524551391602,
+      "z": -51.89973068237305,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0163",
+      "source": "Лавка дежурной смены · HerbJar.002",
+      "collider": false,
+      "x": 0.7771309614181519,
+      "y": 0.2827671468257904,
+      "z": -51.71700668334961,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0164",
+      "source": "Лавка дежурной смены · HerbJar.003",
+      "collider": false,
+      "x": 0.7771310210227966,
+      "y": 0.2827671468257904,
+      "z": -51.220703125,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0165",
+      "source": "Лавка дежурной смены · HerbJar.004",
+      "collider": false,
+      "x": 0.7771309614181519,
+      "y": 0.774355411529541,
+      "z": -51.71700668334961,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0166",
+      "source": "Лавка дежурной смены · HerbalBottle",
+      "collider": false,
+      "x": 0.738613486289978,
+      "y": 1.267578363418579,
+      "z": -51.055274963378906,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0167",
+      "source": "Лавка дежурной смены · HerbalBottle.001",
+      "collider": false,
+      "x": 0.7886135578155518,
+      "y": 0.26125773787498474,
+      "z": -51.055274963378906,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0168",
+      "source": "Лавка дежурной смены · RoundRug",
+      "collider": false,
+      "x": 1.8040895462036133,
+      "y": 0.04309588298201561,
+      "z": -50.52000427246094,
+      "triangles": 6096
+    },
+    {
+      "name": "Floor01_interior_0169",
+      "source": "Лавка дежурной смены · Tankard",
+      "collider": false,
+      "x": 0.75631183385849,
+      "y": 0.8764501810073853,
+      "z": -49.45000457763672,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0170",
+      "source": "Лавка дежурной смены · TeaKettle",
+      "collider": false,
+      "x": 0.75631183385849,
+      "y": 0.9872113466262817,
+      "z": -49.9250602722168,
+      "triangles": 968
+    },
+    {
+      "name": "Floor01_interior_0171",
+      "source": "Лавка дежурной смены · WaxCandle",
+      "collider": false,
+      "x": 0.7563117742538452,
+      "y": 0.8554103970527649,
+      "z": -48.974952697753906,
+      "triangles": 676
+    },
+    {
+      "name": "Floor01_interior_0172",
+      "source": "Ночные смены и проверка накладных • InkBottle",
+      "collider": false,
+      "x": 16.34238052368164,
+      "y": 0.8121449947357178,
+      "z": -11.374999046325684,
+      "triangles": 276
+    },
+    {
+      "name": "Floor01_interior_0173",
+      "source": "Ночные смены и проверка накладных • Quill",
+      "collider": false,
+      "x": 16.15137481689453,
+      "y": 0.7334282994270325,
+      "z": -11.069999694824219,
+      "triangles": 684
+    },
+    {
+      "name": "Floor01_interior_0174",
+      "source": "Ночные смены и проверка накладных • SealedScroll",
+      "collider": false,
+      "x": 16.456378936767578,
+      "y": 0.7637621164321899,
+      "z": -11.049999237060547,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0175",
+      "source": "Оберточный стол · Crate",
+      "collider": true,
+      "x": 33.85894012451172,
+      "y": 0.3738895356655121,
+      "z": -48.11000061035156,
+      "triangles": 776
+    },
+    {
+      "name": "Floor01_interior_0176",
+      "source": "Оберточный стол · Crate.001",
+      "collider": true,
+      "x": 33.84394073486328,
+      "y": 0.9959835410118103,
+      "z": -48.084999084472656,
+      "triangles": 776
+    },
+    {
+      "name": "Floor01_interior_0177",
+      "source": "Оберточный стол · IronHook",
+      "collider": false,
+      "x": 33.793190002441406,
+      "y": 0.2653437554836273,
+      "z": -45.33982849121094,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0178",
+      "source": "Оберточный стол · IronHook.001",
+      "collider": false,
+      "x": 34.07080841064453,
+      "y": 1.088055968284607,
+      "z": -44.040000915527344,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0179",
+      "source": "Оберточный стол · IronHook.002",
+      "collider": false,
+      "x": 34.07080841064453,
+      "y": 0.27215254306793213,
+      "z": -44.04000473022461,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0180",
+      "source": "Оберточный стол · OilLamp",
+      "collider": false,
+      "x": 33.79319381713867,
+      "y": 1.0316888093948364,
+      "z": -46.580169677734375,
+      "triangles": 1828
+    },
+    {
+      "name": "Floor01_interior_0181",
+      "source": "Оберточный стол · Padlock",
+      "collider": false,
+      "x": 34.07080841064453,
+      "y": 1.1099299192428589,
+      "z": -43.601463317871094,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0182",
+      "source": "Оберточный стол · Padlock.001",
+      "collider": false,
+      "x": 34.07080841064453,
+      "y": 0.28960251808166504,
+      "z": -43.601463317871094,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0183",
+      "source": "Оберточный стол · Pincers",
+      "collider": false,
+      "x": 33.79319763183594,
+      "y": 0.8824783563613892,
+      "z": -45.959999084472656,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0184",
+      "source": "Оберточный стол · Pincers.001",
+      "collider": false,
+      "x": 34.276100158691406,
+      "y": 2.0486626625061035,
+      "z": -44.17000198364258,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0185",
+      "source": "Оберточный стол · Pincers.002",
+      "collider": false,
+      "x": 34.07080841064453,
+      "y": 0.6901139616966248,
+      "z": -44.478538513183594,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0186",
+      "source": "Оберточный стол · RackWide",
+      "collider": true,
+      "x": 34.11455154418945,
+      "y": 0.5540848970413208,
+      "z": -44.040000915527344,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0187",
+      "source": "Оберточный стол · RopeCoil",
+      "collider": false,
+      "x": 33.79319763183594,
+      "y": 0.29302194714546204,
+      "z": -45.959999084472656,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0188",
+      "source": "Оберточный стол · RopeCoil.001",
+      "collider": false,
+      "x": 34.323097229003906,
+      "y": 2.0691328048706055,
+      "z": -44.47999572753906,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0189",
+      "source": "Оберточный стол · RopeCoil.002",
+      "collider": false,
+      "x": 34.07080841064453,
+      "y": 1.1258738040924072,
+      "z": -44.4035530090332,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0190",
+      "source": "Оберточный стол · RopeCoil.003",
+      "collider": false,
+      "x": 34.07080841064453,
+      "y": 0.30232176184654236,
+      "z": -44.478546142578125,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0191",
+      "source": "Оберточный стол · ScrubBrush",
+      "collider": false,
+      "x": 33.79319381713867,
+      "y": 0.29849231243133545,
+      "z": -46.580169677734375,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0192",
+      "source": "Оберточный стол · ScrubBrush.001",
+      "collider": false,
+      "x": 34.32309341430664,
+      "y": 2.075296401977539,
+      "z": -44.790000915527344,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0193",
+      "source": "Оберточный стол · ScrubBrush.002",
+      "collider": false,
+      "x": 34.12080764770508,
+      "y": 0.7155588865280151,
+      "z": -43.60146713256836,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0194",
+      "source": "Оберточный стол · Stones",
+      "collider": false,
+      "x": 32.65894317626953,
+      "y": 0.012120885774493217,
+      "z": -46.47999954223633,
+      "triangles": 56
+    },
+    {
+      "name": "Floor01_interior_0195",
+      "source": "Оберточный стол · WallShelfSingle",
+      "collider": false,
+      "x": 34.323097229003906,
+      "y": 1.9299999475479126,
+      "z": -44.47999572753906,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0196",
+      "source": "Оберточный стол · WorkbenchBare",
+      "collider": true,
+      "x": 33.85894012451172,
+      "y": 0.43309205770492554,
+      "z": -45.959999084472656,
+      "triangles": 2674
+    },
+    {
+      "name": "Floor01_interior_0197",
+      "source": "Оберточный стол · WorkshopHammer",
+      "collider": false,
+      "x": 33.79319763183594,
+      "y": 0.9064372181892395,
+      "z": -45.33982849121094,
+      "triangles": 512
+    },
+    {
+      "name": "Floor01_interior_0198",
+      "source": "Оберточный стол · WorkshopHammer.001",
+      "collider": false,
+      "x": 34.07080841064453,
+      "y": 0.7109473943710327,
+      "z": -44.04000473022461,
+      "triangles": 512
+    },
+    {
+      "name": "Floor01_interior_0199",
+      "source": "Оберточный стол · WorkshopSign",
+      "collider": false,
+      "x": 34.28406524658203,
+      "y": 2.8503410816192627,
+      "z": -45.959999084472656,
+      "triangles": 2092
+    },
+    {
+      "name": "Floor01_interior_0200",
+      "source": "Оснастка приёмщиков · Crate",
+      "collider": false,
+      "x": 18.143558502197266,
+      "y": 0.37388917803764343,
+      "z": -20.290000915527344,
+      "triangles": 776
+    },
+    {
+      "name": "Floor01_interior_0201",
+      "source": "Оснастка приёмщиков · Crate.001",
+      "collider": false,
+      "x": 18.128559112548828,
+      "y": 0.994914710521698,
+      "z": -20.264999389648438,
+      "triangles": 776
+    },
+    {
+      "name": "Floor01_interior_0202",
+      "source": "Оснастка приёмщиков · IronHook",
+      "collider": false,
+      "x": 18.209304809570312,
+      "y": 0.2653438448905945,
+      "z": -23.060171127319336,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0203",
+      "source": "Оснастка приёмщиков · IronHook.001",
+      "collider": false,
+      "x": 17.970516204833984,
+      "y": 1.0880566835403442,
+      "z": -24.360000610351562,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0204",
+      "source": "Оснастка приёмщиков · IronHook.002",
+      "collider": false,
+      "x": 17.970516204833984,
+      "y": 0.27215325832366943,
+      "z": -24.360004425048828,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0205",
+      "source": "Оснастка приёмщиков · OilLamp",
+      "collider": false,
+      "x": 18.20930290222168,
+      "y": 1.0316888093948364,
+      "z": -21.8198299407959,
+      "triangles": 1828
+    },
+    {
+      "name": "Floor01_interior_0206",
+      "source": "Оснастка приёмщиков · Padlock",
+      "collider": false,
+      "x": 17.97052001953125,
+      "y": 1.1099306344985962,
+      "z": -24.798545837402344,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0207",
+      "source": "Оснастка приёмщиков · Padlock.001",
+      "collider": false,
+      "x": 17.97051429748535,
+      "y": 0.28960323333740234,
+      "z": -24.798545837402344,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0208",
+      "source": "Оснастка приёмщиков · Pincers",
+      "collider": false,
+      "x": 18.20930290222168,
+      "y": 0.8824784159660339,
+      "z": -22.440000534057617,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0209",
+      "source": "Оснастка приёмщиков · Pincers.001",
+      "collider": false,
+      "x": 17.751394271850586,
+      "y": 2.0486626625061035,
+      "z": -24.22999382019043,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0210",
+      "source": "Оснастка приёмщиков · Pincers.002",
+      "collider": false,
+      "x": 17.970516204833984,
+      "y": 0.6901146173477173,
+      "z": -23.921459197998047,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0211",
+      "source": "Оснастка приёмщиков · RackWide",
+      "collider": true,
+      "x": 17.926774978637695,
+      "y": 0.5540856122970581,
+      "z": -24.35999870300293,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0212",
+      "source": "Оснастка приёмщиков · RopeCoil",
+      "collider": false,
+      "x": 18.20930290222168,
+      "y": 0.2930220365524292,
+      "z": -22.440000534057617,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0213",
+      "source": "Оснастка приёмщиков · RopeCoil.001",
+      "collider": false,
+      "x": 17.704395294189453,
+      "y": 2.0691328048706055,
+      "z": -23.91999053955078,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0214",
+      "source": "Оснастка приёмщиков · RopeCoil.002",
+      "collider": false,
+      "x": 17.97052001953125,
+      "y": 1.1594932079315186,
+      "z": -23.846458435058594,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0215",
+      "source": "Оснастка приёмщиков · RopeCoil.003",
+      "collider": false,
+      "x": 17.970516204833984,
+      "y": 0.30232247710227966,
+      "z": -23.921457290649414,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0216",
+      "source": "Оснастка приёмщиков · ScrubBrush",
+      "collider": false,
+      "x": 18.20930290222168,
+      "y": 0.298492431640625,
+      "z": -21.8198299407959,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0217",
+      "source": "Оснастка приёмщиков · ScrubBrush.001",
+      "collider": false,
+      "x": 17.70439338684082,
+      "y": 2.075296401977539,
+      "z": -23.60999298095703,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0218",
+      "source": "Оснастка приёмщиков · ScrubBrush.002",
+      "collider": false,
+      "x": 18.02051544189453,
+      "y": 0.7158794403076172,
+      "z": -24.798545837402344,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0219",
+      "source": "Оснастка приёмщиков · Stones",
+      "collider": false,
+      "x": 19.34355926513672,
+      "y": 0.012119557708501816,
+      "z": -21.920001983642578,
+      "triangles": 56
+    },
+    {
+      "name": "Floor01_interior_0220",
+      "source": "Оснастка приёмщиков · WallShelfSingle",
+      "collider": false,
+      "x": 17.704391479492188,
+      "y": 1.9299999475479126,
+      "z": -23.919994354248047,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0221",
+      "source": "Оснастка приёмщиков · WorkbenchBare",
+      "collider": true,
+      "x": 18.143558502197266,
+      "y": 0.4330921173095703,
+      "z": -22.440000534057617,
+      "triangles": 2674
+    },
+    {
+      "name": "Floor01_interior_0222",
+      "source": "Оснастка приёмщиков · WorkshopHammer",
+      "collider": false,
+      "x": 18.20930290222168,
+      "y": 0.9064372777938843,
+      "z": -23.060169219970703,
+      "triangles": 512
+    },
+    {
+      "name": "Floor01_interior_0223",
+      "source": "Оснастка приёмщиков · WorkshopHammer.001",
+      "collider": false,
+      "x": 17.970518112182617,
+      "y": 0.7109480500221252,
+      "z": -24.360000610351562,
+      "triangles": 512
+    },
+    {
+      "name": "Floor01_interior_0224",
+      "source": "Открытый ящик • 07.21",
+      "collider": true,
+      "x": 24.838825225830078,
+      "y": 0.7289997339248657,
+      "z": -11.13235855102539,
+      "triangles": 2408
+    },
+    {
+      "name": "Floor01_interior_0225",
+      "source": "Отложенные вещи носильщика • BoundCodex",
+      "collider": false,
+      "x": 33.33867645263672,
+      "y": 0.19429734349250793,
+      "z": -9.025851249694824,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0226",
+      "source": "Отложенные вещи носильщика • FoldedBlanket",
+      "collider": false,
+      "x": 33.42340087890625,
+      "y": 0.07700064033269882,
+      "z": -9.077041625976562,
+      "triangles": 4064
+    },
+    {
+      "name": "Floor01_interior_0227",
+      "source": "Отложенные вещи носильщика • Satchel",
+      "collider": false,
+      "x": 33.57645034790039,
+      "y": 0.18189486861228943,
+      "z": -8.601041793823242,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0228",
+      "source": "Отложенные вещи носильщика • Tankard",
+      "collider": false,
+      "x": 33.22271728515625,
+      "y": 0.10497444123029709,
+      "z": -9.48701000213623,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0229",
+      "source": "Отправка накладных · BoundCodex",
+      "collider": false,
+      "x": 24.62681007385254,
+      "y": 1.2667362689971924,
+      "z": -51.07714080810547,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0230",
+      "source": "Отправка накладных · Chamberstick",
+      "collider": false,
+      "x": 25.406753540039062,
+      "y": 0.9368880987167358,
+      "z": -50.92827606201172,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0231",
+      "source": "Отправка накладных · FieldJournal",
+      "collider": false,
+      "x": 24.531261444091797,
+      "y": 1.7403805255889893,
+      "z": -51.1861686706543,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0232",
+      "source": "Отправка накладных · GuildPennant",
+      "collider": false,
+      "x": 24.559999465942383,
+      "y": 2.6029512882232666,
+      "z": -51.48973083496094,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0233",
+      "source": "Отправка накладных · InkBottle",
+      "collider": false,
+      "x": 24.163742065429688,
+      "y": 1.783782720565796,
+      "z": -51.06116485595703,
+      "triangles": 276
+    },
+    {
+      "name": "Floor01_interior_0234",
+      "source": "Отправка накладных · Letters",
+      "collider": false,
+      "x": 27.480003356933594,
+      "y": 1.5929033756256104,
+      "z": -51.341888427734375,
+      "triangles": 1704
+    },
+    {
+      "name": "Floor01_interior_0235",
+      "source": "Отправка накладных · PawRunner",
+      "collider": false,
+      "x": 25.479999542236328,
+      "y": 0.03195632994174957,
+      "z": -49.7999382019043,
+      "triangles": 7296
+    },
+    {
+      "name": "Floor01_interior_0236",
+      "source": "Отправка накладных · RackTall",
+      "collider": true,
+      "x": 24.399999618530273,
+      "y": 0.8592844009399414,
+      "z": -51.154903411865234,
+      "triangles": 3586
+    },
+    {
+      "name": "Floor01_interior_0237",
+      "source": "Отправка накладных · SealedScroll",
+      "collider": false,
+      "x": 26.0,
+      "y": 0.8930822014808655,
+      "z": -50.92827606201172,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0238",
+      "source": "Отправка накладных · SealedScroll.001",
+      "collider": false,
+      "x": 27.79000473022461,
+      "y": 1.6173616647720337,
+      "z": -51.341888427734375,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0239",
+      "source": "Отправка накладных · SealedScroll.002",
+      "collider": false,
+      "x": 24.220443725585938,
+      "y": 0.7913379669189453,
+      "z": -51.07714080810547,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0240",
+      "source": "Отправка накладных · SealedScroll.003",
+      "collider": false,
+      "x": 24.145442962646484,
+      "y": 1.2652935981750488,
+      "z": -51.07714080810547,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0241",
+      "source": "Отправка накладных · WallShelfSingle",
+      "collider": false,
+      "x": 27.48000144958496,
+      "y": 1.4800000190734863,
+      "z": -51.341880798339844,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0242",
+      "source": "Отправка накладных · WaxSeal",
+      "collider": false,
+      "x": 27.170001983642578,
+      "y": 1.5858750343322754,
+      "z": -51.341888427734375,
+      "triangles": 352
+    },
+    {
+      "name": "Floor01_interior_0243",
+      "source": "Отправка накладных · WaxSeal.001",
+      "collider": false,
+      "x": 24.63625717163086,
+      "y": 0.744328498840332,
+      "z": -51.11116409301758,
+      "triangles": 352
+    },
+    {
+      "name": "Floor01_interior_0244",
+      "source": "Отправка накладных · WaxSeal.002",
+      "collider": false,
+      "x": 24.63625717163086,
+      "y": 0.26961421966552734,
+      "z": -51.11116409301758,
+      "triangles": 352
+    },
+    {
+      "name": "Floor01_interior_0245",
+      "source": "Отправка накладных · WayfarerMap",
+      "collider": false,
+      "x": 26.593246459960938,
+      "y": 0.8422407507896423,
+      "z": -50.92827606201172,
+      "triangles": 568
+    },
+    {
+      "name": "Floor01_interior_0246",
+      "source": "Отправка накладных · WayfarerMap.001",
+      "collider": false,
+      "x": 24.163742065429688,
+      "y": 0.2740345597267151,
+      "z": -51.11116409301758,
+      "triangles": 568
+    },
+    {
+      "name": "Floor01_interior_0247",
+      "source": "Отправка накладных · WritingDesk",
+      "collider": false,
+      "x": 26.0,
+      "y": 0.4247794449329376,
+      "z": -50.99993896484375,
+      "triangles": 4172
+    },
+    {
+      "name": "Floor01_interior_0248",
+      "source": "Перевес и маркировка · BookStack",
+      "collider": false,
+      "x": 23.233051300048828,
+      "y": 1.2634894847869873,
+      "z": -27.804548263549805,
+      "triangles": 1948
+    },
+    {
+      "name": "Floor01_interior_0249",
+      "source": "Перевес и маркировка · BookStack.001",
+      "collider": false,
+      "x": 24.203744888305664,
+      "y": 0.36617225408554077,
+      "z": -28.082637786865234,
+      "triangles": 1948
+    },
+    {
+      "name": "Floor01_interior_0250",
+      "source": "Перевес и маркировка · BoundCodex",
+      "collider": false,
+      "x": 24.57126235961914,
+      "y": 1.7363176345825195,
+      "z": -28.0826416015625,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0251",
+      "source": "Перевес и маркировка · BoundCodex.001",
+      "collider": false,
+      "x": 24.260446548461914,
+      "y": 0.7927805185317993,
+      "z": -28.048622131347656,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0252",
+      "source": "Перевес и маркировка · BoundCodex.002",
+      "collider": false,
+      "x": 24.260446548461914,
+      "y": 1.2667362689971924,
+      "z": -28.048622131347656,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0253",
+      "source": "Перевес и маркировка · CabinetDouble",
+      "collider": true,
+      "x": 22.84000015258789,
+      "y": 0.5719224214553833,
+      "z": -27.85586929321289,
+      "triangles": 4260
+    },
+    {
+      "name": "Floor01_interior_0254",
+      "source": "Перевес и маркировка · Chamberstick",
+      "collider": false,
+      "x": 22.446949005126953,
+      "y": 1.2521765232086182,
+      "z": -27.804548263549805,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0255",
+      "source": "Перевес и маркировка · FieldJournal",
+      "collider": false,
+      "x": 24.66680908203125,
+      "y": 0.7972544431686401,
+      "z": -28.04861831665039,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0256",
+      "source": "Перевес и маркировка · FieldJournal.001",
+      "collider": false,
+      "x": 24.66680908203125,
+      "y": 1.2712100744247437,
+      "z": -28.04861831665039,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0257",
+      "source": "Перевес и маркировка · HearthRug",
+      "collider": false,
+      "x": 22.479999542236328,
+      "y": 0.03199082240462303,
+      "z": -26.75587272644043,
+      "triangles": 7176
+    },
+    {
+      "name": "Floor01_interior_0258",
+      "source": "Перевес и маркировка · Hourglass",
+      "collider": false,
+      "x": 22.924999237060547,
+      "y": 1.2916979789733887,
+      "z": -27.804546356201172,
+      "triangles": 1100
+    },
+    {
+      "name": "Floor01_interior_0259",
+      "source": "Перевес и маркировка · InkBottle",
+      "collider": false,
+      "x": 24.203746795654297,
+      "y": 1.783782720565796,
+      "z": -28.032638549804688,
+      "triangles": 276
+    },
+    {
+      "name": "Floor01_interior_0260",
+      "source": "Перевес и маркировка · Letters",
+      "collider": false,
+      "x": 24.676259994506836,
+      "y": 0.2776331305503845,
+      "z": -28.082637786865234,
+      "triangles": 1704
+    },
+    {
+      "name": "Floor01_interior_0261",
+      "source": "Перевес и маркировка · NoticeBoard",
+      "collider": false,
+      "x": 23.0,
+      "y": 1.892045497894287,
+      "z": -28.28944206237793,
+      "triangles": 1628
+    },
+    {
+      "name": "Floor01_interior_0262",
+      "source": "Перевес и маркировка · RackTall",
+      "collider": true,
+      "x": 24.44000244140625,
+      "y": 0.8592844009399414,
+      "z": -28.12638282775879,
+      "triangles": 3586
+    },
+    {
+      "name": "Floor01_interior_0263",
+      "source": "Перевязка и выдача грузов • HerbJar",
+      "collider": false,
+      "x": 25.170001983642578,
+      "y": 2.071690082550049,
+      "z": -34.765743255615234,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0264",
+      "source": "Перевязка и выдача грузов • HerbalBottle",
+      "collider": false,
+      "x": 25.350000381469727,
+      "y": 2.0972347259521484,
+      "z": -34.86474609375,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0265",
+      "source": "Перевязка и выдача грузов • Padlock",
+      "collider": false,
+      "x": 24.645000457763672,
+      "y": 1.1781686544418335,
+      "z": -35.373634338378906,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0266",
+      "source": "Перевязка и выдача грузов • RopeCoil",
+      "collider": false,
+      "x": 24.31999969482422,
+      "y": 1.194782018661499,
+      "z": -35.110626220703125,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0267",
+      "source": "Перевязка и выдача грузов • Satchel",
+      "collider": false,
+      "x": 23.849998474121094,
+      "y": 1.320740818977356,
+      "z": -35.2236328125,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0268",
+      "source": "Перевязка и выдача грузов • WallShelfSingle",
+      "collider": false,
+      "x": 25.470001220703125,
+      "y": 1.840000033378601,
+      "z": -34.80424499511719,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0269",
+      "source": "Перерыв грузчиков у дальних складов • GuildPennant",
+      "collider": false,
+      "x": 14.880019187927246,
+      "y": 2.2230536937713623,
+      "z": -45.76435852050781,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0270",
+      "source": "Погрузочный настил • 04.001",
+      "collider": false,
+      "x": 28.886667251586914,
+      "y": 0.7010340094566345,
+      "z": -41.99549102783203,
+      "triangles": 1280
+    },
+    {
+      "name": "Floor01_interior_0271",
+      "source": "Погрузочный настил • 04.002",
+      "collider": false,
+      "x": 25.02817726135254,
+      "y": 0.684499204158783,
+      "z": -22.501174926757812,
+      "triangles": 1280
+    },
+    {
+      "name": "Floor01_interior_0272",
+      "source": "Погрузочный настил • 04.003",
+      "collider": false,
+      "x": 26.99753761291504,
+      "y": 0.6545336246490479,
+      "z": -22.476699829101562,
+      "triangles": 1280
+    },
+    {
+      "name": "Floor01_interior_0273",
+      "source": "Подготовка к разгрузке · CabinetOpen",
+      "collider": true,
+      "x": 13.999999046325684,
+      "y": 0.5626381635665894,
+      "z": -22.219451904296875,
+      "triangles": 2832
+    },
+    {
+      "name": "Floor01_interior_0274",
+      "source": "Подготовка к разгрузке · GearClock",
+      "collider": false,
+      "x": 14.0,
+      "y": 2.97186541557312,
+      "z": -22.52147674560547,
+      "triangles": 2948
+    },
+    {
+      "name": "Floor01_interior_0275",
+      "source": "Подготовка к разгрузке · IronHook",
+      "collider": false,
+      "x": 13.615274429321289,
+      "y": 0.15961402654647827,
+      "z": -22.16992950439453,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0276",
+      "source": "Подготовка к разгрузке · IronHook.001",
+      "collider": false,
+      "x": 12.448543548583984,
+      "y": 1.088057279586792,
+      "z": -22.20783233642578,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0277",
+      "source": "Подготовка к разгрузке · IronHook.002",
+      "collider": false,
+      "x": 14.0,
+      "y": 0.160569429397583,
+      "z": -22.219451904296875,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0278",
+      "source": "Подготовка к разгрузке · OilLamp",
+      "collider": false,
+      "x": 13.615273475646973,
+      "y": 1.2987159490585327,
+      "z": -22.169931411743164,
+      "triangles": 1828
+    },
+    {
+      "name": "Floor01_interior_0279",
+      "source": "Подготовка к разгрузке · Padlock",
+      "collider": false,
+      "x": 13.510274887084961,
+      "y": 0.17421600222587585,
+      "z": -22.39493179321289,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0280",
+      "source": "Подготовка к разгрузке · Padlock.001",
+      "collider": false,
+      "x": 13.780707359313965,
+      "y": 0.18574818968772888,
+      "z": -22.131412506103516,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0281",
+      "source": "Подготовка к разгрузке · Padlock.002",
+      "collider": false,
+      "x": 14.27700424194336,
+      "y": 0.6773855686187744,
+      "z": -22.131412506103516,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0282",
+      "source": "Подготовка к разгрузке · Padlock.003",
+      "collider": false,
+      "x": 15.169998168945312,
+      "y": 2.0559844970703125,
+      "z": -22.460674285888672,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0283",
+      "source": "Подготовка к разгрузке · Padlock.004",
+      "collider": false,
+      "x": 12.448543548583984,
+      "y": 0.6971981525421143,
+      "z": -22.207836151123047,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0284",
+      "source": "Подготовка к разгрузке · Padlock.005",
+      "collider": false,
+      "x": 12.325750350952148,
+      "y": 0.3006401062011719,
+      "z": -22.173816680908203,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0285",
+      "source": "Подготовка к разгрузке · Padlock.006",
+      "collider": false,
+      "x": 12.585030555725098,
+      "y": 0.3006401062011719,
+      "z": -22.173812866210938,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0286",
+      "source": "Подготовка к разгрузке · Pincers",
+      "collider": false,
+      "x": 15.479999542236328,
+      "y": 2.0486626625061035,
+      "z": -22.41367530822754,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0287",
+      "source": "Подготовка к разгрузке · Pincers.001",
+      "collider": false,
+      "x": 11.571456909179688,
+      "y": 1.1010527610778809,
+      "z": -22.20783233642578,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0288",
+      "source": "Подготовка к разгрузке · Pincers.002",
+      "collider": false,
+      "x": 11.571456909179688,
+      "y": 0.28252100944519043,
+      "z": -22.207836151123047,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0289",
+      "source": "Подготовка к разгрузке · RackWide",
+      "collider": true,
+      "x": 12.00999927520752,
+      "y": 0.5540862083435059,
+      "z": -22.25157928466797,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0290",
+      "source": "Подготовка к разгрузке · Satchel",
+      "collider": false,
+      "x": 13.780706405639648,
+      "y": 0.7899476885795593,
+      "z": -22.131412506103516,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0291",
+      "source": "Подготовка к разгрузке · Satchel.001",
+      "collider": false,
+      "x": 12.010000228881836,
+      "y": 1.2480677366256714,
+      "z": -22.20783233642578,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0292",
+      "source": "Подготовка к разгрузке · Satchel.002",
+      "collider": false,
+      "x": 12.010000228881836,
+      "y": 0.399802565574646,
+      "z": -22.20783233642578,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0293",
+      "source": "Подготовка к разгрузке · ScrubBrush",
+      "collider": false,
+      "x": 13.950000762939453,
+      "y": 1.1789264678955078,
+      "z": -22.169931411743164,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0294",
+      "source": "Подготовка к разгрузке · ScrubBrush.001",
+      "collider": false,
+      "x": 14.225000381469727,
+      "y": 0.1913554072380066,
+      "z": -22.39493179321289,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0295",
+      "source": "Подготовка к разгрузке · ScrubBrush.002",
+      "collider": false,
+      "x": 15.789999961853027,
+      "y": 2.075296401977539,
+      "z": -22.460674285888672,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0296",
+      "source": "Подготовка к разгрузке · ScrubBrush.003",
+      "collider": false,
+      "x": 11.63145637512207,
+      "y": 0.7158800959587097,
+      "z": -22.157833099365234,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0297",
+      "source": "Подготовка к разгрузке · ShortChain",
+      "collider": false,
+      "x": 14.384725570678711,
+      "y": 1.1693003177642822,
+      "z": -22.16992950439453,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0298",
+      "source": "Подготовка к разгрузке · ShortChain.001",
+      "collider": false,
+      "x": 14.384726524353027,
+      "y": 0.18491655588150024,
+      "z": -22.169931411743164,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0299",
+      "source": "Подготовка к разгрузке · ShortChain.002",
+      "collider": false,
+      "x": 12.010001182556152,
+      "y": 0.7073279619216919,
+      "z": -22.20783233642578,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0300",
+      "source": "Подготовка к разгрузке · Stones",
+      "collider": false,
+      "x": 13.479999542236328,
+      "y": 0.012120678089559078,
+      "z": -21.019451141357422,
+      "triangles": 56
+    },
+    {
+      "name": "Floor01_interior_0301",
+      "source": "Подготовка к разгрузке · WallShelfSingle",
+      "collider": false,
+      "x": 15.479999542236328,
+      "y": 1.9299999475479126,
+      "z": -22.460674285888672,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0302",
+      "source": "Подготовка к разгрузке · WorkshopSign",
+      "collider": false,
+      "x": 12.559999465942383,
+      "y": 2.223292589187622,
+      "z": -22.561084747314453,
+      "triangles": 2092
+    },
+    {
+      "name": "Floor01_interior_0303",
+      "source": "Пост под люком • FieldJournal",
+      "collider": false,
+      "x": 10.84000015258789,
+      "y": 0.6282505393028259,
+      "z": -54.880001068115234,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0304",
+      "source": "Пост под люком • Hourglass",
+      "collider": false,
+      "x": 10.897000312805176,
+      "y": 0.7378791570663452,
+      "z": -55.20199966430664,
+      "triangles": 1100
+    },
+    {
+      "name": "Floor01_interior_0305",
+      "source": "Пост у шахты · Chamberstick",
+      "collider": false,
+      "x": 6.7826313972473145,
+      "y": 1.3827064037322998,
+      "z": -56.86609649658203,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0306",
+      "source": "Пост у шахты · DresserTall",
+      "collider": false,
+      "x": 7.0,
+      "y": 0.6371873617172241,
+      "z": -56.91741943359375,
+      "triangles": 4156
+    },
+    {
+      "name": "Floor01_interior_0307",
+      "source": "Пост у шахты · FieldJournal",
+      "collider": false,
+      "x": 7.217369556427002,
+      "y": 1.3243367671966553,
+      "z": -56.8661003112793,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0308",
+      "source": "Пост у шахты · FieldJournal.001",
+      "collider": false,
+      "x": 5.769144058227539,
+      "y": 0.7064304351806641,
+      "z": -57.14452362060547,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0309",
+      "source": "Пост у шахты · Padlock",
+      "collider": false,
+      "x": 6.125858306884766,
+      "y": 1.132648229598999,
+      "z": -57.14452362060547,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0310",
+      "source": "Пост у шахты · Padlock.001",
+      "collider": false,
+      "x": 6.050858497619629,
+      "y": 0.2906724214553833,
+      "z": -57.14452362060547,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0311",
+      "source": "Пост у шахты · PawRunner",
+      "collider": false,
+      "x": 7.5199995040893555,
+      "y": 0.05544360727071762,
+      "z": -55.71741485595703,
+      "triangles": 7296
+    },
+    {
+      "name": "Floor01_interior_0312",
+      "source": "Пост у шахты · RackNarrow",
+      "collider": true,
+      "x": 5.880000114440918,
+      "y": 0.54863440990448,
+      "z": -57.18238067626953,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0313",
+      "source": "Пост у шахты · RopeCoil",
+      "collider": false,
+      "x": 6.125858306884766,
+      "y": 0.7038573026657104,
+      "z": -57.14452362060547,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0314",
+      "source": "Пост у шахты · Satchel",
+      "collider": false,
+      "x": 5.659143447875977,
+      "y": 1.2383882999420166,
+      "z": -57.11952209472656,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0315",
+      "source": "Пост у шахты · Satchel.001",
+      "collider": false,
+      "x": 5.70914363861084,
+      "y": 0.4008711576461792,
+      "z": -57.14452362060547,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0316",
+      "source": "Путевой факел • 09",
+      "collider": false,
+      "x": -5.277335166931152,
+      "y": 2.439150094985962,
+      "z": -40.70632553100586,
+      "triangles": 654
+    },
+    {
+      "name": "Floor01_interior_0317",
+      "source": "Путевой факел • 09.001",
+      "collider": false,
+      "x": -3.0664286613464355,
+      "y": 2.4722723960876465,
+      "z": -35.04157638549805,
+      "triangles": 654
+    },
+    {
+      "name": "Floor01_interior_0318",
+      "source": "Распаковка прибывшей партии • BookStack",
+      "collider": false,
+      "x": 46.8623046875,
+      "y": 1.3685550689697266,
+      "z": -27.18079948425293,
+      "triangles": 1948
+    },
+    {
+      "name": "Floor01_interior_0319",
+      "source": "Распаковка прибывшей партии • FieldJournal",
+      "collider": false,
+      "x": 20.33376121520996,
+      "y": 1.2902600765228271,
+      "z": -49.91426086425781,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0320",
+      "source": "Распаковка прибывшей партии • FoldedBlanket",
+      "collider": false,
+      "x": 20.188762664794922,
+      "y": 1.3079999685287476,
+      "z": -49.27825927734375,
+      "triangles": 4064
+    },
+    {
+      "name": "Floor01_interior_0321",
+      "source": "Распаковка прибывшей партии • FoldedBlanket.001",
+      "collider": false,
+      "x": 33.33356475830078,
+      "y": 1.3080006837844849,
+      "z": -7.111617088317871,
+      "triangles": 4064
+    },
+    {
+      "name": "Floor01_interior_0322",
+      "source": "Распаковка прибывшей партии • Hourglass",
+      "collider": false,
+      "x": 46.72230529785156,
+      "y": 1.4002500772476196,
+      "z": -27.730798721313477,
+      "triangles": 1100
+    },
+    {
+      "name": "Floor01_interior_0323",
+      "source": "Распаковка прибывшей партии • InkBottle",
+      "collider": false,
+      "x": 29.86538314819336,
+      "y": 1.3350005149841309,
+      "z": -6.4527587890625,
+      "triangles": 276
+    },
+    {
+      "name": "Floor01_interior_0324",
+      "source": "Распаковка прибывшей партии • IronHook",
+      "collider": false,
+      "x": 44.73692321777344,
+      "y": 1.247950792312622,
+      "z": -19.235923767089844,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0325",
+      "source": "Распаковка прибывшей партии • Letters",
+      "collider": false,
+      "x": 39.190040588378906,
+      "y": 1.2541486024856567,
+      "z": -19.307723999023438,
+      "triangles": 1704
+    },
+    {
+      "name": "Floor01_interior_0326",
+      "source": "Распаковка прибывшей партии • MendedPillow",
+      "collider": false,
+      "x": 33.818756103515625,
+      "y": 1.31130850315094,
+      "z": -7.560662269592285,
+      "triangles": 2144
+    },
+    {
+      "name": "Floor01_interior_0327",
+      "source": "Распаковка прибывшей партии • Padlock",
+      "collider": false,
+      "x": 44.376922607421875,
+      "y": 1.2704988718032837,
+      "z": -19.21592140197754,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0328",
+      "source": "Распаковка прибывшей партии • Padlock.001",
+      "collider": false,
+      "x": 31.955425262451172,
+      "y": 1.3365007638931274,
+      "z": -8.872907638549805,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0329",
+      "source": "Распаковка прибывшей партии • Pincers",
+      "collider": false,
+      "x": 32.1434326171875,
+      "y": 1.2613486051559448,
+      "z": -8.353525161743164,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0330",
+      "source": "Распаковка прибывшей партии • Quill",
+      "collider": false,
+      "x": 29.916324615478516,
+      "y": 1.2543693780899048,
+      "z": -7.602792739868164,
+      "triangles": 684
+    },
+    {
+      "name": "Floor01_interior_0331",
+      "source": "Распаковка прибывшей партии • RopeCoil",
+      "collider": false,
+      "x": 44.516929626464844,
+      "y": 1.2869341373443604,
+      "z": -18.665922164916992,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0332",
+      "source": "Распаковка прибывшей партии • Satchel",
+      "collider": false,
+      "x": 39.76004409790039,
+      "y": 1.4128941297531128,
+      "z": -19.087722778320312,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0333",
+      "source": "Распаковка прибывшей партии • SealedScroll",
+      "collider": false,
+      "x": 47.082305908203125,
+      "y": 1.2847213745117188,
+      "z": -27.792800903320312,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0334",
+      "source": "Распаковка прибывшей партии • ShortChain",
+      "collider": false,
+      "x": 32.63427734375,
+      "y": 1.2835900783538818,
+      "z": -8.623739242553711,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0335",
+      "source": "Распаковка прибывшей партии • Tankard",
+      "collider": false,
+      "x": 20.648761749267578,
+      "y": 1.403249979019165,
+      "z": -49.561256408691406,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0336",
+      "source": "Распаковка прибывшей партии • WaxSeal",
+      "collider": false,
+      "x": 39.21003723144531,
+      "y": 1.2453629970550537,
+      "z": -18.947725296020508,
+      "triangles": 352
+    },
+    {
+      "name": "Floor01_interior_0337",
+      "source": "Распаковка прибывшей партии • WayfarerMap",
+      "collider": false,
+      "x": 30.370361328125,
+      "y": 1.2494990825653076,
+      "z": -6.056525230407715,
+      "triangles": 568
+    },
+    {
+      "name": "Floor01_interior_0338",
+      "source": "Резерв инструментов · Crate",
+      "collider": false,
+      "x": 8.409997940063477,
+      "y": 0.3738894760608673,
+      "z": -6.292725563049316,
+      "triangles": 776
+    },
+    {
+      "name": "Floor01_interior_0339",
+      "source": "Резерв инструментов · IronHook",
+      "collider": false,
+      "x": 9.939826965332031,
+      "y": 0.265342652797699,
+      "z": -6.3584699630737305,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0340",
+      "source": "Резерв инструментов · IronHook.001",
+      "collider": false,
+      "x": 15.5,
+      "y": 1.0880564451217651,
+      "z": -6.214081764221191,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0341",
+      "source": "Резерв инструментов · IronHook.002",
+      "collider": false,
+      "x": 15.499998092651367,
+      "y": 0.27215299010276794,
+      "z": -6.214081764221191,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0342",
+      "source": "Резерв инструментов · OilLamp",
+      "collider": false,
+      "x": 11.180169105529785,
+      "y": 1.031687617301941,
+      "z": -6.358470439910889,
+      "triangles": 1828
+    },
+    {
+      "name": "Floor01_interior_0343",
+      "source": "Резерв инструментов · Padlock",
+      "collider": false,
+      "x": 15.061456680297852,
+      "y": 1.109930396080017,
+      "z": -6.214081287384033,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0344",
+      "source": "Резерв инструментов · Padlock.001",
+      "collider": false,
+      "x": 15.061456680297852,
+      "y": 0.28960299491882324,
+      "z": -6.214081764221191,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0345",
+      "source": "Резерв инструментов · Pincers",
+      "collider": false,
+      "x": 10.559999465942383,
+      "y": 0.8824772238731384,
+      "z": -6.358470439910889,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0346",
+      "source": "Резерв инструментов · Pincers.001",
+      "collider": false,
+      "x": 8.769996643066406,
+      "y": 1.5986628532409668,
+      "z": -6.030648231506348,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0347",
+      "source": "Резерв инструментов · Pincers.002",
+      "collider": false,
+      "x": 15.938543319702148,
+      "y": 0.6901143789291382,
+      "z": -6.214081287384033,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0348",
+      "source": "Резерв инструментов · RackWide",
+      "collider": true,
+      "x": 15.5,
+      "y": 0.554085373878479,
+      "z": -6.1703386306762695,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0349",
+      "source": "Резерв инструментов · RopeCoil",
+      "collider": false,
+      "x": 10.559999465942383,
+      "y": 0.2930208444595337,
+      "z": -6.358470439910889,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0350",
+      "source": "Резерв инструментов · RopeCoil.001",
+      "collider": false,
+      "x": 9.079996109008789,
+      "y": 1.6191327571868896,
+      "z": -5.983648777008057,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0351",
+      "source": "Резерв инструментов · RopeCoil.002",
+      "collider": false,
+      "x": 16.01354217529297,
+      "y": 1.1594929695129395,
+      "z": -6.214080333709717,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0352",
+      "source": "Резерв инструментов · RopeCoil.003",
+      "collider": false,
+      "x": 15.938543319702148,
+      "y": 0.3023222088813782,
+      "z": -6.214080810546875,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0353",
+      "source": "Резерв инструментов · ScrubBrush",
+      "collider": false,
+      "x": 11.180169105529785,
+      "y": 0.2984912395477295,
+      "z": -6.358470439910889,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0354",
+      "source": "Резерв инструментов · ScrubBrush.001",
+      "collider": false,
+      "x": 9.389996528625488,
+      "y": 1.6252965927124023,
+      "z": -5.983648777008057,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0355",
+      "source": "Резерв инструментов · ScrubBrush.002",
+      "collider": false,
+      "x": 15.061456680297852,
+      "y": 0.7155593037605286,
+      "z": -6.1390814781188965,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0356",
+      "source": "Резерв инструментов · Stones",
+      "collider": false,
+      "x": 10.039999008178711,
+      "y": 0.012119590304791927,
+      "z": -7.492725372314453,
+      "triangles": 56
+    },
+    {
+      "name": "Floor01_interior_0357",
+      "source": "Резерв инструментов · WallShelfSingle",
+      "collider": false,
+      "x": 9.079997062683105,
+      "y": 1.4800000190734863,
+      "z": -5.983649253845215,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0358",
+      "source": "Резерв инструментов · WorkbenchBare",
+      "collider": true,
+      "x": 10.559999465942383,
+      "y": 0.4330909252166748,
+      "z": -6.292725563049316,
+      "triangles": 2674
+    },
+    {
+      "name": "Floor01_interior_0359",
+      "source": "Резерв инструментов · WorkshopHammer",
+      "collider": false,
+      "x": 9.939827919006348,
+      "y": 0.9064360857009888,
+      "z": -6.3584699630737305,
+      "triangles": 512
+    },
+    {
+      "name": "Floor01_interior_0360",
+      "source": "Резерв инструментов · WorkshopHammer.001",
+      "collider": false,
+      "x": 15.499998092651367,
+      "y": 0.7109478116035461,
+      "z": -6.214080333709717,
+      "triangles": 512
+    },
+    {
+      "name": "Floor01_interior_0361",
+      "source": "Резерв инструментов · WorkshopSign",
+      "collider": false,
+      "x": 10.559998512268066,
+      "y": 1.5645233392715454,
+      "z": -5.967560768127441,
+      "triangles": 2092
+    },
+    {
+      "name": "Floor01_interior_0362",
+      "source": "Ремонт у цоколя шкафа • ScrubBrush",
+      "collider": false,
+      "x": 10.36370849609375,
+      "y": 0.03851370885968208,
+      "z": -34.259010314941406,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0363",
+      "source": "Ремонт у цоколя шкафа • Shears",
+      "collider": false,
+      "x": 9.787038803100586,
+      "y": -0.004294494166970253,
+      "z": -33.941837310791016,
+      "triangles": 428
+    },
+    {
+      "name": "Floor01_interior_0364",
+      "source": "Ремонт у цоколя шкафа • ShortChain",
+      "collider": false,
+      "x": 10.767377853393555,
+      "y": 0.027892660349607468,
+      "z": -34.403175354003906,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0365",
+      "source": "Ризница у зала реликвий · BoundCodex",
+      "collider": false,
+      "x": 31.55209732055664,
+      "y": 0.6030725240707397,
+      "z": 5.477100372314453,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0366",
+      "source": "Ризница у зала реликвий · Chalice",
+      "collider": false,
+      "x": 30.869596481323242,
+      "y": 0.6752506494522095,
+      "z": 5.477099895477295,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0367",
+      "source": "Ризница у зала реликвий · Chamberstick",
+      "collider": false,
+      "x": 32.234596252441406,
+      "y": 0.6728445887565613,
+      "z": 5.477099418640137,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0368",
+      "source": "Ризница у зала реликвий · GuildPennant",
+      "collider": false,
+      "x": 32.942100524902344,
+      "y": 2.5176033973693848,
+      "z": 5.782721519470215,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0369",
+      "source": "Ризница у зала реликвий · GuildPennant.001",
+      "collider": false,
+      "x": 30.06209945678711,
+      "y": 2.5176033973693848,
+      "z": 5.783299446105957,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0370",
+      "source": "Ризница у зала реликвий · GuildShield",
+      "collider": false,
+      "x": 31.682098388671875,
+      "y": 2.5504019260406494,
+      "z": 5.791326522827148,
+      "triangles": 1112
+    },
+    {
+      "name": "Floor01_interior_0371",
+      "source": "Ризница у зала реликвий · Hourglass",
+      "collider": false,
+      "x": 24.793201446533203,
+      "y": 1.886231541633606,
+      "z": 5.674344062805176,
+      "triangles": 1100
+    },
+    {
+      "name": "Floor01_interior_0372",
+      "source": "Ризница у зала реликвий · SealedScroll",
+      "collider": false,
+      "x": 25.470996856689453,
+      "y": 1.770702838897705,
+      "z": 5.674344062805176,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0373",
+      "source": "Ризница у зала реликвий · StoneBenchCarved",
+      "collider": true,
+      "x": 31.55209732055664,
+      "y": 0.2760007083415985,
+      "z": 5.471897125244141,
+      "triangles": 1334
+    },
+    {
+      "name": "Floor01_interior_0374",
+      "source": "Ризница у зала реликвий · WallShelfSingle",
+      "collider": false,
+      "x": 25.132099151611328,
+      "y": 1.6039999723434448,
+      "z": 5.670251846313477,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0375",
+      "source": "Скомканная сменная одежда • FoldedBlanket",
+      "collider": false,
+      "x": 20.308761596679688,
+      "y": 0.07699938863515854,
+      "z": -50.791259765625,
+      "triangles": 4064
+    },
+    {
+      "name": "Floor01_interior_0376",
+      "source": "Скомканная сменная одежда • RopeCoil",
+      "collider": false,
+      "x": 19.788761138916016,
+      "y": 0.05593467876315117,
+      "z": -50.77125930786133,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0377",
+      "source": "Снаряжение у спуска · BenchShort",
+      "collider": true,
+      "x": 10.710000991821289,
+      "y": 0.23006640374660492,
+      "z": -46.79180145263672,
+      "triangles": 1536
+    },
+    {
+      "name": "Floor01_interior_0378",
+      "source": "Снаряжение у спуска · FoldedBlanket",
+      "collider": false,
+      "x": 10.55683708190918,
+      "y": 0.5277880430221558,
+      "z": -46.78807067871094,
+      "triangles": 4064
+    },
+    {
+      "name": "Floor01_interior_0379",
+      "source": "Снаряжение у спуска · FoldedBlanket.001",
+      "collider": false,
+      "x": 7.220001220703125,
+      "y": 0.31629595160484314,
+      "z": -46.79381561279297,
+      "triangles": 4064
+    },
+    {
+      "name": "Floor01_interior_0380",
+      "source": "Снаряжение у спуска · GuildPennant",
+      "collider": false,
+      "x": 9.40000057220459,
+      "y": 2.2676033973693848,
+      "z": -46.55414581298828,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0381",
+      "source": "Снаряжение у спуска · HookedKeys",
+      "collider": false,
+      "x": 11.205560684204102,
+      "y": 2.0414328575134277,
+      "z": -49.18000030517578,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0382",
+      "source": "Снаряжение у спуска · OilLamp",
+      "collider": false,
+      "x": 7.06325101852417,
+      "y": 1.203000783920288,
+      "z": -46.82661437988281,
+      "triangles": 1828
+    },
+    {
+      "name": "Floor01_interior_0383",
+      "source": "Снаряжение у спуска · Padlock",
+      "collider": false,
+      "x": 7.451751232147217,
+      "y": 1.0445008277893066,
+      "z": -46.82661437988281,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0384",
+      "source": "Снаряжение у спуска · RackNarrow",
+      "collider": true,
+      "x": 7.220000743865967,
+      "y": 0.5045007467269897,
+      "z": -46.79767608642578,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0385",
+      "source": "Снаряжение у спуска · ShortChain",
+      "collider": false,
+      "x": 11.123754501342773,
+      "y": 1.8301701545715332,
+      "z": -50.09980773925781,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0386",
+      "source": "Снаряжение у спуска · Tankard",
+      "collider": false,
+      "x": 11.159696578979492,
+      "y": 1.8838310241699219,
+      "z": -50.800193786621094,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0387",
+      "source": "Снаряжение у спуска · WallShelfSingle",
+      "collider": false,
+      "x": 11.155467987060547,
+      "y": 1.6607999801635742,
+      "z": -50.45000076293945,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0388",
+      "source": "Стол осмотра грузов · HookedKeys",
+      "collider": false,
+      "x": 29.96000099182129,
+      "y": 1.7873570919036865,
+      "z": -34.776771545410156,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0389",
+      "source": "Стол осмотра грузов · IronHook",
+      "collider": false,
+      "x": 33.44939422607422,
+      "y": 1.769232988357544,
+      "z": -34.87989044189453,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0390",
+      "source": "Стол осмотра грузов · OilLamp",
+      "collider": false,
+      "x": 32.020172119140625,
+      "y": 1.0551393032073975,
+      "z": -35.14152526855469,
+      "triangles": 1828
+    },
+    {
+      "name": "Floor01_interior_0391",
+      "source": "Стол осмотра грузов · Padlock",
+      "collider": false,
+      "x": 32.9900016784668,
+      "y": 1.7917811870574951,
+      "z": -34.84453201293945,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0392",
+      "source": "Стол осмотра грузов · Pincers",
+      "collider": false,
+      "x": 30.779830932617188,
+      "y": 0.8874871730804443,
+      "z": -35.14152526855469,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0393",
+      "source": "Стол осмотра грузов · RopeCoil",
+      "collider": false,
+      "x": 31.865131378173828,
+      "y": 0.3096632957458496,
+      "z": -35.20362091064453,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0394",
+      "source": "Стол осмотра грузов · ScrubBrush",
+      "collider": false,
+      "x": 32.530609130859375,
+      "y": 1.8159211874008179,
+      "z": -34.84453201293945,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0395",
+      "source": "Стол осмотра грузов · ShortChain",
+      "collider": false,
+      "x": 30.934871673583984,
+      "y": 0.3063173294067383,
+      "z": -35.14152526855469,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0396",
+      "source": "Стол осмотра грузов · WallShelfSingle",
+      "collider": false,
+      "x": 32.9900016784668,
+      "y": 1.6373999118804932,
+      "z": -34.84869384765625,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0397",
+      "source": "Стол осмотра грузов · WorkbenchBare",
+      "collider": true,
+      "x": 31.400001525878906,
+      "y": 0.4340921640396118,
+      "z": -35.14883041381836,
+      "triangles": 2674
+    },
+    {
+      "name": "Floor01_interior_0398",
+      "source": "Стол осмотра грузов · WorkshopHammer",
+      "collider": false,
+      "x": 31.400001525878906,
+      "y": 0.9144072532653809,
+      "z": -35.14152526855469,
+      "triangles": 512
+    },
+    {
+      "name": "Floor01_interior_0399",
+      "source": "Стол осмотра грузов · WorkshopSign",
+      "collider": false,
+      "x": 31.31999969482422,
+      "y": 2.4234671592712402,
+      "z": -34.71345520019531,
+      "triangles": 2092
+    },
+    {
+      "name": "Floor01_interior_0400",
+      "source": "Столовая у весов · CabinetOpen",
+      "collider": true,
+      "x": 31.44000244140625,
+      "y": 0.562638521194458,
+      "z": -17.405866622924805,
+      "triangles": 2832
+    },
+    {
+      "name": "Floor01_interior_0401",
+      "source": "Столовая у весов · ClayBowl",
+      "collider": false,
+      "x": 31.44000244140625,
+      "y": 1.1730037927627563,
+      "z": -17.45538902282715,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0402",
+      "source": "Столовая у весов · ClayBowl.001",
+      "collider": false,
+      "x": 31.44000244140625,
+      "y": 0.18787100911140442,
+      "z": -17.45538902282715,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0403",
+      "source": "Столовая у весов · ClayBowl.002",
+      "collider": false,
+      "x": 31.6592960357666,
+      "y": 0.6942908763885498,
+      "z": -17.49390411376953,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0404",
+      "source": "Столовая у весов · DresserLow",
+      "collider": true,
+      "x": 29.450000762939453,
+      "y": 0.3923347592353821,
+      "z": -17.520933151245117,
+      "triangles": 4350
+    },
+    {
+      "name": "Floor01_interior_0405",
+      "source": "Столовая у весов · HerbJar",
+      "collider": false,
+      "x": 31.05527687072754,
+      "y": 1.2455521821975708,
+      "z": -17.45538902282715,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0406",
+      "source": "Столовая у весов · HerbJar.001",
+      "collider": false,
+      "x": 31.05527687072754,
+      "y": 0.24591350555419922,
+      "z": -17.330387115478516,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0407",
+      "source": "Столовая у весов · HerbJar.002",
+      "collider": false,
+      "x": 31.163002014160156,
+      "y": 0.28276851773262024,
+      "z": -17.49390411376953,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0408",
+      "source": "Столовая у весов · HerbJar.003",
+      "collider": false,
+      "x": 31.163002014160156,
+      "y": 0.7743567228317261,
+      "z": -17.49390411376953,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0409",
+      "source": "Столовая у весов · HerbalBottle",
+      "collider": false,
+      "x": 31.87472915649414,
+      "y": 1.2675796747207642,
+      "z": -17.45538902282715,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0410",
+      "source": "Столовая у весов · HerbalBottle.001",
+      "collider": false,
+      "x": 31.899730682373047,
+      "y": 0.26348602771759033,
+      "z": -17.45538902282715,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0411",
+      "source": "Столовая у весов · RoundRug",
+      "collider": false,
+      "x": 30.520000457763672,
+      "y": 0.03195266053080559,
+      "z": -18.62093734741211,
+      "triangles": 6096
+    },
+    {
+      "name": "Floor01_interior_0412",
+      "source": "Столовая у весов · Tankard",
+      "collider": false,
+      "x": 29.450000762939453,
+      "y": 0.8764511346817017,
+      "z": -17.523155212402344,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0413",
+      "source": "Столовая у весов · Tankard.001",
+      "collider": false,
+      "x": 31.71472930908203,
+      "y": 0.22301602363586426,
+      "z": -17.45539093017578,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0414",
+      "source": "Столовая у весов · TeaKettle",
+      "collider": true,
+      "x": 28.97494125366211,
+      "y": 0.9872123003005981,
+      "z": -17.573158264160156,
+      "triangles": 968
+    },
+    {
+      "name": "Floor01_interior_0415",
+      "source": "Столовая у весов · WaxCandle",
+      "collider": false,
+      "x": 29.92505645751953,
+      "y": 0.8554113507270813,
+      "z": -17.498157501220703,
+      "triangles": 676
+    },
+    {
+      "name": "Floor01_interior_0416",
+      "source": "Уголок старшего грузчика · CabinetOpen",
+      "collider": true,
+      "x": 6.136334419250488,
+      "y": 0.5626389980316162,
+      "z": -8.559998512268066,
+      "triangles": 2832
+    },
+    {
+      "name": "Floor01_interior_0417",
+      "source": "Уголок старшего грузчика · ClayBowl",
+      "collider": false,
+      "x": 6.185856819152832,
+      "y": 1.1730042695999146,
+      "z": -8.559998512268066,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0418",
+      "source": "Уголок старшего грузчика · ClayBowl.001",
+      "collider": false,
+      "x": 6.185856819152832,
+      "y": 0.187871515750885,
+      "z": -8.559998512268066,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0419",
+      "source": "Уголок старшего грузчика · ClayBowl.002",
+      "collider": false,
+      "x": 6.224374294281006,
+      "y": 0.6942914724349976,
+      "z": -8.340704917907715,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0420",
+      "source": "Уголок старшего грузчика · DresserLow",
+      "collider": false,
+      "x": 6.251441955566406,
+      "y": 0.3923352360725403,
+      "z": -10.550000190734863,
+      "triangles": 4350
+    },
+    {
+      "name": "Floor01_interior_0421",
+      "source": "Уголок старшего грузчика · HearthTapestry",
+      "collider": false,
+      "x": 5.791105270385742,
+      "y": 2.0331292152404785,
+      "z": -8.559998512268066,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0422",
+      "source": "Уголок старшего грузчика · HerbBundles",
+      "collider": false,
+      "x": 5.816506385803223,
+      "y": 2.2186806201934814,
+      "z": -10.0,
+      "triangles": 1356
+    },
+    {
+      "name": "Floor01_interior_0423",
+      "source": "Уголок старшего грузчика · HerbJar",
+      "collider": false,
+      "x": 6.185856819152832,
+      "y": 1.245552659034729,
+      "z": -8.944725036621094,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0424",
+      "source": "Уголок старшего грузчика · HerbJar.001",
+      "collider": false,
+      "x": 6.235856533050537,
+      "y": 0.24368712306022644,
+      "z": -9.01972484588623,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0425",
+      "source": "Уголок старшего грузчика · HerbJar.002",
+      "collider": false,
+      "x": 6.224374294281006,
+      "y": 0.28276902437210083,
+      "z": -8.83700180053711,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0426",
+      "source": "Уголок старшего грузчика · HerbJar.003",
+      "collider": false,
+      "x": 6.224374294281006,
+      "y": 0.7743573188781738,
+      "z": -8.83700180053711,
+      "triangles": 412
+    },
+    {
+      "name": "Floor01_interior_0427",
+      "source": "Уголок старшего грузчика · HerbalBottle",
+      "collider": false,
+      "x": 5.917464256286621,
+      "y": 1.7049846649169922,
+      "z": -12.580001831054688,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0428",
+      "source": "Уголок старшего грузчика · HerbalBottle.001",
+      "collider": false,
+      "x": 6.18585729598999,
+      "y": 1.2675801515579224,
+      "z": -8.175271987915039,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0429",
+      "source": "Уголок старшего грузчика · HerbalBottle.002",
+      "collider": false,
+      "x": 6.185857772827148,
+      "y": 0.26348650455474854,
+      "z": -8.100271224975586,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0430",
+      "source": "Уголок старшего грузчика · PewterPlate",
+      "collider": false,
+      "x": 5.917464256286621,
+      "y": 1.5927846431732178,
+      "z": -12.270001411437988,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0431",
+      "source": "Уголок старшего грузчика · RoundRug",
+      "collider": false,
+      "x": 7.351442337036133,
+      "y": 0.03195304423570633,
+      "z": -9.479999542236328,
+      "triangles": 6096
+    },
+    {
+      "name": "Floor01_interior_0432",
+      "source": "Уголок старшего грузчика · Tankard",
+      "collider": false,
+      "x": 6.3036651611328125,
+      "y": 0.8764516115188599,
+      "z": -10.55000114440918,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0433",
+      "source": "Уголок старшего грузчика · Tankard.001",
+      "collider": false,
+      "x": 5.917464256286621,
+      "y": 1.6593846082687378,
+      "z": -12.89000129699707,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0434",
+      "source": "Уголок старшего грузчика · Tankard.002",
+      "collider": false,
+      "x": 6.185857772827148,
+      "y": 0.22301653027534485,
+      "z": -8.285271644592285,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0435",
+      "source": "Уголок старшего грузчика · TeaKettle",
+      "collider": false,
+      "x": 6.3036651611328125,
+      "y": 0.9872127771377563,
+      "z": -11.025056838989258,
+      "triangles": 968
+    },
+    {
+      "name": "Floor01_interior_0436",
+      "source": "Уголок старшего грузчика · WallShelfSingle",
+      "collider": false,
+      "x": 5.917463302612305,
+      "y": 1.4800000190734863,
+      "z": -12.579999923706055,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0437",
+      "source": "Уголок старшего грузчика · WaxCandle",
+      "collider": false,
+      "x": 6.3036651611328125,
+      "y": 0.8554118275642395,
+      "z": -10.074943542480469,
+      "triangles": 676
+    },
+    {
+      "name": "Floor01_interior_0438",
+      "source": "Упавшая оснастка у грузовой тары • IronHook",
+      "collider": false,
+      "x": 45.771270751953125,
+      "y": 0.016952328383922577,
+      "z": -18.47233772277832,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0439",
+      "source": "Упавшая оснастка у грузовой тары • Padlock",
+      "collider": false,
+      "x": 45.38898468017578,
+      "y": 0.03950019180774689,
+      "z": -19.3467960357666,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0440",
+      "source": "Упавшая оснастка у грузовой тары • RopeCoil",
+      "collider": false,
+      "x": 45.45182800292969,
+      "y": 0.05593569204211235,
+      "z": -18.459117889404297,
+      "triangles": 5394
+    },
+    {
+      "name": "Floor01_interior_0441",
+      "source": "Упавшая оснастка у грузовой тары • ShortChain",
+      "collider": false,
+      "x": 45.502647399902344,
+      "y": 0.05258958414196968,
+      "z": -18.922998428344727,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0442",
+      "source": "Упаковка закупок · CabinetOpen",
+      "collider": true,
+      "x": 46.1400032043457,
+      "y": 0.5626384019851685,
+      "z": -17.780689239501953,
+      "triangles": 2832
+    },
+    {
+      "name": "Floor01_interior_0443",
+      "source": "Упаковка закупок · GearClock",
+      "collider": false,
+      "x": 45.040000915527344,
+      "y": 2.5218653678894043,
+      "z": -17.478382110595703,
+      "triangles": 2948
+    },
+    {
+      "name": "Floor01_interior_0444",
+      "source": "Упаковка закупок · IronHook",
+      "collider": false,
+      "x": 46.52472686767578,
+      "y": 0.15961426496505737,
+      "z": -17.83021354675293,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0445",
+      "source": "Упаковка закупок · IronHook.001",
+      "collider": false,
+      "x": 47.64146423339844,
+      "y": 1.0880568027496338,
+      "z": -17.792037963867188,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0446",
+      "source": "Упаковка закупок · IronHook.002",
+      "collider": false,
+      "x": 47.55499267578125,
+      "y": 1.1185152530670166,
+      "z": -17.748291015625,
+      "triangles": 342
+    },
+    {
+      "name": "Floor01_interior_0447",
+      "source": "Упаковка закупок · OilLamp",
+      "collider": false,
+      "x": 46.52472686767578,
+      "y": 1.2985070943832397,
+      "z": -17.78021240234375,
+      "triangles": 1828
+    },
+    {
+      "name": "Floor01_interior_0448",
+      "source": "Упаковка закупок · Padlock",
+      "collider": false,
+      "x": 46.629730224609375,
+      "y": 0.17421624064445496,
+      "z": -17.605213165283203,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0449",
+      "source": "Упаковка закупок · Padlock.001",
+      "collider": false,
+      "x": 46.359291076660156,
+      "y": 0.1857483983039856,
+      "z": -17.868732452392578,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0450",
+      "source": "Упаковка закупок · Padlock.002",
+      "collider": false,
+      "x": 45.86299514770508,
+      "y": 0.6773858070373535,
+      "z": -17.868728637695312,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0451",
+      "source": "Упаковка закупок · Padlock.003",
+      "collider": false,
+      "x": 43.870018005371094,
+      "y": 1.6059846878051758,
+      "z": -17.56204605102539,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0452",
+      "source": "Упаковка закупок · Padlock.004",
+      "collider": false,
+      "x": 47.56645965576172,
+      "y": 0.6971975564956665,
+      "z": -17.792036056518555,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0453",
+      "source": "Упаковка закупок · Padlock.005",
+      "collider": false,
+      "x": 47.764251708984375,
+      "y": 0.30063962936401367,
+      "z": -17.826053619384766,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0454",
+      "source": "Упаковка закупок · Padlock.006",
+      "collider": false,
+      "x": 47.50497055053711,
+      "y": 0.30063962936401367,
+      "z": -17.8260555267334,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0455",
+      "source": "Упаковка закупок · Padlock.007",
+      "collider": false,
+      "x": 47.764251708984375,
+      "y": 0.7082338333129883,
+      "z": -17.826053619384766,
+      "triangles": 392
+    },
+    {
+      "name": "Floor01_interior_0456",
+      "source": "Упаковка закупок · Pincers",
+      "collider": false,
+      "x": 43.56001281738281,
+      "y": 1.5986628532409668,
+      "z": -17.609046936035156,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0457",
+      "source": "Упаковка закупок · Pincers.001",
+      "collider": false,
+      "x": 48.5185432434082,
+      "y": 1.1010522842407227,
+      "z": -17.792034149169922,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0458",
+      "source": "Упаковка закупок · Pincers.002",
+      "collider": false,
+      "x": 48.5185432434082,
+      "y": 0.2825205326080322,
+      "z": -17.792036056518555,
+      "triangles": 204
+    },
+    {
+      "name": "Floor01_interior_0459",
+      "source": "Упаковка закупок · RackWide",
+      "collider": true,
+      "x": 48.079994201660156,
+      "y": 0.5540857315063477,
+      "z": -17.748291015625,
+      "triangles": 3012
+    },
+    {
+      "name": "Floor01_interior_0460",
+      "source": "Упаковка закупок · Satchel",
+      "collider": false,
+      "x": 46.359291076660156,
+      "y": 0.7899478673934937,
+      "z": -17.868728637695312,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0461",
+      "source": "Упаковка закупок · Satchel.001",
+      "collider": false,
+      "x": 48.08000564575195,
+      "y": 1.2480672597885132,
+      "z": -17.792034149169922,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0462",
+      "source": "Упаковка закупок · Satchel.002",
+      "collider": false,
+      "x": 48.08000946044922,
+      "y": 0.3998020887374878,
+      "z": -17.792036056518555,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0463",
+      "source": "Упаковка закупок · ScrubBrush",
+      "collider": false,
+      "x": 46.079994201660156,
+      "y": 1.178926706314087,
+      "z": -17.83021354675293,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0464",
+      "source": "Упаковка закупок · ScrubBrush.001",
+      "collider": false,
+      "x": 46.13999938964844,
+      "y": 0.1927628219127655,
+      "z": -17.83021354675293,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0465",
+      "source": "Упаковка закупок · ScrubBrush.002",
+      "collider": false,
+      "x": 43.2500114440918,
+      "y": 1.6252965927124023,
+      "z": -17.56204605102539,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0466",
+      "source": "Упаковка закупок · ScrubBrush.003",
+      "collider": false,
+      "x": 48.5185432434082,
+      "y": 0.7155596613883972,
+      "z": -17.742034912109375,
+      "triangles": 1500
+    },
+    {
+      "name": "Floor01_interior_0467",
+      "source": "Упаковка закупок · ShortChain",
+      "collider": false,
+      "x": 45.755279541015625,
+      "y": 1.1693005561828613,
+      "z": -17.830211639404297,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0468",
+      "source": "Упаковка закупок · ShortChain.001",
+      "collider": false,
+      "x": 45.755271911621094,
+      "y": 0.18491679430007935,
+      "z": -17.830215454101562,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0469",
+      "source": "Упаковка закупок · ShortChain.002",
+      "collider": false,
+      "x": 48.08000564575195,
+      "y": 0.7073273658752441,
+      "z": -17.792037963867188,
+      "triangles": 1008
+    },
+    {
+      "name": "Floor01_interior_0470",
+      "source": "Упаковка закупок · WallShelfSingle",
+      "collider": false,
+      "x": 43.56000900268555,
+      "y": 1.4800000190734863,
+      "z": -17.56204605102539,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0471",
+      "source": "Упаковка закупок · WorkshopSign",
+      "collider": false,
+      "x": 47.91999816894531,
+      "y": 2.197634696960449,
+      "z": -17.438644409179688,
+      "triangles": 2092
+    },
+    {
+      "name": "Floor01_interior_0472",
+      "source": "Хранитель весов · BoundCodex",
+      "collider": false,
+      "x": 34.12236022949219,
+      "y": 0.5702342987060547,
+      "z": -2.8532752990722656,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0473",
+      "source": "Хранитель весов · Chalice",
+      "collider": false,
+      "x": 34.07918167114258,
+      "y": 0.6794730424880981,
+      "z": -1.9037755727767944,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0474",
+      "source": "Хранитель весов · ClayBowl",
+      "collider": false,
+      "x": 34.12236022949219,
+      "y": 0.5717278122901917,
+      "z": -3.5032753944396973,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0475",
+      "source": "Хранитель весов · FieldJournal",
+      "collider": false,
+      "x": 34.22471618652344,
+      "y": 1.6217926740646362,
+      "z": -0.21827548742294312,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0476",
+      "source": "Хранитель весов · GuildPennant",
+      "collider": false,
+      "x": 34.434181213378906,
+      "y": 1.4083821773529053,
+      "z": -3.5032753944396973,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0477",
+      "source": "Хранитель весов · HerbalBottle",
+      "collider": false,
+      "x": 34.29972457885742,
+      "y": 1.7041900157928467,
+      "z": -0.7232754826545715,
+      "triangles": 400
+    },
+    {
+      "name": "Floor01_interior_0478",
+      "source": "Хранитель весов · Hourglass",
+      "collider": false,
+      "x": 34.22472381591797,
+      "y": 1.7097846269607544,
+      "z": -0.583275556564331,
+      "triangles": 1100
+    },
+    {
+      "name": "Floor01_interior_0479",
+      "source": "Хранитель весов · Hourglass.001",
+      "collider": false,
+      "x": 34.12235641479492,
+      "y": 0.6718528270721436,
+      "z": -4.153275489807129,
+      "triangles": 1100
+    },
+    {
+      "name": "Floor01_interior_0480",
+      "source": "Хранитель весов · Moonkeep",
+      "collider": false,
+      "x": 34.42610168457031,
+      "y": 1.3043005466461182,
+      "z": -2.0632755756378174,
+      "triangles": 472
+    },
+    {
+      "name": "Floor01_interior_0481",
+      "source": "Хранитель весов · RoundRug",
+      "collider": false,
+      "x": 32.930389404296875,
+      "y": 0.03195257484912872,
+      "z": -2.583275556564331,
+      "triangles": 6096
+    },
+    {
+      "name": "Floor01_interior_0482",
+      "source": "Хранитель весов · SideTableStone",
+      "collider": true,
+      "x": 34.13039016723633,
+      "y": 0.2845005691051483,
+      "z": -2.0632755756378174,
+      "triangles": 740
+    },
+    {
+      "name": "Floor01_interior_0483",
+      "source": "Хранитель весов · StoneBenchCarved",
+      "collider": true,
+      "x": 34.166954040527344,
+      "y": 0.26200032234191895,
+      "z": -3.5032753944396973,
+      "triangles": 1334
+    },
+    {
+      "name": "Floor01_interior_0484",
+      "source": "Хранитель весов · WallShelfSingle",
+      "collider": false,
+      "x": 34.22472381591797,
+      "y": 1.4800000190734863,
+      "z": -0.5832754373550415,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0485",
+      "source": "Хранитель весов · WaxCandle",
+      "collider": false,
+      "x": 34.079185485839844,
+      "y": 0.6397432684898376,
+      "z": -2.222775459289551,
+      "triangles": 676
+    },
+    {
+      "name": "Floor01_interior_0486",
+      "source": "Чайная полка грузчиков • ClayBowl",
+      "collider": false,
+      "x": 6.550000190734863,
+      "y": 0.8171671628952026,
+      "z": -45.50197219848633,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0487",
+      "source": "Чайная полка грузчиков • CoveredUrn",
+      "collider": true,
+      "x": 8.100000381469727,
+      "y": 0.4663815498352051,
+      "z": -45.461971282958984,
+      "triangles": 952
+    },
+    {
+      "name": "Floor01_interior_0488",
+      "source": "Чайная полка грузчиков • HerbBundles",
+      "collider": false,
+      "x": 7.15000057220459,
+      "y": 1.6110713481903076,
+      "z": -45.767608642578125,
+      "triangles": 1356
+    },
+    {
+      "name": "Floor01_interior_0489",
+      "source": "Чайная полка грузчиков • PewterPlate",
+      "collider": false,
+      "x": 5.832815170288086,
+      "y": 0.5879905223846436,
+      "z": -45.2711181640625,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0490",
+      "source": "Чайная полка грузчиков • SideTableOak",
+      "collider": true,
+      "x": 5.764243125915527,
+      "y": 0.29199525713920593,
+      "z": -45.22871780395508,
+      "triangles": 2208
+    },
+    {
+      "name": "Floor01_interior_0491",
+      "source": "Чайная полка грузчиков • Spoon",
+      "collider": false,
+      "x": 7.130000114440918,
+      "y": 0.7886672019958496,
+      "z": -45.32897186279297,
+      "triangles": 248
+    },
+    {
+      "name": "Floor01_interior_0492",
+      "source": "Чайная полка грузчиков • Tankard",
+      "collider": false,
+      "x": 6.840000152587891,
+      "y": 0.8501671552658081,
+      "z": -45.331974029541016,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0493",
+      "source": "Чайная полка грузчиков • Tankard.001",
+      "collider": false,
+      "x": 5.635819435119629,
+      "y": 0.6431292295455933,
+      "z": -45.045616149902344,
+      "triangles": 1552
+    },
+    {
+      "name": "Floor01_interior_0494",
+      "source": "Чайная полка грузчиков • TeaKettle",
+      "collider": false,
+      "x": 7.460000038146973,
+      "y": 0.9331343770027161,
+      "z": -45.51197052001953,
+      "triangles": 968
+    },
+    {
+      "name": "Floor01_interior_0495",
+      "source": "Шкаф пломб и печатей · BookStack",
+      "collider": false,
+      "x": 33.85975646972656,
+      "y": 1.2634905576705933,
+      "z": -12.446950912475586,
+      "triangles": 1948
+    },
+    {
+      "name": "Floor01_interior_0496",
+      "source": "Шкаф пломб и печатей · BookStack.001",
+      "collider": false,
+      "x": 34.00917053222656,
+      "y": 0.36617302894592285,
+      "z": -14.676258087158203,
+      "triangles": 1948
+    },
+    {
+      "name": "Floor01_interior_0497",
+      "source": "Шкаф пломб и печатей · BoundCodex",
+      "collider": false,
+      "x": 34.00917053222656,
+      "y": 1.7363181114196777,
+      "z": -14.30874252319336,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0498",
+      "source": "Шкаф пломб и печатей · BoundCodex.001",
+      "collider": false,
+      "x": 33.97514724731445,
+      "y": 0.7927812337875366,
+      "z": -14.619556427001953,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0499",
+      "source": "Шкаф пломб и печатей · BoundCodex.002",
+      "collider": false,
+      "x": 33.97514724731445,
+      "y": 1.2667367458343506,
+      "z": -14.619556427001953,
+      "triangles": 732
+    },
+    {
+      "name": "Floor01_interior_0500",
+      "source": "Шкаф пломб и печатей · CabinetDouble",
+      "collider": true,
+      "x": 33.91107940673828,
+      "y": 0.5719234943389893,
+      "z": -12.84000015258789,
+      "triangles": 4260
+    },
+    {
+      "name": "Floor01_interior_0501",
+      "source": "Шкаф пломб и печатей · Chamberstick",
+      "collider": false,
+      "x": 33.85975646972656,
+      "y": 1.2521777153015137,
+      "z": -13.233055114746094,
+      "triangles": 1344
+    },
+    {
+      "name": "Floor01_interior_0502",
+      "source": "Шкаф пломб и печатей · FieldJournal",
+      "collider": false,
+      "x": 33.97515106201172,
+      "y": 0.7972551584243774,
+      "z": -14.213193893432617,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0503",
+      "source": "Шкаф пломб и печатей · FieldJournal.001",
+      "collider": false,
+      "x": 33.97515106201172,
+      "y": 1.2712106704711914,
+      "z": -14.213193893432617,
+      "triangles": 1672
+    },
+    {
+      "name": "Floor01_interior_0504",
+      "source": "Шкаф пломб и печатей · GuildPennant",
+      "collider": false,
+      "x": 34.38768005371094,
+      "y": 2.602952003479004,
+      "z": -14.440000534057617,
+      "triangles": 1774
+    },
+    {
+      "name": "Floor01_interior_0505",
+      "source": "Шкаф пломб и печатей · HearthRug",
+      "collider": false,
+      "x": 32.811073303222656,
+      "y": 0.031991731375455856,
+      "z": -12.479999542236328,
+      "triangles": 7176
+    },
+    {
+      "name": "Floor01_interior_0506",
+      "source": "Шкаф пломб и печатей · Hourglass",
+      "collider": false,
+      "x": 34.23942184448242,
+      "y": 1.7097846269607544,
+      "z": -9.335000991821289,
+      "triangles": 1100
+    },
+    {
+      "name": "Floor01_interior_0507",
+      "source": "Шкаф пломб и печатей · InkBottle",
+      "collider": false,
+      "x": 34.05916976928711,
+      "y": 1.7832114696502686,
+      "z": -14.676258087158203,
+      "triangles": 276
+    },
+    {
+      "name": "Floor01_interior_0508",
+      "source": "Шкаф пломб и печатей · Letters",
+      "collider": false,
+      "x": 34.23942184448242,
+      "y": 1.5929033756256104,
+      "z": -10.030000686645508,
+      "triangles": 1704
+    },
+    {
+      "name": "Floor01_interior_0509",
+      "source": "Шкаф пломб и печатей · Letters.001",
+      "collider": false,
+      "x": 34.00917053222656,
+      "y": 0.2776338458061218,
+      "z": -14.203742980957031,
+      "triangles": 1704
+    },
+    {
+      "name": "Floor01_interior_0510",
+      "source": "Шкаф пломб и печатей · NoticeBoard",
+      "collider": false,
+      "x": 34.344482421875,
+      "y": 1.8920464515686035,
+      "z": -13.0,
+      "triangles": 1628
+    },
+    {
+      "name": "Floor01_interior_0511",
+      "source": "Шкаф пломб и печатей · RackTall",
+      "collider": true,
+      "x": 34.052913665771484,
+      "y": 0.8592849969863892,
+      "z": -14.440000534057617,
+      "triangles": 3586
+    },
+    {
+      "name": "Floor01_interior_0512",
+      "source": "Шкаф пломб и печатей · SealedScroll",
+      "collider": false,
+      "x": 34.239418029785156,
+      "y": 1.6173616647720337,
+      "z": -9.645000457763672,
+      "triangles": 1580
+    },
+    {
+      "name": "Floor01_interior_0513",
+      "source": "Шкаф пломб и печатей · WallShelfSingle",
+      "collider": false,
+      "x": 34.23942565917969,
+      "y": 1.4800000190734863,
+      "z": -9.720000267028809,
+      "triangles": 946
+    },
+    {
+      "name": "Floor01_interior_0514",
+      "source": "Шкаф экспедиционных запасов • ClayBowl",
+      "collider": false,
+      "x": 10.623209953308105,
+      "y": 0.9482713937759399,
+      "z": -33.235416412353516,
+      "triangles": 356
+    },
+    {
+      "name": "Floor01_interior_0515",
+      "source": "Шкаф экспедиционных запасов • FoldedBlanket",
+      "collider": false,
+      "x": 10.680877685546875,
+      "y": 1.662102460861206,
+      "z": -32.68757629394531,
+      "triangles": 4064
+    },
+    {
+      "name": "Floor01_interior_0516",
+      "source": "Шкаф экспедиционных запасов • Satchel",
+      "collider": false,
+      "x": 10.604469299316406,
+      "y": 1.7629177570343018,
+      "z": -33.4516716003418,
+      "triangles": 1248
+    },
+    {
+      "name": "Floor01_interior_0517",
+      "source": "Шкаф экспедиционных запасов • Tankard",
+      "collider": false,
+      "x": 10.608793258666992,
+      "y": 0.9958466291427612,
+      "z": -32.586666107177734,
+      "triangles": 1552
+    }
+  ],
+  "materials": [
+    {
+      "key": "Interior_015fb01f623",
+      "r": 0.44520118832588196,
+      "g": 0.7011018991470337,
+      "b": 0.6653872728347778,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_047c6f9372c",
+      "r": 0.8713670969009399,
+      "g": 0.6653872728347778,
+      "b": 0.3915724754333496,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_048687d85bc",
+      "r": 0.040915198624134064,
+      "g": 0.021219009533524513,
+      "b": 0.014443843625485897,
+      "smooth": 0.19999998807907104,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_0b6f2c4530f",
+      "r": 0.6283869743347168,
+      "g": 0.20659327507019043,
+      "b": 0.04619220271706581,
+      "smooth": 0.25,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_0cd69dcfe09",
+      "r": 0.22322796285152435,
+      "g": 0.09084171056747437,
+      "b": 0.03688944876194,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_15d41a056a7",
+      "r": 0.19120168685913086,
+      "g": 0.22696587443351746,
+      "b": 0.08865558356046677,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_161dcfd99d9",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_16840fb6ebf",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_1d2d3211db2",
+      "r": 0.2345505803823471,
+      "g": 0.12743768095970154,
+      "b": 0.05612849071621895,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_1e2e319d436",
+      "r": 0.5583403706550598,
+      "g": 0.31398871541023254,
+      "b": 0.07618538290262222,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_221e0a9dded",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_29dce4d07d3",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_3200f9f1a0c",
+      "r": 0.44520118832588196,
+      "g": 0.061246052384376526,
+      "b": 0.03071344457566738,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_33813f031d4",
+      "r": 0.6399999856948853,
+      "g": 0.3400000035762787,
+      "b": 0.10000000149011612,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_37da9875989",
+      "r": 0.37123769521713257,
+      "g": 0.16826939582824707,
+      "b": 0.07036009430885315,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_42c28de067a",
+      "r": 0.18782077729701996,
+      "g": 0.08228270709514618,
+      "b": 0.03688944876194,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_4370e34bedb",
+      "r": 0.040915198624134064,
+      "g": 0.021219009533524513,
+      "b": 0.014443843625485897,
+      "smooth": 0.19999998807907104,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_43eac753597",
+      "r": 0.040915198624134064,
+      "g": 0.021219009533524513,
+      "b": 0.014443843625485897,
+      "smooth": 0.19999998807907104,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_44f7a0feb2e",
+      "r": 0.926315426826477,
+      "g": 0.5655890703201294,
+      "b": 0.17335130274295807,
+      "smooth": 0.32999998331069946,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_455d59e6732",
+      "r": 0.4019777774810791,
+      "g": 0.09084171056747437,
+      "b": 0.09989872574806213,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_491a266706f",
+      "r": 0.46207699179649353,
+      "g": 0.27049779891967773,
+      "b": 0.09989872574806213,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_500ee58fe62",
+      "r": 1,
+      "g": 1,
+      "b": 1,
+      "smooth": 0.1899999976158142,
+      "metal": 0.0,
+      "map": "Tex_4ea6cf06915.png"
+    },
+    {
+      "key": "Interior_51a87e80f95",
+      "r": 0.22322796285152435,
+      "g": 0.09084171056747437,
+      "b": 0.03688944876194,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_60282a9b8c3",
+      "r": 1.0,
+      "g": 0.7758222222328186,
+      "b": 0.44520118832588196,
+      "smooth": 0.19999998807907104,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_61e1cffc37b",
+      "r": 0.09084171056747437,
+      "g": 0.08865558356046677,
+      "b": 0.08228270709514618,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_67c2061105e",
+      "r": 0.8713670969009399,
+      "g": 0.6653872728347778,
+      "b": 0.3915724754333496,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_680dd25e4dc",
+      "r": 0.13286831974983215,
+      "g": 0.14995978772640228,
+      "b": 0.13563333451747894,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_69892857b8c",
+      "r": 0.2788942754268646,
+      "g": 0.577580451965332,
+      "b": 0.23839756846427917,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_707a9f35b97",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_71bc61411c4",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_7315ba0a8e9",
+      "r": 0.19120168685913086,
+      "g": 0.09758734703063965,
+      "b": 0.05448027700185776,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_733012d04b6",
+      "r": 0.17464740574359894,
+      "g": 0.045186202973127365,
+      "b": 0.0382043719291687,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_733ac86820d",
+      "r": 0.040915198624134064,
+      "g": 0.021219009533524513,
+      "b": 0.014443843625485897,
+      "smooth": 0.19999998807907104,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_7f2d740276c",
+      "r": 0.41788506507873535,
+      "g": 0.0666259378194809,
+      "b": 0.04373503103852272,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_7fc49a029cb",
+      "r": 0.43965718150138855,
+      "g": 0.2541520893573761,
+      "b": 0.0802198201417923,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_8933c19228b",
+      "r": 0.13013647496700287,
+      "g": 0.11953842639923096,
+      "b": 0.13013647496700287,
+      "smooth": 0.3399999737739563,
+      "metal": 0.5400000214576721,
+      "map": ""
+    },
+    {
+      "key": "Interior_981992dd016",
+      "r": 0.22322796285152435,
+      "g": 0.19806931912899017,
+      "b": 0.16202937066555023,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_9a45ecf77dd",
+      "r": 0.8468732237815857,
+      "g": 0.637596845626831,
+      "b": 0.3277781009674072,
+      "smooth": 0.19999998807907104,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_9c3cf1d0841",
+      "r": 0.3324515223503113,
+      "g": 0.2462013214826584,
+      "b": 0.14126329123973846,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_9f65c041ea4",
+      "r": 0.11500000208616257,
+      "g": 0.03999999910593033,
+      "b": 0.11800000071525574,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_9fd2fea9c0a",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_a814c657952",
+      "r": 0.637596845626831,
+      "g": 0.35153260827064514,
+      "b": 0.18447498977184296,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_ae0e7755437",
+      "r": 0.1119324266910553,
+      "g": 0.10224173218011856,
+      "b": 0.109461709856987,
+      "smooth": 0.3399999737739563,
+      "metal": 0.5400000214576721,
+      "map": ""
+    },
+    {
+      "key": "Interior_b320d693e12",
+      "r": 0.11697066575288773,
+      "g": 0.10702310502529144,
+      "b": 0.09989872574806213,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_b485f0a5445",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_bfdea492ef4",
+      "r": 0.5520114302635193,
+      "g": 0.35640013217926025,
+      "b": 0.19120168685913086,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_c58ebb9b79a",
+      "r": 0.40724021196365356,
+      "g": 0.15592646598815918,
+      "b": 0.061246052384376526,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_c8f46a10b2d",
+      "r": 0.37123769521713257,
+      "g": 0.16826939582824707,
+      "b": 0.07036009430885315,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_c95a2ff242f",
+      "r": 0.7758222222328186,
+      "g": 0.5583403706550598,
+      "b": 0.2541520893573761,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_cae646fb21d",
+      "r": 0.48514994978904724,
+      "g": 0.32314321398735046,
+      "b": 0.14995978772640228,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_cc429fc45c2",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_cdde7b50213",
+      "r": 0.6653872728347778,
+      "g": 0.37123769521713257,
+      "b": 0.0802198201417923,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_d132fb7b84a",
+      "r": 0.22322796285152435,
+      "g": 0.19806931912899017,
+      "b": 0.16202937066555023,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_d187c547362",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_d4728b4cd72",
+      "r": 0.08228270709514618,
+      "g": 0.061246052384376526,
+      "b": 0.07036009430885315,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_d5211347a4d",
+      "r": 0.2036081850528717,
+      "g": 0.18799348175525665,
+      "b": 0.1902197301387787,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_db324f9f6f4",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_e9359ea1903",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_ec71fcfe4f3",
+      "r": 0.9386857151985168,
+      "g": 0.7835378050804138,
+      "b": 0.4910208582878113,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_f64c27a4416",
+      "r": 0.2581828534603119,
+      "g": 0.08228270709514618,
+      "b": 0.052860647439956665,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_f9df01bddd9",
+      "r": 0.2961382567882538,
+      "g": 0.2462013214826584,
+      "b": 0.2622506618499756,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_f9ffbe029f8",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    },
+    {
+      "key": "Interior_fcb398adbdc",
+      "r": 0.7304607629776001,
+      "g": 0.5972017645835876,
+      "b": 0.35153260827064514,
+      "smooth": 0.5999999940395355,
+      "metal": 0.0,
+      "map": ""
+    }
+  ]
+}

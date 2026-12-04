@@ -221,19 +221,33 @@ namespace MeowDeep
             }
         }
 
-        internal static bool AllLivingAtExit(CrewMember[] crew, Vector3 exit)
+        void MarkElevatorVisitors(Vector3 exit)
         {
-            bool any = false;
+            State.elevatorVisitors ??= Array.Empty<string>();
+            if (State.elevatorVisitors.Length >= 250)
+                State.elevatorVisitors = Array.FindAll(State.elevatorVisitors, id => State.Find(id) != null);
+            foreach (var actor in State.crew)
+            {
+                var offset = actor.position - exit;
+                if (actor.hp <= 0 || Mathf.Abs(offset.x) > 1.35f || Mathf.Abs(offset.z) > 1.35f ||
+                    Mathf.Abs(offset.y) > .55f || Array.IndexOf(State.elevatorVisitors, actor.id) >= 0) continue;
+                int count = State.elevatorVisitors.Length;
+                Array.Resize(ref State.elevatorVisitors, count + 1);
+                State.elevatorVisitors[count] = actor.id;
+                BroadcastSoon();
+            }
+        }
+
+        internal static bool AllLivingVisited(CrewMember[] crew, string[] visitors)
+        {
+            bool living = false;
             foreach (var actor in crew)
             {
-                if (actor.hp == 0) continue;
-                any = true;
-                var offset = actor.position - exit;
-                if (!actor.CanAct || !actor.grounded || Mathf.Abs(offset.x) > 1.35f || Mathf.Abs(offset.z) > 1.35f ||
-                    Mathf.Abs(offset.y) > .30f)
-                    return false;
+                if (actor.hp <= 0) continue;
+                living = true;
+                if (Array.IndexOf(visitors, actor.id) < 0) return false;
             }
-            return any;
+            return living;
         }
 
         void BindLocalCheckpointIdentity(RunCheckpoint entry)
@@ -246,8 +260,15 @@ namespace MeowDeep
 
         void CheckExit()
         {
-            if (!RadioLink.CanAdvance || !State.exitOpen || State.transitioning || waitingForMap || WorldMap.Current == null || WorldMap.Current.floor != State.floor ||
-                !AllLivingAtExit(State.crew, WorldMap.Current.exit)) return;
+            var map = WorldMap.Current;
+            if (!RadioLink.CanAdvance || State.transitioning || waitingForMap || !map || map.floor != State.floor ||
+                State.floor is < 1 or > 5) return;
+            if (State.floor < 5)
+            {
+                MarkElevatorVisitors(map.exit);
+                if (!State.exitOpen || !AllLivingVisited(State.crew, State.elevatorVisitors)) return;
+            }
+            else if (!State.exitOpen) return;
             try
             {
                 if (State.floor == 5)
@@ -268,6 +289,7 @@ namespace MeowDeep
                 members.AddRange(State.absent);
                 var entry = RunCheckpoint.AtEntry(nextFloor, State.difficulty, State.delivered, members.ToArray(), State.runId);
                 entry.chestGearFound = State.chestGearFound;
+                entry.soloIncubatorEntry = State.entry?.soloIncubatorEntry;
                 foreach (var survivor in entry.health) if (survivor.hp == 0) survivor.hp = 100;
                 if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, entry);
                 State.entry = entry;
@@ -383,8 +405,50 @@ namespace MeowDeep
             if (State.defeatRemaining < 0) State.defeatRemaining = IsSolo ? 0f : ActorTuning.DefeatDelay;
         }
 
+        public bool CanRestartFloor => IsHost && RadioLink.CanAdvance && State.phase == "Dungeon" &&
+            !State.transitioning && !waitingForMap && State.entry?.floor == State.floor;
+
+        public bool RestartFloor()
+        {
+            if (!CanRestartFloor) return false;
+            RestoreFloorEntry(State.entry);
+            return true;
+        }
+
+        void RestoreFloorEntry(RunCheckpoint entry)
+        {
+            State.entry = entry;
+            State.delivered = entry.delivered;
+            State.chestGearFound = entry.chestGearFound;
+            foreach (var actor in State.crew)
+            {
+                if (!Array.Exists(entry.health, saved => saved.id == actor.id))
+                {
+                    actor.hp = 0;
+                    actor.participated = false;
+                    continue;
+                }
+                entry.Restore(actor);
+                actor.participated = true;
+            }
+            foreach (var member in State.absent) entry.Restore(member);
+            Message = "";
+            MoveTo("Floor" + entry.floor);
+        }
+
         void FinishDefeat()
         {
+            var bookmark = ReadIncubatorEntry();
+            if (IsSolo && bookmark != null && bookmark.floor < State.floor)
+            {
+                try
+                {
+                    if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, bookmark);
+                    RestoreFloorEntry(bookmark);
+                    return;
+                }
+                catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); }
+            }
             try { if (entryOnDisk != null) runDisk.LoseAtFloor(entryOnDisk, State.floor); }
             catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); }
             BackToLobby();

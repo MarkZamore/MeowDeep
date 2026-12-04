@@ -134,7 +134,6 @@ namespace MeowDeep
         public const float PursuitSpeed = 3f;
         public const float ArrivalDistance = .24f;
         public const float SearchTime = 3.5f;
-        public const float SearchTurn = 78f;
         public const float AttentionLoss = 1.35f;
         public const float AttackRange = .90f;
         public const float AttackWindup = .26f;

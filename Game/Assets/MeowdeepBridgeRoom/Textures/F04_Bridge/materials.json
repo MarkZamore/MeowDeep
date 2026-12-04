@@ -1,0 +1,74 @@
+{
+  "materials": [
+    {
+      "name": "F04_A00_Opaque",
+      "base": "F04_A00_Base.png",
+      "normal": "F04_A00_Normal.png",
+      "mask": "F04_A00_MetalSmooth.png",
+      "emission": "F04_A00_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F04_Water00_Glass270",
+      "base": "F04_Water00_Base.png",
+      "normal": "F04_Water00_Normal.png",
+      "mask": "F04_Water00_MetalSmooth.png",
+      "emission": "",
+      "emissionScale": 8.0,
+      "alpha": 0.27,
+      "transparent": true
+    },
+    {
+      "name": "F04_Water00_Opaque",
+      "base": "F04_Water00_Base.png",
+      "normal": "F04_Water00_Normal.png",
+      "mask": "F04_Water00_MetalSmooth.png",
+      "emission": "",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F04_Lens_lever_indicator_1",
+      "base": "F04_A00_Base.png",
+      "normal": "F04_A00_Normal.png",
+      "mask": "F04_A00_MetalSmooth.png",
+      "emission": "F04_A00_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F04_Lens_plate_indicator_1",
+      "base": "F04_A00_Base.png",
+      "normal": "F04_A00_Normal.png",
+      "mask": "F04_A00_MetalSmooth.png",
+      "emission": "F04_A00_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F04_Lens_lever_indicator_2",
+      "base": "F04_A00_Base.png",
+      "normal": "F04_A00_Normal.png",
+      "mask": "F04_A00_MetalSmooth.png",
+      "emission": "F04_A00_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F04_Lens_plate_indicator_2",
+      "base": "F04_A00_Base.png",
+      "normal": "F04_A00_Normal.png",
+      "mask": "F04_A00_MetalSmooth.png",
+      "emission": "F04_A00_Emission.png",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    }
+  ]
+}

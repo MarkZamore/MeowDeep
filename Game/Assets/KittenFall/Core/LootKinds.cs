@@ -38,6 +38,7 @@ namespace MeowDeep
         public const string GateKey = "key";
         public const string Lantern = "lantern", Potion = "healing-potion", Club = "stun-club";
         public const int MaxLoose = 32;
+        internal const float ItemScale = 1.5f;
         public const int LanternSeconds = 180, ClubHits = 5;
         internal const int LanternUnitsPerSecond = 100;
         const string LanternPrefix = Lantern + ":";
