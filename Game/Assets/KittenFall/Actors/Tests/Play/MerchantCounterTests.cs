@@ -111,6 +111,9 @@ namespace MeowDeep.Tests
 
                 string greeting = GameScreen.MerchantSubtitle;
                 Assert.IsNotEmpty(greeting, Scene + " opening subtitle");
+                var voice = GameObject.Find("Реплика торговца");
+                Assert.IsTrue(voice && voice.GetComponent<AudioSource>().isPlaying, Scene + " voiced opening line");
+                Assert.Less(Vector3.Distance(voice.transform.position, target.bounds.center), 2.5f, Scene + " voice comes from the counter");
                 yield return Tap(Key.Escape);
                 Assert.AreEqual("Play", GameScreen.CurrentPage);
                 Assert.IsNotEmpty(GameScreen.MerchantSubtitle);
