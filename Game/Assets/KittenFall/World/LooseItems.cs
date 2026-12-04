@@ -165,13 +165,13 @@ namespace MeowDeep
                 if (kind.box)
                 {
                     var cube = node.AddComponent<BoxCollider>();
-                    cube.size = kind.size;
+                    cube.size = kind.size * LootKinds.ItemScale;
                     shape = cube;
                 }
                 else
                 {
                     var sphere = node.AddComponent<SphereCollider>();
-                    sphere.radius = kind.radius;
+                    sphere.radius = kind.radius * LootKinds.ItemScale;
                     shape = sphere;
                 }
                 mass = kind.mass;
@@ -388,9 +388,7 @@ namespace MeowDeep
         {
             var view = Visual(loot.kind, true);
             view.name = LootKinds.Find(loot.kind).caption + " " + loot.id;
-            var hit = view.AddComponent<SphereCollider>();
-            hit.isTrigger = true;
-            hit.radius = Mathf.Max(.2f, LootKinds.Find(loot.kind).radius * 1.6f) / Mathf.Max(.01f, view.transform.lossyScale.x);
+            WorldDisplay.AddPickupBox(view);
             var station = view.AddComponent<Station>();
             station.kind = StationKind.Loot;
             station.index = loot.id;
@@ -407,11 +405,15 @@ namespace MeowDeep
             else
             {
                 view = GameObject.CreatePrimitive(entry.box ? PrimitiveType.Cube : PrimitiveType.Sphere);
-                Destroy(view.GetComponent<Collider>());
                 view.transform.SetParent(transform, false);
                 view.transform.localScale = Vector3.one * entry.radius * 2f;
             }
-            foreach (var shape in view.GetComponentsInChildren<Collider>()) Destroy(shape);
+            view.transform.localScale *= LootKinds.ItemScale;
+            foreach (var shape in view.GetComponentsInChildren<Collider>(true))
+            {
+                shape.enabled = false;
+                Destroy(shape);
+            }
             view.layer = 0;
             if (!world)
             {

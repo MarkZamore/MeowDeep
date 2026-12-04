@@ -23,6 +23,7 @@ namespace MeowDeep
 
         const string Patrol = "Patrol", Chase = "Chase", Investigate = "Investigate", Search = "Search", Attack = "Attack";
         const string Stunned = "Stunned";
+        const float MimicRevealTime = .5f;
         readonly Dictionary<string, float> attention = new Dictionary<string, float>();
         readonly HashSet<Hideout> remembered = new HashSet<Hideout>();
         readonly Dictionary<int, float> visited = new Dictionary<int, float>();
@@ -33,6 +34,7 @@ namespace MeowDeep
         WorldMap map;
         Transform skin;
         Animator animator;
+        Vector3 skinScale;
         CharacterController capsule;
         string mode = Patrol, victim = "", lastVisualMode;
         Vector3 clue, destination, lastProgress;
@@ -41,7 +43,9 @@ namespace MeowDeep
         int foot;
         Vector3[] corners = Array.Empty<Vector3>();
         RatSwarm rats;
-        ParticleSystem stunSparks;
+        ParticleSystem stunSparks, revealSmoke;
+        Material smokeMaterial;
+        float revealIn;
         Material sparkMaterial;
         ParticleSystem.Particle[] stunStars;
         string markedPlayer = "";
@@ -81,20 +85,31 @@ namespace MeowDeep
             CrewMotion.NoiseMade -= Heard;
             ReleaseDoor();
             if (sparkMaterial) Destroy(sparkMaterial);
+            if (smokeMaterial) Destroy(smokeMaterial);
         }
 
         void OnDisable()
         {
             ResetFootsteps();
             if (stunSparks) stunSparks.gameObject.SetActive(false);
+            if (revealSmoke) revealSmoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
-        public void Configure(int id, EnemyKind kind, Vector3 spawn, bool disguised)
+        public void Configure(int id, EnemyKind kind, Vector3 spawn, bool disguised, float chestHeight = 0f)
         {
             Id = id;
             Kind = kind;
             Disguised = kind == EnemyKind.Mimic && disguised;
             scale = ActorTuning.VisualScale(kind);
+            if (kind == EnemyKind.Mimic)
+            {
+                float height = chestHeight > .2f ? chestHeight : .85f;
+                capsule.radius = Mathf.Min(height * .41f, ActorTuning.EnemyRadius);
+                capsule.height = height;
+                capsule.center = Vector3.up * (height * .5f);
+                capsule.stepOffset = Mathf.Min(.2f, height * .25f);
+                scale *= height / 1.98f;
+            }
             if (kind == EnemyKind.RatKing && rats == null) rats = new RatSwarm(transform);
             Place(spawn);
         }
@@ -104,17 +119,68 @@ namespace MeowDeep
             if (skin) return;
             animator = EnemyAppearance.Create(Kind, transform);
             skin = animator.transform;
+            if (Kind == EnemyKind.Mimic) skin.localScale *= capsule.height / 1.98f;
+            skinScale = skin.localScale;
         }
 
         public void WakeMimic(string actorId)
         {
             if (!Disguised || !deployed) return;
             Disguised = false;
-            skin.gameObject.SetActive(true);
-            capsule.enabled = true;
+            revealIn = MimicRevealTime;
+            PlayRevealSmoke();
             var opener = Expedition.I ? Expedition.I.State.Find(actorId) : null;
             InvestigateClue(opener?.position ?? transform.position);
             if (opener != null) Face(opener.position - transform.position, 360f);
+        }
+
+        void PlayRevealSmoke()
+        {
+            if (!revealSmoke)
+            {
+                var source = new GameObject("Mimic smoke");
+                source.SetActive(false);
+                source.transform.SetParent(transform, false);
+                source.transform.localPosition = Vector3.up * (capsule.height * .5f);
+                revealSmoke = source.AddComponent<ParticleSystem>();
+                var main = revealSmoke.main;
+                main.playOnAwake = false;
+                main.loop = false;
+                main.duration = .8f;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(.55f, .85f);
+                main.startSpeed = 0f;
+                main.startSize = new ParticleSystem.MinMaxCurve(.36f, .65f);
+                main.startRotation = new ParticleSystem.MinMaxCurve(0f, 2f * Mathf.PI);
+                main.startColor = new ParticleSystem.MinMaxGradient(new Color(.31f, .24f, .37f, .8f),
+                    new Color(.60f, .53f, .63f, .7f));
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.maxParticles = 38;
+                var emission = revealSmoke.emission;
+                emission.rateOverTime = 0f;
+                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 32) });
+                var shape = revealSmoke.shape;
+                shape.shapeType = ParticleSystemShapeType.Sphere;
+                shape.radius = capsule.height * .45f;
+                var velocity = revealSmoke.velocityOverLifetime;
+                velocity.x = new ParticleSystem.MinMaxCurve(-.35f, .35f);
+                velocity.y = new ParticleSystem.MinMaxCurve(.22f, .9f);
+                velocity.z = new ParticleSystem.MinMaxCurve(-.35f, .35f);
+                velocity.enabled = true;
+                var growth = revealSmoke.sizeOverLifetime;
+                growth.size = new ParticleSystem.MinMaxCurve(1.5f, AnimationCurve.Linear(0, .48f, 1, 1));
+                growth.enabled = true;
+                var fade = revealSmoke.colorOverLifetime;
+                var gradient = new Gradient();
+                gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
+                    new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(.86f, .35f), new GradientAlphaKey(0, 1) });
+                fade.color = gradient;
+                fade.enabled = true;
+                smokeMaterial = new Material(Resources.Load<Shader>("MeowDeep/MimicSmoke"));
+                revealSmoke.GetComponent<ParticleSystemRenderer>().sharedMaterial = smokeMaterial;
+                source.SetActive(true);
+            }
+            revealSmoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            revealSmoke.Play();
         }
 
         public readonly struct Sight
@@ -136,7 +202,7 @@ namespace MeowDeep
 
         public Sight Inspect(CrewMember actor)
         {
-            if (actor == null || actor.hp <= 0 || Disguised) return default;
+            if (actor == null || actor.hp <= 0 || Disguised || revealIn > 0f) return default;
             var offset = ActorTuning.Horizontal(actor.position - transform.position);
             float distance = offset.magnitude;
             bool sheltered = actor.crouched && Hideout.Safe(actor.position);
@@ -175,7 +241,8 @@ namespace MeowDeep
             mode = Patrol;
             victim = "";
             pause = 4f;
-            stunRemaining = 0;
+            stunRemaining = revealIn = 0;
+            lastVisualMode = null;
             ReleaseDoor();
             doorStuck = 0;
             doorStuckFrom = transform.position;
@@ -210,6 +277,14 @@ namespace MeowDeep
         internal void Step(WorldState state, float dt)
         {
             if (!deployed || Disguised) return;
+            if (revealIn > 0f)
+            {
+                revealIn = Mathf.Max(0f, revealIn - dt);
+                if (revealIn <= 0f && NavMesh.SamplePosition(transform.position, out var ground, 1.2f, NavMesh.AllAreas))
+                    transform.position = ground.position + Vector3.up * .025f;
+                ShowRevealProgress();
+                return;
+            }
             WatchDoors(dt, striding);
             striding = false;
             if (stunRemaining > 0)
@@ -238,6 +313,7 @@ namespace MeowDeep
             state.pause = pause;
             state.strikeTime = strikeTime;
             state.stunRemaining = stunRemaining;
+            state.revealIn = revealIn;
             state.markedPlayer = markedPlayer;
             if (Kind == EnemyKind.RatKing)
             {
@@ -296,8 +372,10 @@ namespace MeowDeep
             transform.SetPositionAndRotation(saved.position, Quaternion.Euler(0, saved.yaw, 0));
             deployed = saved.deployed;
             Disguised = saved.disguised;
-            capsule.enabled = deployed && !Disguised;
-            if (skin.gameObject.activeSelf != capsule.enabled) skin.gameObject.SetActive(capsule.enabled);
+            bool revealStarted = saved.revealIn > 0f && revealIn <= 0f;
+            revealIn = saved.revealIn;
+            if (revealStarted) PlayRevealSmoke();
+            ShowRevealProgress();
             mode = string.IsNullOrEmpty(saved.mode) ? Patrol : saved.mode;
             pause = saved.pause;
             strikeTime = saved.strikeTime;
@@ -308,6 +386,19 @@ namespace MeowDeep
                 rats.SetPositions(saved.ratPositions);
                 rats.SetVisible(deployed);
             }
+        }
+
+        void ShowRevealProgress()
+        {
+            bool visible = deployed && !Disguised;
+            capsule.enabled = visible && revealIn <= 0f;
+            if (Kind == EnemyKind.Mimic)
+            {
+                float emerged = Mathf.InverseLerp(.21f, 0f, revealIn);
+                visible &= emerged > 0f;
+                if (visible) skin.localScale = skinScale * Mathf.Lerp(.25f, 1f, Mathf.SmoothStep(0f, 1f, emerged));
+            }
+            if (skin.gameObject.activeSelf != visible) skin.gameObject.SetActive(visible);
         }
 
         internal void Restore(WatcherState saved)
@@ -438,7 +529,7 @@ namespace MeowDeep
 
         internal void Hear(Vector3 source, float radius, bool escaping)
         {
-            if (!deployed || Disguised || stunRemaining > 0 || mode == Chase || mode == Attack) return;
+            if (!deployed || Disguised || revealIn > 0f || stunRemaining > 0 || mode == Chase || mode == Attack) return;
             radius *= ActorTuning.HearingMultiplier(Kind, escaping);
             if (FlatDistance(transform.position, source) <= radius) InvestigateClue(source);
         }
@@ -490,7 +581,6 @@ namespace MeowDeep
                 remainingSearch = ActorTuning.SearchTime;
             }
             remainingSearch -= dt;
-            transform.Rotate(Vector3.up, dt * ActorTuning.SearchTurn);
             if (remainingSearch <= 0)
             {
                 mode = Patrol;
@@ -654,18 +744,21 @@ namespace MeowDeep
 
         Vector3 Bypass(Vector3 direction)
         {
+            if (!NavMesh.SamplePosition(transform.position, out var footing, .4f, NavMesh.AllAreas))
+                return Vector3.zero;
             foreach (float angle in detours)
             {
                 var ray = Quaternion.AngleAxis(angle, Vector3.up) * direction;
                 // Look ahead along the body instead of rejecting the floor the capsule rests on.
-                var offset = Vector3.up * .55f;
-                int n = Physics.SphereCastNonAlloc(transform.position + offset, ActorTuning.EnemyRadius - .06f,
+                var offset = Vector3.up * Mathf.Min(.55f, capsule.height * .5f);
+                float radius = Mathf.Max(.04f, capsule.radius - .06f);
+                int n = Physics.SphereCastNonAlloc(transform.position + offset, radius,
                     ray, hits, .65f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 bool blocked = false;
                 for (int i = 0; i < n; i++)
                     if (hits[i].collider != capsule && hits[i].normal.y < .6f && !Gives(hits[i], ray) &&
                         !(mode == Chase && CrewMotion.IsActor(hits[i].collider, victim))) { blocked = true; break; }
-                if (!blocked && !NavMesh.Raycast(transform.position, transform.position + ray * .35f, out _, NavMesh.AllAreas)) return ray;
+                if (!blocked && !NavMesh.Raycast(footing.position, footing.position + ray * .35f, out _, NavMesh.AllAreas)) return ray;
             }
             return Vector3.zero;
         }

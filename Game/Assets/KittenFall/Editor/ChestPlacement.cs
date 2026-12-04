@@ -64,7 +64,7 @@ namespace MeowDeep.EditorTools
             var standingClearance = new Bounds(Vector3.up * .4f, new Vector3(2.14f, 1.8f, 1.94f));
             for (int i = 0; i < gates.Length; i++) gates[i].Expand(new Vector3(.35f, 1.2f, .35f));
 
-            bool TryPlace(Vector3 candidate, bool byWall)
+            bool TryPlace(Vector3 candidate, bool byWall, float gap = 5f)
             {
                 if (!Physics.Raycast(candidate + Vector3.up * .76f, Vector3.down, out var ground, 1.9f, Scenery,
                     QueryTriggerInteraction.Ignore) || ground.normal.y < .92f) return false;
@@ -72,7 +72,7 @@ namespace MeowDeep.EditorTools
                 if (map.spawns.Any(p => Vector3.Distance(p, point) < 3.6f) || map.InPit(point, true) ||
                     patrol.Any(p => Vector3.Distance(p, point) < 1.5f) ||
                     stations.Any(s => Vector3.Distance(s, point) < 1.6f) ||
-                    placements.Any(p => Vector3.Distance(p.position, point) < 5f)) return false;
+                    placements.Any(p => Vector3.Distance(p.position, point) < gap)) return false;
                 for (int i = 0; i < 8; i++)
                 {
                     var rotate = Quaternion.Euler(0, 45f * i, 0);
@@ -110,18 +110,24 @@ namespace MeowDeep.EditorTools
                     if (TryPlace(original + Quaternion.Euler(0, i * 45f, 0) * Vector3.forward * .9f, false)) break;
             }
 
-            var candidates = Enumerable.Range(0, sites.indices.Length / 3).Select(i =>
+            var centres = Enumerable.Range(0, sites.indices.Length / 3).Select(i =>
                     (sites.vertices[sites.indices[i * 3]] + sites.vertices[sites.indices[i * 3 + 1]] +
                     sites.vertices[sites.indices[i * 3 + 2]]) / 3)
-                .Where(p => Mathf.Abs(p.y - spawn.y) < 1.5f)
+                .Where(p => Mathf.Abs(p.y - spawn.y) < 1.5f).ToArray();
+            var candidates = centres
                 .GroupBy(p => new Vector2Int(Mathf.FloorToInt(p.x / 1.4f), Mathf.FloorToInt(p.z / 1.4f)))
                 .Select(cell => cell.First()).ToArray();
             while (placements.Count < ChestRules.PerFloor)
             {
                 var ordered = candidates.OrderByDescending(p => placements.Select(q => Vector3.Distance(q.position, p))
                     .Append(Vector3.Distance(spawn, p) * .8f).Min()).ToArray();
-                if (!ordered.Any(p => TryPlace(p, true)) && !ordered.Any(p => TryPlace(p, false)))
-                    throw new InvalidOperationException($"Floor {map.floor}: only {placements.Count} reachable chest sites.");
+                if (!ordered.Any(p => TryPlace(p, true)) && !ordered.Any(p => TryPlace(p, false)) &&
+                    !centres.Except(candidates).Any(p => TryPlace(p, false)) &&
+                    !ordered.Any(p => TryPlace(p, false, 3.6f)))
+                {
+                    throw new InvalidOperationException($"Floor {map.floor}: only {placements.Count} reachable chest sites around {spawn}: " +
+                        string.Join(", ", placements.Select(p => p.position)) + ".");
+                }
             }
             map.chestSpots = placements.Select(p => p.position).ToArray();
             map.chests = new ExpeditionChest[placements.Count];

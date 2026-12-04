@@ -5,7 +5,7 @@ namespace MeowDeep
 {
     // Incubators return fallen cats. In a crew, a fallen cat leaves its soul behind: a teammate carries the
     // soul in the paws to an incubator and pays its price. Alone, the cat pays the incubator in advance on the
-    // floor, and its next death returns it inside the capsule instead of ending the run; no soul falls.
+    // floor. Its next death returns it to the capsule on that floor or to the saved entry from a later floor.
     public sealed partial class Expedition
     {
         // Runs for every death on the host after the body has gone limp.
@@ -14,6 +14,19 @@ namespace MeowDeep
             if (IsSolo)
             {
                 if (!actor.rebirthPaid) return;
+                var entry = State.entry;
+                if (!string.IsNullOrEmpty(entry?.soloIncubatorEntry))
+                {
+                    string previous = entry.soloIncubatorEntry;
+                    entry.soloIncubatorEntry = null;
+                    try { if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, entry); }
+                    catch (Exception error) when (StorageFailure(error))
+                    {
+                        entry.soloIncubatorEntry = previous;
+                        StorageMessage(error);
+                        return;
+                    }
+                }
                 actor.rebirthPaid = false;
                 actor.rebirthIn = ActorTuning.RebirthDelay;
                 return;
@@ -93,6 +106,48 @@ namespace MeowDeep
             }
         }
 
+        RunCheckpoint ReadIncubatorEntry()
+        {
+            if (!IsSolo || string.IsNullOrEmpty(State.entry?.soloIncubatorEntry)) return null;
+            try
+            {
+                var entry = JsonUtility.FromJson<RunCheckpoint>(State.entry.soloIncubatorEntry);
+                return entry != null && entry.Valid() && !entry.finished && entry.runId == State.runId &&
+                    entry.floor <= State.floor && string.IsNullOrEmpty(entry.soloIncubatorEntry) ? entry : null;
+            }
+            catch (ArgumentException) { return null; }
+        }
+
+        bool RememberIncubator(CrewMember actor, int price)
+        {
+            if (State.entry == null) return true;
+            var entry = JsonUtility.FromJson<RunCheckpoint>(JsonUtility.ToJson(State.entry));
+            var saved = Array.Find(entry.health, member => member.id == actor.id);
+            if (saved == null) return false;
+            saved.coins = actor.coins - price;
+            entry.soloIncubatorEntry = null;
+            entry.soloIncubatorEntry = JsonUtility.ToJson(entry);
+            try { if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, entry); }
+            catch (Exception error) when (StorageFailure(error))
+            {
+                StorageMessage(error);
+                return false;
+            }
+            State.entry = entry;
+            return true;
+        }
+
+        void RestoreIncubator(WorldMap map)
+        {
+            if (ReadIncubatorEntry()?.floor != map.floor) return;
+            var incubator = map.GetComponentInChildren<Incubator>();
+            var actor = State.Find(LocalId);
+            if (!incubator || actor == null || actor.hp <= 0) return;
+            actor.rebirthPaid = true;
+            actor.rebirthPoint = incubator.Cradle;
+            actor.rebirthYaw = incubator.Facing;
+        }
+
         void UseIncubator(CrewMember actor, Incubator incubator)
         {
             if (!incubator || actor == null || !actor.CanAct) return;
@@ -100,7 +155,8 @@ namespace MeowDeep
             if (IsSolo)
             {
                 if (actor.rebirthPaid || actor.coins < price) return;
-                actor.coins -= price;
+                if (!RememberIncubator(actor, price)) return;
+                actor.SetCoins(actor.coins - price);
                 actor.rebirthPaid = true;
                 actor.rebirthPoint = incubator.Cradle;
                 actor.rebirthYaw = incubator.Facing;
@@ -110,7 +166,7 @@ namespace MeowDeep
             }
             var fallen = SoulInPaws(actor);
             if (fallen == null || fallen.hp > 0 || actor.coins < price) return;
-            actor.coins -= price;
+            actor.SetCoins(actor.coins - price);
             actor.quickSlots[actor.selectedSlot - 1] = null;
             actor.selectedSlot = Hotbar.Hands;
             Revive(fallen, incubator.Cradle, incubator.Facing);
@@ -164,7 +220,7 @@ namespace MeowDeep
         public string CheatCoins(string playerId, int coins)
         {
             if (!DeveloperInWorld(playerId, out var actor)) return "Требуются права разработчика в активной локации.";
-            actor.coins = Mathf.Max(0, coins);
+            actor.SetCoins(Mathf.Max(0, coins));
             BroadcastSoon();
             return "Монет: " + actor.coins + ".";
         }

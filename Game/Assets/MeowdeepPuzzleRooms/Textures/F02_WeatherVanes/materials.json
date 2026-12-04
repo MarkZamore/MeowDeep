@@ -1,0 +1,34 @@
+{
+  "materials": [
+    {
+      "name": "F02_A00_Opaque",
+      "base": "F02_A00_Base.png",
+      "normal": "F02_A00_Normal.png",
+      "mask": "F02_A00_MetalSmooth.png",
+      "emission": "",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F02_A01_Opaque",
+      "base": "F02_A01_Base.png",
+      "normal": "F02_A01_Normal.png",
+      "mask": "F02_A01_MetalSmooth.png",
+      "emission": "",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    },
+    {
+      "name": "F02_A02_Opaque",
+      "base": "F02_A02_Base.png",
+      "normal": "F02_A02_Normal.png",
+      "mask": "F02_A02_MetalSmooth.png",
+      "emission": "",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    }
+  ]
+}

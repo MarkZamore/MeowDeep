@@ -29,6 +29,8 @@ namespace MeowDeep.Tests
                 var world = WorldMap.Current;
                 var state = game.State;
                 var actor = state.Find(game.LocalId);
+                state.difficulty = 2;
+                ChestRules.Layout(state, world.chests.Length);
                 var gate = world.GetComponentsInChildren<FloorDoor>().Single(door => door.gate);
                 var bridge = world.GetComponentInChildren<PuzzleBridge>();
 
@@ -43,6 +45,7 @@ namespace MeowDeep.Tests
                 state.loot = new[] { new Loot { id = 42, kind = LootKinds.GateKey, tag = "0", position = world.spawns[2] } };
                 Find(TrailTarget.DroppedKey, world.spawns[0]);
                 state.loot = System.Array.Empty<Loot>();
+                actor.quickSlots[0] = KeyRules.Key(0);
                 var approach = world.spawns[0];
                 if (floor is 3 or 4)
                 {
@@ -75,15 +78,19 @@ namespace MeowDeep.Tests
                     Find(TrailTarget.Relic, approach);
                     if (bridge)
                     {
-                        var plate = bridge.transform.parent.GetComponentsInChildren<PressurePlate>()
-                            .OrderByDescending(p => Vector3.Dot(p.transform.position - bridge.Deck.position, bridge.Deck.forward)).First();
-                        var island = plate.transform.position + Vector3.up * .08f;
-                        Find(TrailTarget.Relic, island);
-                        Assert.That(route.UsedBridge);
-                        var isolated = bridge.transform.parent.GetComponentsInChildren<PressurePlate>()
-                            .First(p => p != plate).transform.position + Vector3.up * .08f;
-                        Find(TrailTarget.BridgeBank, isolated);
-                        Assert.False(route.UsedBridge);
+                        var plates = world.transform.Find("Layout/Room puzzle").GetComponentsInChildren<PressurePlate>();
+                        var islandGoals = new List<TrailTarget>();
+                        foreach (var plate in plates)
+                        {
+                            actor.position = plate.transform.position + Vector3.up * .08f;
+                            NavigationGoals.Collect(world, state, actor, gate, goals);
+                            Assert.That(route.Find(world, state, actor, gate, bridge, goals, out var islandGoal, out _),
+                                $"Floor {floor}, from island {actor.position}.");
+                            islandGoals.Add(islandGoal.target);
+                            Assert.That(route.UsedBridge, Is.EqualTo(islandGoal.target == TrailTarget.Relic),
+                                $"Floor {floor}, from island {actor.position}: {islandGoal.target}.");
+                        }
+                        CollectionAssert.AreEquivalent(new[] { TrailTarget.Relic, TrailTarget.BridgeBank }, islandGoals);
                     }
                 }
                 else
@@ -123,6 +130,13 @@ namespace MeowDeep.Tests
                     Physics.SyncTransforms();
                     Find(TrailTarget.HandIn, approach);
                     Assert.That(route.UsedPlank, Is.EqualTo(plank.transform));
+                }
+                if (floor == 5)
+                {
+                    Find(TrailTarget.FinalLevers, world.spawns[0]);
+                    foreach (var lever in world.GetComponentsInChildren<FinalLever>())
+                        if (lever.GetComponent<Station>().index is 1 or 4 or 5) lever.Toggle();
+                    Mechanism.Simulate(state, world.gameObject.scene, Time.fixedDeltaTime);
                 }
                 Find(TrailTarget.HandIn, world.spawns[0]);
                 state.exitOpen = true;

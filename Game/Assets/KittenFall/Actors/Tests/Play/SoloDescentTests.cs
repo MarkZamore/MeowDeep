@@ -285,7 +285,7 @@ namespace MeowDeep.Tests
                 case StationKind.Part:
                 case StationKind.Key: return Cat.held == index;
                 case StationKind.Socket: return Cat.held == 0 && (Session.State.sockets & (1 << index)) != 0;
-                case StationKind.HandIn: return Session.State.exitOpen;
+                case StationKind.HandIn: return Session.State.exitOpen || Session.State.finale;
                 default: return false;
             }
         }
@@ -347,13 +347,13 @@ namespace MeowDeep.Tests
             yield return Ready("Lobby");
             Assert.True(Session.IsSolo);
             Assert.AreEqual(1, Session.Unlocked);
-            yield return Use(StationKind.Shop);
-            yield return Choose("Shop", "back");
-            Assert.That(GameScreen.CurrentPage, Is.EqualTo("Play"));
             yield return Use(StationKind.Slots);
             yield return Choose("Slots", "slot1");
             yield return Choose("Run", "new");
             Assert.True(Session.HasPreparedRun);
+            yield return Use(StationKind.Shop);
+            yield return Choose("Shop", "back");
+            Assert.That(GameScreen.CurrentPage, Is.EqualTo("Play"));
             yield return Use(StationKind.Departure);
             Assert.AreEqual(1, Session.State.slot);
             Assert.True(Session.State.transitioning || Scene == "Floor1");
@@ -363,7 +363,7 @@ namespace MeowDeep.Tests
                 yield return Ready("Floor" + floor);
                 Assert.That(Session.State.delivered, Is.EqualTo((1 << (floor - 1)) - 1));
                 Assert.That(new RunStore(storage, true).Read(1).floor, Is.EqualTo(floor), "Checkpoint floor");
-                for (int key = 0; key < KeyRules.Chests; key++)
+                for (int key = 0; key < KeyRules.Required(Session.State); key++)
                 {
                     int chest = Enumerable.Range(0, WorldMap.Current.chests.Length)
                         .Single(index => ChestRules.KeyAt(Session.State, index) == key);
@@ -420,13 +420,29 @@ namespace MeowDeep.Tests
                     Assert.True(Session.State.items.Single(item => item.id == 6).active);
                     yield return Use(StationKind.Key, 6);
                     Assert.That(Cat.held, Is.EqualTo(6));
+                    foreach (int number in new[] { 1, 4, 5 })
+                    {
+                        var lever = WorldMap.Current.GetComponentsInChildren<FinalLever>()
+                            .Single(entry => entry.GetComponent<Station>().index == number);
+                        yield return Use(StationKind.FinalLever, number, () => lever.Active);
+                    }
                     yield return Use(StationKind.HandIn);
+                    break;
                 }
                 if (floor >= 4) Assert.True(Session.State.chestGearFound, "Required chests guarantee gear by the fourth floor.");
                 Assert.True(Session.State.exitOpen);
                 Assert.Zero(Cat.held);
                 Debug.Log($"MeowDeep traversal: Floor{floor}, HP={Cat.hp}, mask={Session.State.sockets}, exit open");
-                yield return WalkTo(WorldMap.Current.exit, true);
+                var map = WorldMap.Current;
+                var exit = map.exit;
+                if (floor < 5)
+                {
+                    var deck = map.LiftDeck;
+                    Assert.NotNull(deck);
+                    Assert.True(deck.Raycast(new Ray(deck.bounds.center + Vector3.up * 2f, Vector3.down), out var feet, 4f));
+                    exit = feet.point;
+                }
+                yield return WalkTo(exit, true);
             }
             yield return Ready("Lobby", 25);
             Assert.AreEqual(1, Session.State.victory);

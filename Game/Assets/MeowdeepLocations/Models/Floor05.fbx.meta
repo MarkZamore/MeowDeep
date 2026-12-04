@@ -27,23 +27,53 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: F05_A04_Glass640
-    second: {fileID: 2100000, guid: b1e13d22936a142419ae2271a7ddd435, type: 2}
-  - first:
-      type: UnityEngine:Material
-      assembly: UnityEngine.CoreModule
       name: F05_A04_Opaque
     second: {fileID: 2100000, guid: 0383a079af118544eaa4285cee951046, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: F05_A05_Glass270
-    second: {fileID: 2100000, guid: d45b68c97c7ae9444bc981226f0176f4, type: 2}
+      name: F05_A05_Opaque
+    second: {fileID: 2100000, guid: eaefc934872ace140a6b0e4dcb3a75de, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: F05_A05_Opaque
-    second: {fileID: 2100000, guid: eaefc934872ace140a6b0e4dcb3a75de, type: 2}
+      name: F05_A06_Glass640
+    second: {fileID: 2100000, guid: 0e7136d6b2eace44eaf4d0d0e91df032, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: F05_A06_Opaque
+    second: {fileID: 2100000, guid: 8db8dcae78a5a55408d9e66e77913f89, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: F05_A07_Glass270
+    second: {fileID: 2100000, guid: 1881635e1631b0d4bad670760d1f3be2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: F05_A07_Glass640
+    second: {fileID: 2100000, guid: de332a2e67f687344a7014dbafd724ad, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: F05_A07_Opaque
+    second: {fileID: 2100000, guid: 5f2b3bccc82927749b26725ee4f77dd6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: F05_A08_Glass270
+    second: {fileID: 2100000, guid: bc7e7cc07d569504b9d63ae361255354, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: F05_A08_Opaque
+    second: {fileID: 2100000, guid: 61b03703d1fea714d8c603bf00df3f17, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: F05_A09_Opaque
+    second: {fileID: 2100000, guid: abc4b1776714a1c47b6ed53747d00d2e, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

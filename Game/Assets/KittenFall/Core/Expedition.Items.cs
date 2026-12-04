@@ -5,6 +5,16 @@ namespace MeowDeep
 {
     public static class RelicRules
     {
+        internal const float BlindDuration = 2f;
+
+        internal static float EffectInterval(int id) => id switch
+        {
+            1 => 6f,
+            2 => 1.1f,
+            5 => 6f,
+            _ => 0f
+        };
+
         public static bool Take(CrewMember actor, Relic item)
         {
             if (actor == null || actor.hp <= 0 || actor.held != 0 || item == null ||
@@ -180,7 +190,7 @@ namespace MeowDeep
         // Q: the item slips out of the paws and falls in front of the cat.
         public void Drop(string id)
         {
-            if (!IsHost || !RadioLink.CanAdvance) return;
+            if (!IsHost || !RadioLink.CanAdvance || State.phase == "Lobby") return;
             var actor = State.Find(id);
             if (actor == null) return;
             if (actor.held != 0) DropHeldItem(actor, Vector3.zero);
@@ -191,7 +201,7 @@ namespace MeowDeep
         // it takes. A tired cat throws only as hard as its stamina pays for.
         public void Toss(string id, float charge)
         {
-            if (!IsHost || !RadioLink.CanAdvance || !Finite(charge)) return;
+            if (!IsHost || !RadioLink.CanAdvance || State.phase == "Lobby" || !Finite(charge)) return;
             var actor = State.Find(id);
             if (actor == null || !actor.CanAct || LootKinds.PawsEmpty(actor)) return;
             bool heavy = actor.held == 4;
@@ -316,7 +326,12 @@ namespace MeowDeep
             int index = target.index;
             if (!ChestRules.Opened(State, index))
             {
-                if (ChestRules.Open(State, actor, index, EncounterDirector.WakeMimic)) BroadcastSoon();
+                if (ChestRules.Open(State, actor, index, EncounterDirector.WakeMimic))
+                {
+                    if (index == State.mimicChestIndex && WorldMap.Current.chests[index])
+                        WorldMap.Current.chests[index].RevealMimic();
+                    BroadcastSoon();
+                }
                 return;
             }
             int key = ChestRules.KeyAt(State, index);
@@ -384,7 +399,8 @@ namespace MeowDeep
         static void SeatRelic(Relic relic, Station socket)
         {
             relic.position = socket.transform.position;
-            if (socket.TryGetComponent<Renderer>(out var cushion))
+            var seat = socket.kind == StationKind.HandIn ? socket.transform.Find("Halo") : socket.transform;
+            if (seat && seat.TryGetComponent<Renderer>(out var cushion))
             {
                 var bounds = cushion.bounds;
                 relic.position = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
@@ -460,9 +476,17 @@ namespace MeowDeep
                         BroadcastSoon();
                     }
                     break;
+                case StationKind.FinalLever:
+                    if (target.TryGetComponent(out FinalLever lever)) lever.Toggle();
+                    break;
                 case StationKind.HandIn:
-                    if (KeyRules.Unlocked(State) && RelicRules.Offer(State, actor, Item(actor.held)))
-                    { actor.carryElapsed = 0; BroadcastSoon(); }
+                    if (KeyRules.Unlocked(State) && FinalReceiver.Allows(target, State) &&
+                        RelicRules.Offer(State, actor, Item(actor.held)))
+                    {
+                        if (State.floor < 5) SeatRelic(Item(State.floor), target);
+                        actor.carryElapsed = 0;
+                        BroadcastSoon();
+                    }
                     break;
             }
         }
@@ -472,20 +496,18 @@ namespace MeowDeep
             var item = Item(actor.held);
             if (item == null || item.owner != actor.id) return;
             item.position = InHands(actor);
-            float interval;
-            switch (item.id)
-            {
-                case 1: interval = 6; break;
-                case 2: interval = 1.1f; break;
-                case 5: interval = 4; break;
-                default: return;
-            }
+            float interval = RelicRules.EffectInterval(item.id);
+            if (interval <= 0f) return;
             float elapsed = actor.carryElapsed + dt;
             if (elapsed + .00005f < interval) { actor.carryElapsed = elapsed; return; }
             actor.carryElapsed = Mathf.Max(0, elapsed - interval);
             if (item.id == 1) Damage(actor.id, 10);
             else if (item.id == 2) Ring(item, actor);
-            else actor.flash = 3;
+            else
+            {
+                actor.flash = RelicRules.BlindDuration;
+                BroadcastSoon();
+            }
         }
 
         public string CheatArtifact(string playerId, string action, string argument)

@@ -9,7 +9,7 @@ namespace MeowDeep
     [DefaultExecutionOrder(-400)]
     public sealed partial class GameScreen : MonoBehaviour
     {
-        enum ScreenPage { Play, Name, Main, Transport, Create, Catalog, Password, Connecting, Settings, Pause, Peers, Addresses, Slots, Run, Recovered, Overwrite, Colors, Shop, Quit, Leave, Chat, Emotes }
+        enum ScreenPage { Play, Name, Main, Transport, Create, Catalog, Password, Connecting, Settings, Pause, RestartFloor, Peers, Addresses, Slots, Run, Recovered, Overwrite, Colors, Shop, Quit, Leave, Chat, Emotes }
         struct Control
         {
             public string id;
@@ -97,10 +97,17 @@ namespace MeowDeep
             performers = scene == "Menu" ? MenuPerformers.Locate() : null;
             if (page==ScreenPage.Main && !string.IsNullOrWhiteSpace(RadioLink.Status)) Notify(RadioLink.Status);
         }
+        bool shopAfterSetup;
+
         void RequestPanel(string which)
         {
             if (!WorldMap.Current || ScreenCinema.BlocksInput) return;
-            if (which=="Slots") { difficulty=1; unlocked=Mathf.Max(1,Expedition.I.Unlocked); Show(ScreenPage.Slots); }
+            if (which is "Slots" or "ShopSetup")
+            {
+                shopAfterSetup = which == "ShopSetup";
+                difficulty=1; unlocked=Mathf.Max(1,Expedition.I.Unlocked);
+                Show(ScreenPage.Slots);
+            }
             else if (which=="Colors" && page==ScreenPage.Play) { rugDismissed=false; Show(ScreenPage.Colors); }
             else if (which=="Shop")
             {
@@ -112,6 +119,8 @@ namespace MeowDeep
         }
         void Show(ScreenPage next)
         {
+            if (next is not (ScreenPage.Slots or ScreenPage.Run or ScreenPage.Recovered or ScreenPage.Overwrite))
+                shopAfterSetup = false;
             hoveredHome = null;
             page=next; controls.Clear();
             menuScroll = Vector2.zero;
@@ -138,10 +147,12 @@ namespace MeowDeep
             if (Cursor.visible!=show) Cursor.visible=show;
         }
 
+        void LateUpdate() => performers?.Aim(page == ScreenPage.Main && !ScreenCinema.BlocksInput);
+
         void Update()
         {
             UpdateMerchant();
-            if (page == ScreenPage.Shop && (Local?.CanAct != true || !Expedition.I.ShopsOpen))
+            if (page == ScreenPage.Shop && (Local?.CanAct != true || !Expedition.I.CanBuyFromShop))
                 Show(ScreenPage.Play);
             // The fur panel belongs to the rug: it shows while the cat stands on the rug, also after a dialog or a
             // cut scene that was open when the cat stepped on it, and stepping off closes it.
@@ -162,7 +173,7 @@ namespace MeowDeep
                 if ((now-lastMouse).sqrMagnitude>.03f) {lastMouse=now; mouseFrame=Time.frameCount;}
                 pointer = new Vector2(now.x,Screen.height-now.y)/Mathf.Max(.01f,scale);
             }
-            if (!ScreenCinema.BlocksInput) performers?.Tick(page==ScreenPage.Main);
+            performers?.Tick();
             TrackItems();
             if (ScreenCinema.BlocksInput || DirectorConsole.BlocksInput || consumed==Time.frameCount) return;
             var kb=Keyboard.current;
@@ -207,6 +218,8 @@ namespace MeowDeep
                 else if (!ActorStage.DirectorActive && RadioLink.CanAdvance &&
                     NavigationTrail.Available(WorldMap.Current, session?.State) && CrewControls.Pressed(NavigationTrail.Action))
                     navigation.Activate(WorldMap.Current, session?.State, Local);
+                else if (Mouse.current != null && Mathf.Abs(Mouse.current.scroll.ReadValue().y) > .001f)
+                    session?.ScrollQuickSlot(Mouse.current.scroll.ReadValue().y < 0f ? 1 : -1);
                 else if (QuickSlotPressed(kb) > 0)
                 {
                     if (!Hotbar.Select(QuickSlotPressed(kb),Local) && Local?.held>0) Notify("Артефакт нельзя убрать в инвентарь.");
@@ -314,7 +327,7 @@ namespace MeowDeep
                 case ScreenPage.Run: Show(ScreenPage.Slots); break;
                 case ScreenPage.Recovered: Show(ScreenPage.Run); break;
                 case ScreenPage.Overwrite: Show(recoveredId!=null?ScreenPage.Recovered:ScreenPage.Run); break;
-                case ScreenPage.Leave: case ScreenPage.Peers: case ScreenPage.Addresses: Show(ScreenPage.Pause); break;
+                case ScreenPage.RestartFloor: case ScreenPage.Leave: case ScreenPage.Peers: case ScreenPage.Addresses: Show(ScreenPage.Pause); break;
                 case ScreenPage.Quit: Show(quitFrom); break;
                 case ScreenPage.Colors: rugDismissed=true; Show(ScreenPage.Play); break;
                 default: Show(ScreenPage.Play); break;
@@ -449,11 +462,12 @@ namespace MeowDeep
             var inside = new Rect(rect.x + 12, rect.y + 2, rect.width - 24, rect.height - 4);
             if (home)
             {
-                float marker = Mathf.Min(rect.height * .42f, 28);
-                var markerBounds = new Rect(rect.x + rect.width * .046f - marker / 2,
+                float marker = Mathf.Min(rect.height * .31f, 24);
+                var markerBounds = new Rect(rect.x + rect.width * .077f - marker * .5f,
                     rect.center.y - marker / 2, marker, marker);
                 if (active) GuildInterface.Draw(markerBounds, Theme.focusMarker, ScaleMode.ScaleToFit);
-                inside.xMin = rect.x + rect.width * .122f;
+                inside.xMin = Mathf.Max(inside.xMin, markerBounds.xMax + 14f);
+                inside.xMax -= rect.width * .04f;
             }
             if (detail!=null)
             {
@@ -535,7 +549,8 @@ namespace MeowDeep
         {
             if (!inMenuColumn)
             {
-                Panel(caption,height,canvas.center.x-340,680,true);
+                float width = Mathf.Min(680, canvas.width - 32);
+                Panel(caption, height, canvas.center.x - width * .5f, width);
                 return;
             }
             panel = new Rect(0, 0, menuViewport.width - 18, menuViewport.height);
@@ -549,20 +564,24 @@ namespace MeowDeep
             GuildInterface.Draw(new Rect(heading.x, heading.yMax, heading.width, 12), Theme.titleDivider);
             pen = heading.yMax + 16;
         }
-        void Panel(string caption,float height,float x,float width,bool dim)
+        void Panel(string caption,float height,float x,float width)
         {
-            if (dim) Box(canvas,new Color(.018f,.025f,.028f,.68f));
             float top = canvas.center.y - height / 2;
             if (page == ScreenPage.Shop) top = Mathf.Min(top, QuickSlotCaptionTop(canvas.height) - 114 - height);
             panel=new Rect(x,top,width,height);
             Theme.Adjust("panel/" + page, ref panel, ref caption);
             Theme.Panel(panel);
-            Text(new Rect(panel.x+28,panel.y+12,panel.width-56,50),caption,34,Paper,TextAnchor.MiddleLeft,true);
-            pen=panel.y+71;
+            float titleInset = Mathf.Max(19f, panel.height * .115f);
+            float pad = PanelPadding;
+            Text(new Rect(panel.x + pad, panel.y + titleInset, panel.width - 2 * pad, 38),
+                caption, 32, Paper, TextAnchor.MiddleLeft, true);
+            pen = panel.y + titleInset + 44f;
         }
+        float PanelPadding => inMenuColumn ? 0f : Mathf.Max(32f, panel.width * .075f);
+
         Rect Row(float h=42)
         {
-            float pad = inMenuColumn ? 0 : 28;
+            float pad = PanelPadding;
             var rect=new Rect(panel.x+pad,pen,panel.width-2*pad,h); pen+=h+6; return rect;
         }
         void ActionRow(string id,string caption,Action act) => Button(Row(),id,caption,act);
@@ -576,6 +595,12 @@ namespace MeowDeep
             }
             Text(Row(height),line,19,Muted,TextAnchor.MiddleLeft,false,true);
         }
+        static Rect FieldInterior(Rect frame)
+        {
+            float inset = Mathf.Max(6f, frame.width * .045f);
+            return new Rect(frame.x + inset, frame.y + 3, frame.width - inset * 2, frame.height - 6);
+        }
+
         void Field(string id,string caption,ref string value,int length=64,bool password=false)
         {
             var line = Row(inMenuColumn ? 24 : 42);
@@ -584,6 +609,7 @@ namespace MeowDeep
             Text(new Rect(line.x, line.y, inMenuColumn ? line.width : 178, line.height), caption, 19, Paper);
             Register(id,rect,null,null,true);
             Theme.Field(rect, focused == id);
+            rect = FieldInterior(rect);
             GUI.SetNextControlName(id);
             value=password?GUI.PasswordField(rect,value??"",'●',length,input):GUI.TextField(rect,value??"",length,input);
         }

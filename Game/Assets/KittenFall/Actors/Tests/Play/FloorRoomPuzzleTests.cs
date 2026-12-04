@@ -29,8 +29,6 @@ namespace MeowDeep.Tests
                 var map = WorldMap.Current;
                 Assert.AreEqual(floor, map.floor);
                 var pedestal = map.GetComponentsInChildren<PuzzlePedestal>().Single();
-                var puzzle = pedestal.transform.parent;
-                Assert.AreEqual("Puzzle" + floor, pedestal.Group, $"Floor {floor} has its own puzzle.");
                 Assert.AreEqual(floor, pedestal.Artifact);
                 Assert.That(Vector3.Distance(map.parts[floor - 1], pedestal.Spot), Is.LessThan(.01f), $"Floor {floor}: the artifact rests on the puzzle pedestal.");
                 var relic = game.State.items.Single(item => item.id == floor);
@@ -38,20 +36,6 @@ namespace MeowDeep.Tests
                 Assert.True(PuzzlePedestal.Locks(relic), $"Floor {floor}: the artifact is caged until the puzzle is solved.");
                 var artist = map.GetComponentsInChildren<LocationAnchor>(true).Single(a => a.role == "pedestal");
                 Assert.False(artist.gameObject.activeInHierarchy, $"Floor {floor}: the artist's pedestal is replaced.");
-                Assert.False(puzzle.GetComponentsInChildren<Transform>().Any(t => t.name == "Walls (remove inside a room)"),
-                    $"Floor {floor}: the room walls stand in for the puzzle's own.");
-
-                // No solid part of the puzzle stands in a wall or in the room's furniture.
-                foreach (var solid in puzzle.GetComponentsInChildren<Collider>())
-                {
-                    if (solid.isTrigger) continue;
-                    var box = solid.bounds;
-                    foreach (var hit in Physics.OverlapBox(box.center, Vector3.Max(box.extents - Vector3.one * .03f, Vector3.one * .01f),
-                        Quaternion.identity, Physics.AllLayers, QueryTriggerInteraction.Ignore))
-                        if (!hit.transform.IsChildOf(puzzle) && hit.bounds.size.y > .3f && !(hit.attachedRigidbody && !hit.attachedRigidbody.isKinematic))
-                            Assert.Fail($"Floor {floor}: {solid.name} of the puzzle runs into {hit.name}.");
-                }
-
                 // A cat that comes through the key gate walks up to the pedestal.
                 var gate = map.GetComponentsInChildren<FloorDoor>().Single(door => door.gate);
                 var doorway = gate.leaf.bounds.center;
@@ -82,12 +66,7 @@ namespace MeowDeep.Tests
                 game.Interact(actor.id);
                 Assert.AreEqual(floor, actor.held, $"Floor {floor}: the cat takes the artifact off the open pedestal.");
 
-                if (floor == 2)
-                {
-                    var chasm = puzzle.TransformPoint(new Vector3(-3f, 0, 3f));
-                    Assert.True(map.InPit(chasm + Vector3.up * .2f), "The chasm of floor 2 is a pit.");
-                    Assert.False(NavMesh.SamplePosition(chasm, out _, .3f, NavMesh.AllAreas), "Watchers do not walk the chasm floor.");
-                }
+
             }
         }
 

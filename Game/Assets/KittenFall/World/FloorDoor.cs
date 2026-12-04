@@ -194,10 +194,14 @@ namespace MeowDeep
         int AwayFrom(Vector3 point) => Vector3.Dot(point - closedCentre, shape.across) > 0f ? -1 : 1;
 
         // Host, from ReachArms: a paw at `grip` of a cat at `from` strokes the mouse by `stroke` degrees this step.
-        internal void Drive(Vector3 grip, Vector3 from, float stroke, float dt)
+        internal void Drive(Vector3 grip, Vector3 from, float stroke, float dt, Vector3 walk = default)
         {
             if (gate || broken || !measured) return;
-            pawSpin += DoorRules.PawSpin(grip - from, DoorRules.Turn(shape, grip - hinge), stroke, dt, shape.openAngle);
+            var turn = DoorRules.Turn(shape, grip - hinge);
+            float mouse = DoorRules.PawSpin(grip - from, turn, stroke, dt, shape.openAngle);
+            float walking = turn.sqrMagnitude > .0001f ? Vector3.Dot(walk, turn) / turn.sqrMagnitude : 0f;
+            float limit = ActorTuning.DoorPawSpeed / shape.openAngle;
+            pawSpin += Mathf.Clamp(mouse + walking, -limit, limit);
             paws++;
         }
 

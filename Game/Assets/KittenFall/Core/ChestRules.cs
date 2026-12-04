@@ -27,7 +27,7 @@ namespace MeowDeep
             for (int index = 0, next = 0; index < count; index++)
                 if (index != state.mimicChestIndex) choices[next++] = index;
             var random = Roll(state, 24679);
-            for (int i = 0; i < Math.Min(KeyRules.Chests, choices.Length); i++)
+            for (int i = 0; i < Math.Min(KeyRules.Required(state), choices.Length); i++)
             {
                 int pick = random.Next(i, choices.Length);
                 (choices[i], choices[pick]) = (choices[pick], choices[i]);
@@ -75,7 +75,7 @@ namespace MeowDeep
                     state.chestGear[index] = (ChestGear)random.Next((int)ChestGear.Lantern, (int)ChestGear.Club + 1);
                     state.chestGearFound = true;
                 }
-                else if (actor.coins < int.MaxValue) actor.coins++;
+                else if (actor.coins < int.MaxValue) actor.SetCoins(actor.coins + 1);
             }
             state.openedChests |= 1 << index;
             return true;

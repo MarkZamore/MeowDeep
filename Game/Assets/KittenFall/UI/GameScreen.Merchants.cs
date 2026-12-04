@@ -51,7 +51,7 @@ namespace MeowDeep
     {
         readonly MerchantDialogue merchantDialogue = new MerchantDialogue();
         MerchantVisit merchantVisit;
-        Transform merchantLeftEye, merchantRightEye;
+        Transform merchantLeftEye, merchantRightEye, merchantSeller;
         Station merchantCounter;
         float nextMerchantCheck;
         string merchantLine;
@@ -64,18 +64,38 @@ namespace MeowDeep
             merchantLine = null;
             merchantLeftEye = merchantRightEye = null;
             merchantCounter = null;
+            merchantSeller = null;
             merchantVisit = new MerchantVisit();
             nextMerchantCheck = 0;
             var map = WorldMap.Current;
-            if (!map || map.floor < 1 || map.floor > 4 || map.gameObject.scene.name != scene) return;
-            var mouse = map.transform.Find("Layout/MouseSeller");
-            if (!mouse) return;
-            foreach (var bone in mouse.GetComponentsInChildren<Transform>())
+            if (!map || map.floor < 0 || map.floor > 4 || map.gameObject.scene.name != scene) return;
+            if (map.floor == 0)
+            {
+                foreach (var root in map.gameObject.scene.GetRootGameObjects())
+                foreach (var t in root.GetComponentsInChildren<Transform>())
+                    if (!merchantSeller && t.name == "CatSeller") merchantSeller = t;
+            }
+            else merchantSeller = map.transform.Find("Layout/MouseSeller");
+            if (!merchantSeller) return;
+            foreach (var bone in merchantSeller.GetComponentsInChildren<Transform>())
             {
                 if (bone.name == "Eye.L") merchantLeftEye = bone;
                 if (bone.name == "Eye.R") merchantRightEye = bone;
             }
-            merchantCounter = Array.Find(map.GetComponentsInChildren<Station>(), s => s.kind == StationKind.Shop);
+            // The lobby cat only speaks when the shop opens or closes: without a counter it never greets.
+            if (map.floor > 0)
+                merchantCounter = Array.Find(map.GetComponentsInChildren<Station>(), s => s.kind == StationKind.Shop);
+        }
+
+        Vector3? MerchantMouth()
+        {
+            if (merchantLeftEye && merchantRightEye) return (merchantLeftEye.position + merchantRightEye.position) * .5f;
+            if (!merchantSeller) return null;
+            var renderers = merchantSeller.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return merchantSeller.position + Vector3.up;
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+            return new Vector3(bounds.center.x, bounds.max.y - bounds.size.y * .2f, bounds.center.z);
         }
 
         void MerchantSays(MerchantCue cue)
@@ -83,10 +103,12 @@ namespace MeowDeep
             var map = WorldMap.Current;
             if (!map || !Expedition.I.ShopsOpen || Local?.CanAct != true) return;
             merchantVisit?.Addressed();
-            merchantLine = merchantDialogue.Pick(map.floor, cue);
+            merchantLine = merchantDialogue.Pick(map.floor, cue, out string voice);
             if (merchantLine == null) return;
+            var mouth = MerchantMouth();
+            float spoken = mouth.HasValue ? Soundscape.MerchantVoice(voice, mouth.Value) : 0;
             lineStart = Time.unscaledTime;
-            lineEnd = lineStart + RevealTime + Mathf.Clamp(merchantLine.Length / 16f, 2f, 5f) + FadeTime;
+            lineEnd = lineStart + RevealTime + Mathf.Max(Mathf.Clamp(merchantLine.Length / 16f, 2f, 5f), spoken - RevealTime) + FadeTime;
         }
 
         void UpdateMerchant()

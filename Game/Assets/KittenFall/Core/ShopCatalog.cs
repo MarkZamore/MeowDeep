@@ -34,7 +34,7 @@ namespace MeowDeep
         {
             if (actor.coins < item.price) return ShopResult.NotEnoughCoins;
             if (!Hotbar.Put(actor, LootKinds.Slot(item.kind, ""))) return ShopResult.InventoryFull;
-            actor.coins -= item.price;
+            actor.SetCoins(actor.coins - item.price);
             return ShopResult.Purchased;
         }
 

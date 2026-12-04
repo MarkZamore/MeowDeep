@@ -42,7 +42,7 @@ namespace MeowDeep.Tests
             var layouts = new HashSet<int>();
             for (int seed = 0; seed < 120; seed++)
             {
-                var state = new WorldState { floor = 2 + seed % 4, runId = seed.ToString(), mimicChestIndex = seed % 5 - 1 };
+                var state = new WorldState { floor = 2 + seed % 4, difficulty = 2, runId = seed.ToString(), mimicChestIndex = seed % 5 - 1 };
                 ChestRules.Layout(state, ChestRules.PerFloor);
                 var keys = Enumerable.Range(0, ChestRules.PerFloor).Select(i => ChestRules.KeyAt(state, i));
                 CollectionAssert.AreEqual(new[] { 0, 1 }, keys.Where(key => key >= 0));
@@ -53,6 +53,22 @@ namespace MeowDeep.Tests
                 Assert.AreEqual(mask, state.keyChestMask);
             }
             Assert.AreEqual(6, layouts.Count);
+        }
+
+        [Test]
+        public void DifficultyOneHasOneRealKeyAndScrollWrapsInBothDirections()
+        {
+            for (int mimic = -1; mimic < ChestRules.PerFloor; mimic++)
+            {
+                var state = new WorldState { floor = 4, difficulty = 1, mimicChestIndex = mimic };
+                ChestRules.Layout(state, ChestRules.PerFloor);
+                Assert.That(Enumerable.Range(0, ChestRules.PerFloor).Count(i => ChestRules.KeyAt(state, i) >= 0), Is.EqualTo(1));
+                Assert.AreEqual(-1, ChestRules.KeyAt(state, mimic));
+            }
+            Assert.AreEqual(1, Hotbar.ScrollFrom(Hotbar.Hands, 1));
+            Assert.AreEqual(3, Hotbar.ScrollFrom(Hotbar.Hands, -1));
+            Assert.AreEqual(1, Hotbar.ScrollFrom(3, 1));
+            Assert.AreEqual(3, Hotbar.ScrollFrom(1, -1));
         }
 
         [Test]

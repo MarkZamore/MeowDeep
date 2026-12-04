@@ -10,7 +10,7 @@ namespace MeowDeep
         static Soundscape instance;
         AudioMixer mixer;
         AudioMixerGroup worldGroup, musicGroup, interfaceGroup;
-        AudioSource menu, depths, room, buttons;
+        AudioSource menu, depths, room, buttons, merchant;
         AudioReverbZone reverb;
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         float menuTarget, depthsTarget;
@@ -211,6 +211,23 @@ namespace MeowDeep
         // The altar ritual of the fifth floor: "wake" when the five artifacts rise, "word" for a new word,
         // "miss" for a mistake and "done" when the last artifact appears.
         public static void Ritual(string cue, Vector3 p) => World("ritual-" + cue, p + Vector3.up * .6f, .95f, 3f, 26f);
+
+        // A shopkeeper's voiced line from their head; a new line cuts off the previous one. Returns the clip length.
+        public static float MerchantVoice(string path, Vector3 pos)
+        {
+            if (!instance || path == null) return 0;
+            var clip = instance.Clip(path);
+            if (!clip) return 0;
+            if (instance.merchant) Destroy(instance.merchant.gameObject);
+            var obj = new GameObject("Реплика торговца");
+            obj.transform.position = pos;
+            instance.merchant = obj.AddComponent<AudioSource>();
+            ConfigureWorld(instance.merchant, 1f, 2.5f, 18f);
+            instance.merchant.clip = clip;
+            instance.merchant.Play();
+            Destroy(obj, clip.length + .15f);
+            return clip.length;
+        }
 
         public static AudioSource AttachBell(GameObject item)
         {

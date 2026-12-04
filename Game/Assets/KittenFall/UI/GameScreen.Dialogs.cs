@@ -28,6 +28,12 @@ namespace MeowDeep
                     Note(string.IsNullOrWhiteSpace(RadioLink.Status)?"Устанавливаем соединение...":RadioLink.Clean(RadioLink.Status),60);
                     ActionRow("cancel","Отменить",Back); break;
                 case ScreenPage.Pause: PauseMenu(); break;
+                case ScreenPage.RestartFloor:
+                    Panel("Перезапустить локацию?", 260);
+                    Note("Здоровье и вещи вернутся к состоянию на входе на этаж.", 55);
+                    ActionRow("restart-confirm", "Перезапустить", () => { if (Expedition.I.RestartFloor()) Show(ScreenPage.Play); });
+                    ActionRow("restart-cancel", "Отмена", Back);
+                    break;
                 case ScreenPage.Peers: PeerLevels(); break;
                 case ScreenPage.Addresses: NetworkDetails(); break;
                 case ScreenPage.Slots: Slots(); break;
@@ -75,7 +81,7 @@ namespace MeowDeep
                 };
                 if (result.Length>0) Notify(result);
             }
-            Panel(ShopCatalog.Title,71+48+goods.Length*68+52+48+22);
+            Panel(ShopCatalog.Title, 100 + 48 + goods.Length * 68 + 52 + 48 + 24);
             Note("Монеты:  "+ShopCatalog.Coins,42);
             for(int i=0;i<goods.Length;i++)
             {
@@ -93,7 +99,7 @@ namespace MeowDeep
         void Wardrobe()
         {
             float width=Mathf.Min(460,canvas.width*.42f);
-            Panel("Выберите цвет котика",71+64+6+Furs.Length*48+48+22,40,width,false);
+            Panel("Выберите цвет котика", 558, 40, width);
             Note("Зажмите ПКМ, чтобы осмотреться. Сойдите с коврика, чтобы закрыть.",64);
             int current=Local?.color??0;
             for(int i=0;i<Furs.Length;i++)
@@ -118,7 +124,9 @@ namespace MeowDeep
         void PauseMenu()
         {
             bool connected=RadioLink.IsConnected;
-            Panel("Пауза",connected?405:306);
+            bool canRestart = Expedition.I.CanRestartFloor;
+            Panel("Пауза",(connected?405:306) + (canRestart ? 48 : 0));
+            if (canRestart) ActionRow("restart-floor","Перезапустить локацию",()=>Show(ScreenPage.RestartFloor));
             ActionRow("resume","Вернуться в игру",()=>Show(ScreenPage.Play));
             ActionRow("settings","Настройки",OpenSettings);
             if (connected)
@@ -208,11 +216,15 @@ namespace MeowDeep
         void RunOptions()
         {
             var slot=Expedition.I.Slot(selectedSlot);
-            Panel("Слот "+selectedSlot,recovered.Length>0?465:410);
+            float height = 392 + (recovered.Length > 0 ? 48 : 0) + (slot.status == SlotCondition.Active ? 48 : 0) +
+                (unlocked == 1 ? 48 : 0) + (Time.unscaledTime < notifyUntil ? 46 : 0);
+            Panel("Слот "+selectedSlot,height);
             Note(Describe(slot),47);
             if (slot.status==SlotCondition.Active) ActionRow("continue","Продолжить забег",()=>Pick(true,false));
             int limit=unlocked;
             difficulty=Mathf.Clamp(difficulty,1,limit);
+            Note(difficulty == 1 ? "Один ключ открывает решётку." : "Для решётки нужны два ключа.", 42);
+            if (limit == 1) Note("Сложность 2 откроется после прохождения сложности 1.", 48);
             var line=Row();
             float third=line.width/4;
             Button(new Rect(line.x,line.y,third,line.height),"previous","<",()=>difficulty=Mathf.Max(1,difficulty-1));
@@ -230,7 +242,7 @@ namespace MeowDeep
         }
         void Pick(bool resume,bool overwrite)
         {
-            if (Expedition.I.SelectSlot(selectedSlot,difficulty,resume,overwrite)) Show(ScreenPage.Play);
+            if (Expedition.I.SelectSlot(selectedSlot,difficulty,resume,overwrite)) FinishRunSelection();
             else Notify(Expedition.I.Message);
         }
         void RecoveredRuns()
@@ -255,8 +267,14 @@ namespace MeowDeep
         }
         void PickRecovered(bool replace)
         {
-            if (Expedition.I.SelectRecovered(selectedSlot,recoveredId,replace)) Show(ScreenPage.Play);
+            if (Expedition.I.SelectRecovered(selectedSlot,recoveredId,replace)) FinishRunSelection();
             else Notify(Expedition.I.Message);
+        }
+
+        void FinishRunSelection()
+        {
+            if (shopAfterSetup) RequestPanel("Shop");
+            else Show(ScreenPage.Play);
         }
 
         static GUIStyle sliderThumbStyle;
@@ -288,7 +306,7 @@ namespace MeowDeep
         void SettingsPanel()
         {
             var p=GameSettings.Data;
-            Panel("Настройки",tab==2?747:tab==1?680:580);
+            Panel("Настройки",tab==2?(scene=="Menu"?747:575):tab==1?700:580);
             string[] titles={"Графика","Звук","Управление","Профиль"};
             int columns = inMenuColumn && panel.width < 500 ? 2 : titles.Length;
             Rect tabs = default;
@@ -305,7 +323,7 @@ namespace MeowDeep
                         profileDifficulty=Expedition.I.Unlocked;
                     }
                 });
-                if(tab==i) Box(new Rect(rect.x+1,rect.yMax-3,rect.width-2,3),Brass);
+                if(tab==i) Box(new Rect(rect.x+17,rect.yMax-7,rect.width-34,2),Brass);
             }
             if(tab==0)
             {
@@ -336,10 +354,18 @@ namespace MeowDeep
             else if(tab==2)
             {
                 Slider("sensitivity","Чувствительность мыши",p.sensitivity,.1f,3f,v=>p.sensitivity=v);
+                int bindingColumns = inMenuColumn ? 1 : 2;
+                Rect bindingRow = default;
                 for(int i=0;i<CrewControls.Actions.Length;i++)
                 {
                     string action=CrewControls.Actions[i];
-                    var rect=Row(30);
+                    if (i % bindingColumns == 0) bindingRow = Row(inMenuColumn ? 30 : 36);
+                    var rect = bindingRow;
+                    if (bindingColumns == 2)
+                    {
+                        rect.width = (bindingRow.width - 6) * .5f;
+                        if (i % 2 != 0) rect.x = bindingRow.xMax - rect.width;
+                    }
                     Button(rect,"bind/"+action,CrewControls.Captions[i]+"     "+(capture==action?"Нажмите кнопку...":CrewControls.Label(action)),()=>{
                         capture=action;captureFrame=Time.frameCount;
                     });

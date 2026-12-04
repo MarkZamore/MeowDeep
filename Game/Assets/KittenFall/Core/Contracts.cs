@@ -42,6 +42,23 @@ namespace MeowDeep
         public bool participated;
         public string[] quickSlots = new string[Hotbar.Size];
         public int selectedSlot, coins;
+        public long coinRevision;
+        [NonSerialized] internal float waterTime;
+
+        internal void SetCoins(int balance)
+        {
+            if (balance < 0 || balance == coins) return;
+            coins = balance;
+            if (coinRevision < long.MaxValue) coinRevision++;
+            Expedition.I?.SaveLocalWallet(this);
+        }
+
+        internal void ImportCoins(int balance, long revision)
+        {
+            if (balance < 0 || revision <= coinRevision) return;
+            coins = balance;
+            coinRevision = revision;
+        }
         public int shopReceipt;
         public ShopResult shopResult;
         public float clubRecovery;
@@ -65,7 +82,7 @@ namespace MeowDeep
 
         internal bool ValidEquipmentAndReaction()
         {
-            if (!Hotbar.Valid(quickSlots, selectedSlot, coins) || held != 0 && selectedSlot != Hotbar.Hands ||
+            if (coinRevision < 0 || !Hotbar.Valid(quickSlots, selectedSlot, coins) || held != 0 && selectedSlot != Hotbar.Hands ||
                 shopReceipt < 0 || (int)shopResult is < 0 or > (int)ShopResult.InventoryFull ||
                 !Finite(clubRecovery) || clubRecovery < 0 ||
                 (int)reaction < 0 || (int)reaction > (int)CrewReaction.GetUp ||
@@ -176,7 +193,7 @@ namespace MeowDeep
         public int id;
         public EnemyKind kind;
         public Vector3 position;
-        public float yaw, pursuitRetry, stunRemaining;
+        public float yaw, pursuitRetry, stunRemaining, revealIn;
         public string mode, markedPlayer;
         public bool disguised;
         public Vector3[] ratPositions = Array.Empty<Vector3>();
@@ -197,6 +214,7 @@ namespace MeowDeep
         internal bool Valid()
         {
             return Finite(position) && Finite(yaw) && Finite(pursuitRetry) && Finite(stunRemaining) && stunRemaining >= 0 &&
+                (revealIn >= 0 && revealIn <= .5f && (revealIn == 0 || kind == EnemyKind.Mimic && deployed && !disguised)) &&
                 (markedPlayer == null || markedPlayer.Length <= 128) &&
                 (ratPositions == null || ratPositions.Length <= 3 && Array.TrueForAll(ratPositions, Finite)) &&
                 noticed != null && attention != null && noticed.Length == attention.Length &&
@@ -245,7 +263,8 @@ namespace MeowDeep
         public ChestGear[] chestGear = Array.Empty<ChestGear>();
         public bool chestGearFound;
         public float defeatRemaining = -1f;
-        public bool exitOpen, transitioning, test;
+        public string[] elevatorVisitors = Array.Empty<string>();
+        public bool exitOpen, transitioning, test, runPrepared;
         public CrewMember[] crew = Array.Empty<CrewMember>();
         public Relic[] items = Array.Empty<Relic>();
         public PropState[] props = Array.Empty<PropState>();
@@ -272,6 +291,8 @@ namespace MeowDeep
             if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || !ChestRules.Valid(this) || !RitualRules.Valid(this) ||
                 winners == null || winners.Length > 6) return false;
             if (items == null || Array.Exists(items, item => item == null || !item.ValidMotion())) return false;
+            if (elevatorVisitors == null || elevatorVisitors.Length > 256 ||
+                Array.Exists(elevatorVisitors, id => string.IsNullOrEmpty(id) || id.Length > 128)) return false;
             if (switches == null || switches.Length > 1024 || values == null || values.Length > 1024) return false;
             if (doorAngles == null || doorAngles.Length > FloorDoor.MaxDoors ||
                 Array.Exists(doorAngles, value => float.IsNaN(value) || value < -1.01f || value > 1.01f)) return false;
@@ -293,7 +314,7 @@ namespace MeowDeep
     }
 
     // Append only: scenes and prefabs store these as numbers.
-    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot, KeyChest, Door, Gate, Departure, Vane }
+    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot, KeyChest, Door, Gate, Departure, Vane, FinalLever }
 
     public static class GameIdentity
     {

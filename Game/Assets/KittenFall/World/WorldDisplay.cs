@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MeowDeep
@@ -13,6 +14,10 @@ namespace MeowDeep
         public GameObject[] offerings = System.Array.Empty<GameObject>();
         public Renderer exitLamp;
         public Material openMaterial, closedMaterial;
+        private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+        private MaterialPropertyBlock warningBlock;
+        private List<(Renderer renderer, int slot, Color emission)>[] warningSurfaces;
+        private float[] warningStrengths;
         private Collider[] hitBoxes;
         private Vector3[] socketOffsets, baseScales;
         private Light flashLight;
@@ -27,11 +32,17 @@ namespace MeowDeep
             hitBoxes = new Collider[items.Length];
             socketOffsets = new Vector3[items.Length];
             baseScales = new Vector3[items.Length];
+            warningBlock = new MaterialPropertyBlock();
+            warningSurfaces = new List<(Renderer, int, Color)>[items.Length];
+            warningStrengths = new float[items.Length];
             for (int i=0; i<items.Length; i++)
             {
                 var view = items[i];
                 baseScales[i] = view.transform.localScale;
-                hitBoxes[i] = view.GetComponent<SphereCollider>();
+                if (i is 0 or 4) CacheWarningSurfaces(i, view);
+                if (view.TryGetComponent<SphereCollider>(out var legacy)) legacy.enabled = false;
+                hitBoxes[i] = AddPickupBox(view);
+                hitBoxes[i].enabled = false;
                 if (map.floor == 5 && i < 5)
                 {
                     var bounds = MeshBounds(view.transform);
@@ -47,6 +58,64 @@ namespace MeowDeep
             flashLight.range = 4.3f;
             flashLight.color = new Color(.78f,.93f,1f);
             flashLight.enabled = false;
+        }
+
+        private void CacheWarningSurfaces(int index, GameObject view)
+        {
+            var surfaces = new List<(Renderer, int, Color)>();
+            foreach (var renderer in view.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = renderer.sharedMaterials;
+                for (int slot = 0; slot < materials.Length; slot++)
+                {
+                    var material = materials[slot];
+                    if (material && material.HasProperty(EmissionColor) && material.IsKeywordEnabled("_EMISSION"))
+                        surfaces.Add((renderer, slot, material.GetColor(EmissionColor)));
+                }
+            }
+            warningSurfaces[index] = surfaces;
+        }
+
+        private static float WarningStrength(Relic relic, CrewMember carrier, bool transitioning)
+        {
+            if (transitioning || carrier == null || !relic.active || carrier.hp <= 0 || carrier.held != relic.id) return 0f;
+            float duration = relic.id == 1 ? 1.2f : 1f;
+            float start = RelicRules.EffectInterval(relic.id) - duration;
+            float progress = Mathf.Clamp01((carrier.carryElapsed - start) / duration);
+            if (relic.id == 1) return 2.5f * Mathf.SmoothStep(0f, 1f, progress);
+            return .75f * (1f - Mathf.Cos(4f * Mathf.PI * progress));
+        }
+
+        private void SetWarning(int index, float strength)
+        {
+            if (strength == warningStrengths[index]) return;
+            warningStrengths[index] = strength;
+            foreach (var (renderer, slot, emission) in warningSurfaces[index])
+            {
+                if (!renderer) continue;
+                if (strength > 0f)
+                    warningBlock.SetColor(EmissionColor, emission * (1f + strength));
+                renderer.SetPropertyBlock(strength > 0f ? warningBlock : null, slot);
+            }
+        }
+
+        private void ClearWarnings()
+        {
+            if (warningStrengths == null) return;
+            for (int i = 0; i < items.Length; i++)
+                SetWarning(i, 0f);
+        }
+
+        private void OnDisable() => ClearWarnings();
+
+        internal static BoxCollider AddPickupBox(GameObject view)
+        {
+            var bounds = MeshBounds(view.transform);
+            var hit = view.AddComponent<BoxCollider>();
+            hit.isTrigger = true;
+            hit.center = bounds.center;
+            hit.size = Vector3.Max(bounds.size, Vector3.one * .06f);
+            return hit;
         }
 
         // Bounds of the meshes below root in its own space, including inactive scene instances.
@@ -77,6 +146,8 @@ namespace MeowDeep
             if (session == null || session.State.scene != gameObject.scene.name)
             {
                 if (bellSource && bellSource.isPlaying) bellSource.Stop();
+                flashLight.enabled = false;
+                ClearWarnings();
                 return;
             }
             var state = session.State;
@@ -96,11 +167,15 @@ namespace MeowDeep
                     (state.fusedParts & (1 << (relic.id - 1))) != 0;
                 // After the altar ritual the seated artifacts merge into the last one and are gone.
                 float merged = seated ? AltarRitual.Merged(state) : 0;
+                seated |= relic != null && !relic.active && state.floor is >= 1 and <= 4 &&
+                    state.exitOpen && relic.id == state.floor;
                 bool visible = relic != null && (relic.active || seated && merged < 1);
                 if (view.activeSelf != visible) view.SetActive(visible);
+                var carrier = !visible || string.IsNullOrEmpty(relic.owner) ? null : state.Find(relic.owner);
+                if (warningSurfaces[i] != null)
+                    SetWarning(i, WarningStrength(relic, carrier, state.transitioning));
                 if (!visible) continue;
                 if (view.transform.localScale != baseScales[i]) view.transform.localScale = baseScales[i];
-                var carrier = string.IsNullOrEmpty(relic.owner) ? null : state.Find(relic.owner);
                 hitBoxes[i].enabled = !seated && carrier == null;
                 if (seated && AltarRitual.Floating(state, i, out float lift, out float turn))
                 {
@@ -137,9 +212,10 @@ namespace MeowDeep
             flashLight.enabled = false;
             foreach (var actor in state.crew)
             {
-                if (actor.flash <= 2.2f) continue;
+                float glow = actor.flash - (RelicRules.BlindDuration - .8f);
+                if (glow <= 0f) continue;
                 flashLight.transform.position = actor.position + Vector3.up;
-                flashLight.intensity = 3.2f * Mathf.Clamp01((actor.flash-2.2f)/.45f);
+                flashLight.intensity = 3.2f * Mathf.Clamp01(glow / .45f);
                 flashLight.enabled = true;
                 break;
             }

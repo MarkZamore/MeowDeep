@@ -18,14 +18,14 @@ namespace MeowDeep
         public int hp, selectedSlot, coins, coatSelection;
         public string[] quickSlots;
 
-        public void Restore(CrewMember member)
+        public void Restore(CrewMember member, bool restoreCoins = true)
         {
             member.hp = hp;
             if (coatSelection > 0) member.color = coatSelection - 1;
             member.quickSlots = quickSlots != null && quickSlots.Length == Hotbar.Size
                 ? (string[])quickSlots.Clone() : new string[Hotbar.Size];
             member.selectedSlot = selectedSlot;
-            member.coins = coins;
+            if (restoreCoins) member.coins = coins;
         }
     }
 
@@ -33,7 +33,7 @@ namespace MeowDeep
     public sealed class RunCheckpoint
     {
         public int version, floor, difficulty, delivered;
-        public string savedUtc, runId;
+        public string savedUtc, runId, soloIncubatorEntry;
         public bool finished, chestGearFound;
         public EntryHealth[] health;
 
@@ -43,11 +43,11 @@ namespace MeowDeep
             return member == null ? 100 : member.hp;
         }
 
-        public void Restore(CrewMember member)
+        public void Restore(CrewMember member, bool restoreCoins = true)
         {
             var saved = Array.Find(health, entry => entry.id == member.id);
             if (saved == null) member.hp = 100;
-            else saved.Restore(member);
+            else saved.Restore(member, restoreCoins);
         }
 
         public static RunCheckpoint AtEntry(int floor, int difficulty, int delivered, CrewMember[] crew, string runId = null)
@@ -211,6 +211,50 @@ namespace MeowDeep
             progress.wins ??= Array.Empty<string>();
             return progress;
         }
+
+        [Serializable] internal sealed class Wallet
+        {
+            public int coins;
+            public long revision;
+        }
+
+        string WalletPath => Path.Combine(directory, "wallet.json");
+
+        Wallet ReadStoredWallet()
+        {
+            if (!File.Exists(WalletPath)) return null;
+            var wallet = JsonUtility.FromJson<Wallet>(File.ReadAllText(WalletPath));
+            if (wallet == null || wallet.coins < 0 || wallet.revision < 0)
+                throw new IOException("Некорректный баланс профиля.");
+            return wallet;
+        }
+
+        internal Wallet ReadWallet(string id, string legacyId) => Locked(() =>
+        {
+            var stored = ReadStoredWallet();
+            if (stored != null) return stored;
+            var wallet = new Wallet { revision = 1 };
+            string mostRecent = "";
+            for (int slot = 1; slot <= 3; slot++)
+            {
+                var entry = Read(slot).checkpoint;
+                if (entry == null || string.CompareOrdinal(entry.savedUtc, mostRecent) <= 0) continue;
+                var member = Array.Find(entry.health, saved => saved.id == id || saved.id == legacyId);
+                if (member == null) continue;
+                wallet.coins = member.coins;
+                mostRecent = entry.savedUtc;
+            }
+            AtomicWrite(WalletPath, JsonUtility.ToJson(wallet, true));
+            return wallet;
+        });
+
+        internal void SaveWallet(int coins, long revision) => Locked(() =>
+        {
+            var current = ReadStoredWallet();
+            if (current == null || revision > current.revision)
+                AtomicWrite(WalletPath, JsonUtility.ToJson(new Wallet { coins = coins, revision = revision }, true));
+            return true;
+        });
 
         public int Unlocked => ReadProgress().unlocked;
         public int Victories => ReadProgress().wins.Length;

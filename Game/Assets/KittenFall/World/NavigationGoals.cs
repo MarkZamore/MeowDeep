@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace MeowDeep
 {
-    internal enum TrailTarget { Chest, DroppedKey, Gate, Puzzle, Relic, Socket, HandIn, Exit, BridgeBank, Climb, Plank, Ritual }
+    internal enum TrailTarget { Chest, DroppedKey, Gate, Puzzle, Relic, Socket, HandIn, Exit, BridgeBank, Climb, Plank, Ritual, FinalLevers }
 
     internal readonly struct TrailGoal
     {
@@ -48,9 +48,15 @@ namespace MeowDeep
 
             if (!KeyRules.Unlocked(state))
             {
-                int outstanding = KeyRules.Both & ~state.gateKeys;
+                int carried = KeyRules.Carried(local);
+                if (gate && carried + KeyRules.Count(state.gateKeys) >= KeyRules.Required(state))
+                {
+                    AddGate(gate, goals, 0, false);
+                    return;
+                }
+                int outstanding = (KeyRules.Required(state) == 1 ? 1 : KeyRules.Both) & ~state.gateKeys;
                 int missing = outstanding & ~state.keyChests;
-                bool first = outstanding == KeyRules.Both && state.keyChests == 0;
+                bool first = KeyRules.Required(state) == 1 || outstanding == KeyRules.Both && state.keyChests == 0;
                 foreach (var loot in state.loot)
                     if (loot.kind == LootKinds.GateKey &&
                         KeyRules.IsKey(LootKinds.Slot(loot.kind, loot.tag), out int key) &&
@@ -70,7 +76,7 @@ namespace MeowDeep
                             thought: first ? 0 : 1, fixture: chest));
                     }
                 }
-                if (gate) AddGate(gate, goals, goals.Count == 0 ? 0 : 1, false);
+                if (gate && carried > 0) AddGate(gate, goals, 1, false);
                 return;
             }
             if (gate && !state.gateOpen)
@@ -104,6 +110,8 @@ namespace MeowDeep
                 return;
             }
             if (string.IsNullOrEmpty(item.owner)) AddPickup(map, item, goals);
+            else if (state.floor == 5 && map.finalReceiver && !map.finalReceiver.Active)
+                goals.Add(new TrailGoal(TrailTarget.FinalLevers, 0, map.finalReceiver.LeverPanel));
             else goals.Add(new TrailGoal(TrailTarget.HandIn, finalRelic, map.handIn));
         }
 

@@ -15,6 +15,9 @@ namespace MeowDeep
         WorldState displayedSnapshot;
         int authorityEpoch, scenery;
         float retryAt;
+        List<int> safeChests;
+        float[] chestHeights;
+        const float FloodedStartClearance = 12f;
 
         public static IReadOnlyList<WatcherBrain> Brains =>
             current ? (IReadOnlyList<WatcherBrain>)current.brains : Array.Empty<WatcherBrain>();
@@ -39,15 +42,55 @@ namespace MeowDeep
             if (current == this) current = null;
         }
 
-        internal void FillRoster(WorldState world) => EncounterRules.Fill(world, map.chestSpots?.Length ?? 0);
+        internal void FillRoster(WorldState world)
+        {
+            int count = Mathf.Min(map.chestSpots.Length, 32);
+            if (map.floor == 4 && safeChests == null)
+            {
+                safeChests = new List<int>();
+                for (int i = 0; i < count; i++)
+                    if (AwayFromFloodedStart(map.chestSpots[i])) safeChests.Add(i);
+            }
+            EncounterRules.Fill(world, count, safeChests);
+        }
 
-        WatcherBrain Spawn(WatcherState state, Vector3 point)
+        bool AwayFromFloodedStart(Vector3 point)
+        {
+            if (map.floor != 4) return true;
+            if (map.spawns.Length == 0 || !NavMesh.SamplePosition(point, out var target, 1.2f, NavMesh.AllAreas)) return false;
+            foreach (var spawn in map.spawns)
+                if (ActorTuning.Horizontal(target.position - spawn).sqrMagnitude < FloodedStartClearance * FloodedStartClearance)
+                    return false;
+            return true;
+        }
+
+        float ChestHeight(int index)
+        {
+            if (chestHeights == null)
+            {
+                chestHeights = new float[map.chests.Length];
+                for (int i = 0; i < map.chests.Length; i++)
+                {
+                    var chest = map.chests[i];
+                    if (!chest) continue;
+                    var bounds = new Bounds(chest.transform.position, Vector3.zero);
+                    foreach (var renderer in chest.GetComponentsInChildren<Renderer>(true))
+                        if (!chest.contents || !renderer.transform.IsChildOf(chest.contents))
+                            bounds.Encapsulate(renderer.bounds);
+                    chestHeights[i] = bounds.size.y;
+                }
+            }
+            return index >= 0 && index < chestHeights.Length ? chestHeights[index] : 0f;
+        }
+
+        WatcherBrain Spawn(WorldState world, WatcherState state, Vector3 point)
         {
             var body = new GameObject(state.kind.ToString());
             body.transform.SetParent(map.transform, false);
             body.transform.position = point;
             var brain = body.AddComponent<WatcherBrain>();
-            brain.Configure(state.id, state.kind, point, state.disguised);
+            float height = state.kind == EnemyKind.Mimic ? ChestHeight(world.mimicChestIndex) : 0f;
+            brain.Configure(state.id, state.kind, point, state.disguised, height);
             brains.Add(brain);
             return brain;
         }
@@ -94,7 +137,7 @@ namespace MeowDeep
             {
                 if (!slot.deployed) continue;
                 var brain = Find(slot.id);
-                if (!brain) brain = Spawn(slot, slot.position);
+                if (!brain) brain = Spawn(world, slot, slot.position);
                 if (host) brain.Restore(slot);
                 else brain.RenderReplica(slot);
             }
@@ -120,7 +163,7 @@ namespace MeowDeep
                 foreach (var slot in world.watchers)
                 {
                     if (slot.deployed || !TrySpawnPoint(world, slot, out var point)) continue;
-                    Spawn(slot, point).CopyPresentationTo(slot);
+                    Spawn(world, slot, point).CopyPresentationTo(slot);
                 }
             }
             foreach (var brain in brains)
@@ -171,7 +214,7 @@ namespace MeowDeep
                 int index = world.mimicChestIndex;
                 if (index < 0 || index >= map.chestSpots.Length) return false;
                 point = map.chestSpots[index];
-                return true;
+                return AwayFromFloodedStart(point);
             }
             if (slot.kind == EnemyKind.Golem && TryPoints(map.guardPatrol, world.crew, out point)) return true;
             if (TryPoints(map.enemySpawns, world.crew, out point)) return true;
@@ -192,7 +235,7 @@ namespace MeowDeep
         bool SafePoint(Vector3 site, CrewMember[] crew, out Vector3 point)
         {
             point = default;
-            if (!NavMesh.SamplePosition(site, out var nav, 1f, NavMesh.AllAreas)) return false;
+            if (!NavMesh.SamplePosition(site, out var nav, 1f, NavMesh.AllAreas) || !AwayFromFloodedStart(nav.position)) return false;
             point = nav.position;
             foreach (var other in brains)
                 if ((point - other.transform.position).sqrMagnitude < 9f) return false;
