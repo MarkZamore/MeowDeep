@@ -18,6 +18,7 @@ namespace MeowDeep.EditorTools
             public Part[] objects;
             public Surface[] materials;
             public Lamp[] lights;
+            public string[] lampHousings;
         }
 
         [Serializable] sealed class Lamp
@@ -55,6 +56,15 @@ namespace MeowDeep.EditorTools
                 PrefabUtility.RecordPrefabInstancePropertyModifications(node.gameObject);
             }
 
+            // A point light inside the metal housing would project its own silhouette across the room.
+            var housings = new HashSet<string>(data.lampHousings ?? Array.Empty<string>(), StringComparer.Ordinal);
+            foreach (var renderer in art.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!housings.Contains(renderer.name)) continue;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            }
+
             foreach (var source in data.lights ?? Array.Empty<Lamp>())
             {
                 Transform node;
@@ -90,6 +100,8 @@ namespace MeowDeep.EditorTools
                 var expected = new Vector3(part.x, part.y, part.z);
                 if (Vector3.Distance(renderer.bounds.center, expected) > .18f)
                     throw new InvalidOperationException($"{stem}: {part.source} centre {renderer.bounds.center} != {expected}");
+                if (housings.Contains(renderer.name))
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.sharedMaterials = renderer.sharedMaterials.Select(material => surfaces[material.name]).ToArray();
                 GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, StaticEditorFlags.BatchingStatic);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
