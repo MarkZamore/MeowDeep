@@ -124,6 +124,12 @@ namespace MeowDeep.EditorTools
             RenderSettings.ambientMode = AmbientMode.Skybox;
             RenderSettings.ambientIntensity = 1f;
             RenderSettings.reflectionIntensity = 1f;
+            if (floor == 5)
+            {
+                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientLight = new Color(.19f, .135f, .095f);
+                RenderSettings.reflectionIntensity = .22f;
+            }
             camera.clearFlags = CameraClearFlags.Skybox;
             RenderSettings.fog = floor > 1;
             if (RenderSettings.fog)
