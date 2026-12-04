@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace MeowDeep
 {
-    internal enum TrailTarget { Chest, DroppedKey, Gate, Puzzle, Relic, Socket, HandIn, Exit, BridgeBank, Climb, Plank, FinalLevers }
+    internal enum TrailTarget { Chest, DroppedKey, Gate, Puzzle, Relic, Socket, HandIn, Exit, BridgeBank, Climb, Plank, Ritual, FinalLevers }
 
     internal readonly struct TrailGoal
     {
@@ -13,9 +13,12 @@ namespace MeowDeep
         internal readonly int index, priority, thought;
         internal readonly Vector3 point;
         internal readonly Transform fixture;
+        // Height of the point above the floor where the cat stands to reach it.
+        internal readonly float lift;
+        internal const float ItemLift = .25f;
 
         internal TrailGoal(TrailTarget target, int index, Vector3 point, int priority = 0, int thought = 0,
-            Transform fixture = null)
+            Transform fixture = null, float lift = ItemLift)
         {
             this.target = target;
             this.index = index;
@@ -23,6 +26,7 @@ namespace MeowDeep
             this.priority = priority;
             this.thought = thought;
             this.fixture = fixture;
+            this.lift = lift;
         }
 
         internal bool StillMatches(TrailGoal other) =>
@@ -97,7 +101,14 @@ namespace MeowDeep
             }
 
             var item = Array.Find(state.items, relic => relic.id == finalRelic && relic.active);
-            if (item == null) return;
+            if (item == null)
+            {
+                // The five artifacts are in the altar: the ritual over the central pedestal gives the last one.
+                if (state.floor == 5 && state.ritual != RitualRules.Done)
+                    goals.Add(new TrailGoal(TrailTarget.Ritual, 6, map.key,
+                        thought: state.ritual == RitualRules.Chanting ? 1 : 0, lift: AltarRitual.Lift(map.key)));
+                return;
+            }
             if (string.IsNullOrEmpty(item.owner)) AddPickup(map, item, goals);
             else if (state.floor == 5 && map.finalReceiver && !map.finalReceiver.Active)
                 goals.Add(new TrailGoal(TrailTarget.FinalLevers, 0, map.finalReceiver.LeverPanel));
@@ -124,7 +135,7 @@ namespace MeowDeep
             {
                 var point = relic.loose && relic.hasSafeFloor && relic.velocity.sqrMagnitude > 2.25f
                     ? relic.safeFloor + Vector3.up * .35f : relic.position;
-                goals.Add(new TrailGoal(TrailTarget.Relic, relic.id, point));
+                goals.Add(new TrailGoal(TrailTarget.Relic, relic.id, point, lift: AltarRitual.Lift(point)));
             }
         }
     }

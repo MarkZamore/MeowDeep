@@ -59,6 +59,8 @@ namespace MeowDeep.Tests
             Add(TrailTarget.BridgeBank);
             Add(TrailTarget.Climb);
             Add(TrailTarget.Plank);
+            Add(TrailTarget.Ritual);
+            Add(TrailTarget.Ritual, variant: 1);
             Assert.That(sets.All(set => set.Length == 3));
             Assert.That(sets.SelectMany(set => set).Distinct().Count(), Is.EqualTo(sets.Count * 3));
             for (int previous = 0; previous < 3; previous++)

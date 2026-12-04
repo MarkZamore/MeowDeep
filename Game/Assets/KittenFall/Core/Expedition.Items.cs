@@ -45,8 +45,8 @@ namespace MeowDeep
             if ((world.sockets & place) != 0 || (fusedParts & part) != 0) return false;
             world.sockets |= place;
             fusedParts |= part;
+            // The fifth artifact wakes the altar. The last artifact appears after its ritual (RitualRules).
             Consume(actor, item);
-            if (fusedParts == 31) Array.Find(world.items, entry => entry.id == 6).active = true;
             return true;
         }
 
@@ -524,6 +524,7 @@ namespace MeowDeep
                     foreach (var person in State.crew) person.held = 0;
                     foreach (var sample in State.items) { sample.active = sample.loose = false; sample.owner = ""; }
                     State.sockets = State.fusedParts = 0;
+                    RitualRules.Reset(State);
                     State.exitOpen = false;
                     foreach (var person in State.crew) person.carryElapsed = 0;
                     break;

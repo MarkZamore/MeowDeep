@@ -251,8 +251,16 @@ namespace MeowDeep.Tests
                 if (socket != 0) Assert.False(RelicRules.Fuse(world, a, item, 0, ref fused));
                 Assert.True(RelicRules.Fuse(world, a, item, socket, ref fused));
                 Assert.False(RelicRules.Fuse(world, a, item, socket, ref fused));
-                Assert.AreEqual(socket == 4, world.items[5].active);
+                // The altar ritual, not the last socket, brings the last artifact.
+                Assert.False(world.items[5].active);
             }
+            Assert.AreEqual(31, fused);
+            world.fusedParts = fused;
+            Assert.AreEqual(RitualRules.Answer.Began, RitualRules.Begin(world, count => 0));
+            for (int word = 0; word < RitualRules.Needed; word++)
+                Assert.AreEqual(word + 1 < RitualRules.Needed ? RitualRules.Answer.Correct : RitualRules.Answer.Completed,
+                    RitualRules.Hear(world, world.ritualWord, count => 0));
+            Assert.True(world.items[5].active);
             Assert.False(world.exitOpen);
             var key = world.items[5];
             Assert.True(RelicRules.Take(a, key));

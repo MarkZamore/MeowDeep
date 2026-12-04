@@ -19,7 +19,7 @@ namespace MeowDeep
         private List<(Renderer renderer, int slot, Color emission)>[] warningSurfaces;
         private float[] warningStrengths;
         private Collider[] hitBoxes;
-        private Vector3[] socketOffsets;
+        private Vector3[] socketOffsets, baseScales;
         private Light flashLight;
         private AudioSource bellSource;
         private int bellEpoch = -1, lastBellPulse;
@@ -31,12 +31,14 @@ namespace MeowDeep
             chests = map.chests;
             hitBoxes = new Collider[items.Length];
             socketOffsets = new Vector3[items.Length];
+            baseScales = new Vector3[items.Length];
             warningBlock = new MaterialPropertyBlock();
             warningSurfaces = new List<(Renderer, int, Color)>[items.Length];
             warningStrengths = new float[items.Length];
             for (int i=0; i<items.Length; i++)
             {
                 var view = items[i];
+                baseScales[i] = view.transform.localScale;
                 if (i is 0 or 4) CacheWarningSurfaces(i, view);
                 if (view.TryGetComponent<SphereCollider>(out var legacy)) legacy.enabled = false;
                 hitBoxes[i] = AddPickupBox(view);
@@ -117,7 +119,7 @@ namespace MeowDeep
         }
 
         // Bounds of the meshes below root in its own space, including inactive scene instances.
-        internal static Bounds MeshBounds(Transform root)
+        public static Bounds MeshBounds(Transform root)
         {
             bool any = false;
             var result = new Bounds(Vector3.zero, Vector3.zero);
@@ -163,16 +165,29 @@ namespace MeowDeep
                 var relic = i < state.items.Length ? state.items[i] : null;
                 bool seated = relic != null && !relic.active && state.floor == 5 && relic.id is >= 1 and <= 5 &&
                     (state.fusedParts & (1 << (relic.id - 1))) != 0;
+                // After the altar ritual the seated artifacts merge into the last one and are gone.
+                float merged = seated ? AltarRitual.Merged(state) : 0;
                 seated |= relic != null && !relic.active && state.floor is >= 1 and <= 4 &&
                     state.exitOpen && relic.id == state.floor;
-                bool visible = relic != null && (relic.active || seated);
+                bool visible = relic != null && (relic.active || seated && merged < 1);
                 if (view.activeSelf != visible) view.SetActive(visible);
                 var carrier = !visible || string.IsNullOrEmpty(relic.owner) ? null : state.Find(relic.owner);
                 if (warningSurfaces[i] != null)
                     SetWarning(i, WarningStrength(relic, carrier, state.transitioning));
                 if (!visible) continue;
+                if (view.transform.localScale != baseScales[i]) view.transform.localScale = baseScales[i];
                 hitBoxes[i].enabled = !seated && carrier == null;
-                if (seated)
+                if (seated && AltarRitual.Floating(state, i, out float lift, out float turn))
+                {
+                    // The awake altar lifts the artifact and turns it about the vertical axis through its middle.
+                    // Once the ritual is done it flies into the hub over the central pedestal, shrinking away.
+                    var spun = Quaternion.Euler(0, turn, 0) * relic.rotation;
+                    float size = 1 - merged * merged;
+                    var foot = Vector3.Lerp(relic.position + Vector3.up * lift, AltarRitual.Hub, Mathf.SmoothStep(0, 1, merged));
+                    if (merged > 0) view.transform.localScale = baseScales[i] * Mathf.Max(.01f, size);
+                    view.transform.SetPositionAndRotation(foot - spun * socketOffsets[i] * size, spun);
+                }
+                else if (seated)
                     view.transform.SetPositionAndRotation(relic.position - relic.rotation * socketOffsets[i], relic.rotation);
                 else if (carrier != null && carrier.id == session.LocalId && ActorStage.PlayerCamera != null)
                     ActorStage.HoldInView(view.transform, new Vector3(.21f,-.24f,.48f), Quaternion.identity);

@@ -208,6 +208,9 @@ namespace MeowDeep
         public static void Thud(Vector3 p, float gain) => World(StepClip(Mathf.RoundToInt(p.x * 7 + p.z * 3)), p, Mathf.Clamp01(gain), 1.2f, 15f);
         // A door torn off its hinges: splintering wood and a heavy knock.
         public static void DoorBreak(Vector3 p) => World("door-break", p, 1f, 2f, 23f);
+        // The altar ritual of the fifth floor: "wake" when the five artifacts rise, "word" for a new word,
+        // "miss" for a mistake and "done" when the last artifact appears.
+        public static void Ritual(string cue, Vector3 p) => World("ritual-" + cue, p + Vector3.up * .6f, .95f, 3f, 26f);
 
         // A shopkeeper's voiced line from their head; a new line cuts off the previous one. Returns the clip length.
         public static float MerchantVoice(string path, Vector3 pos)

@@ -234,6 +234,8 @@ namespace MeowDeep
             var packet = Message(RadioOp.Chat, JsonUtility.ToJson(line));
             foreach (var entry in roster)
                 if (ChatAudience(line.dead, world.Find(entry.Value)?.hp <= 0)) wire.ToPeer(entry.Key, packet, true);
+            // A word written for the altar ritual of the fifth floor.
+            Expedition.I.HearChat(id, line.text);
         }
 
         static void Remember(ChatLine line)

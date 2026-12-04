@@ -14,6 +14,9 @@ namespace MeowDeep
         [Serializable] sealed class VoskWord { public string word = ""; public float conf; }
         [Serializable] sealed class VoskResult { public string text = "", partial = ""; public VoskWord[] result; }
         struct Frame { public float[] samples; public int rate; }
+        enum AltarEar { Deaf, Start, Words }
+        // What the HUD shows for speech in which Vosk found no word it knows.
+        const string Unheard = "…";
 
         static VoiceEar instance;
         static readonly ConcurrentQueue<Frame> external = new ConcurrentQueue<Frame>();
@@ -40,6 +43,8 @@ namespace MeowDeep
         AudioClip clip;
         int readPosition, clipRate;
         float lastFrame = -100f, microphoneRetry;
+        // Seconds the utterance being recognized has been loud, in all and in its longest stretch.
+        float speech, run, longest;
         bool wasOpen;
         float[] scratch = Array.Empty<float>();
         readonly List<short> pending = new List<short>(VoiceRecognizer.SampleRate);
@@ -100,7 +105,7 @@ namespace MeowDeep
             KeepRecognizer(world);
             if (open != wasOpen)
             {
-                if (open) { recognizer?.Discard(); pending.Clear(); }
+                if (open) { recognizer?.Discard(); pending.Clear(); speech = run = longest = 0; }
                 else FlushPending();
             }
             wasOpen = open;
@@ -196,16 +201,28 @@ namespace MeowDeep
             if (frames <= 0) return;
             lastFrame = Time.unscaledTime;
             double power = 0;
+            bool recognizing = MicOpen && recognizer != null && recognizer.Ready;
             for (int i = 0; i < frames; i++)
             {
                 float mono = 0;
                 for (int c = 0; c < channels; c++) mono += samples[i * channels + c];
                 mono /= channels;
                 power += mono * mono;
-                if (MicOpen && recognizer != null && recognizer.Ready) Resample(mono, rate);
+                if (recognizing) Resample(mono, rate);
             }
             float db = VoiceRules.Decibels((float)Math.Sqrt(power / frames));
             float loud = VoiceRules.Loudness(db);
+            if (recognizing)
+            {
+                float seconds = frames / (float)rate;
+                if (loud < VoiceRules.SpeechLoudness) run = 0;
+                else
+                {
+                    speech += seconds;
+                    run += seconds;
+                    longest = Mathf.Max(longest, run);
+                }
+            }
             // Rise at once, fall over about a third of a second.
             Loudness = loud >= Loudness ? loud : Mathf.Max(loud, Loudness - frames / (float)rate * 3f);
             Decibels = db;
@@ -255,7 +272,12 @@ namespace MeowDeep
             while (recognizer.TryTake(out var json))
             {
                 string text = Parse(json, out var words, false);
-                if (text.Length > 0) Heard(text, words);
+                float said = speech, stretch = longest;
+                speech = run = longest = 0;
+                // An empty result is silence or speech with no word Vosk knows. Only the altar listens for the latter.
+                if (text.Length == 0 && AltarHearing() != AltarEar.Words) continue;
+                var command = Judge(Language, text, words, said, stretch, out string phrase, out float confidence);
+                if (text.Length > 0 || command != VoiceCommand.None) Report(text.Length > 0 ? text : Unheard, command, phrase, confidence);
             }
         }
 
@@ -277,10 +299,26 @@ namespace MeowDeep
         static string Clean(string text) =>
             VoiceLexicon.Normalize((text ?? "").Replace(VoiceLexicon.Unknown, " "));
 
-        void Heard(string text, List<HeardWord> words)
+        // A command, or near an awake altar its start word and then its words: while the altar waits for a word,
+        // any other short answer is a wrong word, even a command.
+        static VoiceCommand Judge(string language, string text, List<HeardWord> words, float speech, float longest,
+            out string phrase, out float confidence)
         {
-            var command = VoiceLexicon.Match(Language, words, VoiceRules.MinConfidence, out string phrase, out float confidence);
-            Report(text, command, phrase, confidence);
+            phrase = "";
+            confidence = 0;
+            var command = AltarHearing() switch
+            {
+                AltarEar.Words => VoiceLexicon.MatchAnswer(language, words, VoiceRules.RitualConfidence, speech, longest),
+                AltarEar.Start => VoiceLexicon.MatchRitual(language, words, VoiceRules.RitualConfidence),
+                _ => VoiceCommand.None,
+            };
+            if (command != VoiceCommand.None)
+            {
+                phrase = text;
+                confidence = 1;
+                return command;
+            }
+            return VoiceLexicon.Match(language, words, VoiceRules.MinConfidence, out phrase, out confidence);
         }
 
         static void Report(string text, VoiceCommand command, string phrase, float confidence)
@@ -293,11 +331,30 @@ namespace MeowDeep
             if (command != VoiceCommand.None && Expedition.I && Expedition.I.QueueVoiceCommand(command)) Soundscape.Click();
         }
 
-        // The console's "voice say": the same path as a recognized utterance, at full confidence.
+        // How the altar listens to the local cat: not at all (no awake altar, or the cat is out of its hall), for the
+        // start word, or for the words of the ritual. The host checks the same reach.
+        static AltarEar AltarHearing()
+        {
+            var game = Expedition.I;
+            var state = game ? game.State : null;
+            var map = WorldMap.Current;
+            if (!map || !RitualRules.Awake(state) || state.ritual == RitualRules.Done && !RitualRules.Practice(state)) return AltarEar.Deaf;
+            var actor = state.Find(game.LocalId);
+            if (actor == null || !RitualRules.Hears(actor.position, Expedition.Home(map, 6))) return AltarEar.Deaf;
+            return state.ritual == RitualRules.Chanting ? AltarEar.Words : AltarEar.Start;
+        }
+
+        // The console's "voice say": the same path as a recognized utterance of one clear word, at full confidence.
+        // "[unk]" stands for a word the model does not know, which Vosk reports as no words at all.
         public static VoiceCommand Simulate(string text)
         {
-            var command = VoiceLexicon.Match(GameSettings.Language, text, out string phrase);
-            Report(Clean(text), command, phrase, command == VoiceCommand.None ? 0 : 1);
+            string clean = Clean(text);
+            var words = new List<HeardWord>();
+            foreach (var token in clean.Split(' ')) if (token.Length > 0) words.Add(new HeardWord(token, 1));
+            if (words.Count == 0 && !(text ?? "").Contains(VoiceLexicon.Unknown)) return VoiceCommand.None;
+            const float said = .5f;
+            var command = Judge(GameSettings.Language, clean, words, said, said, out string phrase, out _);
+            Report(clean.Length > 0 ? clean : Unheard, command, phrase, command == VoiceCommand.None ? 0 : 1);
             return command;
         }
 
