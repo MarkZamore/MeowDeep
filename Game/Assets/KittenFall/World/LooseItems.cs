@@ -63,35 +63,18 @@ namespace MeowDeep
             relicShapes = new Bounds[7];
             var display = map ? map.GetComponentInChildren<WorldDisplay>(true) : null;
             for (int id = 1; id <= 6; id++)
-                relicShapes[id] = display && display.items != null && id <= display.items.Length && display.items[id - 1]
-                    ? LocalBounds(display.items[id - 1].transform) : new Bounds(Vector3.zero, Vector3.one * .3f);
+            {
+                var view = display && display.items != null && id <= display.items.Length ? display.items[id - 1] : null;
+                // Updated relic prefabs keep the original loose body dimensions in a disabled box.
+                if (!view) relicShapes[id] = new Bounds(Vector3.zero, Vector3.one * .3f);
+                else if (view.TryGetComponent<BoxCollider>(out var profile)) relicShapes[id] = new Bounds(profile.center, profile.size);
+                else relicShapes[id] = WorldDisplay.MeshBounds(view.transform);
+            }
         }
 
         void OnDestroy()
         {
             if (surface) Destroy(surface);
-        }
-
-        // Bounds of the meshes below `root` in its own space; works on inactive objects.
-        static Bounds LocalBounds(Transform root)
-        {
-            bool any = false;
-            var result = new Bounds(Vector3.zero, Vector3.zero);
-            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
-            {
-                if (!filter.sharedMesh) continue;
-                var mesh = filter.sharedMesh.bounds;
-                var toRoot = root.worldToLocalMatrix * filter.transform.localToWorldMatrix;
-                for (int corner = 0; corner < 8; corner++)
-                {
-                    var point = mesh.center + Vector3.Scale(mesh.extents,
-                        new Vector3((corner & 1) == 0 ? -1 : 1, (corner & 2) == 0 ? -1 : 1, (corner & 4) == 0 ? -1 : 1));
-                    point = toRoot.MultiplyPoint3x4(point);
-                    if (!any) { result = new Bounds(point, Vector3.zero); any = true; }
-                    else result.Encapsulate(point);
-                }
-            }
-            return any ? result : new Bounds(Vector3.zero, Vector3.one * .3f);
         }
 
         bool Hosting(out Expedition game)
