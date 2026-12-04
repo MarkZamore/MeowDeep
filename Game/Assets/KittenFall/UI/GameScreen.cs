@@ -45,6 +45,7 @@ namespace MeowDeep
         public static bool OverlayOpen => instance && instance.page != ScreenPage.Play;
         public static bool ChatOpen => instance && instance.page == ScreenPage.Chat;
         public static bool WardrobeOpen => instance && instance.page == ScreenPage.Colors;
+        internal static bool ShopOpen => instance && instance.page == ScreenPage.Shop;
         public static bool BlocksInput => ScreenCinema.BlocksInput || OverlayOpen || Time.frameCount == consumed || DirectorConsole.BlocksInput;
         public static string CurrentPage => instance ? instance.page.ToString() : "";
         public static string CurrentFocus => instance ? instance.focused : "";
@@ -127,6 +128,8 @@ namespace MeowDeep
 
         void Update()
         {
+            if (page == ScreenPage.Shop && (Local?.CanAct != true || !Expedition.I.ShopsOpen))
+                Show(ScreenPage.Play);
             CursorState();
             fps=Mathf.Lerp(fps,1f/Mathf.Max(.001f,Time.unscaledDeltaTime),.045f);
             if (Mouse.current!=null)

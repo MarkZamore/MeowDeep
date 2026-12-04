@@ -271,6 +271,8 @@ namespace MeowDeep
             }
             var input = new PilotInput { sequence = ++sequence, yaw = yaw, pitch = pitch, voice = VoiceEar.NoiseLevel };
             reachLeft = reachRight = false;
+            // Keep the shop counter on the same eye line while the catalog captures input.
+            if (GameScreen.ShopOpen) input.crouch = actor.crouched;
             if (!GameScreen.BlocksInput && !DirectorActive)
             {
                 input.move = new Vector2(Axis("right", "left"), Axis("forward", "back"));

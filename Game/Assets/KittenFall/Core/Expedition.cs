@@ -150,6 +150,8 @@ namespace MeowDeep
                     newcomer.index = index;
                     newcomer.name = displayName;
                     newcomer.lastInput = 0;
+                    newcomer.shopReceipt = 0;
+                    newcomer.shopResult = ShopResult.None;
                 }
                 else
                 {
@@ -382,18 +384,18 @@ namespace MeowDeep
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
             if (localLeaveWardrobe) { input.leaveWardrobe = true; localLeaveWardrobe = false; }
             if (queuedVoice != 0) { input.voiceCommand = queuedVoice; queuedVoice = 0; }
-            if (input.interact && State.phase == "Lobby") OpenLobbyPanelIfAimed(input);
+            if (input.interact && ShopsOpen) OpenStationPanelIfAimed(input);
             if (IsHost) HostInput(LocalId, input);
             else RadioLink.Send(input);
         }
 
-        void OpenLobbyPanelIfAimed(PilotInput input)
+        void OpenStationPanelIfAimed(PilotInput input)
         {
             var actor = State.Find(LocalId);
             var target = CrewMotion.Aim(actor, input.yaw, input.pitch);
             if (!target) return;
             if (target.kind == StationKind.Shop) PanelRequested?.Invoke("Shop");
-            if (target.kind == StationKind.Color) PanelRequested?.Invoke("Colors");
+            if (target.kind == StationKind.Color && State.phase == "Lobby") PanelRequested?.Invoke("Colors");
         }
 
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -424,6 +426,7 @@ namespace MeowDeep
                 map && map.gameObject.scene.name == State.scene) FillMap(map);
             if (!active || waitingForMap || State.transitioning || map == null || map.floor != State.floor) return;
             var local = State.Find(LocalId);
+            if (local?.CanAct != true) localShopOrder = 0;
             bool inColors = State.phase == "Lobby" && local != null && NearColor(local, map);
             if (inColors && !colorContact) PanelRequested?.Invoke("Colors");
             colorContact = inColors;
@@ -549,10 +552,12 @@ namespace MeowDeep
             queuedVoice = 0;
         }
 
+        internal bool ShopsOpen => active && !waitingForMap && !State.transitioning && RadioLink.CanAdvance &&
+            (State.phase == "Lobby" || State.phase == "Dungeon" && State.floor is >= 1 and <= 4);
+
         public bool OrderFromShop(int order)
         {
-            if (!active || waitingForMap || State.transitioning || State.phase != "Lobby" ||
-                State.Find(LocalId)?.CanAct != true || !RadioLink.CanAdvance ||
+            if (!ShopsOpen || State.Find(LocalId)?.CanAct != true ||
                 localShopOrder != 0 || !ShopCatalog.ValidOrder(order)) return false;
             localShopOrder = order;
             return true;
@@ -560,7 +565,8 @@ namespace MeowDeep
 
         void BuyFromShop(CrewMember actor, PilotInput action)
         {
-            if (State.phase != "Lobby") return;
+            // Damage can clear the input queue between two deliveries of the same order.
+            if (!ShopsOpen || action.sequence <= actor.shopReceipt) return;
             var target = CrewMotion.Aim(actor);
             actor.shopResult = target && target.kind == StationKind.Shop
                 ? ShopCatalog.Buy(actor, ShopCatalog.Items[action.shopOrder - 1]) : ShopResult.TooFar;
