@@ -1,0 +1,44 @@
+MeowDeep · импорт интерфейса
+Unity 6000.3.29f1
+Откройте проект Game. Выберите Assets > Import Package > Custom Package и укажите MeowDeep_UI_Sprites.unitypackage.
+Спрайты и эта памятка появятся в Assets/MeowArt/Interface/GuildSprites. Настройки импорта сохранены в .meta.
+
+Назначение спрайтов
+Buttons/Main — шесть кнопок главного меню. Compact — общие кнопки, переключатели, вкладки и кнопки выбора сложности.
+Inputs/Field — поля имени, пароля, адреса, чата и консоли.
+Panels/Dialog_Frame + Dialog_Fill — рамка и подложка паузы, настроек, лавки и выбора слота. Panels/Hud_Frame — компактная рамка HUD и проверки голоса.
+Cards/Row_Icon_Plate — строка лобби или товара с местом под иконку. Icons/Lobby_Lock — отдельный значок закрытого лобби.
+Sliders/Track_Simple + Thumb_Classic и Meters/Fill_Simple — базовый комплект шкалы. Track_Ornate, Thumb_Ornate и Fill_Ornate — альтернативное оформление.
+Для переменного значения показывайте часть Fill через маску или clip-область. Масштабируйте ромб-бегунок отдельно.
+Inventory/Slot_Normal и Slot_Selected — парные быстрые ячейки с одного исходного листа. Slot_Ornate — альтернативная пара из отдельных исходников.
+Emotes/Option — плашки выбора жеста. Ornaments/Title_Divider — линия под заголовком.
+Для фокуса главного меню можно отдельно использовать Sliders/Thumb_Classic как ромб.
+
+Ручная правка в проекте
+GameScreen читает ссылки на текстуры из Assets/MeowArt/Resources/GuildInterface.asset.
+Выберите этот ресурс в Inspector для замены графики, цветов и положения главных кнопок.
+В Controls можно задать смещение, размер или подпись элемента по его идентификатору из GameScreen.
+У групп панелей есть идентификаторы panel/Settings, panel/Pause и другие по имени экрана.
+Отдельные PNG можно править во внешнем редакторе. При замене сохраняйте файл .meta.
+PNG в папке Inventory/Slot_Ornate используются как альтернативные варианты и назначаются вручную.
+За подписи отвечает Forum. Фон главного меню по-прежнему приходит из сцены Menu.
+
+Сопоставление исходников
+Аметистовый алмаз в бронзовой оправе.png → UI_Sliders_Thumb_Classic.png → Sliders/Thumb_Classic
+Два декоративных UI-баннера в тёмном фэнтези.png → UI_Buttons_Compact_States.png → Buttons/Compact_Normal, Buttons/Compact_Selected
+Две декоративные панели ввода RPG.png → UI_Inputs_Field_States.png → Inputs/Field_Normal, Inputs/Field_Focused
+Декоративная бронзовая рамка с ромбами-1.png → UI_Panels_Hud_Frame.png → Panels/Hud_Frame
+Декоративная бронзовая шкала интерфейса-2.png → UI_Sliders_Track_Simple.png → Sliders/Track_Simple
+Золотая полоса-индикатор со стрелочными краями-3.png → UI_Meters_Fill_Simple.png → Meters/Fill_Simple
+Золотая рамка выбранного инвентаря.png → UI_Inventory_Slot_Selected.png → Inventory/Slot_Ornate_Selected
+Изображение ChatGPT 4 дек. 2026 г., 09_23_40.png → UI_Cards_Row_Icon_Plate.png → Cards/Row_Icon_Plate
+Изображение ChatGPT 4 дек. 2026 г., 09_23_58.png → UI_Icons_Lobby_Lock.png → Icons/Lobby_Lock
+Инвентарь и панели жестов в тёмном фэнтези.png → UI_Inventory_And_Emotes_States.png → Inventory/Slot_Normal, Inventory/Slot_Selected, Emotes/Option_Normal, Emotes/Option_Selected
+Мрачная рамка инвентаря с янтарным ромбом.png → UI_Inventory_Slot_Normal.png → Inventory/Slot_Ornate_Normal
+Орнаментальная бронзовая линия-разделитель с алмазным центром.png → UI_Ornaments_Title_Divider.png → Ornaments/Title_Divider
+Орнаментальная бронзовая шкала с янтарными ромбами-1.png → UI_Sliders_Track_Ornate.png → Sliders/Track_Ornate
+Орнаментальная золотая полоса прогресса-2.png → UI_Meters_Fill_Ornate.png → Meters/Fill_Ornate
+Орнаментальная рамка мрачного фэнтези.png → UI_Panels_Dialog_Frame.png → Panels/Dialog_Frame
+Тёмная текстура панели с потертостями.png → UI_Panels_Dialog_Fill.png → Panels/Dialog_Fill
+Фэнтезийные рамки меню_ обычная и выбранная.png → UI_Buttons_Main_States.png → Buttons/Main_Normal, Buttons/Main_Selected
+Янтарный ромбовый медальон-3.png → UI_Sliders_Thumb_Ornate.png → Sliders/Thumb_Ornate

@@ -21,8 +21,10 @@ namespace MeowDeep
 
         static GameScreen instance;
         static int consumed = -1;
-        static readonly Color Ink = new Color(.065f,.077f,.083f), Paper = new Color(.91f,.90f,.86f);
-        static readonly Color Brass = new Color(.95f,.72f,.39f), Muted = new Color(.69f,.71f,.70f);
+        static GuildInterface Theme => GuildInterface.Current;
+        static Color Paper => Theme.ivory;
+        static Color Brass => Theme.gold;
+        static Color Muted => Theme.muted;
         static readonly string[] Homes = {"Создать игру","Присоединиться к игре","Играть одному","Проверка голоса","Настройки","Выход"};
         readonly List<Control> controls = new List<Control>();
         ScreenPage page, settingsFrom, quitFrom, connectionFrom;
@@ -30,7 +32,7 @@ namespace MeowDeep
         bool guest, connectionBusy;
         int selectedSlot=1, difficulty=1, unlocked=1, tab, captureFrame, emote;
         string[] addresses = Array.Empty<string>();
-        const float ColumnFraction = .382f;
+        static float ColumnFraction => Theme.columnWidth;
         Rect canvas, panel, menuViewport;
         Vector2 menuScroll;
         float menuContentHeight;
@@ -351,7 +353,8 @@ namespace MeowDeep
                 var font=GameTypography.Font;
                 plain=new GUIStyle(GUI.skin.label){font=font,padding=new RectOffset(),richText=false,clipping=TextClipping.Clip};
                 bold=new GUIStyle(plain){fontStyle=FontStyle.Bold};
-                input=new GUIStyle(GUI.skin.textField){font=font,fontSize=22,padding=new RectOffset(10,8,4,2),alignment=TextAnchor.MiddleLeft};
+                input=new GUIStyle(GUIStyle.none){font=font,fontSize=22,padding=new RectOffset(18,14,4,2),alignment=TextAnchor.MiddleLeft};
+                input.normal.textColor = input.focused.textColor = Paper;
             }
             Matrix4x4 previous=GUI.matrix;
             int depth=GUI.depth;
@@ -415,19 +418,39 @@ namespace MeowDeep
         }
         void Button(Rect rect,string id,string value,Action action,bool home=false,Texture2D icon=null,string detail=null)
         {
+            Theme.Adjust(id, ref rect, ref value);
             Register(id,rect,action);
-            bool active=focused==id;
-            Box(rect,home?Ink:active?Brass:new Color(.34f,.37f,.39f));
-            var inside=new Rect(rect.x+2,rect.y+2,rect.width-4,rect.height-4);
-            Box(inside,home?(active?Paper:new Color(.74f,.75f,.74f)):(active?new Color(.21f,.22f,.22f):new Color(.15f,.17f,.18f)));
-            if (active) Box(new Rect(inside.x,inside.y,4,inside.height),Brass);
+            bool active = focused == id;
+            var image = home ? (active ? Theme.mainButtonFocused : Theme.mainButton)
+                : (active ? Theme.buttonFocused : detail != null ? Theme.roomCard : Theme.buttonImage);
+            Theme.Control(rect, image, active, home);
+            var inside = new Rect(rect.x + 12, rect.y + 2, rect.width - 24, rect.height - 4);
+            if (home)
+            {
+                float marker = Mathf.Min(rect.height * .42f, 28);
+                var markerBounds = new Rect(rect.x + rect.width * .046f - marker / 2,
+                    rect.center.y - marker / 2, marker, marker);
+                if (active) GuildInterface.Draw(markerBounds, Theme.focusMarker, ScaleMode.ScaleToFit);
+                inside.xMin = rect.x + rect.width * .122f;
+            }
             if (detail!=null)
             {
-                if (icon) GUI.DrawTexture(new Rect(inside.x+12,inside.y+5,48,48),icon,ScaleMode.ScaleToFit);
-                Text(new Rect(inside.x+72,inside.y+4,inside.width-84,27),value,20,Paper);
-                Text(new Rect(inside.x+72,inside.y+29,inside.width-84,22),detail,16,Muted);
+                float iconCenter = rect.x + rect.width * .103f;
+                if (icon) GUI.DrawTexture(new Rect(iconCenter - 22, rect.center.y - 22, 44, 44), icon, ScaleMode.ScaleToFit);
+                float labelX = rect.x + Mathf.Max(75, rect.width * .22f);
+                float labelWidth = inside.xMax - labelX - 6;
+                Text(new Rect(labelX, inside.y+4, labelWidth, 27), value, 20, Paper);
+                Text(new Rect(labelX, inside.y+29, labelWidth, 22), detail, 16, Muted);
             }
-            else Text(inside,value,home?Mathf.RoundToInt(rect.height*.48f):20,home?Ink:Paper,TextAnchor.MiddleCenter);
+            else
+            {
+                int size = home ? Mathf.RoundToInt(rect.height * .43f) : 20;
+                plain.fontSize = size;
+                plain.wordWrap = false;
+                float measured = plain.CalcSize(new GUIContent(value)).x;
+                if (measured > inside.width) size = Mathf.Max(12, Mathf.FloorToInt(size * inside.width / measured));
+                Text(inside, value, size, Paper, home ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter);
+            }
             if (GUI.Button(rect,GUIContent.none,GUIStyle.none) && capture==null) Click(action);
         }
         void MainMenu()
@@ -435,16 +458,20 @@ namespace MeowDeep
             float w=canvas.width,h=canvas.height;
             var column=new Rect(0,0,ColumnFraction*w,h);
             GUI.DrawTextureWithTexCoords(column,charcoal,new Rect(0,0,2,4));
-            float x=.043f*w, width=.329f*w;
+            var title = Theme.titleBounds;
+            var button = Theme.firstButton;
+            float x = title.x*w, width = title.width*w;
             int size=Mathf.RoundToInt(h*.111f);
             bold.fontSize=size;
             float measured=bold.CalcSize(new GUIContent(GameIdentity.Name)).x;
             if(measured>width) size=Mathf.FloorToInt(size*width/measured);
-            Text(new Rect(x-2,.106f*h,width+4,.16f*h),GameIdentity.Name,size,Color.white,TextAnchor.MiddleLeft,true);
+            Text(new Rect(x, title.y*h, width, title.height*h), GameIdentity.Name, size, Paper, TextAnchor.MiddleLeft, true);
+            GuildInterface.Draw(new Rect(x, (title.yMax - .012f)*h, width, h*.024f),
+                Theme.titleDivider, ScaleMode.ScaleToFit);
             for(int i=0;i<Homes.Length;i++)
             {
                 int index=i;
-                Button(new Rect(x,h*(.29f+i*.093f),width,h*.078f),"home"+i,Homes[i],()=>Home(index),true);
+                Button(new Rect(button.x*w,h*(button.y+i*Theme.buttonSpacing),button.width*w,h*button.height),"home"+i,Homes[i],()=>Home(index),true);
             }
             if (Time.unscaledTime<notifyUntil)
                 Text(new Rect(x,.85f*h,width,.13f*h),notice,16,Paper,TextAnchor.UpperLeft,false,true);
@@ -494,8 +521,11 @@ namespace MeowDeep
             bold.wordWrap = true;
             float titleHeight = bold.CalcHeight(new GUIContent(caption), panel.width) + 10;
             float top = Mathf.Max(8, (menuViewport.height - height) * .35f);
-            Text(new Rect(0, top, panel.width, titleHeight), caption, 32, Paper, TextAnchor.MiddleLeft, true, true);
-            pen = top + titleHeight + 16;
+            var heading = new Rect(0, top, panel.width, titleHeight);
+            Theme.Adjust("panel/" + page, ref heading, ref caption);
+            Text(heading, caption, 32, Paper, TextAnchor.MiddleLeft, true, true);
+            GuildInterface.Draw(new Rect(heading.x, heading.yMax, heading.width, 12), Theme.titleDivider);
+            pen = heading.yMax + 16;
         }
         void Panel(string caption,float height,float x,float width,bool dim)
         {
@@ -503,7 +533,8 @@ namespace MeowDeep
             float top = canvas.center.y - height / 2;
             if (page == ScreenPage.Shop) top = Mathf.Min(top, QuickSlotCaptionTop(canvas.height) - 114 - height);
             panel=new Rect(x,top,width,height);
-            Box(panel,Ink); Box(new Rect(panel.x,panel.y,panel.width,3),Brass);
+            Theme.Adjust("panel/" + page, ref panel, ref caption);
+            Theme.Panel(panel);
             Text(new Rect(panel.x+28,panel.y+12,panel.width-56,50),caption,34,Paper,TextAnchor.MiddleLeft,true);
             pen=panel.y+71;
         }
@@ -526,10 +557,11 @@ namespace MeowDeep
         void Field(string id,string caption,ref string value,int length=64,bool password=false)
         {
             var line = Row(inMenuColumn ? 24 : 42);
-            Text(new Rect(line.x, line.y, inMenuColumn ? line.width : 178, line.height), caption, 19, Paper);
             var rect = inMenuColumn ? Row() : new Rect(line.x+180,line.y,line.width-180,line.height);
+            Theme.Adjust(id, ref rect, ref caption);
+            Text(new Rect(line.x, line.y, inMenuColumn ? line.width : 178, line.height), caption, 19, Paper);
             Register(id,rect,null,null,true);
-            if (focused==id) Box(new Rect(rect.x-2,rect.y-2,rect.width+4,rect.height+4),Brass);
+            Theme.Field(rect, focused == id);
             GUI.SetNextControlName(id);
             value=password?GUI.PasswordField(rect,value??"",'●',length,input):GUI.TextField(rect,value??"",length,input);
         }

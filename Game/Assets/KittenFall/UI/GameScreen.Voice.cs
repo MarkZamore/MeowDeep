@@ -19,7 +19,7 @@ namespace MeowDeep
                     "   " + VoiceLexicon.Caption(command, VoiceEar.Language));
                 var rect = new Rect(canvas.center.x - 230, h * .62f, 460, 38);
                 float alpha = Mathf.Clamp01((VoiceToast - age) / .5f);
-                Box(rect, new Color(Glass.r, Glass.g, Glass.b, Glass.a * alpha));
+                Theme.Panel(rect, hud: true, opacity: alpha);
                 Color ink = command == VoiceCommand.None ? Muted : Brass;
                 ink.a = alpha;
                 Text(rect, line, 19, ink, TextAnchor.MiddleCenter, command != VoiceCommand.None);
@@ -31,7 +31,7 @@ namespace MeowDeep
         {
             string language = GameSettings.Language;
             var area = new Rect(28, 92, 430, Mathf.Min(560, h - 92 - 128));
-            Box(area, Glass);
+            Theme.Panel(area, hud: true);
             Box(new Rect(area.x, area.y, 3, area.height), Brass);
             float x = area.x + 16, width = area.width - 32, y = area.y + 10;
             void Line(string value, int size, Color color, bool heavy = false, float height = 24)
