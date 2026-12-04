@@ -12,6 +12,7 @@ namespace MeowDeep.EditorTools
     {
         internal const string Prefab = JamAssets.Fixtures + "/Resources/ExpeditionChest.prefab";
         const int Scenery = Physics.DefaultRaycastLayers;
+        static readonly float[] LidSweep = { 0f, 20f, 40f, 60f, 80f, 100f };
 
         internal static Vector3[] RemoveArtistChests(IEnumerable<LocationAnchor> anchors)
         {
@@ -36,7 +37,29 @@ namespace MeowDeep.EditorTools
             var sites = NavMesh.CalculateTriangulation();
             var path = new NavMeshPath();
             var placements = new List<(Vector3 position, Quaternion rotation)>();
+            var fixture = JamAssets.Asset<GameObject>(Prefab).GetComponent<ExpeditionChest>();
+            var hinge = fixture.lid;
+            var lidParts = hinge.GetComponentsInChildren<MeshFilter>().Select(mesh =>
+            {
+                var bounds = mesh.sharedMesh.bounds;
+                return (center: hinge.InverseTransformPoint(mesh.transform.TransformPoint(bounds.center)),
+                    half: Vector3.Scale(bounds.extents, mesh.transform.lossyScale),
+                    rotation: Quaternion.Inverse(hinge.rotation) * mesh.transform.rotation);
+            }).ToArray();
             Physics.SyncTransforms();
+
+            bool LidClear(Vector3 position, Quaternion rotation)
+            {
+                var pivot = position + rotation * hinge.localPosition;
+                foreach (float angle in LidSweep)
+                {
+                    var turn = rotation * Quaternion.AngleAxis(angle, fixture.hingeAxis);
+                    foreach (var part in lidParts)
+                        if (Physics.CheckBox(pivot + turn * part.center, part.half, turn * part.rotation,
+                            Scenery, QueryTriggerInteraction.Ignore)) return false;
+                }
+                return true;
+            }
 
             Vector3[] RouteTo(Vector3 point, float radius)
             {
@@ -88,7 +111,7 @@ namespace MeowDeep.EditorTools
                             solid &= Physics.Raycast(point + rotate * new Vector3(side, .15f, depth), Vector3.down,
                                 .27f, Scenery, QueryTriggerInteraction.Ignore);
                     var approach = point + front * 1.36f;
-                    if (!solid || Physics.Linecast(approach + Vector3.up * 1.15f, point + Vector3.up * .5f,
+                    if (!solid || !LidClear(point, rotate) || Physics.Linecast(approach + Vector3.up * 1.15f, point + Vector3.up * .5f,
                         Scenery, QueryTriggerInteraction.Ignore)) continue;
                     var route = RouteTo(approach, .35f);
                     if (route == null || gates.Any(gate => Blocks(route, gate, Vector3.zero, Quaternion.identity)) ||

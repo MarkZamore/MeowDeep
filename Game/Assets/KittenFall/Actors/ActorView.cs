@@ -349,7 +349,7 @@ namespace MeowDeep
             return NavMesh.SamplePosition(feet, out _, 3f, NavMesh.AllAreas);
         }
 
-        Vector3 SafePoint(Vector3 near)
+        internal Vector3 SafePoint(Vector3 near)
         {
             if (hasSafe && ActorRagdoll.HasStandingRoom(Controller, safeFeet)) return safeFeet;
             if (Finite(near) && NavMesh.SamplePosition(near, out var nav, 10f, NavMesh.AllAreas))
@@ -424,7 +424,7 @@ namespace MeowDeep
             displayedReaction = actor.reaction;
             Resize(actor.height);
             Place(actor.position);
-            Controller.enabled = actor.reaction != CrewReaction.GetUp;
+            Controller.enabled = !actor.noclip && actor.reaction != CrewReaction.GetUp;
             transform.rotation = Quaternion.Euler(0, facing ?? actor.yaw, 0);
             DrawRoot.SetPositionAndRotation(DrawnPose.feet, Quaternion.Euler(0, facing ?? DrawnPose.yaw, 0));
             if (actor.reaction != CrewReaction.Normal)

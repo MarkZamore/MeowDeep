@@ -852,7 +852,7 @@ MonoBehaviour:
   chestSpots:
   - {x: 23.747677, y: -0.00000010827233, z: 7.162487}
   - {x: -10.680001, y: 0.000000023364862, z: -14.969999}
-  - {x: 0.028804345, y: -0.00000036477542, z: 6.641221}
+  - {x: -0.3111957, y: -0.00000036477542, z: 6.641221}
   - {x: 5.6700006, y: -0.0000015660446, z: -12.6}
   guardPatrol:
   - {x: 23.190002, y: 0.034992695, z: -12.960002}
@@ -912,7 +912,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.028804345
+      value: -0.3111957
       objectReference: {fileID: 0}
     - target: {fileID: 4352822457194243564, guid: 6fce82ee2b67c0b4d8beee60258ef707, type: 3}
       propertyPath: m_LocalPosition.y

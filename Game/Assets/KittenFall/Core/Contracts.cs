@@ -44,6 +44,8 @@ namespace MeowDeep
         public int selectedSlot, coins;
         public long coinRevision;
         [NonSerialized] internal float waterTime;
+        [NonSerialized] internal bool noclip, godmode;
+        internal bool DamageImmune => dev && (noclip || godmode);
 
         internal void SetCoins(int balance)
         {
@@ -127,6 +129,7 @@ namespace MeowDeep
         public float toss; // 0 = none, otherwise the throw charge in (0, 1] when the throw key was released.
         public float voice; // Microphone loudness in [0, 1] while the radio key keeps it on; enemies hear it.
         public int voiceCommand; // VoiceCommand recognized from the player's speech, 0 = none.
+        [NonSerialized] internal int flyVertical; // Read only for the host's own noclip controls.
         public readonly bool HasAction => jump || drop || interact || emote != 0 || colorSelection != 0 || quickSlot != 0 ||
             toss > 0 || voiceCommand != 0 || useItem || shopOrder != 0;
     }
@@ -309,8 +312,8 @@ namespace MeowDeep
                     !LootKinds.Known(entry.kind) || entry.tag == null || entry.tag.Length > 128) return false;
             if (winners.Length != 0 && (!Guid.TryParseExact(lastWinId, "N", out _) ||
                 lastWinDifficulty < 1 || lastWinDifficulty == int.MaxValue)) return false;
-            if (slot == 0) return phase != "Dungeon";
-            if (slot is < 1 or > 3 || !Guid.TryParseExact(runId, "N", out _)) return false;
+            if (slot == 0 && phase != "Dungeon") return true;
+            if (slot is < 0 or > 3 || slot == 0 && !test || !Guid.TryParseExact(runId, "N", out _)) return false;
             if (phase != "Dungeon") return true;
             return entry != null && entry.Valid() && entry.runId == runId && entry.difficulty == difficulty &&
                 (phase != "Dungeon" || entry.floor == floor);

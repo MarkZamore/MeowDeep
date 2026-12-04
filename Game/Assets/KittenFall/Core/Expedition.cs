@@ -377,6 +377,7 @@ namespace MeowDeep
             actor.grounded = true;
             actor.crouched = actor.sprinting = actor.exhausted = false;
             actor.waterTime = 0f;
+            actor.noclip = actor.godmode = false;
             actor.leftArm = actor.rightArm = default;
             actor.ResetReaction();
         }
@@ -525,6 +526,11 @@ namespace MeowDeep
                 {
                     input = control.Read(Time.realtimeSinceStartupAsDouble, actor, out action);
                     actor.lastInput = control.Sequence;
+                }
+                if (actor.noclip)
+                {
+                    if (actor.dev) { FlyNoclip(actor, input, dt); continue; }
+                    SetNoclip(actor, false);
                 }
                 if (input.quickSlot != 0) Hotbar.Toggle(actor, input.quickSlot);
                 var feet = actor.position;

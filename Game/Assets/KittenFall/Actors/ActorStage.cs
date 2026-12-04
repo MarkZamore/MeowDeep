@@ -219,7 +219,7 @@ namespace MeowDeep
             // The wardrobe panel frees the cursor to pick a coat: the cat still walks, the mouse turns the view only
             // while the right button is held, and the buttons press the panel, not the paws.
             bool wardrobe = GameScreen.WardrobeOpen;
-            DraggingDoor = !wardrobe && HoldsDoor(actor);
+            DraggingDoor = !actor.noclip && !wardrobe && HoldsDoor(actor);
             var mouse = Mouse.current;
             if (mouse != null && (!wardrobe || GameScreen.LookingAround))
             {
@@ -232,6 +232,7 @@ namespace MeowDeep
                     pitch = Mathf.Clamp(pitch - delta.y, -ActorTuning.MaxPitch, ActorTuning.MaxPitch);
                 }
             }
+            if (actor.noclip) { ClearActions(); return; }
             jump |= CrewControls.Pressed("jump");
             use |= CrewControls.Pressed("interact");
             useItem |= !wardrobe && LootKinds.Parse(LootKinds.InPaws(actor), out var kind, out _) &&
@@ -330,8 +331,9 @@ namespace MeowDeep
             {
                 input.move = new Vector2(Axis("right", "left"), Axis("forward", "back"));
                 input.sprint = CrewControls.Held("sprint");
+                if (actor.noclip) input.flyVertical = Axis("jump", "crouch");
                 input.crouch = CrewControls.Held("crouch");
-                bool paws = !GameScreen.WardrobeOpen;
+                bool paws = !actor.noclip && !GameScreen.WardrobeOpen;
                 input.reachLeft = reachLeft = paws && CrewControls.Held("reachLeft");
                 input.reachRight = reachRight = paws && CrewControls.Held("reachRight");
                 input.jump = jump;

@@ -11,12 +11,17 @@ using UnityEngine.SceneManagement;
 namespace MeowDeep
 {
     [DefaultExecutionOrder(-900)]
-    public sealed class DirectorConsole : MonoBehaviour
+    public sealed partial class DirectorConsole : MonoBehaviour
     {
         public const string CameraHelp = "cam free|stop|exit|list|replay\ncam mark|unmark|go|save|load <имя>\ncam fly A B <сек> | path A,B,C <сек>\ncam follow <id> <behind|side|front> | orbit <id> <угол> <сек>\ncam fov <10-140> | hud on|off | record <имя|status|save|stop>";
         const string ArtifactHelp = "artifact spawn <all|hot|noisy|voice|heavy|flash> | take <вид>\nartifact drop|fuse|exit|unlock|status|clear";
         const string AiHelp = "ai vision|proximity|noise|all <on|off>\nai status";
         const string VoiceHelp = "voice status | say <фраза> | lang <ru|en|kk> | commands";
+        const string FloorHelp = "floor <1-5|next|prev|restart|list>";
+        const string NoclipHelp = "noclip [on|off|status]";
+        const string GodmodeHelp = "godmode [on|off|status]";
+        const string BoundsHelp = "bounds [on|off|status]";
+        const string HelpTopics = "help [ai|cam|artifact|voice|floor|noclip|godmode|bounds|obj|planned]";
         const string DeveloperOnly = "Нужна роль dev.";
         const string HostOnly = "Действие доступно хосту.";
 
@@ -243,6 +248,20 @@ namespace MeowDeep
                     case "role": return ChangeRole(a, op);
                     case "voice": return Voice(a, op, command);
                     case "connect": return Connect(a);
+                    case "floor": return Floor(a, op);
+                    case "noclip": return Noclip(a, op);
+                    case "godmode": return Godmode(a, op);
+                    case "obj":
+                        if (!Dev) return DeveloperOnly;
+                        if (!InWorld) return "Команды объектов доступны в 3D-сцене.";
+                        return Objects(a, op);
+                    case "bounds":
+                        if (!Dev) return DeveloperOnly;
+                        if (!InWorld) return "Границы объектов доступны в 3D-сцене.";
+                        if (a.Length == 1) senses.bounds = !senses.bounds;
+                        else if (a.Length != 2) return BoundsHelp;
+                        else if (op != "status") senses.bounds = Switch(op);
+                        return senses.bounds ? "Границы объектов включены." : "Границы объектов выключены.";
                     case "cam":
                         if (!Dev) return DeveloperOnly;
                         if (!InWorld) return "Камера доступна в 3D-сцене.";
@@ -269,11 +288,12 @@ namespace MeowDeep
         {
             if (a.Length == 1)
             {
-                var text = "help [ai|cam|artifact|voice|planned] / status / players / net [stats] / role / voice";
+                var text = HelpTopics + " / status / players / net [stats] / role / voice";
                 if (Game.State.phase == "Menu") text += " / connect";
                 if (Dev)
                 {
-                    if (InWorld) text += " / cam";
+                    if (InWorld) text += " / cam / bounds / obj" + (Game.IsHost ? " / noclip / godmode" : "");
+                    if (InWorld && Game.IsHost && Game.TestMode) text += " / floor";
                     if (Hunt) text += " / damage / artifact / coins <n> / incubator" + (Game.IsHost ? " / ai" : "");
                 }
                 return text;
@@ -284,9 +304,61 @@ namespace MeowDeep
                 if (op == "cam") return "Локальный dev в 3D-сцене.\n" + CameraHelp;
                 if (op == "artifact") return "Dev на этаже.\n" + ArtifactHelp;
                 if (op == "voice") return "Голосовые команды и микрофон.\n" + VoiceHelp;
+                if (op == "floor") return "Хост dev в тестовой сессии. Переход между этажами без записи в слот.\n" + FloorHelp;
+                if (op == "noclip") return "Полёт хоста dev сквозь препятствия. Прыжок поднимает, присед опускает.\n" + NoclipHelp;
+                if (op == "godmode") return "Защита хоста dev от урона. При падении в яму кот возвращается на безопасную точку.\n" + GodmodeHelp;
+                if (op == "bounds") return "Показывает границы ближайших коллайдеров. Жёлтые линии обозначают триггеры.\n" + BoundsHelp;
+                if (op == "obj") return "Осмотр и поиск объектов. Хост dev может вернуть подвижный реквизит на место.\n" + ObjectsHelp;
                 if (op == "planned") return "cam focus - в разработке.";
             }
-            return "help [ai|cam|artifact|voice|planned]";
+            return HelpTopics;
+        }
+
+        string Floor(string[] words, string op)
+        {
+            if (!Dev) return DeveloperOnly;
+            if (words.Length == 2 && op == "list")
+                return string.Join("\n", GameIdentity.Floors.Skip(1).Select((name, index) => $"{index + 1}. {name}"));
+            if (!Game.IsHost) return HostOnly;
+            if (!InWorld || Game.State.phase is not ("Lobby" or "Dungeon")) return "Переход доступен из лобби или с этажа.";
+            if (!Game.TestMode) return "Включите role dev в главном меню и начните тестовую сессию.";
+            if (words.Length != 2) return FloorHelp;
+            int current = Game.State.floor;
+            int target = op switch
+            {
+                "next" => current + 1,
+                "prev" => current - 1,
+                "restart" => current,
+                _ => int.TryParse(op, out int number) ? number : 0
+            };
+            if (target is < 1 or > 5) return FloorHelp;
+            return Game.JumpToTestFloor(target, op == "restart")
+                ? $"Переход на этаж {target}. {GameIdentity.Floors[target]}."
+                : "Переход сейчас недоступен.";
+        }
+
+        string Noclip(string[] words, string op)
+        {
+            if (!Dev) return DeveloperOnly;
+            if (!Game.IsHost) return HostOnly;
+            var local = Game.State.Find(Game.LocalId);
+            if (!InWorld || local?.CanAct != true) return "Noclip доступен живому коту в 3D-сцене.";
+            if (words.Length == 1) Game.SetNoclip(local, !local.noclip);
+            else if (words.Length != 2) return NoclipHelp;
+            else if (op != "status") Game.SetNoclip(local, Switch(op));
+            return local.noclip ? "Noclip включён." : "Noclip выключен.";
+        }
+
+        string Godmode(string[] words, string op)
+        {
+            if (!Dev) return DeveloperOnly;
+            if (!Game.IsHost) return HostOnly;
+            var local = Game.State.Find(Game.LocalId);
+            if (!InWorld || local == null || local.hp <= 0) return "Godmode доступен живому коту в 3D-сцене.";
+            if (words.Length == 1) local.godmode = !local.godmode;
+            else if (words.Length != 2) return GodmodeHelp;
+            else if (op != "status") local.godmode = Switch(op);
+            return local.godmode ? "Godmode включён." : "Godmode выключен.";
         }
 
         string ChangeRole(string[] a, string op)
@@ -307,6 +379,8 @@ namespace MeowDeep
                 if (local != null) local.dev = enable;
                 if (!enable)
                 {
+                    if (Game.IsHost) Game.SetNoclip(local, false);
+                    if (local != null) local.godmode = false;
                     foreach (var p in Game.State.crew) p.dev = false;
                     foreach (var p in Game.State.absent) p.dev = false;
                     shots.ResetForScene(); senses.Clear();

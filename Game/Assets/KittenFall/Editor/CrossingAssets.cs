@@ -52,10 +52,10 @@ namespace MeowDeep.EditorTools
         // it lies behind the upper passage, for the way back. The Barracks pit is 11 m across and has none.
         static readonly (int floor, Vector3 position, float yaw, float length)[] PlankSpots =
         {
-            (1, new Vector3(12.32f, .01f, -37.8f), 0f, 3.2f),   // West of the 2.2 m pit, along it.
+            (1, new Vector3(10.32f, .015f, -37.8f), 0f, 3.2f),  // West of the 2.2 m pit, clear of the stone trim.
             (2, new Vector3(3f, .01f, 12.1f), 90f, 6.8f),       // East of the 5.7 m chasm across the corridor.
             (3, new Vector3(-20.3f, .01f, -15.3f), 90f, 6f),    // West of the 4.2 m pit in the exhaust gallery.
-            (4, new Vector3(8.3f, .22f, 17.1f), 90f, 5.2f),     // On the walkway east of the 4 m north pit.
+            (4, new Vector3(8.05f, .226f, 17.1f), 90f, 5.2f),   // Fully supported by the walkway east of the 4 m north pit.
         };
 
         // Batch and menu: put the step crates and planks into the saved layouts again and rebuild floors 1-5.

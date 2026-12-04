@@ -7,7 +7,7 @@ namespace MeowDeep
     public sealed class SenseDisplay : MonoBehaviour
     {
         struct Sound { public Vector3 center; public float radius, expires; public bool signal; }
-        public bool vision, proximity, noise;
+        public bool vision, proximity, noise, bounds;
         bool sendingSignal;
         Mesh lines;
         Material material;
@@ -16,6 +16,8 @@ namespace MeowDeep
         readonly List<int> indices = new List<int>();
         readonly List<Color> colors = new List<Color>();
         readonly List<Sound> recent = new List<Sound>();
+        readonly Collider[] nearby = new Collider[512];
+        readonly Vector3[] corners = new Vector3[8];
 
         void Awake()
         {
@@ -38,7 +40,7 @@ namespace MeowDeep
 
         public void Clear()
         {
-            vision = proximity = noise = false;
+            vision = proximity = noise = bounds = false;
             recent.Clear();
             if (display) display.enabled = false;
         }
@@ -100,12 +102,36 @@ namespace MeowDeep
             Segment(apex, apex + Quaternion.Euler(0, half, 0) * forward * field.distance, color);
         }
 
+        void DrawColliderBounds(Vector3 origin)
+        {
+            int count = Physics.OverlapSphereNonAlloc(origin, 12f, nearby, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Collide);
+            for (int index = 0; index < count; index++)
+            {
+                var hit = nearby[index];
+                var color = hit.isTrigger ? new Color(1f, .78f, .15f, .85f) : new Color(.15f, .88f, 1f, .85f);
+                var volume = hit is BoxCollider box ? new Bounds(box.center, box.size) : hit.bounds;
+                var localToWorld = hit is BoxCollider ? hit.transform.localToWorldMatrix : Matrix4x4.identity;
+                var min = volume.min;
+                var max = volume.max;
+                for (int corner = 0; corner < corners.Length; corner++)
+                    corners[corner] = localToWorld.MultiplyPoint3x4(new Vector3((corner & 1) == 0 ? min.x : max.x,
+                        (corner & 2) == 0 ? min.y : max.y, (corner & 4) == 0 ? min.z : max.z));
+                for (int corner = 0; corner < corners.Length; corner++)
+                    for (int axis = 1; axis <= 4; axis <<= 1)
+                        if ((corner & axis) == 0) Segment(corners[corner], corners[corner | axis], color);
+            }
+            System.Array.Clear(nearby, 0, count);
+        }
+
         void LateUpdate()
         {
-            if (!vision && !proximity && !noise) { display.enabled = false; return; }
+            if (!vision && !proximity && !noise && !bounds) { display.enabled = false; return; }
             points.Clear(); colors.Clear(); indices.Clear();
             var game = Expedition.I;
             var observer = game ? game.State.Find(game.LocalId) : null;
+            if (bounds && ActorStage.PlayerCamera)
+                DrawColliderBounds(ActorStage.PlayerCamera.transform.position);
             foreach (var brain in EncounterDirector.Brains)
             {
                 if (observer == null || (!vision && !proximity)) break;

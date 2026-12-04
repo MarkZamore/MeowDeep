@@ -364,6 +364,19 @@ namespace MeowDeep
         internal void FallIntoPit(CrewMember actor, Vector3 safeFeet)
         {
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning || actor.hp <= 0) return;
+            if (actor.DamageImmune)
+            {
+                var view = ActorStage.Body(actor);
+                view?.Arms?.Release(actor);
+                actor.ResetReaction();
+                actor.position = safeFeet;
+                actor.velocity = Vector3.zero;
+                actor.grounded = true;
+                view?.Place(safeFeet);
+                controls.Remove(actor.id);
+                BroadcastSoon();
+                return;
+            }
             var carried = actor.held > 0 ? Item(actor.held) : null;
             int lastLoot = State.nextLoot;
             DropHeldItem(actor, Vector3.zero);
@@ -399,7 +412,7 @@ namespace MeowDeep
                 !Finite(hitDirection.x) || !Finite(hitDirection.y) || !Finite(hitDirection.z) ||
                 State.phase != "Dungeon") return;
             var actor = State.Find(id);
-            if (actor == null || actor.hp == 0) return;
+            if (actor == null || actor.hp == 0 || actor.DamageImmune) return;
             if (amount == 25)
             {
                 if (actor.biteProtection > 0) return;
