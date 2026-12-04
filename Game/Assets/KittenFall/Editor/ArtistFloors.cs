@@ -82,17 +82,20 @@ namespace MeowDeep.EditorTools
             var art = layout.GetComponentInChildren<DungeonFloor>();
             var button = art.anchors.Single(a => a.role == "elevator_button");
             HidePanelPart(button.gameObject);
-            // The artist exported the control panel body as static scenery beside the button.
-            var bodyName = floor switch
+            // The panel console and its handle are separate meshes in the exported scenery.
+            var (consoleName, handleName) = floor switch
             {
-                1 => "F01_static_0293",
-                2 => "F02_static_0145",
-                3 => "F03_static_0020",
-                4 => "F04_static_0020",
+                1 => ("F01_static_0280", "F01_static_0293"),
+                2 => ("F02_static_0132", "F02_static_0145"),
+                3 => ("F03_static_0007", "F03_static_0020"),
+                4 => ("F04_static_0007", "F04_static_0020"),
                 _ => throw new ArgumentOutOfRangeException(nameof(floor))
             };
-            var body = art.transform.Find("Geometry/" + bodyName);
-            if (body) HidePanelPart(body.gameObject);
+            foreach (var partName in new[] { consoleName, handleName })
+            {
+                var part = art.transform.Find("Geometry/" + partName);
+                if (part) HidePanelPart(part.gameObject);
+            }
             if (layout.Find("Receiver")) return;
             // Put the stand beside the cabin entrance, clear of the cabin and its passage.
             var position = floor switch
