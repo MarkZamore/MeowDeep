@@ -121,7 +121,7 @@ namespace MeowDeep.Tests
             var shield = pedestal.Cage.GetComponent<Collider>();
             Tick(90, puzzle);
             Assert.That(pedestal.Progress, Is.EqualTo(1f));
-            Assert.That(shield.bounds.max.y, Is.LessThan(relic.position.y - .2f), "The cage has sunk below the artifact.");
+            Assert.False(shield.gameObject.activeInHierarchy, "The open dome and its collider are hidden.");
 
             Move(crates[0], Field + new Vector3(-1, .31f, -3));
             Tick(30, puzzle);

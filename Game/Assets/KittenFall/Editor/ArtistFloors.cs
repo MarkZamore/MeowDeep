@@ -55,6 +55,7 @@ namespace MeowDeep.EditorTools
                     }
                 }
                 if (door > 31 || socket != (floor == 5 ? 5 : 0)) throw new InvalidOperationException(art.name);
+                PlaceIncubator(root.transform, floor);
                 if (floor <= 4) MerchantPlacement.PlaceFloor(root.transform, art.transform, floor);
                 if (floor <= 4) PuzzleAssets.PlaceInRoom(root.transform, art.transform, floor);
                 CrossingAssets.PlaceInLayout(root.transform, art.transform, floor);
@@ -75,6 +76,24 @@ namespace MeowDeep.EditorTools
                 return PrefabUtility.SaveAsPrefabAsset(root, $"Assets/Rooms/Floor{floor}/Layout.prefab");
             }
             finally { Object.DestroyImmediate(root); }
+        }
+
+        // Wall positions in the five spawn rooms, with the return point facing into the room.
+        internal static void PlaceIncubator(Transform layout, int floor)
+        {
+            var (position, yaw) = floor switch
+            {
+                1 => (new Vector3(10.21f, 0, -62.72f), 270f),
+                2 => (new Vector3(29.217f, 0, 4.623f), 180f),
+                3 => (new Vector3(23.880f, 0, -18.623f), 0f),
+                4 => (new Vector3(26.178f, 0, -23.950f), 90f),
+                5 => (new Vector3(28.978f, 0, -4.350f), 90f),
+                _ => throw new ArgumentOutOfRangeException(nameof(floor))
+            };
+            var capsule = JamAssets.Place("Assets/Environment/Incubator/Resources/MeowDeep/Incubator.prefab",
+                position, layout);
+            capsule.transform.localRotation = Quaternion.Euler(0, yaw, 0);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(capsule.transform);
         }
 
         static Station StationAt(LocationAnchor anchor, StationKind kind, int index)

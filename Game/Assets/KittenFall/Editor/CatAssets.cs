@@ -47,9 +47,7 @@ namespace MeowDeep.EditorTools
             SavePrefab(root, Cast + "/Cat.prefab");
         }
 
-        // The artist atlases paint the sleeves and paws alike in every coat, so a new coat would leave the arms as
-        // they were. Each arm keeps its toe pads on the atlas; the rest of it moves to a second submesh that
-        // CatAppearance fills with the fur colour of the coat, measured on the ears.
+        // Classify the original grey coat once. Sleeves and pink pads retain their painted atlas in every coat.
         static void FurArms(CatAppearance appearance, SkinnedMeshRenderer body)
         {
             var atlases = appearance.coats.Select(Atlas).ToArray();
@@ -59,18 +57,18 @@ namespace MeowDeep.EditorTools
                 var source = arm.sharedMesh;
                 var uv = source.uv;
                 var triangles = source.triangles;
-                var pads = new List<int>();
+                var painted = new List<int>();
                 var fur = new List<int>();
                 for (int i = 0; i < triangles.Length; i += 3)
                 {
-                    bool pad = Pad(atlases[0].GetPixelBilinear(uv[triangles[i]].x, uv[triangles[i]].y)) &&
-                        Pad(atlases[0].GetPixelBilinear(uv[triangles[i + 1]].x, uv[triangles[i + 1]].y)) &&
-                        Pad(atlases[0].GetPixelBilinear(uv[triangles[i + 2]].x, uv[triangles[i + 2]].y));
-                    (pad ? pads : fur).AddRange(new[] { triangles[i], triangles[i + 1], triangles[i + 2] });
+                    var center = (uv[triangles[i]] + uv[triangles[i + 1]] + uv[triangles[i + 2]]) / 3f;
+                    // In the Original arm atlas only fur is dark. The sleeve and pad have a high red channel.
+                    bool isFur = atlases[0].GetPixelBilinear(center.x, center.y).r < .65f;
+                    (isFur ? fur : painted).AddRange(new[] { triangles[i], triangles[i + 1], triangles[i + 2] });
                 }
                 var mesh = Object.Instantiate(source);
                 mesh.subMeshCount = 2;
-                mesh.SetTriangles(pads, 0);
+                mesh.SetTriangles(painted, 0);
                 mesh.SetTriangles(fur, 1);
                 meshes.Add(SaveMesh(mesh, meshes.Count == 0 ? "L" : "R"));
             }
@@ -139,17 +137,10 @@ namespace MeowDeep.EditorTools
         // A readable copy of the coat's colour atlas in sRGB, as the material colours expect.
         static Texture2D Atlas(Material coat)
         {
-            var source = coat.GetTexture("_BaseMap");
-            var target = RenderTexture.GetTemporary(source.width, source.height, 0, RenderTextureFormat.ARGB32,
-                RenderTextureReadWrite.sRGB);
-            Graphics.Blit(source, target);
-            var previous = RenderTexture.active;
-            RenderTexture.active = target;
-            var atlas = new Texture2D(source.width, source.height, TextureFormat.RGBA32, false);
-            atlas.ReadPixels(new Rect(0, 0, source.width, source.height), 0, 0);
-            atlas.Apply();
-            RenderTexture.active = previous;
-            RenderTexture.ReleaseTemporary(target);
+            var path = AssetDatabase.GetAssetPath(coat.GetTexture("_BaseMap"));
+            var atlas = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            if (!ImageConversion.LoadImage(atlas, System.IO.File.ReadAllBytes(path)))
+                throw new System.IO.InvalidDataException(path);
             return atlas;
         }
 

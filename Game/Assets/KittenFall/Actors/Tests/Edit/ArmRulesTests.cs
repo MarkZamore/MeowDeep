@@ -256,6 +256,17 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void BodyPushRequiresForwardEffortAndIsWeakerThanAnEnemyShove()
+        {
+            Assert.Zero(DoorRules.BodyPushSpeed(Vector3.right * ActorTuning.WalkSpeed, Vector3.back));
+            Assert.Zero(DoorRules.BodyPushSpeed(Vector3.forward * .5f, Vector3.back));
+            Assert.Zero(DoorRules.BodyPushSpeed(Vector3.back * ActorTuning.WalkSpeed, Vector3.back));
+            Assert.That(DoorRules.BodyPushSpeed(Vector3.forward * 1.5f, Vector3.back), Is.GreaterThan(0f));
+            float sprint = DoorRules.BodyPushSpeed(Vector3.forward * ActorTuning.SprintSpeed, Vector3.back);
+            Assert.That(sprint, Is.EqualTo(ActorTuning.DoorBodySpeed).And.LessThan(ActorTuning.EnemyDoorSpeed));
+        }
+
+        [Test]
         public void AMouseStrokeForwardPushesTheLeafAwayAndAFasterStrokeSwingsItFaster()
         {
             var leaf = TestLeaf();

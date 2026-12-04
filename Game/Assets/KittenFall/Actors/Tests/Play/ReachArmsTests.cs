@@ -482,8 +482,8 @@ namespace MeowDeep.Tests
                 Run(arms, pusher, door, ref input, 0f, 12);
                 Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.Surface), "The paw holds the leaf.");
                 Assert.Zero(door.Angle, "Holding the leaf alone does not turn it.");
-                Run(arms, pusher, door, ref input, 3f, 8);
-                Assert.That(door.Angle, Is.LessThan(-.03f), "A stroke forward turns the leaf.");
+                Run(arms, pusher, door, ref input, 1f, 8);
+                Assert.That(door.Angle, Is.LessThan(-.09f), "A short stroke forward already turns the leaf.");
                 Assert.That(LeafZ(door), Is.GreaterThan(shutZ + .02f), "The leaf swings away from the cat.");
                 Assert.AreNotEqual(0, state.openDoors & bit);
                 Assert.That(state.doorAngles[index], Is.EqualTo(door.Angle).Within(.001f), "The snapshot carries the angle.");

@@ -77,12 +77,21 @@ namespace MeowDeep.Tests
                 Assert.AreSame(coat.GetTexture(map), block.GetTexture(map));
             }
 
-            // The toe pads keep the coat atlas, the rest of the arm takes the coat's fur colour.
+            // Sleeves and toe pads keep the coat atlas. Only the paw fur receives the wardrobe tint.
             void Arm(Renderer skin, int color)
             {
                 arms++;
                 var coat = appearance.coats[color];
                 Assert.AreEqual(2, skin.sharedMaterials.Length, skin.name);
+                if (color == 0)
+                {
+                    // The wrist is at |x| = 0.312 m in the artist mesh. The shoulder and sleeve stay on the atlas.
+                    var mesh = ((SkinnedMeshRenderer)skin).sharedMesh;
+                    var painted = mesh.GetSubMesh(0).bounds;
+                    var fur = mesh.GetSubMesh(1).bounds;
+                    Assert.Less(Mathf.Abs(painted.center.x) - painted.extents.x, .20f, skin.name);
+                    Assert.Greater(Mathf.Abs(fur.center.x) - fur.extents.x, .29f, skin.name);
+                }
                 Assert.AreSame(coat, skin.sharedMaterials[0]);
                 skin.GetPropertyBlock(block, 0);
                 Assert.AreSame(coat.GetTexture(map), block.GetTexture(map));

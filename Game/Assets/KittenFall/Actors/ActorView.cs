@@ -30,6 +30,7 @@ namespace MeowDeep
         Vector3 previousVisual;
         bool initialized, wasHidden;
         Vector3 safeFeet;
+        Vector3 doorPushVelocity;
         bool hasSafe;
         float voidTime;
 
@@ -74,6 +75,21 @@ namespace MeowDeep
             appearance = visual.GetComponent<CatAppearance>();
             previousVisual = member.position;
             initialized = true;
+        }
+
+        internal CollisionFlags Move(Vector3 displacement, Vector3 intendedVelocity)
+        {
+            doorPushVelocity = intendedVelocity;
+            try { return Controller.Move(displacement); }
+            finally { doorPushVelocity = Vector3.zero; }
+        }
+
+        void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (doorPushVelocity.sqrMagnitude < ActorTuning.DoorBodyMinSpeed * ActorTuning.DoorBodyMinSpeed ||
+                !Expedition.I || !Expedition.I.IsHost || !RadioLink.CanAdvance) return;
+            var door = ReachArms.DoorLeaf(hit.collider);
+            if (door) door.PushByCat(hit.point, hit.normal, doorPushVelocity, transform.position);
         }
 
         internal static Transform AttachVisual(Transform parent, string prefabName)

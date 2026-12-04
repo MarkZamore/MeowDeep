@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 using static MeowDeep.EditorTools.JamAssets;
@@ -153,53 +154,27 @@ namespace MeowDeep.EditorTools
             return board;
         }
 
-        // A column with the artifact spot on top under a cage of bars. The cage's box collider keeps eyes and
-        // paws away from the artifact until it sinks into the column.
         static void BuildPedestal()
         {
             var root = new GameObject("Puzzle pedestal");
             var pedestal = root.AddComponent<PuzzlePedestal>();
-            Shape("Base", PrimitiveType.Cube, root.transform, new Vector3(0, .06f, 0), new Vector3(.8f, .12f, .8f), "Slate");
-            Shape("Column", PrimitiveType.Cube, root.transform, new Vector3(0, .54f, 0), new Vector3(.6f, .84f, .6f), "Slate");
-            Shape("Cap", PrimitiveType.Cube, root.transform, new Vector3(0, .99f, 0), new Vector3(.72f, .06f, .72f), "Brass");
+            var art = Nest("Assets/MeowdeepAltar/PF_Meowdeep_Altar.prefab", root.transform, Vector3.zero);
+            art.transform.localScale = Vector3.one * .4f;
+            var nodes = art.GetComponentsInChildren<Transform>(true);
+            var socket = nodes.Single(t => t.name == "Artifact_Socket");
+            var dome = nodes.Single(t => t.name == "Altar_Dome");
+            var shield = dome.gameObject.AddComponent<BoxCollider>();
+            var mesh = dome.GetComponent<MeshFilter>().sharedMesh;
+            shield.center = mesh.bounds.center;
+            shield.size = mesh.bounds.size;
             var spot = new GameObject("Artifact spot").transform;
             spot.SetParent(root.transform, false);
-            spot.localPosition = new Vector3(0, 1.27f, 0);
-            var lamps = new[]
-            {
-                Shape("Indicator", PrimitiveType.Sphere, root.transform, new Vector3(0, .8f, -.31f), Vector3.one * .09f, OffLamp, false)
-                    .GetComponent<Renderer>(),
-                Shape("Back indicator", PrimitiveType.Sphere, root.transform, new Vector3(0, .8f, .31f), Vector3.one * .09f, OffLamp, false)
-                    .GetComponent<Renderer>()
-            };
-
-            var cage = new GameObject("Cage");
-            cage.transform.SetParent(root.transform, false);
-            cage.transform.localPosition = new Vector3(0, 1.03f, 0);
-            var body = cage.AddComponent<Rigidbody>();
-            body.isKinematic = true;
-            body.useGravity = false;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
-            var shield = cage.AddComponent<BoxCollider>();
-            shield.center = new Vector3(0, .27f, 0);
-            shield.size = new Vector3(.52f, .54f, .52f);
-            foreach (float x in new[] { -.24f, -.08f, .08f, .24f })
-                foreach (float z in new[] { -.24f, -.08f, .08f, .24f })
-                    if (Mathf.Abs(x) > .2f || Mathf.Abs(z) > .2f)
-                        Shape("Bar", PrimitiveType.Cube, cage.transform, new Vector3(x, .27f, z), new Vector3(.03f, .54f, .03f), "Brass", false);
-            foreach (float side in new[] { -.24f, .24f })
-            {
-                Shape("Top rail", PrimitiveType.Cube, cage.transform, new Vector3(0, .54f, side), new Vector3(.51f, .035f, .035f), "Brass", false);
-                Shape("Top rail", PrimitiveType.Cube, cage.transform, new Vector3(side, .54f, 0), new Vector3(.035f, .035f, .51f), "Brass", false);
-            }
-            Shape("Top bar", PrimitiveType.Cube, cage.transform, new Vector3(0, .54f, 0), new Vector3(.51f, .03f, .03f), "Brass", false);
-            Shape("Top bar", PrimitiveType.Cube, cage.transform, new Vector3(0, .54f, 0), new Vector3(.03f, .03f, .51f), "Brass", false);
-
+            spot.position = socket.position + Vector3.up * .16f;
             var settings = new SerializedObject(pedestal);
             settings.FindProperty("spot").objectReferenceValue = spot;
-            settings.FindProperty("cage").objectReferenceValue = cage.transform;
+            settings.FindProperty("cage").objectReferenceValue = dome;
             settings.ApplyModifiedPropertiesWithoutUndo();
-            Lamps(pedestal, lamps);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(art.transform);
             SavePrefab(root, PedestalPrefab);
         }
 
