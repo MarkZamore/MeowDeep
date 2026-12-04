@@ -107,6 +107,8 @@ namespace MeowDeep.Tests
                     var turn = Quaternion.FromToRotation(box.size.z >= box.size.x ? Vector3.forward : Vector3.right, across);
                     var middle = pit.center;
                     middle.y = world.spawns[0].y;
+                    if (across == Vector3.right) middle.z = box.bounds.center.z;
+                    else middle.x = box.bounds.center.x;
                     var position = middle - turn * new Vector3(box.center.x, 0f, box.center.z);
                     plank.Body.position = position;
                     plank.Body.rotation = turn;
@@ -124,18 +126,8 @@ namespace MeowDeep.Tests
                     actor.position = from;
                     NavigationGoals.Collect(world, state, actor, gate, goals);
                     Assert.That(route.Find(world, state, actor, gate, bridge, goals, out found, out var points),
-                        $"Floor {floor}, {expected}, from {from}. " + string.Join("; ", goals.Select(Describe)));
-                    string Describe(TrailGoal goal)
-                    {
-                        NavMesh.SamplePosition(goal.point, out var hit, 2f, NavMesh.AllAreas);
-                        var probe = new NavMeshPath();
-                        NavMesh.CalculatePath(from, hit.position, NavMesh.AllAreas, probe);
-                        var obstacles = gate.GetComponentsInChildren<NavMeshObstacle>();
-                        return $"{goal.target} {goal.point}, nav {hit.position} {probe.status}, gate {gate.NavigationOpen} {gate.NavigationOpening}, " +
-                            string.Join(", ", obstacles.Select(o => $"{o.transform.position} enabled {o.enabled} carve {o.carving}")) +
-                            (bridge ? $"; bridge {bridge.Progress} active {bridge.Active}, pivot {bridge.Deck.position}, " +
-                                $"forward {bridge.Deck.forward}, pit {world.InPit(from)}, start nav {NavMesh.SamplePosition(from, out var start, .85f, NavMesh.AllAreas)} {start.position}" : "");
-                    }
+                        $"Floor {floor}, {expected}, from {from}. " +
+                        string.Join("; ", goals.Select(goal => $"{goal.target} at {goal.point}")));
                     Assert.That(found.target, Is.EqualTo(expected), $"Floor {floor}, from {from}");
                     Assert.That(points.Length, Is.GreaterThanOrEqualTo(2));
                 }

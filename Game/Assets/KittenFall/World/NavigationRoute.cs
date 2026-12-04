@@ -139,19 +139,23 @@ namespace MeowDeep
             if (!map.InPit(center, true)) return false;
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 offset = (tip + tip.normalized * .35f) * side;
-                if (!Sample(center + offset, .78f, .45f, out var from) ||
-                    !Sample(center - offset, .78f, .45f, out var to) ||
-                    !Supported(from, center, beam.transform) || !Supported(center, to, beam.transform) ||
+                Vector3 offset = (tip + tip.normalized * .25f) * side;
+                Vector3 firstTip = center + tip * (.90f * side);
+                Vector3 lastTip = center - tip * (.90f * side);
+                if (!Sample(center + offset, .88f, .45f, out var from) ||
+                    !Sample(center - offset, .88f, .45f, out var to) ||
+                    !Supported(from, firstTip, beam.transform) || !Supported(firstTip, lastTip, beam.transform) ||
+                    !Supported(lastTip, to, beam.transform) ||
                     !OnMesh(to, end, out var second, out var secondLength)) continue;
+                float lastStretch = Vector3.Distance(lastTip, to) + secondLength;
                 if (onMesh && OnMesh(start, from, out var first, out var firstLength))
                 {
-                    var along = new List<Vector3>(first) { center };
-                    Join(along, second, firstLength + secondLength + Vector3.Distance(from, center) +
-                        Vector3.Distance(center, to), ref route, ref length);
+                    var along = new List<Vector3>(first) { firstTip, lastTip };
+                    Join(along, second, firstLength + Vector3.Distance(from, firstTip) +
+                        Vector3.Distance(firstTip, lastTip) + lastStretch, ref route, ref length);
                 }
-                else if ((start - center).sqrMagnitude < tip.sqrMagnitude && Supported(start, to, beam.transform))
-                    Join(new[] { start }, second, secondLength + Vector3.Distance(start, to), ref route, ref length);
+                else if ((start - center).sqrMagnitude < tip.sqrMagnitude && Supported(start, lastTip, beam.transform))
+                    Join(new[] { start, lastTip }, second, Vector3.Distance(start, lastTip) + lastStretch, ref route, ref length);
                 else continue;
                 plank = beam.transform;
             }

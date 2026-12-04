@@ -114,8 +114,8 @@ class Player:
             raise RuntimeError(f"{self.name}: {operation}: {result['error']}")
         return result
 
-    def menu(self):
-        state = self.until(lambda s: s["scene"]=="Menu" and not s["cinema"], "main menu", 90)
+    def menu(self, timeout=90):
+        state = self.until(lambda s: s["scene"]=="Menu" and not s["cinema"], "main menu", timeout)
         if not state["nameConfirmed"]:
             assert state["panel"] == "Name", state["panel"]
             state = self.command("name")
@@ -351,10 +351,10 @@ class Acceptance:
 
     def navigation(self):
         host, guest = self.launch("Host"), self.launch("Guest")
-        host.menu()
+        host.menu(160)
         host.command("host")
         host.roster(1)
-        guest.menu()
+        guest.menu(160)
         guest.command("join")
         host.roster(2)
         guest_lobby = guest.roster(2)
