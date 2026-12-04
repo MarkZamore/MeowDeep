@@ -405,8 +405,9 @@ class Acceptance:
         for player in (host, guest):
             player.until(lambda s: s["scene"] == "Floor5" and not s["movingMap"] and not s["cinema"], "Barracks", 90)
         host.command("protect-migration-actors")
+        host.command("barracks-leave-lift")
         host.until(lambda s: any(e["deployed"] and len(e.get("ratPositions") or []) == 3
-                                 for e in s.get("enemies", [])), "Rat King and his swarm")
+                                 for e in s.get("enemies", [])), "Rat King and his swarm", 60)
         host.command("barracks-approach", target=guest_id)
         locked = guest.until(lambda s: s.get("barracksThought") == "Кажется мне пока сюда рано...", "locked door thought")
         assert locked["barracksDoor"] == 0 and locked["barracksScene"] == 0

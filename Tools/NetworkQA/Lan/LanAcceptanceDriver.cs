@@ -255,6 +255,17 @@ namespace MeowDeep.Acceptance
                         RunCheckpoint.AtEntry(5, 1, 15, session.State.crew, prepared.runId));
                     if (!session.SelectSlot(1, 1, true, false) || !session.Depart()) throw new InvalidOperationException(session.Message);
                     break;
+                case "barracks-leave-lift": RequireHost();
+                    var barracks = WorldMap.Current;
+                    if (barracks.floor != 5) throw new InvalidOperationException("Expected Barracks");
+                    foreach (var member in session.State.crew)
+                    {
+                        member.position = barracks.spawns[member.index];
+                        member.velocity = Vector3.zero;
+                        member.grounded = true;
+                    }
+                    session.BroadcastSoon();
+                    break;
                 case "barracks-ritual": RequireHost();
                     if (session.State.floor != 5) throw new InvalidOperationException("Expected Barracks");
                     session.State.sockets = session.State.fusedParts = 31;
