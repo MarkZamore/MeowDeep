@@ -3,10 +3,13 @@ from pathlib import Path
 import sys, json
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bpy
+from art_paths import artifact_models
 from geometry import ROOT,clear
 report={}
 floors=[ROOT/"Game/Assets/MeowdeepLocations/Models"/f"Floor{i:02d}.fbx" for i in range(1,6)]
-for path in floors+sorted((ROOT/"Game/Assets/MeowArt/Models").glob("*.fbx")):
+models = ROOT / "Game/Assets/MeowArt/Models"
+artifacts = artifact_models(ROOT)
+for path in floors + artifacts + sorted(models.glob("*.fbx")):
     clear()
     bpy.ops.import_scene.fbx(filepath=str(path),use_anim=True)
     meshes=[o for o in bpy.context.scene.objects if o.type=="MESH"]
@@ -14,9 +17,14 @@ for path in floors+sorted((ROOT/"Game/Assets/MeowArt/Models").glob("*.fbx")):
     assert meshes,path
     if path not in floors:
         assert all(len(o.data.uv_layers) and len(o.data.materials) for o in meshes),path
-    if path.stem=="Relics":
-        assert set(facts)=={f"Relic{i}" for i in range(1,7)}
-        assert all(max(o.dimensions)<.40 and o.location.length<.00001 for o in meshes)
+    if path in artifacts:
+        model, = meshes
+        assert model.name == f"MD_{path.stem}_Model", path
+        assert model.data.materials.keys() == [f"MD_{path.stem}"], path
+    elif path.stem == "FinalKey":
+        key, = meshes
+        assert key.name == "Relic6" and key.location.length < .00001
+        assert max(key.dimensions) < .40 and key.data.materials.keys() == ["Brass", "Glass", "Copper"]
     elif path.stem=="ExpeditionChest":
         assert set(facts)=={"ChestBody","ChestLid","ChestBodyLining","ChestLidLining","ChestFloorBoard"}
         assert bpy.data.objects["ChestLid"].location.z > bpy.data.objects["ChestContents"].location.z > 0

@@ -5,6 +5,8 @@ namespace MeowDeep
 {
     public sealed class MenuPerformers
     {
+        // Lead, left, right: the same coat indices used by the guild wardrobe.
+        static readonly int[] MenuCoats = { 0, 4, 5 };
         readonly Transform[] cats=new Transform[3];
         readonly Vector3[] origins=new Vector3[3];
         readonly Quaternion[] facing=new Quaternion[3];
@@ -16,6 +18,8 @@ namespace MeowDeep
             {
                 cats[i]=GameObject.Find("MenuCat"+(i+1))?.transform;
                 if(!cats[i]) continue;
+                var appearance = cats[i].GetComponent<CatAppearance>();
+                if (appearance) appearance.SetCoat(MenuCoats[i], cats[i].GetComponentsInChildren<Renderer>(true), null);
                 origins[i]=cats[i].localPosition; facing[i]=cats[i].localRotation;
             }
         }
