@@ -116,10 +116,13 @@ namespace MeowDeep.Tests
                 Assert.AreEqual(floor >= 5 ? 5 : 0, map.sockets.Length);
                 var stations = map.parts.Distinct().Concat(map.sockets).Append(map.handIn);
                 if (floor >= 5) stations = stations.Append(map.key);
+                // A puzzle pedestal may stand on a raised bank of its room.
+                var pedestal = layout.GetComponentInChildren<PuzzlePedestal>();
                 foreach (var station in stations)
                 {
                     // Stands are solid. Look for a reachable spot within interaction range.
-                    var ground = new Vector3(station.x, 0, station.z);
+                    float floorHeight = pedestal && (station - pedestal.Spot).sqrMagnitude < .01f ? pedestal.transform.position.y : 0;
+                    var ground = new Vector3(station.x, floorHeight, station.z);
                     Assert.IsTrue(Enumerable.Range(0, 12).Any(i => Reachable(
                         ground + Quaternion.Euler(0, i * 30f, 0) * Vector3.forward * 1.2f, .25f)),
                         $"Station approach at {station} in {name}");

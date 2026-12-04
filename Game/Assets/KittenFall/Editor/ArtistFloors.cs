@@ -56,6 +56,7 @@ namespace MeowDeep.EditorTools
                 }
                 if (door > 31 || socket != (floor == 5 ? 5 : 0)) throw new InvalidOperationException(art.name);
                 if (floor <= 4) MerchantPlacement.PlaceFloor(root.transform, art.transform, floor);
+                if (floor <= 4) PuzzleAssets.PlaceInRoom(root.transform, art.transform, floor);
                 if (floor == 3)
                 {
                     // The control panel stands inside the enclosed lift bay. The receiver faces its approach.
@@ -167,7 +168,9 @@ namespace MeowDeep.EditorTools
                 map.exit = approaches.OrderBy(p => (p-exitAnchor).sqrMagnitude).First();
             }
             map.guardPatrol = sites.OrderBy(p => (p-map.handIn).sqrMagnitude).Take(4).ToArray();
-            map.parts = Enumerable.Repeat(At("pedestal") + Vector3.up * .3f, 5).ToArray();
+            // The room puzzle's pedestal holds the floor's artifact in place of the artist's pedestal.
+            var puzzlePedestal = layout.GetComponentInChildren<PuzzlePedestal>();
+            map.parts = Enumerable.Repeat(puzzlePedestal ? puzzlePedestal.Spot : At("pedestal") + Vector3.up * .3f, 5).ToArray();
             if (map.floor == 5)
             {
                 map.sockets = anchors.Where(a => a.role == "altar_socket").Select(a=>a.transform.position).ToArray();

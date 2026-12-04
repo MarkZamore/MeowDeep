@@ -27,7 +27,13 @@ namespace MeowDeep
                 case StationKind.Color: return "Цвет шерсти";
                 case StationKind.Socket: return local.held is >=1 and <=5?"Вставить артефакт":"Гнездо сборки";
                 case StationKind.Key: return local.held==0?"Подобрать ключ":"Руки заняты";
-                case StationKind.Part: return local.held==0?"Подобрать артефакт":"Руки заняты";
+                case StationKind.Part:
+                    if (PuzzlePedestal.Locks(Array.Find(Expedition.I.State.items,item=>item.id==target.index)))
+                        return "Артефакт заперт: решите головоломку";
+                    return local.held==0?"Подобрать артефакт":"Руки заняты";
+                case StationKind.Vane:
+                    var vane=target.GetComponentInParent<WeatherVane>();
+                    return vane?"Повернуть флюгер (сейчас: "+WeatherVane.Name(vane.Heading)+")":"";
                 case StationKind.HandIn: return !KeyRules.Unlocked(Expedition.I.State)?"Сначала откройте решётку":
                     local.held>0?"Передать предмет":"Узел передачи";
                 case StationKind.Exit: return Expedition.I.State.exitOpen?"Соберитесь на площадке":"Выход закрыт";

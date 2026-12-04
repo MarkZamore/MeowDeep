@@ -270,13 +270,16 @@ namespace MeowDeep
         // one that fell far below it.
         internal void NoteFooting(CrewMember actor)
         {
-            if (actor.hp > 0 && WorldMap.Current && WorldMap.Current.InPit(actor.position))
+            var map = WorldMap.Current;
+            if (actor.hp > 0 && map && map.Deadly(actor.position))
             {
                 Expedition.I.FallIntoPit(actor, SafePoint(actor.position));
                 return;
             }
             if (actor.hp <= 0 || actor.reaction != CrewReaction.Normal) return;
-            if (!Finite(actor.position) || hasSafe && actor.position.y < safeFeet.y - ActorTuning.VoidDepth)
+            // A puzzle chasm that is not lethal sends the cat back to where it last stood, like a fall out of the map.
+            if (!Finite(actor.position) || hasSafe && actor.position.y < safeFeet.y - ActorTuning.VoidDepth ||
+                map && map.InPit(actor.position))
             {
                 actor.position = SafePoint(actor.position);
                 actor.velocity = actor.knockback = Vector3.zero;

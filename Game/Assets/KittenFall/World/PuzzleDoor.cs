@@ -15,6 +15,8 @@ namespace MeowDeep
         [SerializeField, Min(-1)] int platesNeeded = -1;
         [Tooltip("Сколько рычагов группы должно быть включено. -1 - все рычаги группы, 0 - рычаги не нужны.")]
         [SerializeField, Min(-1)] int leversNeeded;
+        [Tooltip("Сколько флюгеров группы должно смотреть в верную сторону. -1 - все флюгеры группы, 0 - флюгеры не нужны.")]
+        [SerializeField, Min(-1)] int vanesNeeded;
         [Tooltip("Однажды открывшись, дверь больше не закрывается, даже если груз сняли или рычаг вернули.")]
         [SerializeField] bool stayOpen;
 
@@ -40,7 +42,7 @@ namespace MeowDeep
         BoxCollider leafShape;
         NavMeshObstacle obstacle;
         float progress;
-        bool warned, spoken, hushed;
+        bool spoken, hushed;
 
         public int PlatesNeeded
         {
@@ -52,6 +54,12 @@ namespace MeowDeep
         {
             get => leversNeeded;
             set => leversNeeded = Mathf.Max(-1, value);
+        }
+
+        public int VanesNeeded
+        {
+            get => vanesNeeded;
+            set => vanesNeeded = Mathf.Max(-1, value);
         }
 
         public bool StayOpen
@@ -119,24 +127,14 @@ namespace MeowDeep
             else hushed = true;
         }
 
-        bool Ready()
-        {
-            Count(out int pressed, out int plates, out int on, out int levers);
-            return MechanismRules.DoorOpen(pressed, plates, platesNeeded, on, levers, leversNeeded, false, false);
-        }
+        bool Ready() => MechanismRules.Met(Count(), platesNeeded, leversNeeded, vanesNeeded);
 
         protected override bool Evaluate(WorldState state, float dt)
         {
-            Count(out int pressed, out int plates, out int on, out int levers);
-            if (!warned && (platesNeeded > plates || leversNeeded > levers))
-            {
-                warned = true;
-                Debug.LogWarning($"MeowDeep: {name} needs {platesNeeded} plates and {leversNeeded} levers, " +
-                    $"but group '{Group}' has {plates} and {levers}.", this);
-            }
-            if (voiceWord == VoiceCommand.None)
-                return MechanismRules.DoorOpen(pressed, plates, platesNeeded, on, levers, leversNeeded, Active, stayOpen);
-            bool ready = MechanismRules.DoorOpen(pressed, plates, platesNeeded, on, levers, leversNeeded, false, false);
+            var group = Count();
+            WarnIfShort(group, platesNeeded, leversNeeded, vanesNeeded);
+            bool ready = MechanismRules.Met(group, platesNeeded, leversNeeded, vanesNeeded);
+            if (voiceWord == VoiceCommand.None) return stayOpen && Active || ready;
             bool open = VoiceRules.LockedDoorOpen(ready, Active, stayOpen, spoken, hushed);
             spoken = hushed = false;
             return open;

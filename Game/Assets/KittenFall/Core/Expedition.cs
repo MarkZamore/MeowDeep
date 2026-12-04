@@ -261,6 +261,7 @@ namespace MeowDeep
             State.items = Array.Empty<Relic>();
             State.props = Array.Empty<PropState>();
             State.switches = Array.Empty<bool>();
+            State.values = Array.Empty<int>();
             ForgetSouls();
             State.sockets = State.fusedParts = 0;
             State.exitOpen = false;
@@ -326,7 +327,7 @@ namespace MeowDeep
             ChestRules.Layout(State, map.chests.Length);
             CreateItems(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
-            State.switches = Mechanism.Collect(map.gameObject.scene);
+            State.switches = Mechanism.Collect(map.gameObject.scene, out State.values);
             State.transitioning = false;
             BroadcastSoon();
         }

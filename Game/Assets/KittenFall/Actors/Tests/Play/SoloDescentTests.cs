@@ -360,6 +360,12 @@ namespace MeowDeep.Tests
                 yield return Use(StationKind.Gate, 0, () => Session.State.gateOpen);
                 if (floor < 5)
                 {
+                    // The room puzzles have their own tests: open the pedestal and wait for its cage to sink.
+                    Assert.AreEqual(1, PuzzlePedestal.ReleaseAll(WorldMap.Current.gameObject.scene), "The artifact waits in a caged pedestal.");
+                    var cage = UnityEngine.Object.FindAnyObjectByType<PuzzlePedestal>();
+                    float opened = Time.realtimeSinceStartup + 5f;
+                    while (cage.Progress < 1f && Time.realtimeSinceStartup < opened) yield return null;
+                    Assert.That(cage.Progress, Is.EqualTo(1f));
                     yield return Use(StationKind.Part, floor);
                     Assert.That(Cat.held, Is.EqualTo(floor));
                     yield return Use(StationKind.HandIn);

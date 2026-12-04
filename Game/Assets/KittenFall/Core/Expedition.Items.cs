@@ -94,8 +94,14 @@ namespace MeowDeep
             }
         }
 
-        static Vector3 Home(WorldMap map, int id) =>
-            id == 6 ? map.key : id - 1 < map.parts.Length ? map.parts[id - 1] : map.handIn;
+        // Where an artifact rests at the start of the floor and returns when lost: a puzzle pedestal of the
+        // scene that holds it, otherwise the spot of the floor art.
+        internal static Vector3 Home(WorldMap map, int id)
+        {
+            var pedestal = PuzzlePedestal.Holding(id, map.gameObject.scene);
+            if (pedestal) return pedestal.Spot;
+            return id == 6 ? map.key : id - 1 < map.parts.Length ? map.parts[id - 1] : map.handIn;
+        }
 
         Relic Item(int id) => Array.Find(State.items, value => value.id == id);
 
@@ -108,7 +114,8 @@ namespace MeowDeep
         void Pick(CrewMember actor, int id)
         {
             var item = Item(id);
-            if (!RelicRules.Take(actor, item)) return;
+            // An artifact on the pedestal of an unsolved puzzle stays under its cover.
+            if (PuzzlePedestal.Locks(item) || !RelicRules.Take(actor, item)) return;
             if (State.floor == 5 && id == 5) State.finalArtifactTaken = true;
             actor.carryElapsed = 0;
             Soundscape.Pickup(item.position);
@@ -194,7 +201,7 @@ namespace MeowDeep
         {
             var flat = Quaternion.Euler(0, actor.yaw, 0);
             var carried = ActorTuning.Horizontal(actor.velocity) + actor.knockback;
-            if (WorldMap.Current && WorldMap.Current.pits.Length > 0 &&
+            if (WorldMap.Current && WorldMap.Current.HasPits &&
                 UnityEngine.AI.NavMesh.SamplePosition(actor.position, out var ground, 1f, UnityEngine.AI.NavMesh.AllAreas))
             {
                 item.safeFloor = ground.position;
@@ -409,6 +416,10 @@ namespace MeowDeep
                     break;
                 case StationKind.Incubator:
                     UseIncubator(actor, target.GetComponentInParent<Incubator>());
+                    break;
+                case StationKind.Vane:
+                    var vane = target.GetComponentInParent<WeatherVane>();
+                    if (vane && vane.Turn()) BroadcastSoon();
                     break;
                 case StationKind.Socket:
                     var held = Item(actor.held);

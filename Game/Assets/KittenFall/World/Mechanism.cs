@@ -4,9 +4,10 @@ using UnityEngine.SceneManagement;
 
 namespace MeowDeep
 {
-    // A room puzzle part with an on/off state: a pressure plate, a lever or a door. Parts of one group in one
-    // scene work together, so a door counts the plates and levers of its group, for example of its room.
-    // The host evaluates every part and sends the states in the snapshot. Guests only show them.
+    // A room puzzle part with an on/off state: a pressure plate, a lever, a weather vane, a door, a bridge or an
+    // artifact pedestal. Parts of one group in one scene work together, so a door counts the plates, levers and
+    // vanes of its group, for example of its room. The host evaluates every part and sends the states in the
+    // snapshot. Guests only show them.
     public abstract class Mechanism : MonoBehaviour
     {
         [Tooltip("Группа механизмов. Дверь учитывает плиты и рычаги своей группы в этой сцене, например одной комнаты.")]
@@ -22,7 +23,7 @@ namespace MeowDeep
         static Scene indexedScene;
 
         Vector3 spawnPosition;
-        bool shown;
+        bool shown, warned;
 
         public int Id { get; private set; }
         public bool Active { get; private set; }
@@ -33,8 +34,14 @@ namespace MeowDeep
             set => group = value ?? "";
         }
 
-        // Plates and levers are evaluated before the doors that count them.
+        // Plates, levers and vanes are evaluated before the doors, bridges and pedestals that count them.
         protected virtual int Pass => 0;
+
+        // Extra state beyond on/off, such as the heading of a weather vane. The host sends it in the snapshot.
+        protected virtual int Value => 0;
+
+        // Guests: the host's extra state for this part.
+        protected virtual void Receive(int value) { }
 
         static bool Simulated => !Expedition.I || Expedition.I.IsHost;
 
@@ -58,6 +65,7 @@ namespace MeowDeep
             var state = Expedition.I.State;
             if (state.scene != gameObject.scene.name || state.switches == null) return;
             Ensure(gameObject.scene);
+            if (Id > 0 && state.values != null && Id <= state.values.Length) Receive(state.values[Id - 1]);
             if (Id > 0 && Id <= state.switches.Length) Set(state.switches[Id - 1]);
         }
 
@@ -111,11 +119,18 @@ namespace MeowDeep
         }
 
         // Host: every part of a freshly loaded map starts off.
-        public static bool[] Collect(Scene scene)
+        public static bool[] Collect(Scene scene) => Collect(scene, out _);
+
+        public static bool[] Collect(Scene scene, out int[] values)
         {
             indexed.Clear();
             Ensure(scene);
-            foreach (var part in indexed) part.Set(false);
+            values = new int[indexed.Count];
+            foreach (var part in indexed)
+            {
+                part.Set(false);
+                values[part.Id - 1] = part.Value;
+            }
             return new bool[indexed.Count];
         }
 
@@ -124,33 +139,54 @@ namespace MeowDeep
         {
             Ensure(scene);
             if (state.switches == null || state.switches.Length != indexed.Count) state.switches = new bool[indexed.Count];
+            if (state.values == null || state.values.Length != indexed.Count) state.values = new int[indexed.Count];
             for (int pass = 0; pass < 2; pass++)
                 foreach (var part in indexed)
                 {
                     if (!part || part.Pass != pass) continue;
                     part.Set(part.Evaluate(state, dt));
                     state.switches[part.Id - 1] = part.Active;
+                    state.values[part.Id - 1] = part.Value;
                 }
         }
 
-        // How many plates and levers of a group are in this part's scene and how many of them are on.
-        protected void Count(out int pressed, out int plates, out int on, out int levers)
+        // How many plates, levers and vanes of this part's group are in its scene and how many of them are on.
+        // A pressed decoy plate is counted apart and spoils the group.
+        protected MechanismRules.Tally Count()
         {
-            pressed = plates = on = levers = 0;
+            var group = new MechanismRules.Tally();
             foreach (var part in live)
             {
                 if (!part || part.gameObject.scene != gameObject.scene || part.Group != Group) continue;
-                if (part is PressurePlate)
+                switch (part)
                 {
-                    plates++;
-                    if (part.Active) pressed++;
-                }
-                else if (part is PuzzleLever)
-                {
-                    levers++;
-                    if (part.Active) on++;
+                    case PressurePlate { Decoy: true }:
+                        if (part.Active) group.decoys++;
+                        break;
+                    case PressurePlate:
+                        group.plates++;
+                        if (part.Active) group.pressed++;
+                        break;
+                    case PuzzleLever:
+                        group.levers++;
+                        if (part.Active) group.on++;
+                        break;
+                    case WeatherVane:
+                        group.vanes++;
+                        if (part.Active) group.aimed++;
+                        break;
                 }
             }
+            return group;
+        }
+
+        // A door, bridge or pedestal asked for more parts than its group has.
+        protected void WarnIfShort(in MechanismRules.Tally group, int platesNeeded, int leversNeeded, int vanesNeeded)
+        {
+            if (warned || platesNeeded <= group.plates && leversNeeded <= group.levers && vanesNeeded <= group.vanes) return;
+            warned = true;
+            Debug.LogWarning($"MeowDeep: {name} needs {platesNeeded} plates, {leversNeeded} levers and {vanesNeeded} vanes, " +
+                $"but group '{Group}' has {group.plates}, {group.levers} and {group.vanes}.", this);
         }
     }
 }

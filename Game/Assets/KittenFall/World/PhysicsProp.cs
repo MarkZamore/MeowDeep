@@ -21,7 +21,8 @@ namespace MeowDeep
         Rigidbody body;
         Vector3 spawnPosition;
         Quaternion spawnRotation;
-        bool authoredKinematic, followed;
+        bool authoredKinematic, jointed, followed;
+        int warps, shownWarp;
 
         public int Id { get; private set; }
         public Rigidbody Body => body ? body : body = GetComponent<Rigidbody>();
@@ -33,11 +34,18 @@ namespace MeowDeep
 
         static bool Simulated => !Expedition.I || Expedition.I.IsHost;
 
+        // Every prop that is enabled now, in every loaded scene.
+        internal static IReadOnlyList<PhysicsProp> Live => live;
+
+        // A free load that a cat can carry, not a lever handle or another part held by a joint.
+        internal bool Loose => !authoredKinematic && !jointed;
+
         void Awake()
         {
             spawnPosition = transform.position;
             spawnRotation = transform.rotation;
             authoredKinematic = Body.isKinematic;
+            jointed = GetComponent<Joint>();
             Body.mass = weight;
         }
 
@@ -64,7 +72,7 @@ namespace MeowDeep
                 Body.isKinematic = kinematic;
                 Body.interpolation = host ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
             }
-            if (host && (Body.position.y < spawnPosition.y - 60f || WorldMap.Current && WorldMap.Current.InPit(Body.position))) Respawn();
+            if (host && (Body.position.y < spawnPosition.y - 60f || WorldMap.Current && WorldMap.Current.InPit(Body.position))) ReturnToStart();
         }
 
         void LateUpdate()
@@ -77,14 +85,18 @@ namespace MeowDeep
             foreach (var entry in state.props)
                 if (entry.id == Id) { pose = entry; break; }
             if (pose == null) return;
-            float blend = followed ? 1f - Mathf.Exp(-18f * Time.deltaTime) : 1f;
+            float blend = followed && pose.warp == shownWarp ? 1f - Mathf.Exp(-18f * Time.deltaTime) : 1f;
+            shownWarp = pose.warp;
             transform.SetPositionAndRotation(Vector3.Lerp(transform.position, pose.position, blend),
                 Quaternion.Slerp(transform.rotation, pose.rotation, blend));
             followed = true;
         }
 
-        void Respawn()
+        // Host: the prop jumps back to where the scene placed it, for example out of a pit or off a puzzle route.
+        // Guests snap to it instead of sliding across the room.
+        internal void ReturnToStart()
         {
+            warps++;
             Body.linearVelocity = Body.angularVelocity = Vector3.zero;
             Body.position = spawnPosition;
             Body.rotation = spawnRotation;
@@ -138,6 +150,7 @@ namespace MeowDeep
                 if (!prop) continue;
                 entry.position = prop.Body.position;
                 entry.rotation = prop.Body.rotation;
+                entry.warp = prop.warps;
             }
         }
     }

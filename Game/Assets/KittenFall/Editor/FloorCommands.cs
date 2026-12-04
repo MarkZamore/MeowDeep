@@ -77,6 +77,9 @@ namespace MeowDeep.EditorTools
         [MenuItem(Reassemble)]
         public static void RebuildFromLayouts() => Rebuild(Floors);
 
+        // Rebuilds only the given floors from their saved layouts.
+        internal static void RebuildFloors(params int[] floors) => Rebuild(floors);
+
         [MenuItem(Visibility, true)]
         static bool CanBakeVisibility() => CanBake() && SceneManager.loadedSceneCount == 1;
 

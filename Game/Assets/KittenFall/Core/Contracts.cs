@@ -148,6 +148,7 @@ namespace MeowDeep
         public int id;
         public Vector3 position;
         public Quaternion rotation = Quaternion.identity;
+        public int warp; // Incremented by the host when the prop jumps, for example back to its start: guests snap.
     }
 
     // A loose item that is not an artifact. Items in a
@@ -247,6 +248,8 @@ namespace MeowDeep
         public PropState[] props = Array.Empty<PropState>();
         // On/off state of every plate, lever and door of the map, by mechanism id - 1.
         public bool[] switches = Array.Empty<bool>();
+        // Extra state of a part beyond on/off, such as the heading of a weather vane, by mechanism id - 1.
+        public int[] values = Array.Empty<int>();
         public Loot[] loot = Array.Empty<Loot>();
         public int nextLoot;
         public Vector3 enemyPosition;
@@ -266,7 +269,7 @@ namespace MeowDeep
             if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || !ChestRules.Valid(this) ||
                 winners == null || winners.Length > 6) return false;
             if (items == null || Array.Exists(items, item => item == null || !item.ValidMotion())) return false;
-            if (switches == null || switches.Length > 1024) return false;
+            if (switches == null || switches.Length > 1024 || values == null || values.Length > 1024) return false;
             if (doorAngles == null || doorAngles.Length > FloorDoor.MaxDoors ||
                 Array.Exists(doorAngles, value => float.IsNaN(value) || value < -1.01f || value > 1.01f)) return false;
             if (doorDebris == null || doorDebris.Length > FloorDoor.MaxDoors || Array.Exists(doorDebris, debris => debris == null ||
@@ -287,7 +290,7 @@ namespace MeowDeep
     }
 
     // Append only: scenes and prefabs store these as numbers.
-    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot, KeyChest, Door, Gate, Departure }
+    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot, KeyChest, Door, Gate, Departure, Vane }
 
     public static class GameIdentity
     {

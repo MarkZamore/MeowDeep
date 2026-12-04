@@ -5,6 +5,7 @@ namespace MeowDeep
 {
     // A floor plate that is pressed while enough weight rests on it: a crate, a stack or, if allowed, a cat.
     // The box collider on the root is the plate. The host weighs the loose bodies lying on its top.
+    // A decoy plate is a wrong answer: pressing it keeps its group unsolved.
     [DisallowMultipleComponent]
     [RequireComponent(typeof(BoxCollider))]
     public sealed class PressurePlate : Mechanism
@@ -14,6 +15,9 @@ namespace MeowDeep
         [SerializeField, Min(.1f)] float minWeight = 5f;
         [Tooltip("Сколько килограммов добавляет кот, стоящий на плите. 0 - плиту нажимают только предметы.")]
         [SerializeField, Min(0f)] float catWeight;
+        [Tooltip("Ложная плита: дверь, мост и пьедестал группы не считают её среди нужных плит, а пока она нажата, " +
+            "условия группы не выполнены.")]
+        [SerializeField] bool decoy;
         [Tooltip("Сколько секунд плита остаётся нажатой после того, как груз сняли. Не даёт ей мигать, пока ящик качается.")]
         [SerializeField, Min(0f)] float releaseDelay = .25f;
         [Tooltip("Верх плиты, который опускается при нажатии.")]
@@ -33,6 +37,12 @@ namespace MeowDeep
         {
             get => minWeight;
             set => minWeight = Mathf.Max(.1f, value);
+        }
+
+        public bool Decoy
+        {
+            get => decoy;
+            set => decoy = value;
         }
 
         public float CatWeight

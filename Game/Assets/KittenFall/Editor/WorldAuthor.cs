@@ -158,7 +158,9 @@ namespace MeowDeep.EditorTools
             Physics.SyncTransforms();
             var shapes=new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(root.transform,Physics.AllLayers,NavMeshCollectGeometry.PhysicsColliders,0,new List<NavMeshBuildMarkup>(),shapes);
-            shapes.RemoveAll(s=>s.component is Collider hit && (hit.isTrigger || hit.GetComponentInParent<FloorDoor>() || hit.GetComponentInParent<PhysicsProp>()));
+            // Doors, loose props and the turning bridge of a puzzle move, so they are no ground for the watchers.
+            shapes.RemoveAll(s=>s.component is Collider hit && (hit.isTrigger || hit.GetComponentInParent<FloorDoor>() ||
+                hit.GetComponentInParent<PhysicsProp>() || hit.GetComponentInParent<PuzzleBridge>()));
             int water=LayerMask.NameToLayer("Water");
             for(int i=0;i<shapes.Count;i++)
             {
@@ -168,6 +170,22 @@ namespace MeowDeep.EditorTools
                 if (modifier && modifier.overrideArea) s.area = modifier.area;
                 if (s.component.gameObject.layer == water) s.area = NavMesh.GetAreaFromName("Not Walkable");
                 shapes[i] = s;
+            }
+            // Nor is the floor of a puzzle chasm: a thin unwalkable slab over its floor. A bank or island standing in
+            // the chasm rises above the slab, so its top stays walkable.
+            foreach (var pit in root.GetComponentsInChildren<PuzzlePit>())
+            {
+                var box = pit.GetComponent<BoxCollider>();
+                var size = Vector3.Scale(box.size, pit.transform.lossyScale);
+                var bottom = pit.transform.TransformPoint(box.center - Vector3.up * box.size.y * .5f);
+                float slab = Mathf.Min(size.y, .55f);
+                shapes.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    transform = Matrix4x4.TRS(bottom + pit.transform.up * slab * .5f, pit.transform.rotation, Vector3.one),
+                    size = new Vector3(size.x, slab, size.z),
+                    area = NavMesh.GetAreaFromName("Not Walkable")
+                });
             }
             var bounds=new Bounds(root.transform.position,Vector3.zero);
             foreach (var collider in root.GetComponentsInChildren<Collider>())

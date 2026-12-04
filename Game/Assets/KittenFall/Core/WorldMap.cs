@@ -14,7 +14,16 @@ namespace MeowDeep
             guardPatrol = Array.Empty<Vector3>();
         public ExpeditionChest[] chests = Array.Empty<ExpeditionChest>();
         public Collider[] pits = Array.Empty<Collider>();
-        public bool InPit(Vector3 point, bool includeSpaceAbove = false)
+        // A pit of the floor art or of a puzzle prefab: whatever falls in leaves the play area.
+        public bool InPit(Vector3 point, bool includeSpaceAbove = false) =>
+            InFloorPit(point, includeSpaceAbove) || PuzzlePit.At(point, includeSpaceAbove);
+
+        // A cat that sinks here dies until the next floor. A puzzle pit that is not lethal only sends it back.
+        public bool Deadly(Vector3 point) => InFloorPit(point, false) || PuzzlePit.At(point) is { Lethal: true };
+
+        public bool HasPits => pits.Length > 0 || PuzzlePit.Any;
+
+        bool InFloorPit(Vector3 point, bool includeSpaceAbove)
         {
             foreach (var pit in pits)
             {

@@ -6,10 +6,11 @@ using static MeowDeep.EditorTools.JamAssets;
 
 namespace MeowDeep.EditorTools
 {
-    // Placeholder prefabs of the room puzzles: a pressure plate, a lever and a door that sinks into the floor.
+    // Placeholder prefabs of the room puzzles: a pressure plate, a lever and a door that sinks into the floor,
+    // and the four floor puzzles built from them (see PuzzleAssets.Floors.cs).
     // They are created only when missing, so final art saved over them survives a full regeneration.
     // Put them into a room in the Unity Editor and give the parts of one puzzle the same group.
-    public static class PuzzleAssets
+    public static partial class PuzzleAssets
     {
         internal const string PlatePrefab = "Assets/Environment/Props/PressurePlate.prefab";
         internal const string LeverPrefab = "Assets/Environment/Props/Lever.prefab";
@@ -23,6 +24,7 @@ namespace MeowDeep.EditorTools
             if (!AssetDatabase.LoadAssetAtPath<GameObject>(PlatePrefab)) BuildPlate();
             if (!AssetDatabase.LoadAssetAtPath<GameObject>(LeverPrefab)) BuildLever();
             if (!AssetDatabase.LoadAssetAtPath<GameObject>(DoorPrefab)) BuildDoor();
+            EnsureFloorPuzzles();
         }
 
         public static void Install() => EnsurePrefabs();

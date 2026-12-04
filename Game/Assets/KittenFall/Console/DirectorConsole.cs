@@ -14,7 +14,7 @@ namespace MeowDeep
     public sealed class DirectorConsole : MonoBehaviour
     {
         public const string CameraHelp = "cam free|stop|exit|list|replay\ncam mark|unmark|go|save|load <имя>\ncam fly A B <сек> | path A,B,C <сек>\ncam follow <id> <behind|side|front> | orbit <id> <угол> <сек>\ncam fov <10-140> | hud on|off | record <имя|status|save|stop>";
-        const string ArtifactHelp = "artifact spawn <all|hot|noisy|voice|heavy|flash> | take <вид>\nartifact drop|fuse|exit|status|clear";
+        const string ArtifactHelp = "artifact spawn <all|hot|noisy|voice|heavy|flash> | take <вид>\nartifact drop|fuse|exit|unlock|status|clear";
         const string AiHelp = "ai vision|proximity|noise|all <on|off>\nai status";
         const string VoiceHelp = "voice status | say <фраза> | lang <ru|en|kk> | commands";
         const string DeveloperOnly = "Нужна роль dev.";
@@ -376,6 +376,10 @@ namespace MeowDeep
                         return $"F {Mask(s.floor == 5 ? s.delivered & 15 : 0)}, G {Mask(s.sockets)}, " +
                             $"ключ H {(s.items.Any(p => p.id == 6 && p.active) || s.exitOpen ? "создан" : "ожидает")}, C/D {(s.exitOpen ? "принято/открыто" : "ожидает/закрыто")}";
                     }
+                    if (op == "unlock" && a.Length == 2)
+                        return PuzzlePedestal.ReleaseAll(WorldMap.Current.gameObject.scene) > 0
+                            ? "Головоломка этажа считается решённой, артефакт можно взять."
+                            : "На этаже нет запертого пьедестала.";
                     if (a.Length == 3 && (op == "spawn" || op == "take") ||
                         a.Length == 2 && (op == "drop" || op == "clear" || op == "fuse" || op == "exit"))
                         return Game.CheatArtifact(id, op, a.Length == 3 ? a[2] : "");

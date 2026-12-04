@@ -43,6 +43,56 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void AGroupIsSolvedOnlyWithItsRealPlatesAndNoDecoy()
+        {
+            // Floor 1: two real plates and three decoys.
+            var group = new MechanismRules.Tally { plates = 2, pressed = 2 };
+            Assert.True(MechanismRules.Met(group, -1, 0, -1), "Both real plates pressed solve the plates puzzle.");
+            group.pressed = 1;
+            Assert.False(MechanismRules.Met(group, -1, 0, -1), "One real plate is not enough.");
+            group.pressed = 2;
+            group.decoys = 1;
+            Assert.False(MechanismRules.Met(group, -1, 0, -1), "A pressed decoy spoils the answer.");
+
+            var vanes = new MechanismRules.Tally { vanes = 3, aimed = 2 };
+            Assert.False(MechanismRules.Met(vanes, 0, 0, -1), "Every vane must point the right way.");
+            vanes.aimed = 3;
+            Assert.True(MechanismRules.Met(vanes, 0, 0, -1));
+            Assert.True(MechanismRules.Met(new MechanismRules.Tally(), -1, 0, -1), "An empty group asks for nothing.");
+        }
+
+        [Test]
+        public void APedestalStaysOpenOnceSolved()
+        {
+            Assert.False(MechanismRules.Latched(false, false));
+            Assert.True(MechanismRules.Latched(true, false));
+            Assert.True(MechanismRules.Latched(false, true), "Taking a crate off later does not lock the artifact again.");
+        }
+
+        [Test]
+        public void ABridgeTurnsOnlyFromRestAndWhileNobodyStandsOnIt()
+        {
+            Assert.True(MechanismRules.BridgeTurned(true, false, true, false), "A pulled lever turns a clear bridge.");
+            Assert.False(MechanismRules.BridgeTurned(true, false, true, true), "A cat on the deck holds the bridge.");
+            Assert.False(MechanismRules.BridgeTurned(true, false, false, false), "A bridge still swinging back finishes first.");
+            Assert.True(MechanismRules.BridgeTurned(true, true, false, true), "A started turn does not stop for a cat.");
+            Assert.False(MechanismRules.BridgeTurned(false, true, true, false), "Returning the lever turns it back.");
+        }
+
+        [Test]
+        public void AVaneStepsClockwiseThroughItsCompassPoints()
+        {
+            Assert.AreEqual(Compass.East, MechanismRules.NextHeading(Compass.North, false));
+            Assert.AreEqual(Compass.North, MechanismRules.NextHeading(Compass.West, false), "The arrow comes round to north.");
+            Assert.AreEqual(Compass.NorthEast, MechanismRules.NextHeading(Compass.North, true));
+            Assert.AreEqual(Compass.North, MechanismRules.NextHeading(Compass.NorthWest, true));
+            Assert.AreEqual(Compass.North, MechanismRules.Snap(Compass.NorthEast, false));
+            Assert.AreEqual(Compass.South, MechanismRules.Snap(Compass.SouthWest, false), "Four points have no diagonals.");
+            Assert.AreEqual(90f, MechanismRules.Bearing(Compass.East));
+            Assert.AreEqual(270f, MechanismRules.Bearing(Compass.West));
+        }
+
+        [Test]
         public void TheLeafSinksSmoothly()
         {
             Assert.AreEqual(0f, MechanismRules.Ease(-1f));

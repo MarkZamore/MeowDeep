@@ -138,10 +138,10 @@ namespace MeowDeep
             var map = WorldMap.Current;
             if (map && map.InPit(item.position))
             {
-                var home = item is Relic relic ? (relic.id == 6 ? map.key : map.parts[relic.id - 1]) : map.spawns[0];
+                var home = item is Relic relic ? Expedition.Home(map, relic.id) : map.spawns[0];
                 game.ReturnFromPit(item, item.hasSafeFloor ? item.safeFloor : home);
             }
-            else if (map && map.pits.Length > 0 && UnityEngine.AI.NavMesh.SamplePosition(item.position,
+            else if (map && map.HasPits && UnityEngine.AI.NavMesh.SamplePosition(item.position,
                 out var ground, .9f, UnityEngine.AI.NavMesh.AllAreas) && !map.InPit(ground.position))
             {
                 item.hasSafeFloor = true;
