@@ -26,16 +26,16 @@ namespace MeowDeep
         int introIncoming = -1;
         AsyncOperation introMenu;
         AudioSource narrator;
-        GUIStyle slideNumberStyle;
-        const int IntroDuration = 58;
-        static readonly (string text, int start)[] Intro = {
+        Texture2D[] introSlides;
+        const int IntroDuration = 60;
+        static readonly (string text, double start)[] Intro = {
             ("Когда-то рядом жили два королевства. Крысы и коты. У котов процветала магия, а крысы годами копили зависть.", 0),
             ("Однажды крысиные лазутчики пробрались во владения котов и выкрали древние свитки и сияющие кристаллы.", 7),
-            ("Крысы исказили кошачью магию и влили её в своих воинов. Они стали бессмертными чудовищами, потеряв разум.", 14),
-            ("Началась война. Магия котов не могла остановить чудовищ. Один за другим горели города.", 22),
-            ("Совет Высших котов собрал последние силы и загнал чудовищ глубоко под землю вместе с запретной магией, запечатав проход руной.", 29),
-            ("Столетиями хранители берегли печать. На очередном обходе они увидели, как она треснула. Камень под лапами рухнул, и весь отряд провалился под землю.", 39),
-            ("Пролом остался слишком высоко. Оставаться на месте было опасно, и коты пошли в темноту искать другой выход.", 50),
+            ("Крысы исказили кошачью магию и влили её в своих воинов. Они стали бессмертными чудовищами, потеряв разум.", 16.5),
+            ("Крысы начали войну. Магия котов не могла остановить чудовищ. Один за другим горели города.", 26.5),
+            ("Совет Высших котов собрал последние силы и загнал чудовищ глубоко под землю вместе с запретной магией, запечатав проход руной.", 32),
+            ("Столетиями хранители берегли печать. На очередном обходе они увидели, как она треснула. Камень под лапами рухнул, и весь отряд провалился под землю.", 43.5),
+            ("Пролом остался слишком высоко. Оставаться на месте было опасно, и коты пошли в темноту искать другой выход.", 52.5),
         };
         public static bool BlocksInput => (instance && instance.active) || consumedFrame == Time.frameCount;
 
@@ -161,6 +161,12 @@ namespace MeowDeep
         {
             canSkip = true;
             tone = Color.black;
+            if (introSlides == null)
+            {
+                introSlides = new Texture2D[Intro.Length];
+                for (int i = 0; i < introSlides.Length; i++)
+                    introSlides[i] = Resources.Load<Texture2D>($"MeowCinema/Intro{i + 1}");
+            }
             if (!narrator)
             {
                 narrator = gameObject.AddComponent<AudioSource>();
@@ -169,7 +175,7 @@ namespace MeowDeep
                 narrator.bypassReverbZones = true;
             }
             narrator.outputAudioMixerGroup = Soundscape.VoiceGroup;
-            narrator.clip = Resources.Load<AudioClip>("MeowCinema/Voice/Intro58");
+            narrator.clip = Resources.Load<AudioClip>("MeowCinema/Voice/Intro60");
             if (!narrator.clip) Debug.LogWarning("Missing MeowDeep intro narration.", this);
             double start = IntroClock() + (narrator.clip ? .05 : 0);
             if (narrator.clip) narrator.PlayScheduled(start);
@@ -269,20 +275,12 @@ namespace MeowDeep
             if (caption >= 0)
             {
                 GUI.color = Color.white;
-                GUI.DrawTexture(rect, Texture2D.whiteTexture);
-                slideNumberStyle ??= new GUIStyle(GUI.skin.label)
-                {
-                    font = GameTypography.Font, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold
-                };
-                slideNumberStyle.fontSize = Mathf.Clamp(Screen.width / 21, 20, 96);
-                slideNumberStyle.normal.textColor = Color.black;
                 int outgoing = introIncoming >= 0 ? introIncoming - 1 : caption;
-                GUI.Label(rect, $"Слайд №{outgoing + 1}", slideNumberStyle);
-                if (introIncoming >= 0)
+                if (introSlides[outgoing]) GUI.DrawTexture(rect, introSlides[outgoing], ScaleMode.ScaleAndCrop);
+                if (introIncoming >= 0 && introSlides[introIncoming])
                 {
                     GUI.color = new Color(1, 1, 1, blend);
-                    GUI.DrawTexture(rect, Texture2D.whiteTexture);
-                    GUI.Label(rect, $"Слайд №{introIncoming + 1}", slideNumberStyle);
+                    GUI.DrawTexture(rect, introSlides[introIncoming], ScaleMode.ScaleAndCrop);
                     GUI.color = Color.white;
                 }
 
@@ -291,18 +289,18 @@ namespace MeowDeep
                     font = GameTypography.Font, alignment = TextAnchor.MiddleCenter, wordWrap = true
                 };
                 subtitleStyle.fontSize = Mathf.Max(12, Mathf.RoundToInt(Mathf.Min(Screen.height / 30f, Screen.width / 45f)));
-                subtitleStyle.normal.textColor = Color.black;
+                subtitleStyle.normal.textColor = Color.white;
                 string line = Intro[caption].text;
                 float width = rect.width * .88f;
                 float height = subtitleStyle.CalcHeight(new GUIContent(line), width);
                 float pad = subtitleStyle.fontSize * .5f;
                 var box = new Rect((rect.width - width) / 2, rect.height * .95f - height - pad, width, height);
-                GUI.Label(box, line, subtitleStyle);
+                DrawIntroLabel(box, line, subtitleStyle);
 
                 skipStyle ??= new GUIStyle(subtitleStyle) { alignment = TextAnchor.UpperRight, wordWrap = false };
                 skipStyle.fontSize = Mathf.Max(12, subtitleStyle.fontSize * 3 / 4);
                 var corner = new Rect(0, pad, rect.width - pad * 2, skipStyle.lineHeight + pad);
-                GUI.Label(corner, "Нажмите ESC, чтобы пропустить", skipStyle);
+                DrawIntroLabel(corner, "Нажмите ESC, чтобы пропустить", skipStyle);
             }
             if (veil > 0)
             {
@@ -318,6 +316,15 @@ namespace MeowDeep
                 GUI.Label(rect,title,text);
             }
             GUI.color = oldColor; GUI.depth = oldDepth;
+        }
+
+        static void DrawIntroLabel(Rect rect, string label, GUIStyle style)
+        {
+            float offset = Mathf.Max(1, style.fontSize * .075f);
+            GUI.color = new Color(0, 0, 0, .95f);
+            GUI.Label(new Rect(rect.x + offset, rect.y + offset, rect.width, rect.height), label, style);
+            GUI.color = Color.white;
+            GUI.Label(rect, label, style);
         }
     }
 }
