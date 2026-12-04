@@ -360,7 +360,8 @@ namespace MeowDeep
                 if (actor.id == game.LocalId && camera && !ActorStage.DirectorActive)
                 {
                     eyes = camera.transform.position;
-                    view.transform.SetPositionAndRotation(camera.transform.TransformPoint(.2f, -.21f, .52f), camera.transform.rotation * tilt);
+                    // The item bobs with the steps and trails the turning view a little.
+                    ActorStage.HoldInView(view.transform, new Vector3(.2f, -.21f, .52f), tilt);
                 }
                 else
                 {

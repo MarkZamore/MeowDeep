@@ -525,7 +525,7 @@ namespace MeowDeep
                 ? now + interval : nextBroadcast + interval;
         }
 
-        void BroadcastSoon() => nextBroadcast = 0;
+        internal void BroadcastSoon() => nextBroadcast = 0;
 
         static bool NearColor(CrewMember actor, WorldMap map)
         {

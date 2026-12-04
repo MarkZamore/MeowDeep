@@ -317,7 +317,9 @@ namespace MeowDeep.Acceptance
                 var rotation=Quaternion.LookRotation(center-CrewMotion.Eyes(actor)).eulerAngles;
                 actor.yaw=rotation.y; actor.pitch=Mathf.DeltaAngle(0,rotation.x);
                 if(CrewMotion.Aim(actor)!=station) continue;
-                if(use) game.Interact(id);
+                // A door opens with the paws, not with the use key: shove its leaf away from the cat.
+                if(use && kind==StationKind.Door) station.GetComponent<FloorDoor>().Shove(game.State,center,center-actor.position);
+                else if(use) game.Interact(id);
                 return;
             }
             actor.position=original;
