@@ -1,0 +1,7 @@
+Steam Audio 4.8.1 by Valve Corporation
+https://github.com/ValveSoftware/steam-audio/releases/tag/v4.8.1
+
+MeowDeep ships the Windows x64 CPU renderer and the Unity runtime scripts.
+MeowDeep changed SteamAudioUnity.asmdef to enable the SDK for Unity 6 on Windows.
+The native plugin importer settings restrict the binaries to Windows x64.
+The Apache 2.0 license and third-party notices are in StreamingAssets/ThirdParty.

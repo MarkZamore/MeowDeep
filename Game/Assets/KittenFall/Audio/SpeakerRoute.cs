@@ -18,6 +18,8 @@ namespace MeowDeep
         // Why the chosen speakers are not playing, for the settings page.
         public static string Problem { get; private set; } = "";
         public static bool Routed => output != null && output.Live;
+        internal static AudioListener Listener => instance && instance.listener && instance.listener.isActiveAndEnabled
+            ? instance.listener : null;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Install()
@@ -83,11 +85,21 @@ namespace MeowDeep
         // Every scene brings its own camera and listener: give the active one the tap.
         void KeepTap()
         {
-            if (listener && listener.isActiveAndEnabled && Time.unscaledTime < listenerAt) return;
+            if (listener && listener.isActiveAndEnabled) return;
+            if (Time.unscaledTime < listenerAt) return;
             listenerAt = Time.unscaledTime + ListenerCheck;
-            if (!listener || !listener.isActiveAndEnabled)
-                listener = FindAnyObjectByType<AudioListener>();
-            if (listener && !listener.TryGetComponent<SpeakerTap>(out _)) listener.gameObject.AddComponent<SpeakerTap>();
+            foreach (var candidate in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+            {
+                if (!candidate.isActiveAndEnabled) continue;
+                listener = candidate;
+                listenerAt = 0f;
+                if (!listener.TryGetComponent<SpeakerTap>(out _)) listener.gameObject.AddComponent<SpeakerTap>();
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
+                if (SteamAudio.SteamAudioManager.Singleton)
+                    SteamAudio.SteamAudioManager.NotifyAudioListenerChangedTo(listener.transform);
+#endif
+                break;
+            }
         }
 
         static void Stop()

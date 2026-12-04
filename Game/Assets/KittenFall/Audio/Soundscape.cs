@@ -9,10 +9,12 @@ namespace MeowDeep
     {
         static Soundscape instance;
         AudioMixer mixer;
-        AudioMixerGroup worldGroup;
+        AudioMixerGroup worldGroup, musicGroup, interfaceGroup;
         AudioSource menu, depths, room, buttons;
+        AudioReverbZone reverb;
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         float menuTarget, depthsTarget;
+        float nextDiscovery;
         public static AudioMixerGroup VoiceGroup { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -28,10 +30,17 @@ namespace MeowDeep
             mixer = Resources.Load<AudioMixer>("MeowAudio/MeowDeep");
             worldGroup = Group("World");
             VoiceGroup = Group("Voice");
-            menu = Source("Дежурная смена", "music/menu-loop", Group("Music"));
-            depths = Source("Нижние ярусы", "music/dungeon-loop", Group("Music"));
+            musicGroup = Group("Music");
+            interfaceGroup = Group("Interface");
+            menu = Source("Дежурная смена", "music/menu-loop", musicGroup);
+            depths = Source("Нижние ярусы", "music/dungeon-loop", musicGroup);
             room = Source("Воздух", "ambience/room-tone", worldGroup);
-            buttons = Source("Пульт", null, Group("Interface"));
+            buttons = Source("Пульт", null, interfaceGroup);
+            reverb = new GameObject("Акустика этажа").AddComponent<AudioReverbZone>();
+            reverb.transform.SetParent(transform, false);
+            reverb.minDistance = 1f;
+            reverb.maxDistance = 2f;
+            reverb.reverbPreset = AudioReverbPreset.Off;
             SceneManager.sceneLoaded += Change;
         }
         void Start() { ApplyLevels(); }
@@ -61,6 +70,7 @@ namespace MeowDeep
             child.transform.SetParent(transform);
             var speaker = child.AddComponent<AudioSource>();
             speaker.playOnAwake = false;
+            speaker.bypassReverbZones = true;
             speaker.outputAudioMixerGroup = group;
             if (track != null) { speaker.clip = Clip(track); speaker.loop = true; speaker.volume = 0; }
             return speaker;
@@ -82,6 +92,14 @@ namespace MeowDeep
 
         void Change(Scene scene, LoadSceneMode mode)
         {
+            reverb.reverbPreset = scene.name switch
+            {
+                "Lobby" => AudioReverbPreset.Room,
+                "Floor1" or "Floor2" => AudioReverbPreset.StoneCorridor,
+                "Floor3" or "Floor5" => AudioReverbPreset.Stoneroom,
+                "Floor4" => AudioReverbPreset.Cave,
+                _ => AudioReverbPreset.Off
+            };
             bool dungeon = scene.name.StartsWith("Floor");
             menuTarget = scene.name == "Menu" || scene.name == "Lobby" ? .84f : 0;
             depthsTarget = dungeon ? .76f : 0;
@@ -97,8 +115,53 @@ namespace MeowDeep
                 _ => 0
             };
             if (room.volume > 0 && room.clip) room.Play();
+            DiscoverSources(FindObjectsInactive.Include);
         }
         void Update() { Fade(menu,menuTarget); Fade(depths,depthsTarget); }
+        void LateUpdate()
+        {
+            var listener = SpeakerRoute.Listener;
+            reverb.enabled = listener && reverb.reverbPreset != AudioReverbPreset.Off;
+            if (reverb.enabled) reverb.transform.position = listener.transform.position;
+            if (Time.unscaledTime >= nextDiscovery) DiscoverSources();
+        }
+
+        void DiscoverSources(FindObjectsInactive inactive = FindObjectsInactive.Exclude)
+        {
+            nextDiscovery = Time.unscaledTime + .2f;
+            foreach (var source in FindObjectsByType<AudioSource>(inactive, FindObjectsSortMode.None))
+            {
+                var scene = source.gameObject.scene.name;
+                if (scene != "Lobby" && !scene.StartsWith("Floor", System.StringComparison.Ordinal)) continue;
+                AdoptSource(source);
+            }
+        }
+
+        internal static void AdoptWorldSources(GameObject worldObject)
+        {
+            if (!instance) return;
+            foreach (var source in worldObject.GetComponentsInChildren<AudioSource>(true))
+                instance.AdoptSource(source);
+        }
+
+        void AdoptSource(AudioSource source)
+        {
+            if (source.TryGetComponent<WorldAcoustics>(out var acoustics) && acoustics.Contains(source)) return;
+            var group = source.outputAudioMixerGroup;
+            if (group && (group == musicGroup || group == interfaceGroup || group == VoiceGroup)) return;
+            if (source.GetComponentInParent<Canvas>(true) || source.GetComponentInParent<AudioListener>(true)) return;
+
+            // Preserve ranges authored for 3D sources. A plain AudioSource starts with a 500 m range.
+            if (source.spatialBlend <= 0f && source.maxDistance >= 500f)
+            {
+                source.maxDistance = 17f;
+                source.rolloffMode = AudioRolloffMode.Linear;
+            }
+            if (!group) source.outputAudioMixerGroup = worldGroup;
+            source.spatialBlend = 1f;
+            source.reverbZoneMix *= .28f;
+            BindAcoustics(source, source.volume);
+        }
         static void Fade(AudioSource source, float target)
         {
             if (target > 0 && source.clip && !source.isPlaying) source.Play();
@@ -111,47 +174,68 @@ namespace MeowDeep
             if (clip) buttons.PlayOneShot(clip);
         }
 
-        static void World(string path, Vector3 pos, float gain)
+        static void World(string path, Vector3 pos, float gain, float near, float far, float pitch = 1f)
         {
             if (!instance) return;
             var clip = instance.Clip("sfx/"+path);
             if (!clip) return;
+            var listener = SpeakerRoute.Listener;
+            if (listener && (listener.transform.position - pos).sqrMagnitude >= far * far) return;
             var obj = new GameObject(path);
             obj.transform.position = pos;
             var source = obj.AddComponent<AudioSource>();
-            source.outputAudioMixerGroup = instance.worldGroup;
-            source.spatialBlend = 1;
-            source.minDistance = 1.3f;
-            source.maxDistance = 17;
-            source.rolloffMode = AudioRolloffMode.Linear;
-            source.PlayOneShot(clip,gain);
-            Destroy(obj,clip.length+.15f);
+            ConfigureWorld(source, gain, near, far);
+            source.pitch = pitch;
+            source.clip = clip;
+            source.Play();
+            Destroy(obj, clip.length / pitch + .15f);
         }
 
         public static void Hover() { if (instance) instance.Blip("hover"); }
         public static void Click() { if (instance) instance.Blip("click"); }
-        public static void Step(Vector3 p, int seq) => World("step-stone-0"+(Mathf.Abs(seq%3)+1),p,.55f);
-        public static void Alert(Vector3 p) => World("enemy-alert",p,.9f);
-        public static void Pickup(Vector3 p) => World("ingredient-pickup",p,.85f);
+        public static void PositionVoice(AudioSource source, bool positional)
+        {
+            source.spatialBlend = positional ? 1f : 0f;
+            WorldAcoustics.SetBinaural(source, positional);
+        }
+
+        static string StepClip(int seq) => "step-stone-0" + (Mathf.Abs(seq % 3) + 1);
+        public static void Step(Vector3 p, int seq) => World(StepClip(seq), p + Vector3.up * .2f, .55f, 1.2f, 13f);
+        public static void EnemyStep(Vector3 p, int seq) => World(StepClip(seq), p + Vector3.up * .2f, .72f, 1.3f, 17f, .76f);
+        public static void Alert(Vector3 p) => World("enemy-alert", p + Vector3.up * .9f, .9f, 2f, 23f);
+        public static void Pickup(Vector3 p) => World("ingredient-pickup", p, .85f, 1f, 9f);
         // Placeholder impact of a dropped or thrown item until it has its own clip.
-        public static void Thud(Vector3 p, float gain) => World("step-stone-0"+(Mathf.Abs(Mathf.RoundToInt(p.x*7+p.z*3)%3)+1),p,Mathf.Clamp01(gain));
+        public static void Thud(Vector3 p, float gain) => World(StepClip(Mathf.RoundToInt(p.x * 7 + p.z * 3)), p, Mathf.Clamp01(gain), 1.2f, 15f);
         // A door torn off its hinges: splintering wood and a heavy knock.
-        public static void DoorBreak(Vector3 p) => World("door-break",p,1f);
+        public static void DoorBreak(Vector3 p) => World("door-break", p, 1f, 2f, 23f);
 
         public static AudioSource AttachBell(GameObject item)
         {
             if (!instance) return null;
             var source = item.AddComponent<AudioSource>();
-            source.playOnAwake = false;
             source.clip = instance.Clip("sfx/relic-bell");
+            ConfigureWorld(source, .82f, 1.3f, 14f);
+            return source;
+        }
+
+        static void ConfigureWorld(AudioSource source, float gain, float near, float far)
+        {
+            source.playOnAwake = false;
             source.outputAudioMixerGroup = instance.worldGroup;
             source.spatialBlend = 1;
             source.rolloffMode = AudioRolloffMode.Linear;
-            source.minDistance = 1.3f;
-            source.maxDistance = 12;
+            source.minDistance = near;
+            source.maxDistance = far;
             source.dopplerLevel = 0;
-            source.volume = .82f;
-            return source;
+            source.reverbZoneMix = .28f;
+            BindAcoustics(source, gain);
+        }
+
+        static void BindAcoustics(AudioSource source, float gain)
+        {
+            if (!source.TryGetComponent<WorldAcoustics>(out var acoustics))
+                acoustics = source.gameObject.AddComponent<WorldAcoustics>();
+            acoustics.Bind(source, gain);
         }
     }
 }

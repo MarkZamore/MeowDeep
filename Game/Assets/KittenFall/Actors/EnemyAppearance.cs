@@ -23,6 +23,7 @@ namespace MeowDeep
             visual.transform.localScale *= scale;
             var animator = visual.GetComponent<Animator>();
             animator.applyRootMotion = false;
+            Soundscape.AdoptWorldSources(visual);
             return animator;
         }
     }
