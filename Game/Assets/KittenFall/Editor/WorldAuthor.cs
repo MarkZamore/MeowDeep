@@ -124,11 +124,12 @@ namespace MeowDeep.EditorTools
             RenderSettings.ambientMode = AmbientMode.Skybox;
             RenderSettings.ambientIntensity = 1f;
             RenderSettings.reflectionIntensity = 1f;
-            if (floor >= 2 && floor <= 5)
+            if (floor >= 1 && floor <= 5)
             {
                 RenderSettings.ambientMode = AmbientMode.Flat;
                 RenderSettings.ambientLight = floor switch
                 {
+                    1 => new Color(.37f, .275f, .194f),
                     2 => new Color(.325f, .247f, .17f),
                     5 => new Color(.19f, .135f, .095f),
                     _ => new Color(.13f, .20f, .115f)

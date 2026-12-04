@@ -22,7 +22,7 @@ namespace MeowDeep.EditorTools
                 .GetComponent<MeshRenderer>();
             counter.gameObject.AddComponent<Station>().kind = StationKind.Shop;
             var seller = Place(layout, counter, sign.bounds.center - counter.bounds.center, "MouseSeller", 1.82f);
-            if (floor == 2 || floor == 3)
+            if (floor >= 1 && floor <= 3)
             {
                 var lamp = seller.Find("Counter lamp").GetComponent<Light>();
                 lamp.enabled = false;
