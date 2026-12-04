@@ -177,6 +177,43 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void AnEnemyLetsAStruckCatStandUpAndPausesBeforeTheNextStrike()
+        {
+            var brain = Add(EnemyKind.Possessed);
+            var actor = new CrewMember { id = "struck", position = Field + Vector3.forward * .72f };
+            var state = new WorldState { crew = new[] { actor } };
+            int Steps(float seconds) => Mathf.RoundToInt(seconds / .02f);
+
+            // A cat already lying in reach is not bitten.
+            actor.reaction = CrewReaction.Ragdoll;
+            for (int i = 0; i < Steps(1f); i++) brain.Step(state, .02f);
+            Assert.AreNotEqual("Attack", brain.Mode);
+
+            actor.reaction = CrewReaction.Normal;
+            brain.Step(state, .02f);
+            Assert.AreEqual("Attack", brain.Mode);
+            for (int i = 0; i < Steps(ActorTuning.AttackWindup) + 1; i++) brain.Step(state, .02f);
+
+            // The bite knocks the cat down: the enemy waits while it lies and gets up...
+            actor.reaction = CrewReaction.Ragdoll;
+            for (int i = 0; i < Steps(3f); i++) brain.Step(state, .02f);
+            Assert.AreNotEqual("Attack", brain.Mode);
+            actor.reaction = CrewReaction.GetUp;
+            for (int i = 0; i < Steps(1f); i++) brain.Step(state, .02f);
+            Assert.AreNotEqual("Attack", brain.Mode);
+
+            // ...and for the cooldown after it stands.
+            actor.reaction = CrewReaction.Normal;
+            for (int i = 0; i < Steps(ActorTuning.AttackCooldown) - 2; i++)
+            {
+                brain.Step(state, .02f);
+                Assert.AreNotEqual("Attack", brain.Mode, $"Struck again {i * .02f:0.00} s after standing up");
+            }
+            for (int i = 0; i < 4 && brain.Mode != "Attack"; i++) brain.Step(state, .02f);
+            Assert.AreEqual("Attack", brain.Mode);
+        }
+
+        [Test]
         public void ASearchingEnemyKeepsItsHeadingWhileTheLookAroundClipPlays()
         {
             var brain = Add(EnemyKind.Possessed);

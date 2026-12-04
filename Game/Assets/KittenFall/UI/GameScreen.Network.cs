@@ -140,14 +140,14 @@ namespace MeowDeep
             Register(id, row, select);
             bool active = focused == id;
             Theme.Control(row, active ? Theme.buttonFocused : Theme.roomCard, active);
-            float x = row.x + Mathf.Max(42, row.width * .22f);
+            float x = row.x + row.width * CardText, end = row.x + row.width * CardTextEnd;
             if (room.locked)
             {
-                GuildInterface.Draw(new Rect(row.x + 14, row.center.y - 13, 24, 26),
+                GuildInterface.Draw(new Rect(row.x + row.width * CardIconCenter - 12, row.center.y - 13, 24, 26),
                     Theme.lobbyLock, ScaleMode.ScaleToFit);
             }
-            Text(new Rect(x,row.y+3,row.xMax-x-10,29), caption, 21, Paper, TextAnchor.MiddleLeft, true);
-            Text(new Rect(x,row.y+29,row.xMax-x-12,24), RoomDetails(room), 16, Muted);
+            Text(new Rect(x,row.y+3,end-x,29), caption, 21, Paper, TextAnchor.MiddleLeft, true);
+            Text(new Rect(x,row.y+29,end-x,24), RoomDetails(room), 16, Muted);
             if (GUI.Button(row,GUIContent.none,GUIStyle.none)) Click(select);
         }
 

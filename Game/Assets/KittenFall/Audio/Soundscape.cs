@@ -10,10 +10,10 @@ namespace MeowDeep
         static Soundscape instance;
         AudioMixer mixer;
         AudioMixerGroup worldGroup, musicGroup, interfaceGroup;
-        AudioSource menu, depths, room, buttons, merchant;
+        AudioSource menu, depths, room, buttons, merchant, liftRide, liftCue;
         AudioReverbZone reverb;
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
-        float menuTarget, depthsTarget;
+        float menuTarget, depthsTarget, liftTarget;
         float nextDiscovery;
         public static AudioMixerGroup VoiceGroup { get; private set; }
 
@@ -36,6 +36,8 @@ namespace MeowDeep
             depths = Source("Нижние ярусы", "music/dungeon-loop", musicGroup);
             room = Source("Воздух", "ambience/room-tone", worldGroup);
             buttons = Source("Пульт", null, interfaceGroup);
+            liftRide = Source("Лифт", "sfx/lift-ride", worldGroup);
+            liftCue = Source("Лифт: старт и остановка", null, worldGroup);
             reverb = new GameObject("Акустика этажа").AddComponent<AudioReverbZone>();
             reverb.transform.SetParent(transform, false);
             reverb.minDistance = 1f;
@@ -117,7 +119,13 @@ namespace MeowDeep
             if (room.volume > 0 && room.clip) room.Play();
             DiscoverSources(FindObjectsInactive.Include);
         }
-        void Update() { Fade(menu,menuTarget); Fade(depths,depthsTarget); }
+        void Update()
+        {
+            Fade(menu,menuTarget); Fade(depths,depthsTarget);
+            if (liftTarget > 0 && liftRide.clip && !liftRide.isPlaying) liftRide.Play();
+            liftRide.volume = Mathf.MoveTowards(liftRide.volume, liftTarget, Time.unscaledDeltaTime * 1.6f);
+            if (liftRide.isPlaying && liftRide.volume == 0 && liftTarget == 0) liftRide.Stop();
+        }
         void LateUpdate()
         {
             var listener = SpeakerRoute.Listener;
@@ -206,6 +214,24 @@ namespace MeowDeep
         public static void Pickup(Vector3 p) => World("ingredient-pickup", p, .85f, 1f, 9f);
         // Placeholder impact of a dropped or thrown item until it has its own clip.
         public static void Thud(Vector3 p, float gain) => World(StepClip(Mathf.RoundToInt(p.x * 7 + p.z * 3)), p, Mathf.Clamp01(gain), 1.2f, 15f);
+        // The lift between floors: it starts and hums while the next floor loads (ScreenCinema), then stops.
+        public static void LiftDeparts()
+        {
+            if (!instance) return;
+            instance.LiftCue("sfx/lift-start");
+            instance.liftTarget = .8f;
+        }
+        public static void LiftArrives()
+        {
+            if (!instance) return;
+            instance.liftTarget = 0;
+            instance.LiftCue("sfx/lift-stop");
+        }
+        void LiftCue(string path)
+        {
+            var clip = Clip(path);
+            if (clip) liftCue.PlayOneShot(clip);
+        }
         // A door torn off its hinges: splintering wood and a heavy knock.
         public static void DoorBreak(Vector3 p) => World("door-break", p, 1f, 2f, 23f);
         // The altar ritual of the fifth floor: "wake" when the five artifacts rise, "word" for a new word,

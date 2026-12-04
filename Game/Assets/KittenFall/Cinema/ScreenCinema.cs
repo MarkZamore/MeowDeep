@@ -15,11 +15,9 @@ namespace MeowDeep
         Coroutine routine;
         MenuArrival arrival;
         bool active, skip, canSkip;
-        string title;
         float veil, blend;
         Color tone;
         Texture2D first, second;
-        GUIStyle text;
         GUIStyle subtitleStyle;
         GUIStyle skipStyle;
         int caption = -1;
@@ -120,7 +118,7 @@ namespace MeowDeep
             if (introMenu != null) introMenu.allowSceneActivation = true;
             introMenu = null;
             if (narrator) narrator.Stop();
-            first = second = null; title = ""; veil = blend = 0;
+            first = second = null; veil = blend = 0;
             consumedFrame = Time.frameCount;
         }
         IEnumerator Animate(float duration, Action<float> paint, bool skippable = false)
@@ -134,28 +132,108 @@ namespace MeowDeep
             }
             paint(1);
         }
+        // Shortest ride of the lift in the dark, so its sound reads as a descent even when the floor loads fast.
+        const float LiftRide = 2.8f;
+        // The floor card shown after arrival: fade in, hold, fade out.
+        const float CardIn = .6f, CardHold = 2.6f, CardOut = .9f;
+        // Longest wait in the dark for the host to place the squad on the new floor.
+        const float ArrivalWait = 10f;
+
+        static int FloorOf(string scene) =>
+            scene != null && scene.StartsWith("Floor") && int.TryParse(scene.Substring(5), out int n) && n is >= 1 and <= 5 ? n : 0;
+
         IEnumerator CrossFloor(string destination, Action arrived)
         {
             tone = Color.black;
-            var lobby = WorldMap.Current;
-            if (lobby && lobby.floor == 0 && lobby.lobbyDoor)
+            int floor = FloorOf(destination);
+            var from = WorldMap.Current;
+            // Floors 1-4 are left in the lift: the screen goes dark and the car rides down while the next floor loads.
+            bool lift = from && from.floor is >= 1 and <= 4 && floor == from.floor + 1;
+            if (from && from.floor == 0 && from.lobbyDoor)
             {
-                var door = lobby.lobbyDoor;
+                var door = from.lobbyDoor;
                 var closed = door.localRotation;
                 yield return Animate(.48f, t =>
                 {
                     if (door) door.localRotation = closed * Quaternion.Euler(0, 85f * Mathf.SmoothStep(0, 1, t), 0);
                 });
             }
-            title = int.TryParse(destination.Replace("Floor",""),out int n) && n >= 1 && n <= 5 ? GameIdentity.Floors[n] : destination;
-            yield return Animate(.7f,t=>veil=t);
+            float departed = Time.unscaledTime;
+            if (lift) Soundscape.LiftDeparts();
+            yield return Animate(lift ? 1f : .7f, t => veil = t);
             yield return new WaitForSecondsRealtime(.22f);
             yield return SceneManager.LoadSceneAsync(destination);
             arrived?.Invoke();
-            title = "";
-            yield return new WaitForSecondsRealtime(.22f);
-            yield return Animate(.7f,t=>veil=1-t);
+            // Stay dark until the host has placed the squad, so nobody sees the cats jump to their places.
+            float loaded = Time.unscaledTime;
+            while (Time.unscaledTime - loaded < ArrivalWait &&
+                   (!ActorStage.PlayerCamera || Expedition.I && Expedition.I.State.transitioning)) yield return null;
+            if (lift)
+            {
+                while (Time.unscaledTime - departed < LiftRide) yield return null;
+                Soundscape.LiftArrives();
+                yield return new WaitForSecondsRealtime(.55f);
+            }
+            else yield return new WaitForSecondsRealtime(.22f);
+            if (floor > 0) ShowFloorCard(floor);
+            yield return Animate(.7f, t => veil = 1 - t);
             ResetView();
+        }
+
+        // "Этаж N" and the floor's name over the game after arrival. It does not block input.
+        int cardFloor;
+        float cardShown = float.NegativeInfinity;
+        GUIStyle cardNumber, cardName;
+
+        void ShowFloorCard(int floor)
+        {
+            cardFloor = floor;
+            cardShown = Time.unscaledTime;
+        }
+
+        internal static string FloorCard => instance && instance.CardAlpha() > 0 ? $"Этаж {instance.cardFloor}" : "";
+
+        float CardAlpha()
+        {
+            float age = Time.unscaledTime - cardShown;
+            if (cardFloor <= 0 || age < 0 || age > CardIn + CardHold + CardOut) return 0;
+            if (age < CardIn) return Mathf.SmoothStep(0, 1, age / CardIn);
+            if (age < CardIn + CardHold) return 1;
+            return Mathf.SmoothStep(1, 0, (age - CardIn - CardHold) / CardOut);
+        }
+
+        void DrawFloorCard()
+        {
+            float alpha = CardAlpha();
+            if (alpha <= 0) return;
+            var scene = SceneManager.GetActiveScene().name;
+            if (FloorOf(scene) != cardFloor) { cardFloor = 0; return; }
+            cardNumber ??= new GUIStyle(GUI.skin.label)
+                { font = GameTypography.Font, alignment = TextAnchor.LowerCenter, fontStyle = FontStyle.Bold };
+            cardName ??= new GUIStyle(GUI.skin.label) { font = GameTypography.Font, alignment = TextAnchor.UpperCenter };
+            cardNumber.fontSize = Mathf.Clamp(Screen.height / 11, 28, 128);
+            cardName.fontSize = Mathf.Clamp(Screen.height / 24, 16, 60);
+            float middle = Screen.height * .3f;
+            var number = new Rect(0, middle - cardNumber.fontSize * 1.4f, Screen.width, cardNumber.fontSize * 1.4f);
+            var name = new Rect(0, middle + cardName.fontSize * .3f, Screen.width, cardName.fontSize * 1.6f);
+            string label = $"Этаж {cardFloor}", place = GameIdentity.Floors[cardFloor];
+            float lift = (1 - alpha) * 10f;
+            number.y += lift;
+            name.y += lift;
+            Shadowed(number, label, cardNumber, new Color(.96f, .91f, .8f, alpha), alpha);
+            Shadowed(name, place, cardName, new Color(.86f, .78f, .62f, alpha), alpha);
+            float width = Mathf.Min(Screen.width * .32f, cardNumber.fontSize * 5f);
+            GUI.color = new Color(.86f, .7f, .45f, alpha * .85f);
+            GUI.DrawTexture(new Rect((Screen.width - width) / 2, middle + cardName.fontSize * .1f, width, 2f), Texture2D.whiteTexture);
+        }
+
+        static void Shadowed(Rect rect, string text, GUIStyle style, Color color, float alpha)
+        {
+            style.normal.textColor = new Color(0, 0, 0, alpha * .75f);
+            float offset = Mathf.Max(2f, style.fontSize * .04f);
+            GUI.Label(new Rect(rect.x + offset, rect.y + offset, rect.width, rect.height), text, style);
+            style.normal.textColor = color;
+            GUI.Label(rect, text, style);
         }
         IEnumerator PlayIntro()
         {
@@ -257,9 +335,20 @@ namespace MeowDeep
 
         void OnGUI()
         {
-            if (!active) return;
+            if (!active)
+            {
+                if (cardFloor > 0)
+                {
+                    int depth = GUI.depth; Color color = GUI.color;
+                    GUI.depth = -8000;
+                    DrawFloorCard();
+                    GUI.color = color; GUI.depth = depth;
+                }
+                return;
+            }
             int oldDepth = GUI.depth; Color oldColor = GUI.color;
             GUI.depth = -9000;
+            DrawFloorCard();
             var rect = new Rect(0,0,Screen.width,Screen.height);
             if (first)
             {
@@ -308,14 +397,6 @@ namespace MeowDeep
             {
                 GUI.color = new Color(tone.r,tone.g,tone.b,veil);
                 GUI.DrawTexture(rect,Texture2D.whiteTexture);
-            }
-            if (!string.IsNullOrEmpty(title))
-            {
-                text ??= new GUIStyle(GUI.skin.label) {font=GameTypography.Font,alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
-                text.fontSize = Mathf.Clamp(Screen.height/18,18,84);
-                text.normal.textColor = Color.white;
-                GUI.color = new Color(1,1,1,Mathf.Clamp01(veil*2));
-                GUI.Label(rect,title,text);
             }
             GUI.color = oldColor; GUI.depth = oldDepth;
         }
