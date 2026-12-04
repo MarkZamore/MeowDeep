@@ -34,6 +34,9 @@ namespace MeowDeep.Acceptance
             public int openedChests, mimicChestIndex, keyChests, openDoors;
             public bool gateOpen;
             public bool finalArtifactTaken;
+            public string navigationThought;
+            public float navigationCharge;
+            public int navigationPrints;
             public ChatLine[] chat;
             public Voice[] voices;
             public Vector3 enemy;
@@ -58,6 +61,12 @@ namespace MeowDeep.Acceptance
         Key? down;
         Keyboard keyboard;
         Mouse mouse;
+        NavigationTrail Navigation()
+        {
+            var screen = FindFirstObjectByType<GameScreen>();
+            return screen ? (NavigationTrail)typeof(GameScreen).GetField("navigation",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(screen) : null;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -73,6 +82,7 @@ namespace MeowDeep.Acceptance
             driver.peerName=args[index+2];
             driver.mode=Array.IndexOf(args,"-meowInternetProbe")>=0 ? NetworkMode.Internet : NetworkMode.Lan;
             Application.runInBackground=true;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             Application.targetFrameRate=24;
             QualitySettings.vSyncCount=0;
         }
@@ -164,6 +174,25 @@ namespace MeowDeep.Acceptance
                 case "move": Tap(Key.W,Mathf.Clamp(c.value,.15f,1.2f)); break;
                 case "interact": Tap(Key.E); break;
                 case "drop": Tap(Key.Q); break;
+                case "navigation": Tap(Key.T); break;
+                case "align-navigation":
+                    var prints = GameObject.Find("Navigation Trail").GetComponent<MeshFilter>().sharedMesh.vertices;
+                    int quad = Mathf.Max(0, Mathf.Min(3, prints.Length / 4 - 1)) * 4;
+                    if (prints.Length < 4) throw new InvalidOperationException("No paw prints to frame");
+                    AimAt(session.State.Find(session.LocalId), (prints[quad] + prints[quad + 2]) * .5f);
+                    break;
+                case "navigation-screenshot":
+                    ScreenCapture.CaptureScreenshot(Path.Combine(channel, c.text + ".png"));
+                    break;
+                case "take-navigation-keys":
+                    RequireHost();
+                    for (int chest = 0; chest < WorldMap.Current.chests.Length; chest++)
+                    {
+                        if (ChestRules.KeyAt(session.State, chest) < 0) continue;
+                        UseStation(StationKind.Chest, chest, c.target, true);
+                        UseStation(StationKind.Chest, chest, c.target, true);
+                    }
+                    break;
                 case "calibration-device":
                     if (string.IsNullOrEmpty(c.target) ||
                         !c.target.StartsWith("CABLE Output (VB-Audio", StringComparison.OrdinalIgnoreCase) ||
@@ -191,7 +220,7 @@ namespace MeowDeep.Acceptance
                     customer.velocity = Vector3.zero;
                     break;
                 case "coat": session.ChooseColor(c.index); break;
-                case "close-wardrobe": session.LeaveWardrobe(); break;
+                case "close-wardrobe": Tap(Key.Escape); break;
                 case "knockdown": RequireHost(); session.Damage(c.target, 8, Vector3.forward, 1.45f); break;
                 case "damage": RequireHost(); session.Damage(c.target,100); break;
                 case "protect-migration-actors":
@@ -260,10 +289,7 @@ namespace MeowDeep.Acceptance
                 case "align":
                     var station=FindStation((StationKind)Enum.Parse(typeof(StationKind),c.text),c.index);
                     var state=session.State.Find(session.LocalId);
-                    var rotation=Quaternion.LookRotation(station.GetComponentInChildren<Collider>().bounds.center-CrewMotion.Eyes(state)).eulerAngles;
-                    var delta=new Vector2(Mathf.DeltaAngle(state.yaw,rotation.y),-Mathf.DeltaAngle(state.pitch,rotation.x)) /
-                        (.10f*GameSettings.Data.sensitivity);
-                    InputSystem.QueueDeltaStateEvent(mouse.delta,delta);
+                    AimAt(state, station.GetComponentInChildren<Collider>().bounds.center);
                     break;
                 case "prepare-remote-drop":
                 case "prepare-migration-exit":
@@ -284,6 +310,14 @@ namespace MeowDeep.Acceptance
                 case "quit": Application.Quit(); break;
                 default: throw new ArgumentException("Неизвестная команда "+c.op);
             }
+        }
+
+        void AimAt(CrewMember actor, Vector3 point)
+        {
+            var rotation = Quaternion.LookRotation(point - CrewMotion.Eyes(actor)).eulerAngles;
+            var delta = new Vector2(Mathf.DeltaAngle(actor.yaw, rotation.y), -Mathf.DeltaAngle(actor.pitch, rotation.x)) /
+                (.10f * GameSettings.Data.sensitivity);
+            InputSystem.QueueDeltaStateEvent(mouse.delta, delta);
         }
 
         static void RequireHost()
@@ -317,8 +351,8 @@ namespace MeowDeep.Acceptance
                 var rotation=Quaternion.LookRotation(center-CrewMotion.Eyes(actor)).eulerAngles;
                 actor.yaw=rotation.y; actor.pitch=Mathf.DeltaAngle(0,rotation.x);
                 if(CrewMotion.Aim(actor)!=station) continue;
-                // A door opens with the paws, not with the use key: shove its leaf away from the cat.
-                if(use && kind==StationKind.Door) station.GetComponent<FloorDoor>().Shove(game.State,center,center-actor.position);
+                // Prepare an open door through the same host command used by voice.
+                if(use && kind==StationKind.Door) station.GetComponent<FloorDoor>().Obey(game.State,VoiceCommand.Open,actor);
                 else if(use) game.Interact(id);
                 return;
             }
@@ -345,7 +379,11 @@ namespace MeowDeep.Acceptance
             }
             var views = FindObjectsByType<ActorView>(FindObjectsSortMode.None);
             var devices=Microphone.devices;
+            var navigation = Navigation();
+            var trail = GameObject.Find("Navigation Trail");
+            int prints = trail ? trail.GetComponent<MeshFilter>().sharedMesh.vertexCount / 4 : 0;
             var reading=new Reading{command=done,scene=SceneManager.GetActiveScene().name,phase=state.phase,id=game.LocalId,
+                navigationThought=navigation?.Thought, navigationCharge=navigation?.Charge ?? 0f, navigationPrints=prints,
                 host=game.IsHost,solo=game.IsSolo,connected=RadioLink.IsConnected,busy=RadioLink.Busy,test=state.test,
                 status=RadioLink.Status,message=game.Message,error=error,movingMap=state.transitioning,cinema=ScreenCinema.BlocksInput,
                 transport=net && net.TransportManager.Transport ? net.TransportManager.Transport.GetType().Name :

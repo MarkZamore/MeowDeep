@@ -45,9 +45,14 @@ class Player:
                    "-meowLanProbe", str(self.directory), name, "-logFile", str(self.directory / "player.log")]
         if suite.mode == "internet":
             command.append("-meowInternetProbe")
+        visual_guest = suite.check_group == "navigation" and name == "Guest"
+        if visual_guest:
+            command.remove("-batchmode")
+            command.remove("-nographics")
+            command.extend(("-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "720"))
         startup = subprocess.STARTUPINFO()
         startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = 0
+        startup.wShowWindow = 5 if visual_guest else 0
         self.proc = subprocess.Popen(command, cwd=root, startupinfo=startup, stdout=subprocess.DEVNULL,
                                      stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
 
@@ -110,8 +115,8 @@ class Player:
             raise RuntimeError(f"{self.name}: {operation}: {result['error']}")
         return result
 
-    def menu(self):
-        state = self.until(lambda s: s["scene"]=="Menu" and not s["cinema"], "main menu", 90)
+    def menu(self, timeout=90):
+        state = self.until(lambda s: s["scene"]=="Menu" and not s["cinema"], "main menu", timeout)
         if not state["nameConfirmed"]:
             assert state["panel"] == "Name", state["panel"]
             state = self.command("name")
@@ -345,7 +350,48 @@ class Acceptance:
         assert len(host.state()["crew"]) == 2
         self.record("Other version cannot join the room", version=other_menu["version"], reason=refused["status"])
 
+    def navigation(self):
+        host, guest = self.launch("Host"), self.launch("Guest")
+        for player in (host, guest):
+            player.until(lambda state: state["scene"] in ("Intro", "Menu"), "navigation QA startup", 90)
+            if player.state()["scene"] == "Intro":
+                # The driver uses Escape to close the wardrobe, which also skips the opening slides.
+                player.command("close-wardrobe")
+        host.menu(160)
+        host.command("host")
+        host.roster(1)
+        guest.menu(160)
+        guest.command("join")
+        host.roster(2)
+        guest_lobby = guest.roster(2)
+        self_id = guest_lobby["id"]
+        guest.command("navigation")
+        time.sleep(.35)
+        assert not guest.state()["navigationThought"] and guest.state()["navigationCharge"] == 1
+        guest.command("navigation-screenshot", text="navigation-lobby")
+        host.command("choose-run")
+        for peer in (host, guest):
+            peer.until(lambda s: s["scene"] == "Floor1" and not s["movingMap"] and not s["cinema"], "Floor1", 90)
+        guest.command("navigation")
+        first = guest.until(lambda s: s["navigationThought"] and s["navigationPrints"] > 1, "guest key trail")
+        assert "ключ" in first["navigationThought"].lower(), first["navigationThought"]
+        assert not host.state()["navigationThought"] and host.state()["navigationCharge"] == 1
+        guest.command("align-navigation")
+        guest.command("navigation-screenshot", text="navigation-dungeon")
+        host.command("take-navigation-keys", target=host.state()["id"])
+        guest.until(lambda s: s["keyChests"] == 3 and not s["navigationThought"] and s["navigationPrints"] == 0,
+                    "guest clears the obtained key goal")
+        guest.until(lambda s: s["navigationCharge"] == 1, "guest navigation recharged")
+        guest.command("navigation")
+        second = guest.until(lambda s: "решётк" in (s["navigationThought"] or "").lower() and s["navigationPrints"] > 1,
+                             "guest trail points at the gate")
+        self.record("guest-only trail follows replicated key progress", guest=self_id, players=2,
+                    initial=first["navigationThought"], afterKeys=second["navigationThought"], screenshots=str(guest.directory))
+
     def run(self):
+        if self.check_group == "navigation":
+            self.navigation()
+            return
         if self.check_group == "lobby":
             self.lobby()
             return
@@ -939,7 +985,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("player",type=Path)
     parser.add_argument("--mode",choices=("lan","internet"),default="lan")
-    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters","cats","lobby","compatibility"),default="network")
+    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters","cats","lobby","compatibility","navigation"),default="network")
     parser.add_argument("--lan-ip",default="127.0.0.1",help="IPv4 for addressed LAN lookup, e.g. the host Radmin address")
     parser.add_argument("--full-route",action="store_true",help="also run the complete five-floor legacy gameplay route")
     parser.add_argument("--other-player", type=Path, help="QA Player with a different build version for compatibility checks")

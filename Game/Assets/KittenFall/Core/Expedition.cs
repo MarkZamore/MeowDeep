@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MeowDeep.RunTests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MeowDeep.RunPlayTests")]
 
 namespace MeowDeep
 {

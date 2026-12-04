@@ -28,7 +28,7 @@ namespace MeowDeep
 
         DoorRules.Leaf shape;
         Vector3 hinge, closedCentre;
-        Bounds doorway;
+        Bounds doorway, navigationOpening;
         Rigidbody body;
         bool measured;
 
@@ -48,7 +48,13 @@ namespace MeowDeep
             if (!motion || !leaf) return;
             doorway = leaf.bounds;
             closedCentre = doorway.center;
-            if (gate) return;
+            if (gate)
+            {
+                navigationOpening = doorway;
+                foreach (var part in motion.GetComponentsInChildren<Collider>())
+                    if (part.enabled && !part.isTrigger) navigationOpening.Encapsulate(part.bounds);
+                return;
+            }
             hinge = motion.transform.position;
             Quaternion delta = motion.openLocalRotation * Quaternion.Inverse(motion.closedLocalRotation);
             if (motion.transform.parent)
@@ -149,6 +155,8 @@ namespace MeowDeep
         }
 
         public Vector3 VoicePoint => doorway.center;
+        internal Bounds NavigationOpening => navigationOpening;
+        internal bool NavigationOpen => fraction >= .95f;
 
         static float Stored(WorldState state, int index) =>
             state.doorAngles != null && index < state.doorAngles.Length ? state.doorAngles[index] : 0f;

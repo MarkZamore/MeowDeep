@@ -212,7 +212,11 @@ namespace MeowDeep
             if(!string.IsNullOrEmpty(metrics)) Text(new Rect(w-pad-210,78,210,30),metrics,16,Muted,TextAnchor.MiddleRight);
             if(RadioLink.SendingVoice || game.IsSolo && VoiceEar.MicOpen && VoiceEar.Hearing) VoiceIndicator(w-pad-96,h-pad-70-14-46);
             Hotbar.Sync(local);
-            if(local.hp>0) QuickSlots(w,h,pad);
+            if(local.hp>0)
+            {
+                QuickSlots(w,h,pad);
+                DrawNavigationThought();
+            }
             DrawMessages(page==ScreenPage.Chat ? 8 : 3);
             if(local.flash>0) Box(canvas,Color.white);
         }
@@ -300,6 +304,7 @@ namespace MeowDeep
                         Gauge(new Rect(cell.x+6,cell.yMax-9,cell.width-12,3),remaining/(float)maximum,Brass);
                 }
             }
+            DrawNavigation(new Rect(x+total+gap,y,side,side));
             string selected=Hotbar.Item(Hotbar.Selected);
             string caption=Time.unscaledTime<notifyUntil&&!string.IsNullOrEmpty(notice)?notice:
                 Hotbar.Selected==Hotbar.Hands?"Руки":string.IsNullOrEmpty(selected)?"Пусто":LootKinds.Label(selected);
