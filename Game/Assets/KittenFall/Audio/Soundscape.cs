@@ -26,6 +26,7 @@ namespace MeowDeep
         void Awake()
         {
             instance = this;
+            alertAfter = 0;
             DontDestroyOnLoad(gameObject);
             mixer = Resources.Load<AudioMixer>("MeowAudio/MeowDeep");
             worldGroup = Group("World");
@@ -211,7 +212,14 @@ namespace MeowDeep
         // Enemies drag their feet on their own recording, so they never sound like a cat.
         public static void EnemyStep(Vector3 p, int seq) =>
             World("enemy-step-0" + (Mathf.Abs(seq % 3) + 1), p + Vector3.up * .2f, .72f, 1.3f, 17f);
-        public static void Alert(Vector3 p) => World("enemy-alert", p + Vector3.up * .9f, .9f, 2f, 23f);
+        // Several enemies spotting the cats at once share one sting.
+        static float alertAfter;
+        public static void Alert(Vector3 p)
+        {
+            if (Time.unscaledTime < alertAfter) return;
+            alertAfter = Time.unscaledTime + 3f;
+            World("enemy-alert", p + Vector3.up * .9f, .9f, 2f, 23f);
+        }
         public static void Pickup(Vector3 p) => World("ingredient-pickup", p, .85f, 1f, 9f);
         // A dropped or thrown item hitting the floor; the position varies the pitch a little between impacts.
         public static void Thud(Vector3 p, float gain) =>

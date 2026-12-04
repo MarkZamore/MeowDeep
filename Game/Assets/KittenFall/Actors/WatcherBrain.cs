@@ -53,6 +53,7 @@ namespace MeowDeep
         Vector3 clue, destination, lastProgress;
         Vector3 lastFootPosition;
         float footTravel;
+        float alertAfter = float.NegativeInfinity;
         int foot;
         Vector3[] corners = Array.Empty<Vector3>();
         RatSwarm rats;
@@ -848,7 +849,12 @@ namespace MeowDeep
             {
                 if (displayed == Stunned) animator.ResetTrigger("Attack");
                 animator.speed = displayed == Stunned ? 0f : 1f;
-                if (displayed == Chase) Soundscape.Alert(transform.position);
+                // The sting marks a fresh sighting: not a chase resumed after a bite, and not again within the cooldown.
+                if (displayed == Chase && lastVisualMode != Attack && Time.time >= alertAfter)
+                {
+                    Soundscape.Alert(transform.position);
+                    alertAfter = Time.time + ActorTuning.AlertSoundCooldown;
+                }
                 if (displayed == Attack) animator.SetTrigger("Attack");
                 if (displayed == Search) animator.SetTrigger("LookAround");
                 lastVisualMode = displayed;

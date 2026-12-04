@@ -142,6 +142,7 @@ namespace MeowDeep
         public const float ClubStun = 2.5f, ClubRecovery = 3.5f, ClubSwing = .28f;
         public const float HitProtection = 1.25f;
         public const int BiteDamage = 25;
+        public const float AlertSoundCooldown = 8f;     // Seconds before the same enemy plays its alarm sting again.
         public const float BiteForce = 1.2f;          // About 3.5 m of flight and a 0.6 m peak.
         public const float LungingBiteForce = 1.75f;  // A strike out of a chase: about 6.5 m and a 1.2 m peak.
         public const float HideMargin = .35f;
@@ -176,6 +177,8 @@ namespace MeowDeep
         public const float DoorCreakQuiet = 6f;         // °/s
         public const float DoorCreakLoud = 160f;        // °/s
         public const float DoorCreakGain = .42f;
+        public const float DoorCreakLowPitch = .6f;     // A slow turn: a low groan of the hinge.
+        public const float DoorCreakHighPitch = .8f;    // The fastest swing still stays below the recording's own pitch.
         public const float DoorVoiceSpeed = 140f;       // °/s: a spoken word swings the leaf open or shut.
         public const float EnemyDoorSpeed = 150f;       // °/s: an enemy shoves a leaf out of its path.
         public const float RatDoorSpeed = 90f;

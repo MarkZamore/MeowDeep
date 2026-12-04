@@ -666,7 +666,7 @@ namespace MeowDeep
                 creak.Play();
             }
             creak.volume = ActorTuning.DoorCreakGain * Mathf.Sqrt(level);
-            creak.pitch = Mathf.Lerp(.85f, 1.2f, level);
+            creak.pitch = Mathf.Lerp(ActorTuning.DoorCreakLowPitch, ActorTuning.DoorCreakHighPitch, level);
         }
     }
 }
