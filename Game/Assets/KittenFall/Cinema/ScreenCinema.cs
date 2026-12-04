@@ -9,7 +9,7 @@ namespace MeowDeep
     [DefaultExecutionOrder(-960)]
     public sealed class ScreenCinema : MonoBehaviour
     {
-        const float Fade = .48f, Slide = 2.55f, Cross = .75f;
+        const float Fade = .48f, Cross = .75f;
         static ScreenCinema instance;
         static int consumedFrame = -1;
         Coroutine routine;
@@ -18,15 +18,15 @@ namespace MeowDeep
         string title;
         float veil, blend;
         Color tone;
-        Texture2D first, second;
         GUIStyle text;
         GUIStyle subtitleStyle;
         GUIStyle skipStyle;
         int caption = -1;
-        int introIncoming = -1;
+        int incoming = -1;
+        bool showingFinale;
         AsyncOperation introMenu;
         AudioSource narrator;
-        Texture2D[] introSlides;
+        Texture2D[] storySlides;
         const float IntroDuration = 50.5f;
         static readonly (string text, double start)[] Intro = {
             ("Когда-то рядом жили два королевства. Крысы и коты. У котов процветала магия, а крысы годами копили зависть.", 0),
@@ -36,6 +36,13 @@ namespace MeowDeep
             ("Совет Высших котов собрал последние силы и загнал чудовищ глубоко под землю вместе с запретной магией, запечатав проход руной.", 26),
             ("Столетиями хранители берегли печать. На очередном обходе они увидели, как она треснула. Камень под лапами рухнул, и весь отряд провалился под землю.", 34),
             ("Пролом остался слишком высоко. Оставаться на месте было опасно, и коты пошли в темноту искать другой выход.", 43),
+        };
+        const float FinaleDuration = 32f;
+        static readonly (string text, double start)[] Ending = {
+            ("Пять артефактов слились в один. Его силы хватило, чтобы открыть портал из глубин подземелья прямо на поверхность.", 0),
+            ("Хранители шагнули в портал. Только на поверхности они увидели, что вдали открылись другие порталы. Из них выходили крысы и шли к городу.", 6.5),
+            ("Тогда хранители поняли, что артефакт открыл выходы по всему подземелью. Они побежали в город предупредить жителей.", 14.5),
+            ("Хранители понимали, что сами выпустили крыс. Теперь они взяли на себя защиту города. С артефактом, добытым в подземелье, они отправились к стенам, чтобы встретить крыс.", 21.5),
         };
         public static bool BlocksInput => (instance && instance.active) || consumedFrame == Time.frameCount;
 
@@ -116,11 +123,13 @@ namespace MeowDeep
             if (arrival) arrival.Restore();
             arrival = null;
             active = canSkip = skip = false;
-            caption = introIncoming = -1;
+            caption = incoming = -1;
+            showingFinale = false;
+            storySlides = null;
             if (introMenu != null) introMenu.allowSceneActivation = true;
             introMenu = null;
             if (narrator) narrator.Stop();
-            first = second = null; title = ""; veil = blend = 0;
+            title = ""; veil = blend = 0;
             consumedFrame = Time.frameCount;
         }
         IEnumerator Animate(float duration, Action<float> paint, bool skippable = false)
@@ -161,27 +170,11 @@ namespace MeowDeep
         {
             canSkip = true;
             tone = Color.black;
-            if (introSlides == null)
-            {
-                introSlides = new Texture2D[Intro.Length];
-                for (int i = 0; i < introSlides.Length; i++)
-                    introSlides[i] = Resources.Load<Texture2D>($"MeowCinema/Intro{i + 1}");
-            }
-            if (!narrator)
-            {
-                narrator = gameObject.AddComponent<AudioSource>();
-                narrator.playOnAwake = false;
-                narrator.spatialBlend = 0;
-                narrator.bypassReverbZones = true;
-            }
-            narrator.outputAudioMixerGroup = Soundscape.VoiceGroup;
-            narrator.clip = Resources.Load<AudioClip>("MeowCinema/Voice/IntroNarration");
-            if (!narrator.clip) Debug.LogWarning("Missing MeowDeep intro narration.", this);
-            double start = IntroClock() + (narrator.clip ? .05 : 0);
-            if (narrator.clip) narrator.PlayScheduled(start);
+            LoadStorySlides("Intro", Intro.Length);
+            double start = StartNarration("IntroNarration");
             while (!skip)
             {
-                double elapsed = IntroClock() - start;
+                double elapsed = NarrationClock() - start;
                 if (elapsed >= IntroDuration) break;
                 if (elapsed >= Intro[Intro.Length - 1].start && introMenu == null)
                 {
@@ -192,7 +185,7 @@ namespace MeowDeep
                 yield return null;
             }
             narrator.Stop();
-            caption = introIncoming = -1;
+            caption = incoming = -1;
             veil = skip ? 0 : 1;
             canSkip = false;
             if (introMenu == null) introMenu = SceneManager.LoadSceneAsync("Menu");
@@ -201,61 +194,94 @@ namespace MeowDeep
             ResetView();
         }
 
-        double IntroClock() => narrator.clip ? AudioSettings.dspTime : Time.realtimeSinceStartupAsDouble;
+        double StartNarration(string resource)
+        {
+            if (!narrator)
+            {
+                narrator = gameObject.AddComponent<AudioSource>();
+                narrator.playOnAwake = false;
+                narrator.spatialBlend = 0;
+                narrator.bypassReverbZones = true;
+            }
+            narrator.outputAudioMixerGroup = Soundscape.VoiceGroup;
+            narrator.clip = Resources.Load<AudioClip>("MeowCinema/Voice/" + resource);
+            if (!narrator.clip) Debug.LogWarning($"Missing MeowDeep narration: {resource}.", this);
+            double start = NarrationClock() + (narrator.clip ? .05 : 0);
+            if (narrator.clip) narrator.PlayScheduled(start);
+            return start;
+        }
+
+        double NarrationClock() => narrator.clip ? AudioSettings.dspTime : Time.realtimeSinceStartupAsDouble;
+
+        void LoadStorySlides(string prefix, int count)
+        {
+            storySlides = new Texture2D[count];
+            for (int i = 0; i < count; i++)
+                storySlides[i] = Resources.Load<Texture2D>($"MeowCinema/{prefix}{i + 1}");
+        }
 
         void PresentIntro(double elapsed)
         {
             float menuAt = IntroDuration - Fade;
             if (elapsed >= menuAt)
             {
-                caption = introIncoming = -1;
+                caption = incoming = -1;
                 introMenu.allowSceneActivation = true;
                 veil = introMenu.isDone ? Mathf.Clamp01((float)((IntroDuration - elapsed) / Fade)) : 1;
                 return;
             }
 
+            PresentCue(elapsed, Intro);
+            veil = Mathf.Max(Mathf.Clamp01(1 - (float)(elapsed / Fade)),
+                Mathf.Clamp01(1 - (float)((menuAt - elapsed) / Fade)));
+        }
+
+        void PresentCue(double elapsed, (string text, double start)[] cues)
+        {
             caption = 0;
-            introIncoming = -1;
-            for (int i = 1; i < Intro.Length; i++)
+            incoming = -1;
+            for (int i = 1; i < cues.Length; i++)
             {
-                double offset = elapsed - Intro[i].start;
+                double offset = elapsed - cues[i].start;
                 if (offset >= 0) caption = i;
                 if (offset < -Cross / 2) break;
                 if (offset < Cross / 2)
                 {
-                    introIncoming = i;
+                    incoming = i;
                     blend = Mathf.Clamp01((float)(offset / Cross + .5));
                     break;
                 }
             }
-            veil = Mathf.Max(Mathf.Clamp01(1 - (float)(elapsed / Fade)),
-                Mathf.Clamp01(1 - (float)((menuAt - elapsed) / Fade)));
         }
 
         IEnumerator PlayFinale(Action arrived)
         {
             canSkip = true;
             tone = Color.white;
-            var a = Resources.Load<Texture2D>("MeowCinema/Final1");
-            var b = Resources.Load<Texture2D>("MeowCinema/Final2");
+            showingFinale = true;
+            LoadStorySlides("Final", Ending.Length);
             // The squad reaches the lobby independently of each local presentation.
             var lobby = SceneManager.LoadSceneAsync("Lobby");
             if (lobby != null) lobby.completed += _ => arrived?.Invoke();
             yield return Animate(Fade,t=>veil=t,true);
-            first = a;
-            yield return Animate(Fade,t=>veil=1-t,true);
-            yield return Animate(Slide,_=>{},true);
             if (!skip)
             {
-                second = b;
-                yield return Animate(Cross,t=>blend=t,true);
-                first = second;
-                second = null;
-                blend = 0;
-                yield return Animate(Slide,_=>{},true);
+                double start = StartNarration("FinaleNarration");
+                while (!skip)
+                {
+                    double elapsed = NarrationClock() - start;
+                    if (elapsed >= FinaleDuration) break;
+                    if (elapsed >= 0)
+                    {
+                        PresentCue(elapsed, Ending);
+                        veil = Mathf.Clamp01(1 - (float)(elapsed / Fade));
+                    }
+                    yield return null;
+                }
+                narrator.Stop();
             }
-            yield return Animate(Fade,t=>veil=t,true);
-            first = second = null;
+            if (!skip) yield return Animate(Fade,t=>veil=t,true);
+            caption = incoming = -1;
             if (lobby != null && !lobby.isDone) yield return lobby;
             if (!skip) yield return Animate(Fade,t=>veil=1-t,true);
             ResetView();
@@ -267,22 +293,10 @@ namespace MeowDeep
             int oldDepth = GUI.depth; Color oldColor = GUI.color;
             GUI.depth = -9000;
             var rect = new Rect(0,0,Screen.width,Screen.height);
-            if (first)
-            {
-                GUI.color = Color.white; GUI.DrawTexture(rect,first,ScaleMode.ScaleAndCrop);
-                if (second && blend>0) { GUI.color = new Color(1,1,1,blend); GUI.DrawTexture(rect,second,ScaleMode.ScaleAndCrop); }
-            }
             if (caption >= 0)
             {
-                GUI.color = Color.white;
-                int outgoing = introIncoming >= 0 ? introIncoming - 1 : caption;
-                if (introSlides[outgoing]) GUI.DrawTexture(rect, introSlides[outgoing], ScaleMode.ScaleAndCrop);
-                if (introIncoming >= 0 && introSlides[introIncoming])
-                {
-                    GUI.color = new Color(1, 1, 1, blend);
-                    GUI.DrawTexture(rect, introSlides[introIncoming], ScaleMode.ScaleAndCrop);
-                    GUI.color = Color.white;
-                }
+                DrawStorySlide(rect, incoming >= 0 ? incoming - 1 : caption, 1);
+                if (incoming >= 0) DrawStorySlide(rect, incoming, blend);
 
                 subtitleStyle ??= new GUIStyle(GUI.skin.label)
                 {
@@ -290,17 +304,17 @@ namespace MeowDeep
                 };
                 subtitleStyle.fontSize = Mathf.Max(12, Mathf.RoundToInt(Mathf.Min(Screen.height / 30f, Screen.width / 45f)));
                 subtitleStyle.normal.textColor = Color.white;
-                string line = Intro[caption].text;
+                string line = (showingFinale ? Ending : Intro)[caption].text;
                 float width = rect.width * .88f;
                 float height = subtitleStyle.CalcHeight(new GUIContent(line), width);
                 float pad = subtitleStyle.fontSize * .5f;
                 var box = new Rect((rect.width - width) / 2, rect.height * .95f - height - pad, width, height);
-                DrawIntroLabel(box, line, subtitleStyle);
+                DrawStoryLabel(box, line, subtitleStyle);
 
                 skipStyle ??= new GUIStyle(subtitleStyle) { alignment = TextAnchor.UpperRight, wordWrap = false };
                 skipStyle.fontSize = Mathf.Max(12, subtitleStyle.fontSize * 3 / 4);
                 var corner = new Rect(0, pad, rect.width - pad * 2, skipStyle.lineHeight + pad);
-                DrawIntroLabel(corner, "Нажмите ESC, чтобы пропустить", skipStyle);
+                DrawStoryLabel(corner, "Нажмите ESC, чтобы пропустить", skipStyle);
             }
             if (veil > 0)
             {
@@ -318,7 +332,13 @@ namespace MeowDeep
             GUI.color = oldColor; GUI.depth = oldDepth;
         }
 
-        static void DrawIntroLabel(Rect rect, string label, GUIStyle style)
+        void DrawStorySlide(Rect rect, int index, float opacity)
+        {
+            GUI.color = new Color(1, 1, 1, opacity);
+            if (storySlides[index]) GUI.DrawTexture(rect, storySlides[index], ScaleMode.ScaleAndCrop);
+        }
+
+        static void DrawStoryLabel(Rect rect, string label, GUIStyle style)
         {
             float offset = Mathf.Max(1, style.fontSize * .075f);
             GUI.color = new Color(0, 0, 0, .95f);
