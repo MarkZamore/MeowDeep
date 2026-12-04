@@ -78,14 +78,18 @@ namespace MeowDeep.Tests
                     if (bridge)
                     {
                         var plates = world.transform.Find("Layout/Room puzzle").GetComponentsInChildren<PressurePlate>();
-                        var plate = plates
-                            .OrderByDescending(p => Vector3.Dot(p.transform.position - bridge.Deck.position, bridge.Deck.forward)).First();
-                        var island = plate.transform.position + Vector3.up * .08f;
-                        Find(TrailTarget.Relic, island);
-                        Assert.That(route.UsedBridge);
-                        var isolated = plates.First(p => p != plate).transform.position + Vector3.up * .08f;
-                        Find(TrailTarget.BridgeBank, isolated);
-                        Assert.False(route.UsedBridge);
+                        var islandGoals = new List<TrailTarget>();
+                        foreach (var plate in plates)
+                        {
+                            actor.position = plate.transform.position + Vector3.up * .08f;
+                            NavigationGoals.Collect(world, state, actor, gate, goals);
+                            Assert.That(route.Find(world, state, actor, gate, bridge, goals, out var islandGoal, out _),
+                                $"Floor {floor}, from island {actor.position}.");
+                            islandGoals.Add(islandGoal.target);
+                            Assert.That(route.UsedBridge, Is.EqualTo(islandGoal.target == TrailTarget.Relic),
+                                $"Floor {floor}, from island {actor.position}: {islandGoal.target}.");
+                        }
+                        CollectionAssert.AreEquivalent(new[] { TrailTarget.Relic, TrailTarget.BridgeBank }, islandGoals);
                     }
                 }
                 else

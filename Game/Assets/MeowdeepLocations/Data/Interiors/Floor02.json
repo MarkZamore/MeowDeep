@@ -76,9 +76,6 @@
     "F02_static_0099",
     "F02_static_0159",
     "F02_static_0178",
-    "F02_static_0179",
-    "F02_static_0180",
-    "F02_static_0181",
     "F02_static_0182",
     "F02_static_0183",
     "F02_static_0185",
@@ -2961,7 +2958,8 @@
       "x": 15.007173538208008,
       "y": 0.9339994192123413,
       "z": -5.661386489868164,
-      "triangles": 4280
+      "triangles": 4280,
+      "useOriginal": true
     },
     {
       "name": "Floor02_interior_0318",
@@ -2970,7 +2968,8 @@
       "x": 15.007173538208008,
       "y": 0.9114173650741577,
       "z": -7.774918556213379,
-      "triangles": 4280
+      "triangles": 4280,
+      "useOriginal": true
     },
     {
       "name": "Floor02_interior_0319",
@@ -2979,7 +2978,8 @@
       "x": 15.195043563842773,
       "y": 0.9339982271194458,
       "z": -9.888449668884277,
-      "triangles": 4280
+      "triangles": 4280,
+      "useOriginal": true
     },
     {
       "name": "Floor02_interior_0320",

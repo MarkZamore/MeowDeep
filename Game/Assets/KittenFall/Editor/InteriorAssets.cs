@@ -23,7 +23,7 @@ namespace MeowDeep.EditorTools
         {
             public string name;
             public string source;
-            public bool collider;
+            public bool collider, useOriginal;
             public float x, y, z;
         }
 
@@ -55,6 +55,12 @@ namespace MeowDeep.EditorTools
             {
                 var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
                 var part = parts[renderer.name];
+                if (part.useOriginal)
+                {
+                    renderer.gameObject.SetActive(false);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(renderer.gameObject);
+                    continue;
+                }
                 var expected = new Vector3(part.x, part.y, part.z);
                 if (Vector3.Distance(renderer.bounds.center, expected) > .18f)
                     throw new InvalidOperationException($"{stem}: {part.source} centre {renderer.bounds.center} != {expected}");
