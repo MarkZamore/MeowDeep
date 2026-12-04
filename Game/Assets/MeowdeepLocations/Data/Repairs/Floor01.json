@@ -1,0 +1,530 @@
+{
+ "floor": 1,
+ "objects": [
+  {
+   "name": "F01_repair_0001",
+   "source": "Кованые подпятники • Дверь 01 • открыть",
+   "role": "static",
+   "collider": "none",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    2.043,
+    0.0,
+    -46.775002
+   ],
+   "positionBlender": [
+    -2.043,
+    46.775002,
+    0.0
+   ],
+   "center": [
+    1.9705,
+    1.315,
+    -46.624714
+   ],
+   "centerBlender": [
+    -1.9705,
+    46.624714,
+    1.315
+   ],
+   "size": [
+    0.2049999237060547,
+    1.4019999504089355,
+    0.41057586669921875
+   ],
+   "sourceMaterials": [
+    "Служебный ход • старая оковка"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0002",
+   "source": "Кованые подпятники • Дверь 02 • открыть",
+   "role": "static",
+   "collider": "none",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    17.855,
+    0.0,
+    -38.262001
+   ],
+   "positionBlender": [
+    -17.855,
+    38.262001,
+    0.0
+   ],
+   "center": [
+    17.775574,
+    1.315,
+    -38.334503
+   ],
+   "centerBlender": [
+    -17.775574,
+    38.334503,
+    1.315
+   ],
+   "size": [
+    0.26885414123535156,
+    1.4019999504089355,
+    0.20499801635742188
+   ],
+   "sourceMaterials": [
+    "Служебный ход • старая оковка"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0003",
+   "source": "Кованые подпятники • Дверь 03 • открыть",
+   "role": "static",
+   "collider": "none",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    35.264999,
+    0.0,
+    -38.262001
+   ],
+   "positionBlender": [
+    -35.264999,
+    38.262001,
+    0.0
+   ],
+   "center": [
+    35.185383,
+    1.315,
+    -38.334503
+   ],
+   "centerBlender": [
+    -35.185383,
+    38.334503,
+    1.315
+   ],
+   "size": [
+    0.26923370361328125,
+    1.4019999504089355,
+    0.20499801635742188
+   ],
+   "sourceMaterials": [
+    "Служебный ход • старая оковка"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0004",
+   "source": "Кованые подпятники • Дверь 04 • открыть",
+   "role": "static",
+   "collider": "none",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    19.233002,
+    0.0,
+    -29.325001
+   ],
+   "positionBlender": [
+    -19.233002,
+    29.325001,
+    0.0
+   ],
+   "center": [
+    19.160503,
+    1.315,
+    -29.247507
+   ],
+   "centerBlender": [
+    -19.160503,
+    29.247507,
+    1.315
+   ],
+   "size": [
+    0.2049999237060547,
+    1.4019999504089355,
+    0.2649879455566406
+   ],
+   "sourceMaterials": [
+    "Служебный ход • старая оковка"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0005",
+   "source": "Кованые подпятники • Дверь 05 • открыть",
+   "role": "static",
+   "collider": "none",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    41.125,
+    0.0,
+    -26.966999
+   ],
+   "positionBlender": [
+    -41.125,
+    26.966999,
+    0.0
+   ],
+   "center": [
+    41.047493,
+    1.315,
+    -27.039497
+   ],
+   "centerBlender": [
+    -41.047493,
+    27.039497,
+    1.315
+   ],
+   "size": [
+    0.2650108337402344,
+    1.4019999504089355,
+    0.2049999237060547
+   ],
+   "sourceMaterials": [
+    "Служебный ход • старая оковка"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0006",
+   "source": "Кованые подпятники • Дверь 06 • открыть",
+   "role": "static",
+   "collider": "none",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    35.264999,
+    0.0,
+    -21.216999
+   ],
+   "positionBlender": [
+    -35.264999,
+    21.216999,
+    0.0
+   ],
+   "center": [
+    35.185383,
+    1.315,
+    -21.289497
+   ],
+   "centerBlender": [
+    -35.185383,
+    21.289497,
+    1.315
+   ],
+   "size": [
+    0.26923370361328125,
+    1.4019999504089355,
+    0.2049999237060547
+   ],
+   "sourceMaterials": [
+    "Служебный ход • старая оковка"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0007",
+   "source": "Кованые подпятники • Дверь 07 • открыть",
+   "role": "static",
+   "collider": "none",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    7.508,
+    0.0,
+    -23.494999
+   ],
+   "positionBlender": [
+    -7.508,
+    23.494999,
+    0.0
+   ],
+   "center": [
+    7.4355,
+    1.315,
+    -23.193689
+   ],
+   "centerBlender": [
+    -7.4355,
+    23.193689,
+    1.315
+   ],
+   "size": [
+    0.2050004005432129,
+    1.4019999504089355,
+    0.7126197814941406
+   ],
+   "sourceMaterials": [
+    "Служебный ход • старая оковка"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0008",
+   "source": "Кованые подпятники • Дверь 08 • открыть",
+   "role": "static",
+   "collider": "none",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    17.809999,
+    0.0,
+    -15.147
+   ],
+   "positionBlender": [
+    -17.809999,
+    15.147,
+    0.0
+   ],
+   "center": [
+    17.730576,
+    1.315,
+    -15.219501
+   ],
+   "centerBlender": [
+    -17.730576,
+    15.219501,
+    1.315
+   ],
+   "size": [
+    0.26885032653808594,
+    1.4019999504089355,
+    0.2049999237060547
+   ],
+   "sourceMaterials": [
+    "Служебный ход • старая оковка"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0009",
+   "source": "Кованые подпятники • Дверь 09 • открыть",
+   "role": "static",
+   "collider": "none",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    24.969954,
+    0.0,
+    -17.161865
+   ],
+   "positionBlender": [
+    -24.969954,
+    17.161865,
+    0.0
+   ],
+   "center": [
+    24.867455,
+    1.315,
+    -17.130833
+   ],
+   "centerBlender": [
+    -24.867455,
+    17.130833,
+    1.315
+   ],
+   "size": [
+    0.2650012969970703,
+    1.4019999504089355,
+    0.3987541198730469
+   ],
+   "sourceMaterials": [
+    "Служебный ход • старая оковка"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0010",
+   "source": "Кованые подпятники • Решётка • ключи из сундуков",
+   "role": "static",
+   "collider": "none",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    25.07,
+    0.025,
+    -5.93
+   ],
+   "positionBlender": [
+    -25.07,
+    5.93,
+    0.025
+   ],
+   "center": [
+    24.997501,
+    1.34,
+    -5.873486
+   ],
+   "centerBlender": [
+    -24.997501,
+    5.873486,
+    1.34
+   ],
+   "size": [
+    0.2049999237060547,
+    1.4020001888275146,
+    0.22302722930908203
+   ],
+   "sourceMaterials": [
+    "Служебный ход • старая оковка"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0011",
+   "source": "Ремонт • Замыкание потолочных швов",
+   "role": "ceiling",
+   "collider": "mesh",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   "positionBlender": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    23.154957,
+    3.985216,
+    -28.776611
+   ],
+   "centerBlender": [
+    -23.154957,
+    28.776611,
+    3.985216
+   ],
+   "size": [
+    58.33855438232422,
+    0.8695664405822754,
+    70.05829620361328
+   ],
+   "sourceMaterials": [
+    "Стены • сумеречный песчаник",
+    "Арки • дымчатый известняк"
+   ],
+   "materials": [
+    "F01_D00_Opaque",
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0012",
+   "source": "Ремонт • Пороги дверных проёмов",
+   "role": "floor",
+   "collider": "mesh",
+   "walkable": true,
+   "parent": "",
+   "existing": false,
+   "position": [
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   "positionBlender": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    8.52,
+    -0.028999,
+    -22.92672
+   ],
+   "centerBlender": [
+    -8.52,
+    22.92672,
+    -0.028999
+   ],
+   "size": [
+    2.140000343322754,
+    0.0729999989271164,
+    0.35000038146972656
+   ],
+   "sourceMaterials": [
+    "Напольные камни • сланец"
+   ],
+   "materials": [
+    "F01_D00_Opaque"
+   ]
+  },
+  {
+   "name": "F01_repair_0013",
+   "source": "Ремонт • Сердцевины каменных стен",
+   "role": "static",
+   "collider": "mesh",
+   "walkable": false,
+   "parent": "",
+   "existing": false,
+   "position": [
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   "positionBlender": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "center": [
+    23.154957,
+    2.577203,
+    -28.776611
+   ],
+   "centerBlender": [
+    -23.154957,
+    28.776611,
+    2.577203
+   ],
+   "size": [
+    57.96155548095703,
+    5.735594749450684,
+    69.6812973022461
+   ],
+   "sourceMaterials": [
+    "Стены • сумеречный песчаник",
+    "Арки • дымчатый известняк"
+   ],
+   "materials": [
+    "F01_D00_Opaque",
+    "F01_D00_Opaque"
+   ]
+  }
+ ],
+ "removed": []
+}
