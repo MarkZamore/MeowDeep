@@ -21,7 +21,7 @@ namespace MeowDeep
                     Expedition.I.HasPreparedRun ? "Открыть дверь и начать спуск" : "Сначала выберите забег у верстака";
                 case StationKind.Shop: return "Открыть магазин";
                 case StationKind.Gate: return GateHint(local);
-                case StationKind.Door: return (Expedition.I.State.openDoors & (1 << target.index)) == 0 ? "Открыть дверь" : "Закрыть дверь";
+                case StationKind.Door: return DoorHint();
                 case StationKind.Chest:
                     return ChestHint(target.index,local);
                 case StationKind.Color: return "Цвет шерсти";
@@ -36,6 +36,11 @@ namespace MeowDeep
                 default: return "";
             }
         }
+        // A door opens with the paws, not with the use key: a paw holds the leaf, a step towards it pushes the leaf
+        // away and a step back pulls it closer.
+        static string DoorHint()=>
+            "["+CrewControls.Label("reachLeft")+"/"+CrewControls.Label("reachRight")+"] лапой, ["+
+            CrewControls.Label("forward")+"] от себя, ["+CrewControls.Label("back")+"] на себя";
         static string ChestHint(int index,CrewMember local)
         {
             var state=Expedition.I.State;
@@ -141,10 +146,13 @@ namespace MeowDeep
                 string action=Hint(target,local);
                 if (!string.IsNullOrEmpty(action))
                 {
-                    var line=new Rect(canvas.center.x-173,h*.70f,346,41);
-                    Box(line,Glass);
-                    string prefix=target.kind==StationKind.Exit?"":"["+CrewControls.Label("interact")+"]  ";
-                    Text(line,prefix+action,19,Paper,TextAnchor.MiddleCenter,true);
+                    string prefix=target.kind is StationKind.Exit or StationKind.Door?"":"["+CrewControls.Label("interact")+"]  ";
+                    string line=prefix+action;
+                    bold.fontSize=19;
+                    float width=Mathf.Clamp(bold.CalcSize(new GUIContent(line)).x+36,346,canvas.width-40);
+                    var box=new Rect(canvas.center.x-width*.5f,h*.70f,width,41);
+                    Box(box,Glass);
+                    Text(box,line,19,Paper,TextAnchor.MiddleCenter,true);
                 }
             }
             const float pad=28;

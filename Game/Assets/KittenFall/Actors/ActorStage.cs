@@ -13,6 +13,7 @@ namespace MeowDeep
         readonly List<string> removed = new List<string>();
         readonly List<PilotInput> unconfirmed = new List<PilotInput>();
         readonly CrewMember predicted = new CrewMember();
+        readonly ViewSway sway = new ViewSway();
         WorldMap map;
         Camera playerCamera;
         CrewMember lastSnapshot;
@@ -44,6 +45,16 @@ namespace MeowDeep
             item.SetPositionAndRotation(pose.Face(pose.yaw) + look * new Vector3(.21f, -.24f, .52f),
                 Quaternion.Euler(0, pose.yaw, 0) * tilt);
             return pose.Eye;
+        }
+
+        // Draws an item in the local cat's paws at `local` in view space, with the bob and sway of the walk.
+        internal static void HoldInView(Transform item, Vector3 local, Quaternion tilt)
+        {
+            var camera = PlayerCamera;
+            if (!camera) return;
+            var view = camera.transform;
+            item.SetPositionAndRotation(view.TransformPoint(local + instance.sway.ItemOffset),
+                view.rotation * instance.sway.ItemTilt * tilt);
         }
 
         float Charge()
@@ -97,6 +108,7 @@ namespace MeowDeep
             playerCamera = null;
             initializedLook = false;
             ClearActions();
+            sway.Reset();
             DirectorActive = false;
         }
 
@@ -237,6 +249,7 @@ namespace MeowDeep
             impactLook = CrewMotion.Look(actor);
             foreach (var body in bodies.Values) if (body) body.Presentation.Reset();
             ClearActions();
+            sway.Reset();
         }
 
         void FixedUpdate()
@@ -398,8 +411,18 @@ namespace MeowDeep
                 if (bodies[id]) Destroy(bodies[id].gameObject);
                 bodies.Remove(id);
             }
-            if (!playerCamera || DirectorActive) return;
+            if (!playerCamera || DirectorActive)
+            {
+                // The free camera owns the lens, including its angle.
+                sway.Reset();
+                return;
+            }
             bodies.TryGetValue(watching.id, out var bodyView);
+            if (wardrobe && bodyView || !firstPerson)
+            {
+                sway.Reset();
+                playerCamera.fieldOfView = sway.FieldOfView;
+            }
             if (wardrobe && bodyView)
             {
                 WardrobeView(local, bodyView);
@@ -437,7 +460,15 @@ namespace MeowDeep
                     (Mathf.PerlinNoise(3.3f, t * .8f) - .5f) * .9f * amount);
             }
             Vector3 eye = bodyView ? bodyView.FirstPersonEye(target, recovery, yaw) : CrewMotion.Eyes(target);
-            playerCamera.transform.SetPositionAndRotation(eye + recoil, aim);
+            // The head bobs and sways with the walk and leans into turns; a run widens the view.
+            sway.Step(new ViewSway.Motion
+            {
+                velocity = target.velocity, yaw = yaw, pitch = pitch,
+                grounded = target.grounded, crouched = target.crouched, steady = local.CanAct
+            }, Time.deltaTime);
+            playerCamera.transform.SetPositionAndRotation(eye + recoil + Quaternion.Euler(0, yaw, 0) * sway.Offset,
+                aim * sway.Tilt);
+            playerCamera.fieldOfView = sway.FieldOfView;
         }
 
         // Second-person view of the local cat for the fur colour panel. The cat stands in the right

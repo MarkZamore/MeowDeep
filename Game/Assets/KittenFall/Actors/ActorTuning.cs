@@ -8,8 +8,12 @@ namespace MeowDeep
         public const float SprintMultiplier = 1.7f;      // 5.8 m/s
         public const float CrouchMultiplier = .49f;      // 1.67 m/s, as before the slower walk.
         public const float HeavyMultiplier = .55f;
-        public const float Acceleration = 46f;
-        public const float Deceleration = 42f;
+        public const float SprintSpeed = WalkSpeed * SprintMultiplier;
+        // Inertia: the walk eases towards the wished velocity instead of starting and stopping dead. Each rate is
+        // the share per second of the remaining change; a small constant rate finishes the last of it.
+        public const float AccelerationSharpness = 10f;  // 90% of a new speed in about .23 s.
+        public const float DecelerationSharpness = 7.5f; // 90% of a stop in about .31 s.
+        public const float SettleAcceleration = 2f;      // m/s²
         // Stamina: seconds of sprinting. Sprinting, loads in the paws, jumps and throws spend it;
         // it recovers only while nothing spends it.
         public const float StaminaCapacity = 4f;
@@ -39,6 +43,32 @@ namespace MeowDeep
         public const float CrouchFaceAhead = .68f;
         public const float RagdollEye = .34f * CatScale;
         public const float PlayerFieldOfView = 62f;
+        // The feel of the own first-person camera, drawn by ViewSway. Kept small so that nobody gets seasick.
+        public const float BobStride = 1.6f;             // Metres per step at a walk: the bob follows the feet,
+        public const float BobSprintStride = 2.1f;       // with longer strides at a run.
+        public const float BobHeight = .022f;            // Metres the head dips at each step of a walk,
+        public const float BobSideways = .014f;          // sways from foot to foot,
+        public const float BobRoll = .45f;               // and rolls with that sway, in degrees.
+        public const float BobNod = .25f;                // Degrees the head nods at each step.
+        public const float BobSprintBoost = 1.35f;       // A run bobs this much more than a walk,
+        public const float BobCrouchShare = .7f;         // a crouching walk this share of it.
+        public const float BobBlend = .12f;              // Seconds the bob takes to fade in or out.
+        public const float StrafeLean = 1.4f;            // Degrees of roll at a full sideways run.
+        public const float TurnLean = .004f;             // Degrees of roll per degree per second of turning the view,
+        public const float MaxTurnLean = 1.2f;           // never more than this.
+        public const float LeanBlend = .14f;             // Seconds the leans take to follow.
+        public const float LandingDip = .008f;           // Metres the head dips per m/s of landing speed,
+        public const float MaxLandingDip = .05f;         // never more than this.
+        public const float LandingSpring = 12f;          // 1/s: how fast the head comes back up.
+        public const float SprintFieldOfView = 7f;       // Extra degrees of view at full running speed.
+        public const float FieldOfViewBlend = .3f;       // Seconds the view takes to widen or narrow.
+        public const float ItemBob = 1.6f;               // An item in the paws bobs this many times as far as the head,
+        public const float ItemLag = .00012f;            // trails the turning view by these metres per degree per second
+        public const float MaxItemLag = .035f;           // up to this far,
+        public const float ItemTurnLag = .02f;           // turns behind it by these degrees per degree per second
+        public const float MaxItemTurnLag = 5f;          // up to this angle,
+        public const float ItemMoveLag = .006f;          // and trails the walk by these metres per m/s.
+        public const float ItemBlend = .09f;             // Seconds the item takes to catch up.
         public const float JumpHeight = .42f;
         public const float JumpTime = .64f;              // Gravity 8.2 m/s²: a little floatier than before.
         public const float Gravity = 8f * JumpHeight / (JumpTime * JumpTime);
@@ -121,6 +151,8 @@ namespace MeowDeep
         public const float TossShake = .006f;         // Metres of camera tremor at full charge.
         public const float RebirthDelay = 1.8f;       // Solo: seconds between death and the incubator's return.
         public const float RebirthProtection = 2f;
+        // A paw holding a door leaf turns it once the cat has walked towards it or stepped back for this long.
+        public const float DoorShoveTime = .08f;
 
         public static float TossSpeed(float charge, bool heavy)
             => Mathf.Lerp(TossMinSpeed, TossMaxSpeed, Mathf.Clamp01(charge)) * (heavy ? TossHeavyShare : 1f);
@@ -207,6 +239,16 @@ namespace MeowDeep
             => Mathf.Lerp(CrouchFaceAhead, FaceAhead, Mathf.InverseLerp(CrouchHeight, StandingHeight, height));
 
         public static Vector3 Horizontal(Vector3 value) => new Vector3(value.x, 0, value.z);
+
+        // Eases the horizontal velocity towards the wished one: quickly at first, then settling softly, so the cat
+        // neither starts nor stops dead. Starting and turning use the faster rate. It never overshoots.
+        public static Vector3 Accelerate(Vector3 current, Vector3 wished, float dt)
+        {
+            if (dt <= 0f) return current;
+            float sharpness = wished.sqrMagnitude > .0001f ? AccelerationSharpness : DecelerationSharpness;
+            var eased = Vector3.Lerp(current, wished, 1f - Mathf.Exp(-sharpness * dt));
+            return Vector3.MoveTowards(eased, wished, SettleAcceleration * dt);
+        }
 
         public static Vector3 Wish(Vector2 axes, float yaw)
         {
