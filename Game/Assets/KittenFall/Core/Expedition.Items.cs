@@ -361,12 +361,12 @@ namespace MeowDeep
                 }
                 return;
             }
-            if (State.phase == VoiceRoom.Phase && target.kind is StationKind.Door or StationKind.Gate)
+            // Doors are not used with the key: the paws push and pull their leaves (ReachArms).
+            if (State.phase == VoiceRoom.Phase && target.kind == StationKind.Gate)
             {
-                // The test room has no keys: the gate obeys the same words as by voice, the door also opens by hand.
+                // The test room has no keys: the gate obeys the same words as by voice.
                 if (target.GetComponent<FloorDoor>() is FloorDoor fixture)
-                    fixture.Obey(State, fixture.gate ? (State.gateOpen ? VoiceCommand.Lower : VoiceCommand.Raise)
-                        : (State.openDoors & (1 << fixture.index)) == 0 ? VoiceCommand.Open : VoiceCommand.Close, actor);
+                    fixture.Obey(State, State.gateOpen ? VoiceCommand.Lower : VoiceCommand.Raise, actor);
                 BroadcastSoon();
                 return;
             }
@@ -375,10 +375,6 @@ namespace MeowDeep
             {
                 case StationKind.Gate:
                     UseGate(actor, target);
-                    break;
-                case StationKind.Door:
-                    target.GetComponent<FloorDoor>().Use(State, actor.position);
-                    BroadcastSoon();
                     break;
                 case StationKind.Chest:
                     UseChest(actor, target);

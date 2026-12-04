@@ -98,8 +98,7 @@ namespace MeowDeep
             float speed = ActorTuning.WalkSpeed * (crouch ? ActorTuning.CrouchMultiplier : actor.sprinting ? ActorTuning.SprintMultiplier : 1f);
             if (actor.held == 4) speed *= ActorTuning.HeavyMultiplier;
             Vector3 horizontal = actor.CanAct ? ActorTuning.Horizontal(actor.velocity) : Vector3.zero;
-            var velocity = Vector3.MoveTowards(horizontal, direction * speed, dt * (direction.sqrMagnitude > .0001f
-                ? ActorTuning.Acceleration : ActorTuning.Deceleration));
+            var velocity = ActorTuning.Accelerate(horizontal, direction * speed, dt);
             float vertical = actor.grounded && actor.velocity.y < 0 ? -1f : actor.velocity.y;
             if (input.jump && actor.grounded && ActorTuning.CanJump(actor.stamina))
             {

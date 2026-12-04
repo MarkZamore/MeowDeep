@@ -60,10 +60,7 @@ namespace MeowDeep
                 var carrier = string.IsNullOrEmpty(relic.owner) ? null : state.Find(relic.owner);
                 hitBoxes[i].enabled = carrier == null;
                 if (carrier != null && carrier.id == session.LocalId && ActorStage.PlayerCamera != null)
-                {
-                    var camera = ActorStage.PlayerCamera.transform;
-                    view.transform.SetPositionAndRotation(camera.TransformPoint(.21f,-.24f,.48f),camera.rotation);
-                }
+                    ActorStage.HoldInView(view.transform, new Vector3(.21f,-.24f,.48f), Quaternion.identity);
                 else if (carrier != null)
                     ActorStage.DrawCarried(view.transform, carrier, Quaternion.identity);
                 else if (relic.loose && LooseItems.Current)
