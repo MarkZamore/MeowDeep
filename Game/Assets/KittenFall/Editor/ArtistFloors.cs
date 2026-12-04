@@ -134,14 +134,14 @@ namespace MeowDeep.EditorTools
             // Put the stand beside the cabin entrance, clear of the cabin and its passage.
             var position = floor switch
             {
-                1 => new Vector3(1.85f, 0f, -56.55f),
+                1 => new Vector3(.876f, 0f, -56.4217f),
                 2 => new Vector3(29.97f, 0f, 1.53f),
                 4 => new Vector3(26.01f, 0f, -23.67f),
                 3 => new Vector3(24.34f, 0f, -13.02f),
                 _ => throw new ArgumentOutOfRangeException(nameof(floor))
             };
             var stand = JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab", position, layout);
-            if (floor >= 2 && floor <= 4)
+            if (floor <= 4)
             {
                 foreach (string part in new[] { "Shoe", "Stem", "Plinth" })
                     HidePanelPart(stand.transform.Find(part).gameObject);
@@ -150,9 +150,14 @@ namespace MeowDeep.EditorTools
                 halo.GetComponent<MeshRenderer>().enabled = false;
                 PrefabUtility.RecordPrefabInstancePropertyModifications(halo);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(halo.GetComponent<MeshRenderer>());
-                if (floor == 2 || floor == 3)
+                if (floor <= 3)
                 {
                     // The lift stand is part of the artist interior. Bind its interaction to the bowl.
+                    if (floor == 1)
+                    {
+                        stand.transform.localRotation = Quaternion.Euler(0, 180f, 0);
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(stand.transform);
+                    }
                     var box = stand.AddComponent<BoxCollider>();
                     box.center = new Vector3(.075f, .72f, 0);
                     box.size = new Vector3(1.1835f, 1.4394f, 1.0335f);
@@ -206,7 +211,7 @@ namespace MeowDeep.EditorTools
         {
             var (position, yaw) = floor switch
             {
-                1 => (new Vector3(10.21f, 0, -62.72f), 270f),
+                1 => (new Vector3(1.7791f, 0, -53.85f), 90f),
                 2 => (new Vector3(29.313f, 0, 3.58f), 270f),
                 3 => (new Vector3(23.772f, 0, -10.80f), 270f),
                 4 => (new Vector3(31.30f, 0, -23.60f), 0f),
@@ -217,10 +222,10 @@ namespace MeowDeep.EditorTools
                 position, layout);
             capsule.transform.localRotation = Quaternion.Euler(0, yaw, 0);
             PrefabUtility.RecordPrefabInstancePropertyModifications(capsule.transform);
-            if (floor >= 2 && floor <= 4)
+            if (floor <= 4)
             {
                 var shell = capsule.transform.Find("Incubator");
-                if (floor == 2 || floor == 3)
+                if (floor <= 3)
                     HidePanelPart(shell.gameObject); // This floor already includes the artist's capsule.
                 else
                 {
@@ -231,17 +236,25 @@ namespace MeowDeep.EditorTools
                 var box = capsule.GetComponent<BoxCollider>();
                 box.size = floor switch
                 {
+                    1 => new Vector3(2.573f, 1f, 1.15f),
                     2 => new Vector3(2.0355f, .9f, 1.9833f),
                     3 => new Vector3(2.2833f, 3.9757f, 2.2248f),
                     _ => new Vector3(2.573f, 4.48f, 2.507f)
                 };
                 box.center = Vector3.up * (box.size.y * .5f);
-                if (floor == 2)
+                if (floor == 1)
                 {
-                    // The library capsule narrows above the plinth, beside a wall lantern.
+                    // Leave the corners of the rounded plinth clear of the adjacent shelf.
+                    var plinth = capsule.AddComponent<BoxCollider>();
+                    plinth.center = box.center;
+                    plinth.size = new Vector3(2.10f, 1f, 2.507f);
+                }
+                if (floor <= 2)
+                {
+                    // The canopy is narrower than the plinth. Keep the space around it clear.
                     var canopy = capsule.AddComponent<BoxCollider>();
-                    canopy.center = new Vector3(0f, 2.2221f, -.2982f);
-                    canopy.size = new Vector3(1.8183f, 2.6442f, .8897f);
+                    canopy.center = floor == 1 ? new Vector3(0, 2.74f, -.3772f) : new Vector3(0, 2.2221f, -.2982f);
+                    canopy.size = floor == 1 ? new Vector3(2.2983f, 3.48f, 1.1247f) : new Vector3(1.8183f, 2.6442f, .8897f);
                 }
                 var station = capsule.GetComponent<Incubator>();
                 float approach = floor switch { 2 => 1.50f, 3 => 1.62f, _ => 1.90f };

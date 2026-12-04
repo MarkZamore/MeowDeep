@@ -27,6 +27,7 @@ namespace MeowDeep.EditorTools
             public Vector3 position;
             public Color color;
             public float energy;
+            public bool castShadows;
         }
 
         [Serializable] sealed class Part
@@ -76,6 +77,7 @@ namespace MeowDeep.EditorTools
                     light.color = source.color.gamma;
                     light.intensity = source.energy * .04f;
                     light.range = Mathf.Clamp(Mathf.Sqrt(source.energy) * .9f, 3f, 15f);
+                    if (source.castShadows) light.shadows = LightShadows.Soft;
                 }
                 else node = art.GetComponentsInChildren<Light>(true).Single(l => l.name == source.previous).transform;
                 node.position = source.position;
