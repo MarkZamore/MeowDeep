@@ -5,6 +5,16 @@ namespace MeowDeep
 {
     public static class RelicRules
     {
+        internal const float BlindDuration = 2f;
+
+        internal static float EffectInterval(int id) => id switch
+        {
+            1 => 6f,
+            2 => 1.1f,
+            5 => 6f,
+            _ => 0f
+        };
+
         public static bool Take(CrewMember actor, Relic item)
         {
             if (actor == null || actor.hp <= 0 || actor.held != 0 || item == null ||
@@ -486,20 +496,18 @@ namespace MeowDeep
             var item = Item(actor.held);
             if (item == null || item.owner != actor.id) return;
             item.position = InHands(actor);
-            float interval;
-            switch (item.id)
-            {
-                case 1: interval = 6; break;
-                case 2: interval = 1.1f; break;
-                case 5: interval = 4; break;
-                default: return;
-            }
+            float interval = RelicRules.EffectInterval(item.id);
+            if (interval <= 0f) return;
             float elapsed = actor.carryElapsed + dt;
             if (elapsed + .00005f < interval) { actor.carryElapsed = elapsed; return; }
             actor.carryElapsed = Mathf.Max(0, elapsed - interval);
             if (item.id == 1) Damage(actor.id, 10);
             else if (item.id == 2) Ring(item, actor);
-            else actor.flash = 3;
+            else
+            {
+                actor.flash = RelicRules.BlindDuration;
+                BroadcastSoon();
+            }
         }
 
         public string CheatArtifact(string playerId, string action, string argument)
