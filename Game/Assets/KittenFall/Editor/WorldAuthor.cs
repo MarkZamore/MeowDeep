@@ -58,8 +58,25 @@ namespace MeowDeep.EditorTools
             zone.size = new Vector3(2.3f, 1.1f, 2.3f);
             zone.center = Vector3.up * .55f;
             wardrobe.gameObject.AddComponent<Station>().kind = StationKind.Color;
+            ConfigureMirror(art, root.transform);
             Bake(root, "Lobby");
             JamProject.CameraAt(map.spawns[0] + Vector3.up, map.exit + Vector3.up);
+        }
+
+        static void ConfigureMirror(Transform art, Transform parent)
+        {
+            var glass = art.Find("Geometry/SM_MirrorGlass").GetComponent<MeshRenderer>();
+            // The artist mounted this upright pane flush with the east wall.
+            var bounds = glass.bounds;
+            if (bounds.size.x >= Mathf.Min(bounds.size.y, bounds.size.z) * .1f)
+                throw new InvalidOperationException("Expected the wardrobe glass on the east wall.");
+            var mirror = new GameObject("Wardrobe mirror").AddComponent<LobbyMirror>();
+            mirror.transform.SetParent(parent, false);
+            mirror.transform.SetPositionAndRotation(bounds.center - Vector3.right * bounds.extents.x,
+                Quaternion.LookRotation(Vector3.left, Vector3.up));
+            mirror.size = new Vector2(bounds.size.z, bounds.size.y);
+            mirror.glass = glass;
+            mirror.shader = Asset<Shader>("Assets/KittenFall/World/LobbyMirror.shader");
         }
 
         internal static void Floor(int n)
