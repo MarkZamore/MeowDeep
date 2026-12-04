@@ -82,6 +82,7 @@ namespace MeowDeep.Acceptance
             driver.peerName=args[index+2];
             driver.mode=Array.IndexOf(args,"-meowInternetProbe")>=0 ? NetworkMode.Internet : NetworkMode.Lan;
             Application.runInBackground=true;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             Application.targetFrameRate=24;
             QualitySettings.vSyncCount=0;
         }
@@ -174,6 +175,12 @@ namespace MeowDeep.Acceptance
                 case "interact": Tap(Key.E); break;
                 case "drop": Tap(Key.Q); break;
                 case "navigation": Tap(Key.T); break;
+                case "align-navigation":
+                    var prints = GameObject.Find("Navigation Trail").GetComponent<MeshFilter>().sharedMesh.vertices;
+                    int quad = Mathf.Max(0, Mathf.Min(3, prints.Length / 4 - 1)) * 4;
+                    if (prints.Length < 4) throw new InvalidOperationException("No paw prints to frame");
+                    AimAt(session.State.Find(session.LocalId), (prints[quad] + prints[quad + 2]) * .5f);
+                    break;
                 case "navigation-screenshot":
                     ScreenCapture.CaptureScreenshot(Path.Combine(channel, c.text + ".png"));
                     break;
@@ -282,10 +289,7 @@ namespace MeowDeep.Acceptance
                 case "align":
                     var station=FindStation((StationKind)Enum.Parse(typeof(StationKind),c.text),c.index);
                     var state=session.State.Find(session.LocalId);
-                    var rotation=Quaternion.LookRotation(station.GetComponentInChildren<Collider>().bounds.center-CrewMotion.Eyes(state)).eulerAngles;
-                    var delta=new Vector2(Mathf.DeltaAngle(state.yaw,rotation.y),-Mathf.DeltaAngle(state.pitch,rotation.x)) /
-                        (.10f*GameSettings.Data.sensitivity);
-                    InputSystem.QueueDeltaStateEvent(mouse.delta,delta);
+                    AimAt(state, station.GetComponentInChildren<Collider>().bounds.center);
                     break;
                 case "prepare-remote-drop":
                 case "prepare-migration-exit":
@@ -306,6 +310,14 @@ namespace MeowDeep.Acceptance
                 case "quit": Application.Quit(); break;
                 default: throw new ArgumentException("Неизвестная команда "+c.op);
             }
+        }
+
+        void AimAt(CrewMember actor, Vector3 point)
+        {
+            var rotation = Quaternion.LookRotation(point - CrewMotion.Eyes(actor)).eulerAngles;
+            var delta = new Vector2(Mathf.DeltaAngle(actor.yaw, rotation.y), -Mathf.DeltaAngle(actor.pitch, rotation.x)) /
+                (.10f * GameSettings.Data.sensitivity);
+            InputSystem.QueueDeltaStateEvent(mouse.delta, delta);
         }
 
         static void RequireHost()

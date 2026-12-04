@@ -45,13 +45,14 @@ class Player:
                    "-meowLanProbe", str(self.directory), name, "-logFile", str(self.directory / "player.log")]
         if suite.mode == "internet":
             command.append("-meowInternetProbe")
-        if suite.check_group == "navigation" and name == "Guest":
+        visual_guest = suite.check_group == "navigation" and name == "Guest"
+        if visual_guest:
             command.remove("-batchmode")
             command.remove("-nographics")
             command.extend(("-screen-fullscreen", "0", "-screen-width", "1280", "-screen-height", "720"))
         startup = subprocess.STARTUPINFO()
         startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        startup.wShowWindow = 0
+        startup.wShowWindow = 5 if visual_guest else 0
         self.proc = subprocess.Popen(command, cwd=root, startupinfo=startup, stdout=subprocess.DEVNULL,
                                      stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
 
@@ -351,6 +352,11 @@ class Acceptance:
 
     def navigation(self):
         host, guest = self.launch("Host"), self.launch("Guest")
+        for player in (host, guest):
+            player.until(lambda state: state["scene"] in ("Intro", "Menu"), "navigation QA startup", 90)
+            if player.state()["scene"] == "Intro":
+                # The driver uses Escape to close the wardrobe, which also skips the opening slides.
+                player.command("close-wardrobe")
         host.menu(160)
         host.command("host")
         host.roster(1)
@@ -370,6 +376,7 @@ class Acceptance:
         first = guest.until(lambda s: s["navigationThought"] and s["navigationPrints"] > 1, "guest key trail")
         assert "ключ" in first["navigationThought"].lower(), first["navigationThought"]
         assert not host.state()["navigationThought"] and host.state()["navigationCharge"] == 1
+        guest.command("align-navigation")
         guest.command("navigation-screenshot", text="navigation-dungeon")
         host.command("take-navigation-keys", target=host.state()["id"])
         guest.until(lambda s: s["keyChests"] == 3 and not s["navigationThought"] and s["navigationPrints"] == 0,

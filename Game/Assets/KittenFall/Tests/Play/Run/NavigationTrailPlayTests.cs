@@ -60,6 +60,8 @@ namespace MeowDeep.Tests
                     }
                 }
                 Find(TrailTarget.Gate, approach);
+                if (floor == 1)
+                    foreach (var spawn in world.spawns) Find(TrailTarget.Gate, spawn);
                 state.gateKeys = KeyRules.Both;
                 Find(TrailTarget.Gate, approach);
                 state.gateOpen = true;
