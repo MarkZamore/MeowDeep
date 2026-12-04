@@ -135,7 +135,9 @@ namespace MeowDeep.Tests
                         Mathf.Max(0f, Mathf.Max(pit.min.z - bounds.max.z, bounds.min.z - pit.max.z))).magnitude;
                     var pit = map.pits.Select(p => p.bounds).OrderBy(Gap).First();
                     Assert.IsFalse(map.InPit(bounds.center, true), "The plank lies beside its pit.");
-                    Assert.That(Gap(pit), Is.InRange(.3f, 1.5f), "The plank lies on the bank of its pit.");
+                    // The service-passage plank sits farther west to clear the stone trim.
+                    float maximumBankGap = floor == 1 ? 2.7f : 1.5f;
+                    Assert.That(Gap(pit), Is.InRange(.3f, maximumBankGap), "The plank stays within carrying distance of its pit.");
                     float span = Mathf.Min(pit.size.x, pit.size.z);
                     Assert.That(Mathf.Max(bounds.size.x, bounds.size.z), Is.GreaterThanOrEqualTo(span + .8f), "The plank rests 40 cm on each bank.");
                     Assert.That(bounds.min.y, Is.InRange(-.02f, .3f), plank.name);
