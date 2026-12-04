@@ -405,12 +405,15 @@ namespace MeowDeep
             else
             {
                 view = GameObject.CreatePrimitive(entry.box ? PrimitiveType.Cube : PrimitiveType.Sphere);
-                Destroy(view.GetComponent<Collider>());
                 view.transform.SetParent(transform, false);
                 view.transform.localScale = Vector3.one * entry.radius * 2f;
             }
             view.transform.localScale *= LootKinds.ItemScale;
-            foreach (var shape in view.GetComponentsInChildren<Collider>()) Destroy(shape);
+            foreach (var shape in view.GetComponentsInChildren<Collider>(true))
+            {
+                shape.enabled = false;
+                Destroy(shape);
+            }
             view.layer = 0;
             if (!world)
             {

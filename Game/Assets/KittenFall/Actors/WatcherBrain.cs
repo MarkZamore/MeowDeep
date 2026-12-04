@@ -128,8 +128,6 @@ namespace MeowDeep
             if (!Disguised || !deployed) return;
             Disguised = false;
             revealIn = MimicRevealTime;
-            if (NavMesh.SamplePosition(transform.position, out var ground, 1.2f, NavMesh.AllAreas))
-                transform.position = ground.position + Vector3.up * .025f;
             PlayRevealSmoke();
             var opener = Expedition.I ? Expedition.I.State.Find(actorId) : null;
             InvestigateClue(opener?.position ?? transform.position);
@@ -282,6 +280,8 @@ namespace MeowDeep
             if (revealIn > 0f)
             {
                 revealIn = Mathf.Max(0f, revealIn - dt);
+                if (revealIn <= 0f && NavMesh.SamplePosition(transform.position, out var ground, 1.2f, NavMesh.AllAreas))
+                    transform.position = ground.position + Vector3.up * .025f;
                 ShowRevealProgress();
                 return;
             }
@@ -744,6 +744,8 @@ namespace MeowDeep
 
         Vector3 Bypass(Vector3 direction)
         {
+            if (!NavMesh.SamplePosition(transform.position, out var footing, .4f, NavMesh.AllAreas))
+                return Vector3.zero;
             foreach (float angle in detours)
             {
                 var ray = Quaternion.AngleAxis(angle, Vector3.up) * direction;
@@ -756,8 +758,7 @@ namespace MeowDeep
                 for (int i = 0; i < n; i++)
                     if (hits[i].collider != capsule && hits[i].normal.y < .6f && !Gives(hits[i], ray) &&
                         !(mode == Chase && CrewMotion.IsActor(hits[i].collider, victim))) { blocked = true; break; }
-                if (!blocked && NavMesh.SamplePosition(transform.position, out var footing, .4f, NavMesh.AllAreas) &&
-                    !NavMesh.Raycast(footing.position, footing.position + ray * .35f, out _, NavMesh.AllAreas)) return ray;
+                if (!blocked && !NavMesh.Raycast(footing.position, footing.position + ray * .35f, out _, NavMesh.AllAreas)) return ray;
             }
             return Vector3.zero;
         }

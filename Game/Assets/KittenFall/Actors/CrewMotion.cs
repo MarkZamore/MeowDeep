@@ -40,7 +40,6 @@ namespace MeowDeep
             var axis = Eyes(actor);
             var forward = ActorTuning.Horizontal(direction).normalized;
             var eye = ActorView.FaceEye(axis, axis + forward * ActorTuning.FaceDistance(actor.height));
-            float advance = Vector3.Distance(axis, eye);
             int count = Physics.RaycastNonAlloc(eye, direction, hits, 2.3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
             Station candidate = null;
             float nearest = float.PositiveInfinity;
@@ -56,7 +55,7 @@ namespace MeowDeep
             if (!candidate) return null;
             bool collectible = candidate.kind == StationKind.Part || candidate.kind == StationKind.Key;
             float reach = candidate.kind == StationKind.HandIn && actor.held == 6 ? 2f : collectible ? 2.3f : 2.2f;
-            return nearest + advance <= reach ? candidate : null;
+            return Vector3.Distance(axis, eye + direction * nearest) <= reach ? candidate : null;
         }
 
         internal static bool IsActor(Collider collider, string id)

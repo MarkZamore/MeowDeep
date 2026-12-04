@@ -36,7 +36,7 @@ namespace MeowDeep
         internal bool StandingOnLift(CrewMember actor)
         {
             var deck = LiftDeck;
-            if (!deck || !actor.grounded) return false;
+            if (!deck || !actor.CanAct || !actor.grounded) return false;
             var feet = actor.position;
             return deck.Raycast(new Ray(feet + Vector3.up * .12f, Vector3.down), out var contact, .25f) &&
                 contact.normal.y >= .65f;

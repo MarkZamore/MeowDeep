@@ -66,6 +66,10 @@ namespace MeowDeep
         bool active, directPreview, waitingForMap, returningToMenu, colorContact;
         string requestedScene;
         readonly Queue<int> quickSelections = new Queue<int>();
+        int sentQuickSlot, sentQuickSequence;
+        readonly Dictionary<string, (int coins, long revision)> departedWallets =
+            new Dictionary<string, (int, long)>();
+        const string ShopWaitingForHost = "Дождитесь, пока хост выберет сохранение.";
         int lastSnapshot = -1, localColor, localSequence, localShopOrder;
         double nextBroadcast;
 
@@ -162,6 +166,8 @@ namespace MeowDeep
                     if (!State.transitioning && WorldMap.Current && WorldMap.Current.floor == State.floor)
                         Place(newcomer, WorldMap.Current);
                 }
+                if (departedWallets.TryGetValue(id, out var known))
+                    newcomer.ImportCoins(known.coins, known.revision);
                 newcomer.ImportCoins(coins, coinRevision);
                 var crew = new List<CrewMember>(State.crew) { newcomer };
                 State.crew = crew.ToArray();
@@ -182,6 +188,7 @@ namespace MeowDeep
         {
             var member = State.Find(id);
             if (id == LocalId || member == null) return;
+            departedWallets[id] = (member.coins, member.coinRevision);
             DropHeldItem(member, Vector3.zero);
             if (State.phase == "Dungeon" || State.phase == "Lobby") SpillLoot(member, Vector3.zero);
             if (State.phase == "Dungeon" && member.participated)
@@ -226,6 +233,7 @@ namespace MeowDeep
             LocalId = Message = "";
             controls.Clear();
             voiceHeardAt.Clear();
+            departedWallets.Clear();
             queuedVoice = 0;
             ForgetRun();
             Hotbar.Clear();
@@ -380,6 +388,7 @@ namespace MeowDeep
                 }
             }
             lastSnapshot = incoming.snapshot;
+            if (incoming.runPrepared && Message == ShopWaitingForHost) Message = "";
             State = incoming;
             SaveLocalWallet();
             RecordLocalVictory();
@@ -395,7 +404,12 @@ namespace MeowDeep
             else localSequence = input.sequence;
             input.sceneEpoch = State.sceneEpoch;
             input.hostEpoch = State.hostEpoch;
-            if (quickSelections.Count != 0) input.quickSlot = quickSelections.Dequeue();
+            if (quickSelections.Count != 0)
+            {
+                input.quickSlot = quickSelections.Dequeue();
+                sentQuickSlot = input.quickSlot;
+                sentQuickSequence = input.sequence;
+            }
             if (localShopOrder != 0) { input.shopOrder = localShopOrder; localShopOrder = 0; }
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
             if (queuedVoice != 0) { input.voiceCommand = queuedVoice; queuedVoice = 0; }
@@ -417,7 +431,7 @@ namespace MeowDeep
                     shown.Clear();
                     PanelRequested?.Invoke("ShopSetup");
                 }
-                else Message = "Дождитесь, пока хост выберет сохранение.";
+                else Message = ShopWaitingForHost;
             }
             if (target.kind == StationKind.Color && State.phase == "Lobby") PanelRequested?.Invoke("Colors");
         }
@@ -577,6 +591,7 @@ namespace MeowDeep
         void ClearLocalActions()
         {
             quickSelections.Clear();
+            sentQuickSlot = sentQuickSequence = 0;
             localColor = 0;
             localShopOrder = 0;
             queuedVoice = 0;
@@ -610,8 +625,9 @@ namespace MeowDeep
         {
             var actor = State.Find(LocalId);
             if (direction == 0 || actor == null || actor.held != 0) return;
-            int selected = actor.selectedSlot;
-            foreach (int pending in quickSelections) selected = pending;
+            int selected = actor.lastInput < sentQuickSequence ? sentQuickSlot : actor.selectedSlot;
+            foreach (int pending in quickSelections)
+                selected = selected == pending ? Hotbar.Hands : pending;
             ChooseQuickSlot(Hotbar.ScrollFrom(selected, direction));
         }
 
