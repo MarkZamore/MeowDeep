@@ -161,10 +161,12 @@ namespace MeowDeep.Tests
             {
                 var gate = body.AddComponent<FloorDoor>();
                 gate.gate = true;
-                var floor = new WorldState { phase = "Dungeon" };
+                var floor = new WorldState { phase = "Dungeon", difficulty = 2 };
                 Assert.IsFalse(gate.Accepts(floor, VoiceCommand.Open));
                 floor.keyChests = KeyRules.Both;
                 Assert.IsFalse(gate.Accepts(floor, VoiceCommand.Open), "Keys taken from the chests are not in the gate yet.");
+                floor.gateKeys = 1;
+                Assert.IsFalse(gate.Accepts(floor, VoiceCommand.Open));
                 floor.gateKeys = KeyRules.Both;
                 Assert.IsTrue(gate.Accepts(floor, VoiceCommand.Raise));
                 Assert.IsFalse(gate.Accepts(floor, VoiceCommand.Light));

@@ -33,7 +33,7 @@ namespace MeowDeep
     public sealed class RunCheckpoint
     {
         public int version, floor, difficulty, delivered;
-        public string savedUtc, runId;
+        public string savedUtc, runId, soloIncubatorEntry;
         public bool finished, chestGearFound;
         public EntryHealth[] health;
 

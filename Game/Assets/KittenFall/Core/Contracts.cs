@@ -176,7 +176,7 @@ namespace MeowDeep
         public int id;
         public EnemyKind kind;
         public Vector3 position;
-        public float yaw, pursuitRetry, stunRemaining;
+        public float yaw, pursuitRetry, stunRemaining, revealIn;
         public string mode, markedPlayer;
         public bool disguised;
         public Vector3[] ratPositions = Array.Empty<Vector3>();
@@ -197,6 +197,7 @@ namespace MeowDeep
         internal bool Valid()
         {
             return Finite(position) && Finite(yaw) && Finite(pursuitRetry) && Finite(stunRemaining) && stunRemaining >= 0 &&
+                (revealIn >= 0 && revealIn <= .5f && (revealIn == 0 || kind == EnemyKind.Mimic && deployed && !disguised)) &&
                 (markedPlayer == null || markedPlayer.Length <= 128) &&
                 (ratPositions == null || ratPositions.Length <= 3 && Array.TrueForAll(ratPositions, Finite)) &&
                 noticed != null && attention != null && noticed.Length == attention.Length &&
@@ -242,6 +243,7 @@ namespace MeowDeep
         public ChestGear[] chestGear = Array.Empty<ChestGear>();
         public bool chestGearFound;
         public float defeatRemaining = -1f;
+        public string[] elevatorVisitors = Array.Empty<string>();
         public bool exitOpen, transitioning, test;
         public CrewMember[] crew = Array.Empty<CrewMember>();
         public Relic[] items = Array.Empty<Relic>();
@@ -269,6 +271,8 @@ namespace MeowDeep
             if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || !ChestRules.Valid(this) ||
                 winners == null || winners.Length > 6) return false;
             if (items == null || Array.Exists(items, item => item == null || !item.ValidMotion())) return false;
+            if (elevatorVisitors == null || elevatorVisitors.Length > 256 ||
+                Array.Exists(elevatorVisitors, id => string.IsNullOrEmpty(id) || id.Length > 128)) return false;
             if (switches == null || switches.Length > 1024 || values == null || values.Length > 1024) return false;
             if (doorAngles == null || doorAngles.Length > FloorDoor.MaxDoors ||
                 Array.Exists(doorAngles, value => float.IsNaN(value) || value < -1.01f || value > 1.01f)) return false;

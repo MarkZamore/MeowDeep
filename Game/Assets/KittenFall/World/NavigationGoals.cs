@@ -44,9 +44,15 @@ namespace MeowDeep
 
             if (!KeyRules.Unlocked(state))
             {
+                int carried = KeyRules.Carried(local);
+                if (gate && carried + KeyRules.Count(state.gateKeys) >= KeyRules.Required(state))
+                {
+                    AddGate(gate, goals, 0, false);
+                    return;
+                }
                 int outstanding = KeyRules.Both & ~state.gateKeys;
                 int missing = outstanding & ~state.keyChests;
-                bool first = outstanding == KeyRules.Both && state.keyChests == 0;
+                bool first = KeyRules.Required(state) == 1 || outstanding == KeyRules.Both && state.keyChests == 0;
                 foreach (var loot in state.loot)
                     if (loot.kind == LootKinds.GateKey &&
                         KeyRules.IsKey(LootKinds.Slot(loot.kind, loot.tag), out int key) &&
@@ -66,7 +72,7 @@ namespace MeowDeep
                             thought: first ? 0 : 1, fixture: chest));
                     }
                 }
-                if (gate) AddGate(gate, goals, goals.Count == 0 ? 0 : 1, false);
+                if (gate && carried > 0) AddGate(gate, goals, 1, false);
                 return;
             }
             if (gate && !state.gateOpen)

@@ -437,6 +437,10 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2550697778378131227, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2894899947322534801, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
       propertyPath: m_Enabled
       value: 0
@@ -560,9 +564,6 @@ PrefabInstance:
       addedObject: {fileID: 6277380694267404852}
     - targetCorrespondingSourceObject: {fileID: 2550697778378131227, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 5439402895666148968}
-    - targetCorrespondingSourceObject: {fileID: 2550697778378131227, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 8119397741834587289}
     - targetCorrespondingSourceObject: {fileID: 6587131646520679703, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
       insertIndex: -1
@@ -678,20 +679,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 2550697778378131227, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
   m_PrefabInstance: {fileID: 3943637409730473508}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &5439402895666148968
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1576113952100084031}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8c14f767eca89a445b645992b53076a3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MeowDeep::MeowDeep.Station
-  kind: 5
-  index: 0
 --- !u!135 &8119397741834587289
 SphereCollider:
   m_ObjectHideFlags: 0

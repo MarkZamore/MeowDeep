@@ -29,6 +29,7 @@ namespace MeowDeep.Tests
                 var world = WorldMap.Current;
                 var state = game.State;
                 var actor = state.Find(game.LocalId);
+                state.difficulty = 2;
                 var gate = world.GetComponentsInChildren<FloorDoor>().Single(door => door.gate);
                 var bridge = world.GetComponentInChildren<PuzzleBridge>();
 
@@ -43,6 +44,7 @@ namespace MeowDeep.Tests
                 state.loot = new[] { new Loot { id = 42, kind = LootKinds.GateKey, tag = "0", position = world.spawns[2] } };
                 Find(TrailTarget.DroppedKey, world.spawns[0]);
                 state.loot = System.Array.Empty<Loot>();
+                actor.quickSlots[0] = KeyRules.Key(0);
                 var approach = world.spawns[0];
                 if (floor is 3 or 4)
                 {
