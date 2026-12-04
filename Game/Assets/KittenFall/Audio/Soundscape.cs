@@ -242,7 +242,12 @@ namespace MeowDeep
         public static void Equip(Vector3 p, bool drawn) =>
             World("item-equip", p + Vector3.up * .6f, .55f, 1f, 8f, drawn ? 1.06f : .86f);
         // A paw stretches out.
-        public static void Reach(Vector3 p) => World("item-equip", p, .32f, 1f, 7f, 1.35f);
+        public static void Reach(Vector3 p) => World("paw-reach", p, .45f, 1f, 7f, Random.Range(.95f, 1.05f));
+        // A crate or a plank lands on the floor, louder the faster it fell; quiet until its recording is chosen.
+        public static void PropFall(Vector3 p, float gain) =>
+            World("prop-fall", p, Mathf.Clamp01(gain), 1.5f, 16f, .92f + .16f * Mathf.Repeat(p.x * 5 + p.z * 3, 1f));
+        // The navigation trail appears for the cat who called it.
+        public static void Trail() { if (instance) instance.Blip("trail"); }
         // The buyer's own coins changing hands at the counter.
         public static void Purchase() { if (instance) instance.Blip("purchase"); }
 

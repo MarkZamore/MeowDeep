@@ -29,6 +29,7 @@ namespace MeowDeep
         int warps, shownWarp;
         SpeedLoop scrape;
         Vector3 lastDrawn;
+        float fallSpeed;
         bool drawnPrimed;
         static readonly HashSet<int> gripped = new HashSet<int>();
         static int grippedFrame = -1;
@@ -141,21 +142,32 @@ namespace MeowDeep
         }
 
         // Every machine: a loose prop that a paw drags along the floor scrapes, louder the faster it slides.
-        // A prop lifted clear of the floor is silent.
+        // A prop lifted clear of the floor is silent. A loose prop that falls and stops lands with a knock.
         void Update()
         {
             var state = Expedition.I ? Expedition.I.State : null;
             float dt = Time.deltaTime;
             var now = transform.position;
-            bool dragged = Loose && state != null && Id != 0 && Gripped(state).Contains(Id);
-            float rate = dragged && drawnPrimed && dt > 0f && OnFloor()
+            bool held = Loose && state != null && Id != 0 && Gripped(state).Contains(Id);
+            float rate = held && drawnPrimed && dt > 0f && OnFloor()
                 ? new Vector2(now.x - lastDrawn.x, now.z - lastDrawn.z).magnitude / dt : 0f;
+            HearLanding(held || !drawnPrimed || dt <= 0f ? 0f : (now.y - lastDrawn.y) / dt, held);
             lastDrawn = now;
             drawnPrimed = true;
             if (rate <= 0f && scrape == null) return;
             scrape ??= new SpeedLoop("prop-drag", ActorTuning.DragScrapeQuiet, ActorTuning.DragScrapeLoud,
                 ActorTuning.DragScrapeGain, .85f, 1.1f);
             scrape.Drive(rate, transform, Lowest(), dt);
+        }
+
+        // The fastest fall since the prop last rested; when it stops falling, the landing sounds by that speed.
+        void HearLanding(float rise, bool held)
+        {
+            if (held || !Loose) { fallSpeed = 0f; return; }
+            if (rise < -.3f) { fallSpeed = Mathf.Max(fallSpeed, -rise); return; }
+            if (fallSpeed >= ActorTuning.PropFallSpeed)
+                Soundscape.PropFall(Lowest(), Mathf.Lerp(.3f, .8f, Mathf.InverseLerp(ActorTuning.PropFallSpeed, 5f, fallSpeed)));
+            fallSpeed = 0f;
         }
 
         // The ids of the props that some paw holds this frame.

@@ -45,6 +45,8 @@ SOURCES = {
                FREESOUND + '452/452615_612689-hq.ogg'),
     'book': ('Drag_Book_Wood_3N', 'SholeColtis', 'https://freesound.org/s/683413/', FREESOUND + '683/683413_14670263-hq.ogg'),
     'fabric': ('Fabric_Foley_2', 'Mediasaur', 'https://freesound.org/s/789039/', FREESOUND + '789/789039_10164671-hq.ogg'),
+    'hanger': ('Whoosh - Plastic Hanger 2 (middle clip) 9', 'Sadiquecat', 'https://freesound.org/s/802490/',
+               FREESOUND + '802/802490_5287430-hq.ogg'),
     'moonlit': ('Moonlit Clouds', 'Tsorthan Grove', 'https://opengameart.org/content/moonlit-clouds',
                 'https://opengameart.org/sites/default/files/moonlit_clouds.wav'),
 }
@@ -181,6 +183,7 @@ RENDERS = {
     'sfx/key-found': lambda: peak(fade(cut(load('key', 1), .14, .7), .004, .12), -9.0),
     'sfx/prop-drag': scrape,
     'sfx/item-equip': lambda: peak(fade(cut(load('fabric', 1), .02, .48), .003, .08), -10.0),
+    'sfx/paw-reach': lambda: peak(fade(cut(load('hanger', 1), 0, .4), .002, .1), -12.0),
     'ui/ui-purchase': lambda: peak(fade(load('coins', 1), .002, .08), -10.0),
     'ui/ui-click': ui_click,
     'ui/ui-hover': lambda: peak(fade(pitch(ui_click(), 1.26), .002, .03), -14.0),

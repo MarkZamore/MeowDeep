@@ -217,7 +217,9 @@ namespace MeowDeep
                 if (enter) { chatDraft=""; Show(ScreenPage.Chat); pendingField="draft"; }
                 else if (!ActorStage.DirectorActive && RadioLink.CanAdvance &&
                     NavigationTrail.Available(WorldMap.Current, session?.State) && CrewControls.Pressed(NavigationTrail.Action))
-                    navigation.Activate(WorldMap.Current, session?.State, Local);
+                {
+                    if (navigation.Activate(WorldMap.Current, session?.State, Local)) Soundscape.Trail();
+                }
                 else if (Mouse.current != null && Mathf.Abs(Mouse.current.scroll.ReadValue().y) > .001f)
                     session?.ScrollQuickSlot(Mouse.current.scroll.ReadValue().y < 0f ? 1 : -1);
                 else if (QuickSlotPressed(kb) > 0)

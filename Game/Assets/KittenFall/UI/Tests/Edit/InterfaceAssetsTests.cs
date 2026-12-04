@@ -101,7 +101,7 @@ namespace MeowDeep.Tests
                     "sfx/enemy-step-01","sfx/enemy-step-02","sfx/enemy-step-03","sfx/item-thud","sfx/door-break",
                     "sfx/enemy-alert","sfx/relic-bell","ui/ui-hover","ui/ui-click",
                     "sfx/sneak-step-01","sfx/sneak-step-02","sfx/sneak-step-03","sfx/cat-hurt","sfx/enemy-hit",
-                    "sfx/chest-open","sfx/door-creak","ui/ui-purchase","sfx/key-found","sfx/prop-drag","sfx/item-equip"})
+                    "sfx/chest-open","sfx/door-creak","ui/ui-purchase","sfx/key-found","sfx/prop-drag","sfx/item-equip","sfx/paw-reach"})
             {
                 var clip=Resources.Load<AudioClip>("MeowAudio/"+path);
                 Assert.NotNull(clip,path);

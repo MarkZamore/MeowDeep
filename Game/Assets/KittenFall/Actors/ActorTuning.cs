@@ -186,6 +186,7 @@ namespace MeowDeep
         public const float DragScrapeQuiet = .06f;      // m/s
         public const float DragScrapeLoud = 1.4f;       // m/s
         public const float DragScrapeGain = .45f;
+        public const float PropFallSpeed = 1.5f;        // m/s: a slower crate or plank lands without a sound.
         public const float DoorVoiceSpeed = 140f;       // °/s: a spoken word swings the leaf open or shut.
         public const float EnemyDoorSpeed = 150f;       // °/s: an enemy shoves a leaf out of its path.
         public const float RatDoorSpeed = 90f;
