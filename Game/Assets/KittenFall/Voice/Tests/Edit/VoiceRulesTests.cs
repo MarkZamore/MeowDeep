@@ -52,7 +52,10 @@ namespace MeowDeep.Tests
         public void GrammarKeepsOnlyWordsTheModelKnowsAndEndsWithUnknown()
         {
             string all = VoiceLexicon.Grammar("ru", null, out int phrases);
-            Assert.AreEqual(VoiceLexicon.All().Sum(c => VoiceLexicon.Phrases(c, "ru").Length), phrases);
+            // The commands, then the start word and the ten words of the altar ritual.
+            Assert.AreEqual(VoiceLexicon.All().Sum(c => VoiceLexicon.Phrases(c, "ru").Length) + RitualRules.WordCount + 1, phrases);
+            StringAssert.Contains("\"старт\"", all);
+            StringAssert.Contains("\"резонанс\"", all);
             StringAssert.StartsWith("[\"", all);
             StringAssert.EndsWith(",\"[unk]\"]", all);
             StringAssert.Contains("\"погаси свет\"", all);
@@ -62,6 +65,99 @@ namespace MeowDeep.Tests
             Assert.Less(fewer, phrases);
             StringAssert.DoesNotContain("свет", partial);
             StringAssert.Contains("\"погаси\"", partial);
+        }
+
+        [Test]
+        public void TheAltarHearsItsWordsAndAnUnsureWordIsAStumble()
+        {
+            float sure = VoiceRules.RitualConfidence;
+            Assert.AreEqual(VoiceCommand.Begin, VoiceLexicon.MatchRitual("ru", Heard(("старт", .95f)), sure));
+            Assert.AreEqual(VoiceCommand.Word1, VoiceLexicon.MatchRitual("ru", Heard(("ну", 1), ("связь", .9f)), sure));
+            Assert.AreEqual(VoiceCommand.Word10, VoiceLexicon.MatchRitual("ru", Heard(("резонанс", 1)), sure));
+            Assert.AreEqual(VoiceCommand.Word3, VoiceLexicon.MatchRitual("en", Heard(("knot", 1)), sure));
+            Assert.AreEqual(VoiceCommand.Word9, VoiceLexicon.MatchRitual("kk", Heard(("ілініс", 1)), sure));
+            Assert.AreEqual(VoiceCommand.Stumble, VoiceLexicon.MatchRitual("ru", Heard(("единство", .4f)), sure));
+            // A word said a little unclearly still counts: the ritual is kinder than a command.
+            Assert.AreEqual(VoiceCommand.Word2, VoiceLexicon.MatchRitual("ru", Heard(("единство", .7f)), sure));
+            Assert.Less(VoiceRules.RitualConfidence, VoiceRules.MinConfidence);
+            // An unsure start word or plain talk does nothing.
+            Assert.AreEqual(VoiceCommand.None, VoiceLexicon.MatchRitual("ru", Heard(("старт", .4f)), sure));
+            Assert.AreEqual(VoiceCommand.None, VoiceLexicon.MatchRitual("ru", Heard(("где", 1), ("ключ", 1)), sure));
+            Assert.AreEqual(VoiceCommand.None, VoiceLexicon.MatchRitual("en", Heard(("связь", 1)), sure));
+            Assert.AreEqual(VoiceCommand.None, VoiceLexicon.Match("ru", Heard(("связь", 1)), sure, out _, out _));
+            Assert.AreEqual(VoiceCommand.None, VoiceLexicon.Match("ru", "старт", out _));
+        }
+
+        [TestCase("старт", VoiceCommand.Begin)]
+        [TestCase("  Старт! ", VoiceCommand.Begin)]
+        [TestCase("start", VoiceCommand.Begin)]
+        [TestCase("СВЯЗЬ", VoiceCommand.Word1)]
+        [TestCase("сплетение", VoiceCommand.Word5)]
+        [TestCase("Resonance.", VoiceCommand.Word10)]
+        [TestCase("бірлік", VoiceCommand.Word2)]
+        [TestCase("сплетенние", VoiceCommand.Stumble)]
+        [TestCase("рзонанс", VoiceCommand.Stumble)]
+        [TestCase("цеп", VoiceCommand.Stumble)]
+        [TestCase("привет", VoiceCommand.Stumble)]
+        [TestCase("кошка!", VoiceCommand.Stumble)]
+        [TestCase("цепь связь", VoiceCommand.None)]
+        [TestCase("ребята, давайте", VoiceCommand.None)]
+        [TestCase("", VoiceCommand.None)]
+        [TestCase(" !? ", VoiceCommand.None)]
+        public void AChatLineOfOneWordAnswersTheAltar(string text, VoiceCommand expected)
+        {
+            Assert.AreEqual(expected, VoiceLexicon.MatchRitual(text));
+        }
+
+        // While the altar waits for a word any other short answer is a wrong word: one or two other words, even a
+        // command, or a word the model does not know, which reaches the game as no words. A click, a cough or talk is not.
+        [Test]
+        public void AnyOtherShortAnswerToTheAltarIsAWrongWord()
+        {
+            float sure = VoiceRules.RitualConfidence, word = .45f;
+            Assert.AreEqual(VoiceCommand.Word1, VoiceLexicon.MatchAnswer("ru", Heard(("связь", 1)), sure, word, word));
+            Assert.AreEqual(VoiceCommand.Begin, VoiceLexicon.MatchAnswer("ru", Heard(("старт", 1)), sure, word, word));
+            Assert.AreEqual(VoiceCommand.Stumble, VoiceLexicon.MatchAnswer("ru", Heard(("стоп", 1)), sure, word, word));
+            Assert.AreEqual(VoiceCommand.Stumble, VoiceLexicon.MatchAnswer("ru", Heard(("как", .88f), ("ну", 1)), sure, word, word));
+            Assert.AreEqual(VoiceCommand.Stumble, VoiceLexicon.MatchAnswer("ru", Heard(), sure, word, word));
+            Assert.AreEqual(VoiceCommand.Stumble, VoiceLexicon.MatchAnswer("ru", Heard((VoiceLexicon.Unknown, 1)), sure, word, word));
+            Assert.AreEqual(VoiceCommand.Stumble, VoiceLexicon.MatchAnswer("en", null, sure, VoiceRules.TalkSpeech, VoiceRules.WordSpeech));
+            Assert.AreEqual(VoiceCommand.None, VoiceLexicon.MatchAnswer("ru", Heard(), sure, .1f, VoiceRules.WordSpeech - .01f), "A click");
+            Assert.AreEqual(VoiceCommand.None, VoiceLexicon.MatchAnswer("ru", Heard(), sure, VoiceRules.TalkSpeech + .1f, word), "Talk");
+            Assert.AreEqual(VoiceCommand.None, VoiceLexicon.MatchAnswer("ru", Heard(("где", 1), ("ключ", 1), ("давай", 1)), sure, word, word));
+            // A ritual word inside talk still answers, as before.
+            Assert.AreEqual(VoiceCommand.Word2, VoiceLexicon.MatchAnswer("ru", Heard(("ну", 1), ("давай", 1), ("единство", 1)), sure, 2f, word));
+        }
+
+        [Test]
+        public void TheHudNamesTheWordsOfTheRitual()
+        {
+            Assert.AreEqual("Связь", VoiceLexicon.Caption(VoiceCommand.Word1, "ru"));
+            Assert.AreEqual("Resonance", VoiceLexicon.Caption(VoiceCommand.Word10, "en"));
+            Assert.AreEqual("Старт", VoiceLexicon.Caption(VoiceCommand.Begin, "kk"));
+            Assert.AreEqual("Не то слово", VoiceLexicon.Caption(VoiceCommand.Stumble, "ru"));
+            Assert.AreEqual("Wrong word", VoiceLexicon.Caption(VoiceCommand.Stumble, "en"));
+        }
+
+        [Test]
+        public void EveryLanguageNamesEveryRitualWord()
+        {
+            foreach (var language in VoiceLexicon.Languages)
+                for (int word = -1; word < RitualRules.WordCount; word++)
+                {
+                    string caption = VoiceLexicon.RitualCaption(word, language);
+                    Assert.IsNotEmpty(caption, $"{language} {word}");
+                    Assert.AreEqual(caption.ToUpperInvariant(), caption);
+                    var spoken = VoiceLexicon.MatchRitual(language, Heard((caption.ToLowerInvariant(), 1)), VoiceRules.MinConfidence);
+                    Assert.AreEqual(word < 0 ? VoiceCommand.Begin : VoiceCommand.Word1 + word, spoken, $"{language} {word}");
+                }
+            Assert.AreEqual("СВЯЗЬ", VoiceLexicon.RitualCaption(0, "ru"));
+            Assert.AreEqual("РЕЗОНАНС", VoiceLexicon.RitualCaption(9, "ru"));
+            Assert.AreEqual(VoiceCommand.Stumble, VoiceLexicon.Highest);
+            Assert.AreEqual(RitualRules.Stumble, VoiceLexicon.RitualWord(VoiceCommand.Stumble));
+            Assert.AreEqual(9, VoiceLexicon.RitualWord(VoiceCommand.Word10));
+            Assert.AreEqual(-2, VoiceLexicon.RitualWord(VoiceCommand.Open));
+            Assert.IsFalse(VoiceLexicon.All().Any(VoiceLexicon.IsRitual));
         }
 
         [Test]

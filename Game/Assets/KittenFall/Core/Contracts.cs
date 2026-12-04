@@ -237,6 +237,9 @@ namespace MeowDeep
         public int keyChestsOpen, gateKeys;
         public bool gateOpen;
         public int voiceSwitches; // VoiceSwitch.index bits flipped from their starting state by spoken commands.
+        // The altar ritual of the fifth floor, see RitualRules: its stage, the word shown over the altar, the words
+        // named in a row, the words shown since the row began, and counters of judged answers and of mistakes.
+        public int ritual, ritualWord, ritualCount, ritualShown, ritualPulse, ritualMisses;
         public int openedChests, mimicChestIndex = -1;
         public int keyChestMask, claimedChestGear;
         public ChestGear[] chestGear = Array.Empty<ChestGear>();
@@ -266,7 +269,7 @@ namespace MeowDeep
             if (crew == null || absent == null || Array.Exists(crew, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
                 Array.Exists(absent, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
                 float.IsNaN(defeatRemaining) || float.IsInfinity(defeatRemaining)) return false;
-            if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || !ChestRules.Valid(this) ||
+            if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || !ChestRules.Valid(this) || !RitualRules.Valid(this) ||
                 winners == null || winners.Length > 6) return false;
             if (items == null || Array.Exists(items, item => item == null || !item.ValidMotion())) return false;
             if (switches == null || switches.Length > 1024 || values == null || values.Length > 1024) return false;

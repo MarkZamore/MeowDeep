@@ -265,6 +265,7 @@ namespace MeowDeep
             State.values = Array.Empty<int>();
             ForgetSouls();
             State.sockets = State.fusedParts = 0;
+            RitualRules.Reset(State);
             State.exitOpen = false;
             State.enemyMode = "";
             controls.Clear();
@@ -413,7 +414,7 @@ namespace MeowDeep
             if (!controls.TryGetValue(id, out var control)) controls[id] = control = new Controls();
             input.toss = input.toss > 0 ? Mathf.Clamp(input.toss, .01f, 1f) : 0;
             input.voice = Mathf.Clamp01(input.voice);
-            if (input.voiceCommand < 0 || input.voiceCommand > (int)VoiceLexicon.Last) input.voiceCommand = 0;
+            if (input.voiceCommand < 0 || input.voiceCommand > (int)VoiceLexicon.Highest) input.voiceCommand = 0;
             if (!ShopCatalog.ValidOrder(input.shopOrder)) input.shopOrder = 0;
             input.move = Vector2.ClampMagnitude(input.move, 1);
             input.pitch = Mathf.Clamp(input.pitch, -78, 78);

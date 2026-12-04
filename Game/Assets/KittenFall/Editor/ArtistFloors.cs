@@ -59,6 +59,7 @@ namespace MeowDeep.EditorTools
                 if (floor <= 4) MerchantPlacement.PlaceFloor(root.transform, art.transform, floor);
                 if (floor <= 4) PuzzleAssets.PlaceInRoom(root.transform, art.transform, floor);
                 CrossingAssets.PlaceInLayout(root.transform, art.transform, floor);
+                if (floor == 5) AltarAssets.PlaceInLayout(root.transform, art.transform);
                 if (floor == 3)
                 {
                     // The control panel stands inside the enclosed lift bay. The receiver faces its approach.
@@ -194,10 +195,29 @@ namespace MeowDeep.EditorTools
             if (map.floor == 5)
             {
                 map.sockets = anchors.Where(a => a.role == "altar_socket").Select(a=>a.transform.position).ToArray();
-                for (int i=0;i<4;i++) map.parts[i] = pads[i] + Vector3.up * .35f;
                 var altar = At("altar");
+                // The four artifacts brought from the upper floors wait in the altar hall, on the floor below the dais
+                // in front of the sockets they fill.
+                for (int i=0;i<4;i++) map.parts[i] = HallSpot(map.sockets[i], map.parts.Take(i).ToArray()) + Vector3.up * .35f;
+                Vector3 HallSpot(Vector3 socket, Vector3[] taken)
+                {
+                    var outward = Vector3.ProjectOnPlane(socket - altar, Vector3.up).normalized;
+                    for (float radius = 3.2f; radius <= 4.8f; radius += .2f)
+                        for (int turn = 0; turn < 9; turn++)
+                        {
+                            float yaw = (turn + 1) / 2 * 8f * (turn % 2 == 0 ? 1 : -1);
+                            var probe = altar + Quaternion.Euler(0, yaw, 0) * outward * radius;
+                            probe.y = spawn.y;
+                            if (NavMesh.SamplePosition(probe, out var hit, .4f, NavMesh.AllAreas) && hit.position.y < spawn.y + .08f &&
+                                !taken.Any(p => Vector3.Distance(p, hit.position) < 1.2f) && Reachable(hit.position))
+                                return hit.position;
+                        }
+                    throw new InvalidOperationException("Floor 5: no free floor for an artifact in the altar hall");
+                }
+                // The last artifact appears over the central pedestal when the altar ritual is done.
+                var ritual = layout.GetComponentInChildren<AltarRitual>(true);
                 var nearestSocket = map.sockets.OrderBy(p=>(p-spawn).sqrMagnitude).First();
-                map.key = Vector3.Lerp(altar, nearestSocket, .76f) + Vector3.up * .88f;
+                map.key = ritual ? ritual.ArtifactSpot : Vector3.Lerp(altar, nearestSocket, .76f) + Vector3.up * .88f;
                 map.GetComponent<WorldDisplay>().offerings = anchors.Where(a => a.role == "ritual_visual" &&
                     a.sourceName.StartsWith("Подношение",StringComparison.Ordinal)).OrderBy(a=>a.sourceName,StringComparer.Ordinal)
                     .Select(a=>a.gameObject).ToArray();

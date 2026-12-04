@@ -6,8 +6,13 @@ using UnityEngine;
 
 namespace MeowDeep
 {
-    // Append only: players send these as numbers in PilotInput.
-    public enum VoiceCommand { None, Open, Close, Raise, Lower, Light, Dark, Stop, Meow, Pull }
+    // Append only: players send these as numbers in PilotInput. Begin, Word1-Word10 and Stumble belong to the altar
+    // ritual of the fifth floor (RitualRules): the start word, its ten words and a word heard too unclearly.
+    public enum VoiceCommand
+    {
+        None, Open, Close, Raise, Lower, Light, Dark, Stop, Meow, Pull,
+        Begin, Word1, Word2, Word3, Word4, Word5, Word6, Word7, Word8, Word9, Word10, Stumble
+    }
 
     public readonly struct HeardWord
     {
@@ -87,6 +92,15 @@ namespace MeowDeep
             [Kazakh] = "сәлем иә жоқ не кел мында қара жақсы қайда кілт мен сен ол біз жүр тез көмек қазір бар".Split(' '),
         };
 
+        // The altar ritual: the start word, then its ten words in RitualRules order. Each player sees and says them
+        // in the language of their voice commands; the text chat accepts them in any of the three.
+        static readonly Dictionary<string, string[]> Ritual = new Dictionary<string, string[]>
+        {
+            [Russian] = "старт связь единство узел цепь сплетение слияние союз нить сцепка резонанс".Split(' '),
+            [English] = "start link unity knot chain weave fusion union thread coupling resonance".Split(' '),
+            [Kazakh] = "старт байланыс бірлік түйін тізбек өрім қосылу одақ жіп ілініс резонанс".Split(' '),
+        };
+
         static readonly Dictionary<VoiceCommand, string[]> Captions = new Dictionary<VoiceCommand, string[]>
         {
             [VoiceCommand.Open] = new[] { "Открыть", "Open", "Ашу" },
@@ -129,17 +143,89 @@ namespace MeowDeep
 
         public static string Caption(VoiceCommand command, string language)
         {
-            if (!Captions.TryGetValue(command, out var names)) return "";
             int index = Array.IndexOf(Languages, Resolve(language));
-            return names[index];
+            if (command == VoiceCommand.Stumble) return WrongWord[index];
+            if (IsRitual(command))
+            {
+                string word = RitualCaption(command == VoiceCommand.Begin ? -1 : RitualWord(command), language);
+                return word.Substring(0, 1) + word.Substring(1).ToLower(CultureInfo.InvariantCulture);
+            }
+            return Captions.TryGetValue(command, out var names) ? names[index] : "";
         }
+
+        static readonly string[] WrongWord = { "Не то слово", "Wrong word", "Басқа сөз" };
 
         public static IEnumerable<VoiceCommand> All()
         {
             for (var command = VoiceCommand.Open; command <= Last; command++) yield return command;
         }
 
+        // The last puzzle command; the ritual words follow it up to Highest.
         public const VoiceCommand Last = VoiceCommand.Pull;
+        public const VoiceCommand Highest = VoiceCommand.Stumble;
+
+        public static bool IsRitual(VoiceCommand command) => command >= VoiceCommand.Begin && command <= VoiceCommand.Stumble;
+
+        // The ritual word of a command: 0-9, RitualRules.Stumble, or -2 for any other command.
+        public static int RitualWord(VoiceCommand command) => command switch
+        {
+            >= VoiceCommand.Word1 and <= VoiceCommand.Word10 => command - VoiceCommand.Word1,
+            VoiceCommand.Stumble => RitualRules.Stumble,
+            _ => -2,
+        };
+
+        // The word over the altar in the player's language, in capitals; -1 is the start word.
+        public static string RitualCaption(int word, string language)
+        {
+            var words = Ritual[Resolve(language)];
+            return word is >= -1 and < RitualRules.WordCount ? words[word + 1].ToUpper(CultureInfo.InvariantCulture) : "";
+        }
+
+        // A spoken ritual word: Begin, a word, or Stumble when the word was heard without enough confidence.
+        public static VoiceCommand MatchRitual(string language, IReadOnlyList<HeardWord> heard, float minConfidence)
+        {
+            if (heard == null) return VoiceCommand.None;
+            var words = Ritual[Resolve(language)];
+            foreach (var word in heard)
+                foreach (var token in Normalize(word.word).Split(' '))
+                {
+                    int index = Array.IndexOf(words, token);
+                    if (index < 0) continue;
+                    if (word.confidence < minConfidence) return index == 0 ? VoiceCommand.None : VoiceCommand.Stumble;
+                    return index == 0 ? VoiceCommand.Begin : VoiceCommand.Word1 + (index - 1);
+                }
+            return VoiceCommand.None;
+        }
+
+        // A chat line of one word, in any language: a word of the ritual, or a stumble for any other word, a misspelt
+        // ritual word among them. A longer line is talk.
+        public static VoiceCommand MatchRitual(string text)
+        {
+            string token = Normalize(text);
+            if (token.Length == 0 || token.Contains(' ')) return VoiceCommand.None;
+            foreach (var words in Ritual.Values)
+                for (int i = 0; i < words.Length; i++)
+                    if (token == words[i]) return i == 0 ? VoiceCommand.Begin : VoiceCommand.Word1 + (i - 1);
+            return VoiceCommand.Stumble;
+        }
+
+        // What the altar makes of an utterance while it waits for a word of the ritual: that word, or a stumble for any
+        // other short answer. That is one or two other words, or a word the model does not know, which Vosk reports as
+        // no words at all. speech is how long the utterance was loud and longest its longest loud stretch, in seconds:
+        // a click or a cough is too short, and a long utterance is talk.
+        public static VoiceCommand MatchAnswer(string language, IReadOnlyList<HeardWord> heard, float minConfidence,
+            float speech, float longest)
+        {
+            var command = MatchRitual(language, heard, minConfidence);
+            if (command != VoiceCommand.None) return command;
+            if (longest < VoiceRules.WordSpeech || speech > VoiceRules.TalkSpeech) return VoiceCommand.None;
+            int tokens = 0;
+            if (heard != null)
+                foreach (var word in heard)
+                    foreach (var token in Normalize((word.word ?? "").Replace(Unknown, " ")).Split(' '))
+                        if (token.Length > 0) tokens++;
+            return tokens <= VoiceRules.AnswerWords ? VoiceCommand.Stumble : VoiceCommand.None;
+        }
 
         // The command that undoes another: "закрой" for "открой". None when there is no pair.
         public static VoiceCommand Opposite(VoiceCommand command) => command switch
@@ -192,6 +278,8 @@ namespace MeowDeep
             }
             foreach (var entry in Commands[language])
                 if (Usable(entry.phrase) && !items.Contains(entry.phrase)) items.Add(entry.phrase);
+            foreach (var word in Ritual[language])
+                if (Usable(word) && !items.Contains(word)) items.Add(word);
             phrases = items.Count;
             foreach (var filler in Fillers[language])
                 if (Usable(filler) && !items.Contains(filler)) items.Add(filler);
@@ -272,6 +360,15 @@ namespace MeowDeep
         public const float WhisperRadius = 3f, ShoutRadius = 16f;
         public const float NoiseInterval = .45f;
         public const float MinConfidence = .85f;
+        // An utterance counts as said aloud above this loudness (about -42 dBFS), below the level enemies hear.
+        public const float SpeechLoudness = .2f;
+        // While the altar waits for a word, an utterance with a loud stretch of at least WordSpeech seconds and at most
+        // TalkSpeech seconds loud in all, of up to AnswerWords words, is an answer. Anything longer is talk.
+        public const float WordSpeech = .15f, TalkSpeech = 1.5f;
+        public const int AnswerWords = 2;
+        // A word of the altar ritual counts from this confidence. Below it the word is a stumble, which restarts the
+        // row, so it is lower than for commands: a word said a little unclearly should still count.
+        public const float RitualConfidence = .6f;
         // How far a spoken command reaches a door, gate or switch.
         public const float Reach = 7f, CloseReach = 2.5f, ViewAngle = 60f;
 

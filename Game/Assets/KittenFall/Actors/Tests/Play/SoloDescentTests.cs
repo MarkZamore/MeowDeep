@@ -327,6 +327,19 @@ namespace MeowDeep.Tests
             Assert.Fail($"Could not use {kind} [{id}] at {station.transform.position} from {Cat.position} in {Scene}");
         }
 
+        // Speaks through the voice path, as the console's "voice say" does, and waits for the host to hear it.
+        IEnumerator Say(string text, Func<bool> heard)
+        {
+            for (int attempt = 0; attempt < 3; attempt++)
+            {
+                VoiceEar.Simulate(text);
+                float until = Time.realtimeSinceStartup + 1.5f;
+                while (!heard() && Time.realtimeSinceStartup < until) yield return null;
+                if (heard()) yield break;
+            }
+            Assert.Fail($"The altar did not hear \"{text}\" from {Cat.position}");
+        }
+
         [UnityTest, Timeout(360000)]
         public IEnumerator CarryEveryFragmentFromTheMenuToTheFinalLift()
         {
@@ -394,6 +407,17 @@ namespace MeowDeep.Tests
                         Assert.That(Session.State.sockets & (1 << socket), Is.Not.Zero);
                     }
                     Assert.False(Session.State.exitOpen);
+                    // The altar ritual: the start word, then three words in a row bring the last artifact.
+                    Assert.False(Session.State.items.Single(item => item.id == 6).active, "The last artifact waits for the ritual.");
+                    yield return Say("старт", () => Session.State.ritual == RitualRules.Chanting);
+                    for (int word = 0; word < RitualRules.Needed; word++)
+                    {
+                        int count = Session.State.ritualCount;
+                        yield return Say(VoiceLexicon.RitualCaption(Session.State.ritualWord, GameSettings.Language),
+                            () => Session.State.ritualCount > count || Session.State.ritual == RitualRules.Done);
+                    }
+                    Assert.That(Session.State.ritual, Is.EqualTo(RitualRules.Done));
+                    Assert.True(Session.State.items.Single(item => item.id == 6).active);
                     yield return Use(StationKind.Key, 6);
                     Assert.That(Cat.held, Is.EqualTo(6));
                     yield return Use(StationKind.HandIn);

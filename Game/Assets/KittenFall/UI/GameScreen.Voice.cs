@@ -59,6 +59,7 @@ namespace MeowDeep
             Line("Слышу: " + (string.IsNullOrEmpty(heard) ? "…" : heard), 16, Paper);
             Line("Команда: " + (VoiceEar.LastCommand == VoiceCommand.None ? "нет" :
                 VoiceLexicon.Caption(VoiceEar.LastCommand, language) + "   " + VoiceEar.LastConfidence.ToString("0.00")), 16, Paper);
+            Line("Алтарь: " + AltarProgress(Expedition.I.State, language), 16, Paper);
             y += 6;
             Box(new Rect(x, y, width, 1), new Color(Paper.r, Paper.g, Paper.b, .25f));
             y += 6;
@@ -69,7 +70,16 @@ namespace MeowDeep
                 Line(VoiceLexicon.Caption(command, language) + ":  " + examples, 15, Paper, false, 22);
             }
             y += 4;
-            Line("Смотрите на дверь, решётку, лампу или рычаг. Дверь в нише откроется словом, когда рычаг включён. Страж за дверью слеп и идёт на звук.", 14, Muted, false, 58);
+            Line("Смотрите на дверь, решётку, лампу или рычаг. Дверь в нише откроется словом, когда рычаг включён. Страж за дверью слеп и идёт на звук. " +
+                "За аркой на западе алтарь пятого этажа: «старт», затем слова над пьедесталом.", 14, Muted, false, 76);
         }
+
+        static string AltarProgress(WorldState state, string language) => state.ritual switch
+        {
+            RitualRules.Chanting => "«" + VoiceLexicon.RitualCaption(state.ritualWord, language) + "»   " +
+                state.ritualCount + " из " + RitualRules.Needed + ", ошибок " + state.ritualMisses,
+            RitualRules.Done => "пройден, «" + VoiceLexicon.Caption(VoiceCommand.Begin, language).ToLowerInvariant() + "» начнёт заново",
+            _ => "ждёт «" + VoiceLexicon.Caption(VoiceCommand.Begin, language).ToLowerInvariant() + "»",
+        };
     }
 }

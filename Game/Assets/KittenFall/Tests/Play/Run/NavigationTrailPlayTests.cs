@@ -92,8 +92,13 @@ namespace MeowDeep.Tests
                     actor.held = found.index;
                     Find(TrailTarget.Socket, world.spawns[0]);
                     actor.held = 0;
-                    state.sockets = 31;
-                    state.items.Single(i => i.id == 6).active = true;
+                    state.sockets = state.fusedParts = 31;
+                    Find(TrailTarget.Ritual, world.spawns[0]);
+                    Assert.That(found.thought, Is.Zero);
+                    state.ritual = RitualRules.Chanting;
+                    Find(TrailTarget.Ritual, world.spawns[0]);
+                    Assert.That(found.thought, Is.EqualTo(1));
+                    RitualRules.Complete(state);
                     Find(TrailTarget.Relic, world.spawns[0]);
                 }
 

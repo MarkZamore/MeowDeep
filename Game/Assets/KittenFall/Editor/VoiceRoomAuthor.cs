@@ -15,11 +15,14 @@ namespace MeowDeep.EditorTools
     // The speech test room opened by "Проверка голоса" in the main menu. The hall (x -6..6, z -5..5) holds
     // the floor gate in its north wall, a lamp with a VoiceSwitch, and a puzzle lever with a puzzle door in
     // the south wall that opens by voice once the lever is on. A floor door in the east partition leads to
-    // the guard room (x 6..14), where a blind guard patrols and walks towards loud speech.
+    // the guard room (x 6..14), where a blind guard patrols and walks towards loud speech. An arch in the west wall
+    // leads to the altar room (x -20..-6) with a copy of the altar of the fifth floor for practising its ritual. The
+    // altar stands far enough from the hall that it does not hear the cats there.
     public static class VoiceRoomAuthor
     {
         const string Menu = "MeowDeep/Build voice test room";
         const float Height = 4f, HallEast = 6f, RoomEast = 14f, West = -6f, North = 5f, South = -5f;
+        const float AltarWest = -20f, AltarX = -13.5f, ArchGap = 2.4f, ArchLintel = 3f;
         const float PuzzleX = 3f, PuzzleGap = 2f, PuzzleLintel = 2.84f, NicheDepth = 2.4f;
         const string PuzzleGroup = "Voice";
 
@@ -56,7 +59,7 @@ namespace MeowDeep.EditorTools
             Shape("Ceiling", PrimitiveType.Cube, group, new Vector3(middle, Height + .2f, 0), new Vector3(width + .4f, .4f, depth + .4f), "Ink");
             Opening(group, "South wall", new Vector3(West - .2f, 0, South), new Vector3(RoomEast + .2f, 0, South),
                 PuzzleX - middle, PuzzleGap, PuzzleLintel);
-            Wall("West wall", group, new Vector3(West - .1f, Height / 2, 0), new Vector3(.2f, Height, depth));
+            Opening(group, "West wall", new Vector3(West - .2f, 0, South), new Vector3(West - .2f, 0, North), 0, ArchGap, ArchLintel);
             Wall("East wall", group, new Vector3(RoomEast + .1f, Height / 2, 0), new Vector3(.2f, Height, depth));
             Wall("Guard room north wall", group, new Vector3((HallEast + RoomEast) / 2, Height / 2, North + .1f), new Vector3(RoomEast - HallEast, Height, .2f));
 
@@ -80,6 +83,7 @@ namespace MeowDeep.EditorTools
 
             Lamp(group);
             Puzzle(group);
+            Altar(group, map);
             var fill = JamProject.Lamp("Hall fill", LightType.Point, new Vector3(-4.6f, 3.4f, -3.6f), new Color(.62f, .7f, .86f), 1.3f, 13f);
             fill.transform.SetParent(group, true);
             var guardLight = JamProject.Lamp("Guard room light", LightType.Point, new Vector3(10, 3.4f, 0), new Color(.55f, .85f, .62f), 2.6f, 11f);
@@ -93,6 +97,26 @@ namespace MeowDeep.EditorTools
             map.enemy = new Vector3(11, .05f, 1.5f);
             WorldAuthor.Bake(root, VoiceRoom.Scene);
             JamProject.CameraAt(map.spawns[0] + Vector3.up * 1.1f, new Vector3(HallEast, 1.2f, 0));
+        }
+
+        // West of the hall, through an arch: the altar of the fifth floor, always awake, waiting for "старт".
+        static void Altar(Transform group, WorldMap map)
+        {
+            float length = West - AltarWest, middle = (West + AltarWest) / 2, depth = North - South;
+            // The floor and ceiling meet those of the hall under its west wall; the side walls close the corners.
+            Shape("Altar room floor", PrimitiveType.Cube, group, new Vector3(middle - .2f, -.2f, 0), new Vector3(length, .4f, depth + .4f), "Slate");
+            Shape("Altar room ceiling", PrimitiveType.Cube, group, new Vector3(middle - .2f, Height + .2f, 0), new Vector3(length, .4f, depth + .4f), "Ink");
+            Wall("Altar room west wall", group, new Vector3(AltarWest - .1f, Height / 2, 0), new Vector3(.2f, Height, depth));
+            Wall("Altar room north wall", group, new Vector3(middle - .1f, Height / 2, North + .1f), new Vector3(length + .2f, Height, .2f));
+            Wall("Altar room south wall", group, new Vector3(middle - .1f, Height / 2, South - .1f), new Vector3(length + .2f, Height, .2f));
+            var ritual = AltarAssets.CopyAltar(group, new Vector3(AltarX, 0, 0));
+            map.key = ritual.ArtifactSpot;
+            foreach (float z in new[] { -3.6f, 3.6f })
+            {
+                var light = JamProject.Lamp("Altar room light", LightType.Point, new Vector3(AltarX, 3.4f, z), new Color(1f, .74f, .5f), 1.6f, 8f);
+                light.transform.SetParent(group, true);
+            }
+            Inscription(group, new Vector3(West + .12f, ArchLintel + .45f, 0), Quaternion.Euler(0, -90, 0), "АЛТАРЬ");
         }
 
         // A lever in the hall and, in the south wall, a puzzle door that needs the lever on and then "открой".
