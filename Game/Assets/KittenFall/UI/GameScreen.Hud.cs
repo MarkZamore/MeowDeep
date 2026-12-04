@@ -140,7 +140,7 @@ namespace MeowDeep
                     if (limit<1f)
                         Box(new Rect(bar.x+bar.width*limit,bar.y,bar.width*(1f-limit),bar.height),new Color(.45f,.12f,.08f,.75f));
                 }
-                var target=CrewMotion.Aim(local);
+                var target=CrewMotion.Aim(local,ActorStage.LocalAim(local).Forward);
                 string action=Hint(target,local);
                 if (!string.IsNullOrEmpty(action))
                 {
@@ -178,7 +178,7 @@ namespace MeowDeep
             if(paws!=null && local.hp>0)
             {
                 LootKinds.Parse(loot,out var kind,out _);
-                string use=kind==LootKinds.Lantern?"Светит в лапах":null;
+                string use=kind==LootKinds.Lantern?"Светит в лапах и на земле":null;
                 if (kind is LootKinds.Potion or LootKinds.Club)
                     use=kind==LootKinds.Potion && local.hp>=CrewMember.MaxHealth?"Здоровье полное":
                         kind==LootKinds.Club && local.clubRecovery>0?"Следующий удар через "+Mathf.CeilToInt(local.clubRecovery)+" с":
@@ -290,6 +290,8 @@ namespace MeowDeep
                     if(soul) Box(new Rect(cell.center.x-9,cell.y+8,18,18),new Color(.55f,.9f,1f,.55f+.25f*Mathf.Sin(Time.unscaledTime*3)));
                     else if(KeyRules.IsKey(item,out _)) KeyIcon(new Rect(cell.center.x-13,cell.y+9,26,12));
                     Text(new Rect(cell.x+4,cell.y+18,cell.width-8,cell.height-20),LootKinds.Label(item),13,Paper,TextAnchor.MiddleCenter,false,true);
+                    if(LootKinds.TryDurability(item,out int remaining,out int maximum))
+                        Gauge(new Rect(cell.x+6,cell.yMax-9,cell.width-12,3),remaining/(float)maximum,Brass);
                 }
             }
             string selected=Hotbar.Item(Hotbar.Selected);

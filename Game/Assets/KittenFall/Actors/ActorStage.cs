@@ -66,6 +66,9 @@ namespace MeowDeep
         // The paw buttons that the local cat sent with its last input.
         internal static bool Reaching(bool left) => instance && (left ? instance.reachLeft : instance.reachRight);
 
+        internal static ArmFrame LocalAim(CrewMember actor) => instance && instance.initializedLook
+            ? ArmFrame.Of(actor, instance.yaw, instance.pitch) : ArmFrame.Of(actor);
+
         // A paw of the local cat holds a door leaf, so the mouse stroke forward and back turns the leaf, not the view.
         public static bool DraggingDoor { get; private set; }
 

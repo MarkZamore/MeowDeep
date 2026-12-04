@@ -57,9 +57,9 @@ namespace MeowDeep
     {
         static readonly string[] relicNames = { "", "hot", "noisy", "voice", "heavy", "flash", "key" };
 
-        void UseItemInPaws(CrewMember actor)
+        internal void UseItemInPaws(CrewMember actor)
         {
-            if (!LootKinds.Parse(LootKinds.InPaws(actor), out var kind, out _)) return;
+            if (!LootKinds.Parse(LootKinds.InPaws(actor), out var kind, out var tag)) return;
             if (kind == LootKinds.Potion && actor.hp < CrewMember.MaxHealth)
             {
                 actor.hp = Mathf.Min(CrewMember.MaxHealth, actor.hp + 40);
@@ -69,11 +69,41 @@ namespace MeowDeep
             }
             if (kind == LootKinds.Club && actor.clubRecovery <= 0)
             {
+                int hits = LootKinds.Remaining(tag.AsSpan(), LootKinds.ClubHits);
+                if (hits == 0)
+                {
+                    LootKinds.WearInPaws(actor, kind, 0);
+                    BroadcastSoon();
+                    return;
+                }
                 actor.clubRecovery = ActorTuning.ClubRecovery;
-                WatcherBrain.StunInFrontOf(actor);
+                if (WatcherBrain.StunInFrontOf(actor)) LootKinds.WearInPaws(actor, kind, hits - 1);
                 CrewMotion.Noise(actor.position, 3f);
                 BroadcastSoon();
             }
+        }
+
+        internal static bool WearLanterns(WorldState state, float dt)
+        {
+            int spent = Mathf.RoundToInt(dt * LootKinds.LanternUnitsPerSecond);
+            if (spent <= 0) return false;
+            bool anyBroken = false, looseBroken = false;
+            foreach (var actor in state.crew)
+            {
+                if (!actor.CanAct || actor.held != 0 || actor.selectedSlot == Hotbar.Hands ||
+                    !LootKinds.TryLantern(actor.quickSlots[actor.selectedSlot - 1], out int remaining)) continue;
+                LootKinds.WearInPaws(actor, LootKinds.Lantern, remaining - spent);
+                anyBroken |= remaining <= spent;
+            }
+            foreach (var loot in state.loot)
+            {
+                if (loot.kind != LootKinds.Lantern) continue;
+                int left = LootKinds.Remaining(loot.tag.AsSpan(), LootKinds.LanternSeconds * LootKinds.LanternUnitsPerSecond) - spent;
+                loot.tag = LootKinds.DurabilityTag(Mathf.Max(0, left));
+                looseBroken |= left <= 0;
+            }
+            if (looseBroken) state.loot = Array.FindAll(state.loot, item => item.kind != LootKinds.Lantern || item.tag != "0");
+            return anyBroken || looseBroken;
         }
 
         void CreateItems(WorldMap map)

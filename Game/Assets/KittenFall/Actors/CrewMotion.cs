@@ -31,10 +31,12 @@ namespace MeowDeep
         // All eye queries ignore the querying cat and stop on the first opaque object.
         public static Station Aim(CrewMember actor) => actor == null ? null : Aim(actor, actor.yaw, actor.pitch);
 
-        internal static Station Aim(CrewMember actor, float yaw, float pitch)
+        internal static Station Aim(CrewMember actor, float yaw, float pitch) =>
+            Aim(actor, Quaternion.Euler(pitch, yaw, 0) * Vector3.forward);
+
+        internal static Station Aim(CrewMember actor, Vector3 direction)
         {
             if (actor == null || !actor.CanAct) return null;
-            var direction = Quaternion.Euler(pitch, yaw, 0) * Vector3.forward;
             int count = Physics.RaycastNonAlloc(Eyes(actor), direction, hits, 2.3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
             Station candidate = null;
             float nearest = float.PositiveInfinity;
