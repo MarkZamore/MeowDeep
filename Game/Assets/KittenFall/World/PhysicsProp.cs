@@ -27,6 +27,12 @@ namespace MeowDeep
         float restBottom;
         bool authoredKinematic, jointed, followed;
         int warps, shownWarp;
+        SpeedLoop scrape;
+        Vector3 lastDrawn;
+        bool drawnPrimed;
+        static readonly HashSet<int> gripped = new HashSet<int>();
+        static int grippedFrame = -1;
+        static readonly RaycastHit[] floorHits = new RaycastHit[4];
 
         public int Id { get; private set; }
         public Rigidbody Body => body ? body : body = GetComponent<Rigidbody>();
@@ -132,6 +138,48 @@ namespace MeowDeep
             transform.SetPositionAndRotation(Vector3.Lerp(transform.position, pose.position, blend),
                 Quaternion.Slerp(transform.rotation, pose.rotation, blend));
             followed = true;
+        }
+
+        // Every machine: a loose prop that a paw drags along the floor scrapes, louder the faster it slides.
+        // A prop lifted clear of the floor is silent.
+        void Update()
+        {
+            var state = Expedition.I ? Expedition.I.State : null;
+            float dt = Time.deltaTime;
+            var now = transform.position;
+            bool dragged = Loose && state != null && Id != 0 && Gripped(state).Contains(Id);
+            float rate = dragged && drawnPrimed && dt > 0f && OnFloor()
+                ? new Vector2(now.x - lastDrawn.x, now.z - lastDrawn.z).magnitude / dt : 0f;
+            lastDrawn = now;
+            drawnPrimed = true;
+            if (rate <= 0f && scrape == null) return;
+            scrape ??= new SpeedLoop("prop-drag", ActorTuning.DragScrapeQuiet, ActorTuning.DragScrapeLoud,
+                ActorTuning.DragScrapeGain, .85f, 1.1f);
+            scrape.Drive(rate, transform, Lowest(), dt);
+        }
+
+        // The ids of the props that some paw holds this frame.
+        static HashSet<int> Gripped(WorldState state)
+        {
+            if (grippedFrame == Time.frameCount) return gripped;
+            grippedFrame = Time.frameCount;
+            gripped.Clear();
+            foreach (var member in state.crew)
+            {
+                if (member.leftArm.grip == ArmGrip.Prop) gripped.Add(member.leftArm.target);
+                if (member.rightArm.grip == ArmGrip.Prop) gripped.Add(member.rightArm.target);
+            }
+            return gripped;
+        }
+
+        bool OnFloor()
+        {
+            var bottom = Lowest() + Vector3.up * .05f;
+            int count = Physics.RaycastNonAlloc(bottom, Vector3.down, floorHits, .14f, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+                if (!floorHits[i].collider.transform.IsChildOf(transform)) return true;
+            return false;
         }
 
         // Host: the prop jumps back to where the scene placed it, for example out of a pit or off a puzzle route.

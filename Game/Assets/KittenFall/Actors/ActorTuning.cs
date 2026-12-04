@@ -50,6 +50,9 @@ namespace MeowDeep
         public const float BobSideways = .014f;          // sways from foot to foot,
         public const float BobRoll = .45f;               // and rolls with that sway, in degrees.
         public const float BobNod = .25f;                // Degrees the head nods at each step.
+        // Metres per footfall at a ground speed: the camera bob dips and the footstep sounds at the same rate.
+        public static float StepStride(float speed, bool crouched) =>
+            Mathf.Lerp(BobStride, BobSprintStride, Mathf.InverseLerp(WalkSpeed, SprintSpeed, speed)) * (crouched ? .8f : 1f);
         public const float BobSprintBoost = 1.35f;       // A run bobs this much more than a walk,
         public const float BobCrouchShare = .7f;         // a crouching walk this share of it.
         public const float BobBlend = .12f;              // Seconds the bob takes to fade in or out.
@@ -84,7 +87,6 @@ namespace MeowDeep
         public const float BoostRange = .95f;
         public const float MaxPitch = 78f;
         public const float StepDistance = 1.65f;
-        public const float CrouchStepDistance = .8f;     // About two soft steps a second at the crouch speed.
         public const float WalkingNoise = 3f;
         public const float RunningNoise = 6f;
         public const float LandingNoise = 8f;
@@ -133,6 +135,7 @@ namespace MeowDeep
         public const float EnemyEye = 1.90f;
         public const float PatrolSpeed = 1.6f;
         public const float PursuitSpeed = 3f;
+        public const float EnemyStride = 1.4f;          // Metres per footstep sound: about one a second on patrol, two in a chase.
         public const float ArrivalDistance = .24f;
         public const float SearchTime = 3.5f;
         public const float AttentionLoss = 1.35f;
@@ -179,6 +182,10 @@ namespace MeowDeep
         public const float DoorCreakGain = .42f;
         public const float DoorCreakLowPitch = .6f;     // A slow turn: a low groan of the hinge.
         public const float DoorCreakHighPitch = .8f;    // The fastest swing still stays below the recording's own pitch.
+        // A prop dragged by a paw scrapes along the floor: silent below the first speed, full at the second.
+        public const float DragScrapeQuiet = .06f;      // m/s
+        public const float DragScrapeLoud = 1.4f;       // m/s
+        public const float DragScrapeGain = .45f;
         public const float DoorVoiceSpeed = 140f;       // °/s: a spoken word swings the leaf open or shut.
         public const float EnemyDoorSpeed = 150f;       // °/s: an enemy shoves a leaf out of its path.
         public const float RatDoorSpeed = 90f;

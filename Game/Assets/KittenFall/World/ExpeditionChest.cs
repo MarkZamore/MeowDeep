@@ -79,6 +79,7 @@ namespace MeowDeep
             keySparks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             keySparks.Play();
             var origin = contents.TransformPoint(KeyOffset) + Vector3.up * .11f;
+            Soundscape.KeyFound(origin);
             for (int i = 0; i < 10; i++)
             {
                 float angle = i * 2.39996f;

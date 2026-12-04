@@ -69,7 +69,7 @@ namespace MeowDeep
             float run = Mathf.InverseLerp(ActorTuning.WalkSpeed, ActorTuning.SprintSpeed, speed);
 
             // One step is half a turn of the phase: the head dips at every footfall and sways once per stride.
-            float stride = Mathf.Lerp(ActorTuning.BobStride, ActorTuning.BobSprintStride, run) * (motion.crouched ? .8f : 1f);
+            float stride = ActorTuning.StepStride(speed, motion.crouched);
             phase = Mathf.Repeat(phase + speed * dt / stride * Mathf.PI, 2f * Mathf.PI);
             float intensity = steady && motion.grounded
                 ? Mathf.Clamp01(speed / ActorTuning.WalkSpeed) * Mathf.Lerp(1f, ActorTuning.BobSprintBoost, run) *

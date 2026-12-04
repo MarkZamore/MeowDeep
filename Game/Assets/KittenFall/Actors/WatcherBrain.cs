@@ -870,10 +870,9 @@ namespace MeowDeep
                 return;
             }
             footTravel += moved;
-            const float stride = .73f;
-            if (footTravel >= stride)
+            if (footTravel >= ActorTuning.EnemyStride)
             {
-                footTravel %= stride;
+                footTravel %= ActorTuning.EnemyStride;
                 Soundscape.EnemyStep(position, foot++);
             }
         }

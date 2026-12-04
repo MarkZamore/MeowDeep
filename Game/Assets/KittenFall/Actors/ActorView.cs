@@ -27,6 +27,8 @@ namespace MeowDeep
         CatAppearance appearance;
         float stepTravel;
         int foot, lastColor = -1, lastAnimation, heardHp = -1;
+        int shownSlot = -1;
+        bool wasGrounded = true, leftOut, rightOut;
         Vector3 previousVisual;
         bool initialized, wasHidden;
         Vector3 safeFeet;
@@ -375,6 +377,7 @@ namespace MeowDeep
         {
             if (!initialized) return;
             HearDamage(actor);
+            HearHands(actor);
             DrawnPose = pose ?? ActorPose.Of(actor);
             if (pose == null)
             {
@@ -454,10 +457,13 @@ namespace MeowDeep
             Pose(actor);
             float distance = ActorTuning.Horizontal(actor.position - previousVisual).magnitude;
             previousVisual = actor.position;
+            // A cat that leaves the ground going up has jumped; one of its footsteps marks the leap.
+            if (wasGrounded && !actor.grounded && actor.velocity.y > 1.2f) Soundscape.Jump(actor.position);
+            wasGrounded = actor.grounded;
             if (distance < 2f && actor.grounded)
             {
-                // A crouching cat takes shorter, softer steps.
-                float stride = actor.crouched ? ActorTuning.CrouchStepDistance : ActorTuning.StepDistance;
+                // The steps keep time with the camera bob; a crouching cat takes shorter, softer ones.
+                float stride = ActorTuning.StepStride(ActorTuning.Horizontal(actor.velocity).magnitude, actor.crouched);
                 stepTravel += distance;
                 while (stepTravel >= stride)
                 {
@@ -466,6 +472,30 @@ namespace MeowDeep
                     else Soundscape.Step(actor.position, foot++ % 3);
                 }
             }
+        }
+
+        // Every machine: an item drawn from a quick slot into the paws or put back, and a paw stretching out.
+        void HearHands(CrewMember actor)
+        {
+            int slot = actor.selectedSlot;
+            if (shownSlot >= 0 && slot != shownSlot && actor.CanAct)
+            {
+                bool drawn = Slotted(actor, slot), stowed = Slotted(actor, shownSlot);
+                if (drawn || stowed) Soundscape.Equip(actor.position, drawn);
+            }
+            shownSlot = slot;
+            leftOut = Reached(actor, actor.leftArm, leftOut);
+            rightOut = Reached(actor, actor.rightArm, rightOut);
+        }
+
+        static bool Slotted(CrewMember actor, int slot) =>
+            slot is >= 1 and <= Hotbar.Size && !string.IsNullOrEmpty(actor.quickSlots[slot - 1]);
+
+        static bool Reached(CrewMember actor, ArmState arm, bool wasOut)
+        {
+            bool isOut = arm.extend > (wasOut ? .02f : .08f);
+            if (isOut && !wasOut && actor.CanAct) Soundscape.Reach(actor.position + Vector3.up * .8f);
+            return isOut;
         }
 
         // Every machine: health the snapshot takes away is a blow the cat feels, and an enemy striking beside it

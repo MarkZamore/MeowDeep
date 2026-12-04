@@ -233,17 +233,27 @@ namespace MeowDeep
         public static void Hurt(Vector3 p) => World("cat-hurt", p + Vector3.up * .5f, .6f, 1.5f, 14f);
         public static void EnemyHit(Vector3 p) => World("enemy-hit", p, .65f, 1.5f, 16f);
         public static void ChestOpen(Vector3 p) => World("chest-open", p + Vector3.up * .4f, .7f, 1.5f, 13f);
+        // The gate key shows up in an opened chest.
+        public static void KeyFound(Vector3 p) => World("key-found", p, .7f, 1.5f, 12f);
+        // A cat leaves the ground: one of its own footsteps, picked at random.
+        public static void Jump(Vector3 p) =>
+            World(StepClip(Random.Range(0, 3)), p + Vector3.up * .2f, .55f, 1.2f, 13f, Random.Range(.94f, 1.06f));
+        // An item comes out of a quick slot into the paws, or goes back a little lower.
+        public static void Equip(Vector3 p, bool drawn) =>
+            World("item-equip", p + Vector3.up * .6f, .55f, 1f, 8f, drawn ? 1.06f : .86f);
+        // A paw stretches out.
+        public static void Reach(Vector3 p) => World("item-equip", p, .32f, 1f, 7f, 1.35f);
         // The buyer's own coins changing hands at the counter.
         public static void Purchase() { if (instance) instance.Blip("purchase"); }
 
-        // A door leaf's creak loop. The door plays it while the leaf turns and sets its volume and pitch.
-        public static AudioSource AttachCreak(Transform leaf, Vector3 position)
+        // A looped sound fixed to a moving body; SpeedLoop starts it and sets its volume and pitch.
+        public static AudioSource AttachLoop(string path, Transform parent, Vector3 position)
         {
             if (!instance) return null;
-            var clip = instance.Clip("sfx/door-creak");
+            var clip = instance.Clip("sfx/" + path);
             if (!clip) return null;
-            var obj = new GameObject("Скрип двери");
-            obj.transform.SetParent(leaf, false);
+            var obj = new GameObject(path);
+            obj.transform.SetParent(parent, false);
             obj.transform.position = position;
             var source = obj.AddComponent<AudioSource>();
             source.clip = clip;

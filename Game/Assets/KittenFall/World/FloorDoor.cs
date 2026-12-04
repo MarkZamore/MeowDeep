@@ -37,8 +37,9 @@ namespace MeowDeep
         float pawSpin, bodySpin, voiceGoal = float.NaN, voiceUntil, rollAfter, brokeAt;
         int paws;
         bool broken, primed;
-        AudioSource creak;
-        float creakAngle = float.NaN, creakSpeed;
+        readonly SpeedLoop creak = new SpeedLoop("door-creak", ActorTuning.DoorCreakQuiet, ActorTuning.DoorCreakLoud,
+            ActorTuning.DoorCreakGain, ActorTuning.DoorCreakLowPitch, ActorTuning.DoorCreakHighPitch);
+        float creakAngle = float.NaN;
 
         int Bit => 1 << index;
         public bool Broken => broken;
@@ -650,23 +651,7 @@ namespace MeowDeep
             float dt = Time.deltaTime;
             float rate = broken || dt <= 0f || float.IsNaN(creakAngle) ? 0f : Mathf.Abs(drawn - creakAngle) * shape.openAngle / dt;
             creakAngle = drawn;
-            // The host turns the leaf in physics steps, so a frame may show no turn at all: smooth over a few frames.
-            creakSpeed = Mathf.Lerp(creakSpeed, rate, 1f - Mathf.Exp(-(rate > creakSpeed ? 14f : 6f) * dt));
-            float level = Mathf.InverseLerp(ActorTuning.DoorCreakQuiet, ActorTuning.DoorCreakLoud, creakSpeed);
-            if (level <= 0f)
-            {
-                if (creak && creak.isPlaying) creak.Stop();
-                return;
-            }
-            if (!creak) creak = Soundscape.AttachCreak(motion.transform, leaf.bounds.center);
-            if (!creak) return;
-            if (!creak.isPlaying)
-            {
-                creak.time = Random.Range(0f, creak.clip.length * .9f);
-                creak.Play();
-            }
-            creak.volume = ActorTuning.DoorCreakGain * Mathf.Sqrt(level);
-            creak.pitch = Mathf.Lerp(ActorTuning.DoorCreakLowPitch, ActorTuning.DoorCreakHighPitch, level);
+            creak.Drive(rate, motion.transform, leaf.bounds.center, dt);
         }
     }
 }

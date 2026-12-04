@@ -37,11 +37,14 @@ SOURCES = {
                FREESOUND + '789/789913_5828667-hq.ogg'),
     'meaty': ('Meaty Damage Impact', 'modusmogulus', 'https://freesound.org/s/779805/', FREESOUND + '779/779805_15956618-hq.ogg'),
     'impact': ('Hit_Impact', 'gulfstreamav', 'https://freesound.org/s/842508/', FREESOUND + '842/842508_18255452-hq.ogg'),
-    'chest': ('Wooden Chest Lid Latches Open', 'The_Frisbee_of_Peace', 'https://freesound.org/s/573653/',
-              FREESOUND + '573/573653_6614920-hq.ogg'),
     'creak': ('Door Creak', 'IENBA', 'https://freesound.org/s/607912/', FREESOUND + '607/607912_9616576-hq.ogg'),
     'socks': ('Walking In Socks', 'IENBA', 'https://freesound.org/s/864782/', FREESOUND + '864/864782_9616576-hq.ogg'),
     'coins': ('coins - in cloth 05', 'Anthousai', 'https://freesound.org/s/336579/', FREESOUND + '336/336579_5923045-hq.ogg'),
+    'key': ('key_pickup', 'ernyall', 'https://freesound.org/s/785683/', FREESOUND + '785/785683_15125565-hq.ogg'),
+    'drawer': ('drawer wood old open close fast awkward sticky catch', 'kyles', 'https://freesound.org/s/452615/',
+               FREESOUND + '452/452615_612689-hq.ogg'),
+    'book': ('Drag_Book_Wood_3N', 'SholeColtis', 'https://freesound.org/s/683413/', FREESOUND + '683/683413_14670263-hq.ogg'),
+    'fabric': ('Fabric_Foley_2', 'Mediasaur', 'https://freesound.org/s/789039/', FREESOUND + '789/789039_10164671-hq.ogg'),
     'moonlit': ('Moonlit Clouds', 'Tsorthan Grove', 'https://opengameart.org/content/moonlit-clouds',
                 'https://opengameart.org/sites/default/files/moonlit_clouds.wav'),
 }
@@ -145,6 +148,11 @@ def creak():
     return loudness(loop(cut(load('creak', 1), .8, 2.65), .35), -20.0, -6.0)
 
 
+def scrape():
+    # The steady middle of a book pushed across wood, folded into a short loop; a dragged prop sets its level.
+    return loudness(loop(cut(load('book', 1), .28, .78), .12), -20.0, -6.0)
+
+
 def ui_click():
     return peak(fade(load('click', 1), .002, .03), -8.0)
 
@@ -167,8 +175,12 @@ RENDERS = {
     'sfx/sneak-step-03': lambda: sneak_steps()[2],
     'sfx/cat-hurt': lambda: peak(fade(load('meaty', 1), .002, .1), -7.0),
     'sfx/enemy-hit': lambda: peak(fade(cut(load('impact', 1), .01, .55), .002, .12), -7.0),
-    'sfx/chest-open': lambda: peak(fade(cut(load('chest', 1), .04, 1.4), .004, .15), -8.0),
     'sfx/door-creak': creak,
+    # Only the first pull of the drawer, before it is shut and opened again.
+    'sfx/chest-open': lambda: peak(fade(cut(load('drawer', 1), 0, .5), .004, .1), -8.0),
+    'sfx/key-found': lambda: peak(fade(cut(load('key', 1), .14, .7), .004, .12), -9.0),
+    'sfx/prop-drag': scrape,
+    'sfx/item-equip': lambda: peak(fade(cut(load('fabric', 1), .02, .48), .003, .08), -10.0),
     'ui/ui-purchase': lambda: peak(fade(load('coins', 1), .002, .08), -10.0),
     'ui/ui-click': ui_click,
     'ui/ui-hover': lambda: peak(fade(pitch(ui_click(), 1.26), .002, .03), -14.0),
