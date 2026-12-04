@@ -3,7 +3,7 @@ using UnityEngine;
 namespace MeowDeep
 {
     // How the own first-person camera moves on top of the eyes: a gentle bob and sway that follow the feet, a lean
-    // into strafes and turns of the view, a short dip on landing and a wider view while running. An item in the paws
+    // into strafes and turns of the view, a small tip up on a leap, a dip and tip on landing and a wider view while running. An item in the paws
     // bobs with the steps and trails the view a little. It only draws: aim, reach and the game state ignore it.
     // The numbers live in ActorTuning. Every effect fades in and out smoothly and stays small, so nobody gets seasick.
     public sealed class ViewSway
@@ -23,6 +23,7 @@ namespace MeowDeep
         const float Rest = .0001f;
 
         float phase, weight, speed, yawSpeed, pitchSpeed, strafeLean, dip, dipSpeed, fallSpeed, lastYaw, lastPitch;
+        float nod, nodSpeed, roll, rollSpeed, rollSide = 1f;
         bool primed, airborne;
         Vector3 itemShift, itemTurn;
 
@@ -38,6 +39,7 @@ namespace MeowDeep
         public void Reset()
         {
             phase = weight = speed = yawSpeed = pitchSpeed = strafeLean = dip = dipSpeed = fallSpeed = 0f;
+            nod = nodSpeed = roll = rollSpeed = 0f;
             primed = airborne = false;
             itemShift = itemTurn = Vector3.zero;
             Offset = ItemOffset = Vector3.zero;
@@ -79,18 +81,17 @@ namespace MeowDeep
             float sway = Mathf.Sin(phase);
             float footfall = (Mathf.Cos(2f * phase) - 1f) * .5f;   // From 0 down to -1 as a foot lands.
 
-            Land(motion, steady, dt);
-
             var yawFrame = Quaternion.Euler(0, motion.yaw, 0);
             float sideways = Vector3.Dot(flat, yawFrame * Vector3.right);
+            Land(motion, steady, sideways, dt);
             float forward = Vector3.Dot(flat, yawFrame * Vector3.forward);
             strafeLean = Ease(strafeLean, steady ? -sideways / ActorTuning.SprintSpeed * ActorTuning.StrafeLean : 0f,
                 ActorTuning.LeanBlend, dt);
             float turnLean = Mathf.Clamp(-yawSpeed * ActorTuning.TurnLean, -ActorTuning.MaxTurnLean, ActorTuning.MaxTurnLean);
 
             Offset = new Vector3(sway * ActorTuning.BobSideways * weight, footfall * ActorTuning.BobHeight * weight - dip, 0f);
-            Tilt = Quaternion.Euler(-footfall * ActorTuning.BobNod * weight, 0f,
-                sway * ActorTuning.BobRoll * weight + strafeLean + turnLean);
+            Tilt = Quaternion.Euler(-footfall * ActorTuning.BobNod * weight + nod, 0f,
+                sway * ActorTuning.BobRoll * weight + strafeLean + turnLean + roll);
 
             // A wider view while running: the speed is clamped to the sprint, so nothing past it widens it further.
             float wide = steady ? ActorTuning.SprintFieldOfView * Mathf.SmoothStep(0f, 1f,
@@ -117,8 +118,9 @@ namespace MeowDeep
             ItemTilt = Quaternion.Euler(itemTurn.x, itemTurn.y, itemTurn.z + sway * ActorTuning.BobRoll * 2f * itemWeight);
         }
 
-        // Landing pushes the head down by the fall speed; a critically damped spring brings it back up.
-        void Land(in Motion motion, bool steady, float dt)
+        // A leap tips the view up a little. Landing pushes the head down and tips the view down and aside by the fall
+        // speed; critically damped springs bring both back.
+        void Land(in Motion motion, bool steady, float sideways, float dt)
         {
             if (!steady)
             {
@@ -127,6 +129,7 @@ namespace MeowDeep
             }
             else if (!motion.grounded)
             {
+                if (!airborne && motion.velocity.y > SoftLanding) nodSpeed -= Kick(ActorTuning.JumpNod, ActorTuning.NodSpring);
                 airborne = true;
                 fallSpeed = Mathf.Min(fallSpeed, motion.velocity.y);
             }
@@ -136,17 +139,34 @@ namespace MeowDeep
                 // A step down a stair lands too softly to dip the head.
                 float depth = Mathf.Min((-fallSpeed - SoftLanding) * ActorTuning.LandingDip, ActorTuning.MaxLandingDip);
                 // A critically damped spring kicked at this speed peaks at the wished depth.
-                if (depth > 0f) dipSpeed += depth * ActorTuning.LandingSpring * 2.7182818f;
+                if (depth > 0f) dipSpeed += Kick(depth, ActorTuning.LandingSpring);
+                float tip = Mathf.Min((-fallSpeed - SoftLanding) * ActorTuning.LandingNod, ActorTuning.MaxLandingNod);
+                if (tip > 0f)
+                {
+                    nodSpeed += Kick(tip, ActorTuning.NodSpring);
+                    // The head rolls towards a sideways move, otherwise to alternate sides.
+                    rollSide = Mathf.Abs(sideways) > .3f ? -Mathf.Sign(sideways) : -rollSide;
+                    rollSpeed += Kick(tip * ActorTuning.LandingRoll * rollSide, ActorTuning.NodSpring);
+                }
                 fallSpeed = 0f;
             }
-            float omega = ActorTuning.LandingSpring;
+            Spring(ref dip, ref dipSpeed, ActorTuning.LandingSpring, .0001f, dt);
+            Spring(ref nod, ref nodSpeed, ActorTuning.NodSpring, .001f, dt);
+            Spring(ref roll, ref rollSpeed, ActorTuning.NodSpring, .001f, dt);
+        }
+
+        // The speed that makes a critically damped spring peak at `peak`.
+        static float Kick(float peak, float omega) => peak * omega * 2.7182818f;
+
+        static void Spring(ref float value, ref float speed, float omega, float rest, float dt)
+        {
             for (float left = dt; left > 0f; left -= SpringStep)
             {
                 float h = Mathf.Min(left, SpringStep);
-                dipSpeed += (-omega * omega * dip - 2f * omega * dipSpeed) * h;
-                dip += dipSpeed * h;
+                speed += (-omega * omega * value - 2f * omega * speed) * h;
+                value += speed * h;
             }
-            if (Mathf.Abs(dip) < .0001f && Mathf.Abs(dipSpeed) < .001f) dip = dipSpeed = 0f;
+            if (Mathf.Abs(value) < rest && Mathf.Abs(speed) < rest * 10f) value = speed = 0f;
         }
 
         // Frame-rate independent approach: `seconds` is the time constant.

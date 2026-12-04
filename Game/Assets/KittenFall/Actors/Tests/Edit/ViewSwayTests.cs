@@ -146,6 +146,36 @@ namespace MeowDeep.Tests
             Assert.That(Dip(30f), Is.LessThanOrEqualTo(ActorTuning.MaxLandingDip + .001f));
         }
 
+        static float Pitch(Quaternion tilt) => Mathf.DeltaAngle(0f, tilt.eulerAngles.x);
+
+        [Test]
+        public void ALeapTipsTheViewUpAndALandingTipsItDownAndAside()
+        {
+            var sway = new ViewSway();
+            for (int i = 0; i < 10; i++) sway.Step(Walk(0f), Frame);
+            var rise = new ViewSway.Motion { velocity = Vector3.up * ActorTuning.JumpSpeed(false), grounded = false, steady = true };
+            float highest = 0f;
+            for (int i = 0; i < 12; i++)
+            {
+                sway.Step(rise, Frame);
+                highest = Mathf.Min(highest, Pitch(sway.Tilt));
+            }
+            Assert.That(-highest, Is.InRange(ActorTuning.JumpNod * .5f, ActorTuning.JumpNod + .01f), "A leap tips the view up a little.");
+            var fall = new ViewSway.Motion { velocity = Vector3.down * 5f, grounded = false, steady = true };
+            for (int i = 0; i < 30; i++) sway.Step(fall, Frame);
+            float lowest = 0f, aside = 0f;
+            for (int i = 0; i < 90; i++)
+            {
+                sway.Step(Walk(0f), Frame);
+                lowest = Mathf.Max(lowest, Pitch(sway.Tilt));
+                aside = Mathf.Max(aside, Mathf.Abs(Roll(sway.Tilt)));
+            }
+            Assert.That(lowest, Is.GreaterThan(.5f).And.LessThanOrEqualTo(ActorTuning.MaxLandingNod + .01f), "A landing tips the view down.");
+            Assert.That(aside, Is.GreaterThan(.1f).And.LessThan(lowest), "and a little aside.");
+            Assert.That(Pitch(sway.Tilt), Is.EqualTo(0f).Within(.02f), "The view levels out again.");
+            Assert.That(Roll(sway.Tilt), Is.EqualTo(0f).Within(.02f));
+        }
+
         [Test]
         public void AKnockedDownCatHasNoSway()
         {
