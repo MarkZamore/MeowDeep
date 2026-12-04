@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using UnityEngine;
 
 namespace MeowDeep
@@ -35,6 +36,9 @@ namespace MeowDeep
         public const string GateKey = "key";
         public const string Lantern = "lantern", Potion = "healing-potion", Club = "stun-club";
         public const int MaxLoose = 32;
+        public const int LanternSeconds = 180, ClubHits = 5;
+        internal const int LanternUnitsPerSecond = 100;
+        const string LanternPrefix = Lantern + ":";
 
         public static readonly LootKind[] All =
         {
@@ -61,6 +65,43 @@ namespace MeowDeep
         }
 
         public static string Slot(string kind, string tag) => kind + ":" + (tag ?? "");
+
+        // Durable items use their existing tag in both quick slots and loose loot.
+        // Empty tags on new items and older saves represent full durability.
+        internal static int Remaining(ReadOnlySpan<char> tag, int maximum) => tag.IsEmpty ? maximum :
+            int.TryParse(tag, NumberStyles.None, CultureInfo.InvariantCulture, out int value)
+                ? Mathf.Clamp(value, 0, maximum) : 0;
+
+        internal static string DurabilityTag(int remaining) => remaining.ToString(CultureInfo.InvariantCulture);
+
+        internal static bool TryLantern(string slot, out int remaining)
+        {
+            remaining = 0;
+            if (slot == null || !slot.StartsWith(LanternPrefix, StringComparison.Ordinal)) return false;
+            remaining = Remaining(slot.AsSpan(LanternPrefix.Length), LanternSeconds * LanternUnitsPerSecond);
+            return true;
+        }
+
+        internal static bool TryDurability(string slot, out int remaining, out int maximum)
+        {
+            maximum = remaining = 0;
+            if (TryLantern(slot, out remaining))
+            {
+                maximum = LanternSeconds * LanternUnitsPerSecond;
+                return true;
+            }
+            const string clubPrefix = Club + ":";
+            if (slot == null || !slot.StartsWith(clubPrefix, StringComparison.Ordinal)) return false;
+            maximum = ClubHits;
+            remaining = Remaining(slot.AsSpan(clubPrefix.Length), maximum);
+            return true;
+        }
+
+        internal static void WearInPaws(CrewMember actor, string kind, int remaining)
+        {
+            actor.quickSlots[actor.selectedSlot - 1] = remaining > 0 ? Slot(kind, DurabilityTag(remaining)) : null;
+            if (remaining <= 0) actor.selectedSlot = Hotbar.Hands;
+        }
 
         public static bool Parse(string slot, out string kind, out string tag)
         {

@@ -77,6 +77,18 @@ namespace MeowDeep.Tests
                 var layout = map.transform.Find("Layout");
                 Assert.IsNotNull(layout, name);
                 Assert.AreEqual(floor, layout.GetComponentInChildren<Meowdeep.LevelAssets.DungeonFloor>().floorNumber);
+                var crates = layout.GetComponentsInChildren<PhysicsProp>()
+                    .Where(prop => prop.TryGetComponent<Meowdeep.LevelAssets.LocationAnchor>(out var anchor) &&
+                        anchor.role == "carry_crate").ToArray();
+                Assert.AreEqual(floor == 1 ? 0 : floor == 2 ? 2 : 1, crates.Length);
+                foreach (var prop in crates)
+                {
+                    var hitbox = prop.GetComponent<BoxCollider>();
+                    var art = prop.GetComponent<MeshRenderer>();
+                    Assert.That(hitbox.bounds.size.y, Is.InRange(.30f, ActorTuning.JumpHeight - .04f), prop.name);
+                    Assert.That(art.bounds.size.y, Is.EqualTo(hitbox.bounds.size.y).Within(.02f), prop.name);
+                    Assert.That(hitbox.bounds.min.y, Is.EqualTo(prop.transform.position.y).Within(.015f), prop.name);
+                }
                 var data = AssetDatabase.LoadAssetAtPath<NavMeshData>($"Assets/KittenFall/Navigation/{name}.asset");
                 Assert.IsNotNull(data);
                 var surface = map.GetComponent<NavMeshSurface>();

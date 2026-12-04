@@ -403,7 +403,7 @@ namespace MeowDeep
             return state;
         }
 
-        static FloorDoor DoorLeaf(Collider shape)
+        internal static FloorDoor DoorLeaf(Collider shape)
         {
             var door = shape.GetComponentInParent<FloorDoor>();
             return door && !door.gate && door.leaf == shape ? door : null;

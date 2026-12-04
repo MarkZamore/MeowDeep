@@ -61,5 +61,35 @@ namespace MeowDeep.Tests
             Assert.AreEqual("Предмет 2", Hotbar.Item(2));
             Assert.Null(Hotbar.Item(4));
         }
+
+        [Test] public void LanternWearFollowsTheItemAndPausesInsideTheInventory()
+        {
+            const float tick = .02f;
+            var cat = new CrewMember { selectedSlot = 1 };
+            cat.quickSlots[0] = LootKinds.Slot(LootKinds.Lantern, "");
+            var state = new WorldState { crew = new[] { cat } };
+            Assert.False(Expedition.WearLanterns(state, tick));
+            Assert.True(LootKinds.TryDurability(cat.quickSlots[0], out int remaining, out int maximum));
+            Assert.AreEqual(maximum - 2, remaining, "Old saves with empty tags start at full charge.");
+
+            cat.quickSlots[0] = LootKinds.Slot(LootKinds.Lantern, "4");
+            cat.selectedSlot = Hotbar.Hands;
+            Assert.False(Expedition.WearLanterns(state, tick));
+            Assert.AreEqual("lantern:4", cat.quickSlots[0]);
+            Assert.True(LootKinds.Parse(cat.quickSlots[0], out var kind, out var tag));
+            var dropped = new Loot { kind = kind, tag = tag, loose = true };
+            state.loot = new[] { dropped };
+            cat.quickSlots[0] = null;
+            Assert.False(Expedition.WearLanterns(state, tick));
+            Assert.AreEqual("2", dropped.tag);
+            cat.quickSlots[0] = LootKinds.Slot(dropped.kind, dropped.tag);
+            cat.selectedSlot = 1;
+            state.loot = new[] { new Loot { kind = LootKinds.Lantern, tag = "1" }, new Loot { kind = LootKinds.Potion } };
+            Assert.True(Expedition.WearLanterns(state, tick));
+            Assert.That(cat.quickSlots[0], Is.Null);
+            Assert.AreEqual(Hotbar.Hands, cat.selectedSlot);
+            Assert.AreEqual(1, state.loot.Length);
+            Assert.AreEqual(LootKinds.Potion, state.loot[0].kind);
+        }
     }
 }

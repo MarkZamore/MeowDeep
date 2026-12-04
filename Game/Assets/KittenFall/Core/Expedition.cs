@@ -446,6 +446,7 @@ namespace MeowDeep
             }
             PhysicsProp.Capture(State);
             Mechanism.Simulate(State, map.gameObject.scene, dt);
+            if (WearLanterns(State, dt)) BroadcastSoon();
             var crew = State.crew;
             foreach (var actor in crew)
             {

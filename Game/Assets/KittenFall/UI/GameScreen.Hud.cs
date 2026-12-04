@@ -8,7 +8,6 @@ namespace MeowDeep
     {
         static readonly string[] Relics={"","Горячая жаровня","Шумный колокол","Маска эха","Свинцовый груз","Мерцающий окуляр","Собранный ключ"};
         static readonly string[] Gestures={"Лапа-лицо","Поклон","Паника","Диско"};
-        static readonly Color Glass=new Color(.029f,.043f,.048f,.85f);
         Texture2D coinDisc, coinRing, voiceDot, microphone;
         string Hint(Station target, CrewMember local)
         {
@@ -147,7 +146,7 @@ namespace MeowDeep
                     if (limit<1f)
                         Box(new Rect(bar.x+bar.width*limit,bar.y,bar.width*(1f-limit),bar.height),new Color(.45f,.12f,.08f,.75f));
                 }
-                var target=CrewMotion.Aim(local);
+                var target=CrewMotion.Aim(local,ActorStage.LocalAim(local).Forward);
                 string action=Hint(target,local);
                 if (!string.IsNullOrEmpty(action))
                 {
@@ -156,13 +155,13 @@ namespace MeowDeep
                     bold.fontSize=19;
                     float width=Mathf.Clamp(bold.CalcSize(new GUIContent(line)).x+36,346,canvas.width-40);
                     var box=new Rect(canvas.center.x-width*.5f,h*.70f,width,41);
-                    Box(box,Glass);
+                    Theme.Panel(box, hud: true);
                     Text(box,line,19,Paper,TextAnchor.MiddleCenter,true);
                 }
             }
             const float pad=HotbarPadding;
             var meter=new Rect(pad,h-pad-80,282,80);
-            Box(meter,Glass); Box(new Rect(meter.x,meter.y,3,meter.height),Brass);
+            Theme.Panel(meter, hud: true); Box(new Rect(meter.x,meter.y,3,meter.height),Brass);
             float left=meter.x+14, right=meter.xMax-14;
             Text(new Rect(left,meter.y+4,141,32),local.hp>0?"Здоровье":"Наблюдение",19,Paper,TextAnchor.MiddleLeft,true);
             if(local.hp>0)
@@ -185,13 +184,13 @@ namespace MeowDeep
             if(paws!=null && local.hp>0)
             {
                 LootKinds.Parse(loot,out var kind,out _);
-                string use=kind==LootKinds.Lantern?"Светит в лапах":null;
+                string use=kind==LootKinds.Lantern?"Светит в лапах и на земле":null;
                 if (kind is LootKinds.Potion or LootKinds.Club)
                     use=kind==LootKinds.Potion && local.hp>=CrewMember.MaxHealth?"Здоровье полное":
                         kind==LootKinds.Club && local.clubRecovery>0?"Следующий удар через "+Mathf.CeilToInt(local.clubRecovery)+" с":
                         "["+CrewControls.Label("reachLeft")+"] "+(kind==LootKinds.Potion?"выпить":"оглушить");
                 var item=new Rect(w-pad-330,h-pad-(use==null?70:94),330,use==null?70:94);
-                Box(item,Glass);
+                Theme.Panel(item, hud: true);
                 Text(new Rect(item.x,item.y+4,item.width,34),paws,20,Paper,TextAnchor.MiddleCenter);
                 if (use!=null) Text(new Rect(item.x,item.y+33,item.width,25),use,16,Paper,TextAnchor.MiddleCenter);
                 Text(new Rect(item.x,item.yMax-34,item.width,28),"["+CrewControls.Label("drop")+"] уронить    [держать "+
@@ -202,7 +201,7 @@ namespace MeowDeep
             if (RadioLink.Migrating)
             {
                 var rect=new Rect(canvas.center.x-200,24,400,54);
-                Box(rect,Glass);
+                Theme.Panel(rect, hud: true);
                 Text(rect,"Передача хоста…",23,Brass,TextAnchor.MiddleCenter,true);
             }
             else if (!string.IsNullOrEmpty(game.Message))
@@ -235,7 +234,7 @@ namespace MeowDeep
         static Color Faded(Color color,float amount){ color.a*=amount; return color; }
         static void Gauge(Rect rect,float normalized,Color fill)
         {
-            Box(rect,new Color(.27f,.29f,.30f)); rect.width*=Mathf.Clamp01(normalized); Box(rect,fill);
+            Theme.Meter(rect, normalized, fill);
         }
         // Lines stay on screen for ChatLinger seconds, then fade out. The Enter chat shows the full history.
         const float ChatLinger=10f, ChatFade=1.5f;
@@ -269,7 +268,7 @@ namespace MeowDeep
                 plain.fontSize=17; plain.wordWrap=true; plain.padding=new RectOffset();
                 float height=Mathf.Clamp(plain.CalcHeight(new GUIContent(value),rect.width-14)+6,25,116);
                 rect.height=height; rect.y=bottom-height;
-                Box(rect,new Color(.016f,.024f,.028f,.70f*alpha));
+                Theme.Panel(rect, hud: true, opacity: alpha);
                 Color ink=line.dead?Muted:Paper; ink.a*=alpha;
                 Text(new Rect(rect.x+7,rect.y,rect.width-14,rect.height),value,17,ink,TextAnchor.MiddleLeft,false,true);
                 bottom-=height+2;
@@ -288,8 +287,7 @@ namespace MeowDeep
             {
                 var cell=new Rect(x+(slot-1)*(side+gap),y,side,side);
                 bool chosen=Hotbar.Selected==slot;
-                Box(cell,new Color(.029f,.043f,.048f,chosen?.78f:.45f));
-                Frame(cell,chosen?3:2,chosen?Brass:new Color(Paper.r,Paper.g,Paper.b,.85f));
+                Theme.Control(cell, chosen ? Theme.slotSelected : Theme.slot, chosen, inset: true);
                 Text(new Rect(cell.x+6,cell.y+3,20,18),slot.ToString(),14,chosen?Brass:Muted,TextAnchor.UpperLeft,true);
                 string item=Hotbar.Item(slot);
                 if(!string.IsNullOrEmpty(item))
@@ -298,6 +296,8 @@ namespace MeowDeep
                     if(soul) Box(new Rect(cell.center.x-9,cell.y+8,18,18),new Color(.55f,.9f,1f,.55f+.25f*Mathf.Sin(Time.unscaledTime*3)));
                     else if(KeyRules.IsKey(item,out _)) KeyIcon(new Rect(cell.center.x-13,cell.y+9,26,12));
                     Text(new Rect(cell.x+4,cell.y+18,cell.width-8,cell.height-20),LootKinds.Label(item),13,Paper,TextAnchor.MiddleCenter,false,true);
+                    if(LootKinds.TryDurability(item,out int remaining,out int maximum))
+                        Gauge(new Rect(cell.x+6,cell.yMax-9,cell.width-12,3),remaining/(float)maximum,Brass);
                 }
             }
             string selected=Hotbar.Item(Hotbar.Selected);
@@ -335,7 +335,7 @@ namespace MeowDeep
         void VoiceIndicator(float x,float y)
         {
             var back=new Rect(x,y,96,46);
-            Box(back,Glass);
+            Theme.Panel(back, hud: true);
             if(!voiceDot) voiceDot=MakeIcon(32,32,(px,py)=>Vector2.Distance(new Vector2(px,py),new Vector2(16,16))-13);
             if(!microphone) microphone=MakeIcon(40,56,MicrophoneShape);
             float pulse=.65f+.35f*Mathf.Abs(Mathf.Sin(Time.unscaledTime*4));
@@ -385,7 +385,7 @@ namespace MeowDeep
         void Chat()
         {
             var rect=new Rect(28,canvas.height-177,Mathf.Min(630,canvas.width*.55f),44);
-            Box(rect,Brass); GUI.SetNextControlName("draft");
+            Theme.Field(rect, true); GUI.SetNextControlName("draft");
             chatDraft=GUI.TextField(new Rect(rect.x+2,rect.y+2,rect.width-4,rect.height-4),chatDraft,240,input);
         }
         static int Sector(Vector2 offset)
@@ -401,8 +401,8 @@ namespace MeowDeep
                 float radians=i*Mathf.PI*.5f;
                 Vector2 center=canvas.center+new Vector2(Mathf.Sin(radians)*147,-Mathf.Cos(radians)*110);
                 var rect=new Rect(center.x-78,center.y-22,156,44);
-                Box(rect,i==emote?Brass:Glass);
-                Text(rect,Gestures[i],20,i==emote?Ink:Paper,TextAnchor.MiddleCenter,true);
+                Theme.Control(rect, i==emote ? Theme.emoteSelected : Theme.emote, i==emote);
+                Text(rect,Gestures[i],20,Paper,TextAnchor.MiddleCenter,true);
             }
         }
     }

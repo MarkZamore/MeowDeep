@@ -105,7 +105,7 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
-        public IEnumerator RemoteClubSwingsWithItsCarrierAndLanternStopsBeforeTheWall()
+        public IEnumerator RemoteClubSwingsAndLanternStaysLitAfterDropping()
         {
             var game = Expedition.I;
             ScreenCinema.Cancel();
@@ -164,6 +164,28 @@ namespace MeowDeep.Tests
                 yield return null;
                 Assert.Less(Vector3.Distance(lantern.position, draw.position + carried), .002f,
                     "lantern returns to the drawn paws");
+
+                var dropped = Snapshot(4, .5f);
+                dropped.crew[1].quickSlots[0] = null;
+                var landing = new Vector3(.5f, 14f, 20.5f);
+                dropped.nextLoot = 1;
+                dropped.loot = new[] { new Loot { id = 1, kind = LootKinds.Lantern, position = landing, loose = true } };
+                game.ApplySnapshot(dropped);
+                yield return null;
+                yield return null;
+                var lights = props.GetComponentsInChildren<Light>();
+                Assert.AreEqual(1, lights.Length, "Only the dropped lantern lights the scene.");
+                Assert.True(lights[0].isActiveAndEnabled);
+                Assert.That(Vector3.Distance(landing, lights[0].transform.position), Is.LessThan(.005f));
+
+                var stored = Snapshot(5, .5f);
+                stored.crew[1].quickSlots[0] = LootKinds.Slot(LootKinds.Lantern, "");
+                stored.crew[1].selectedSlot = Hotbar.Hands;
+                stored.nextLoot = 1;
+                game.ApplySnapshot(stored);
+                yield return null;
+                yield return null;
+                Assert.IsEmpty(props.GetComponentsInChildren<Light>(), "The light goes out when the lantern is stored.");
             }
             finally
             {

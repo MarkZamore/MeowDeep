@@ -135,21 +135,19 @@ namespace MeowDeep
                 if (room.locked) { notice = ""; Show(ScreenPage.Password); }
                 else BeginConnection(() => RadioLink.Join(room, ""));
             };
+            string caption = RadioLink.Clean(room.name);
+            Theme.Adjust(id, ref row, ref caption);
             Register(id, row, select);
             bool active = focused == id;
-            Box(row, active ? Brass : Muted);
-            Box(new Rect(row.x+2,row.y+2,row.width-4,row.height-4), Ink);
-            float x = row.x + 12;
+            Theme.Control(row, active ? Theme.buttonFocused : Theme.roomCard, active);
+            float x = row.x + Mathf.Max(42, row.width * .22f);
             if (room.locked)
             {
-                // A drawn lock stays legible in the bundled font on every Windows locale.
-                Box(new Rect(x+3,row.y+10,9,10), Brass);
-                Box(new Rect(x+5,row.y+12,5,7), Ink);
-                Box(new Rect(x,row.y+17,15,11), Brass);
-                x += 23;
+                GuildInterface.Draw(new Rect(row.x + 14, row.center.y - 13, 24, 26),
+                    Theme.lobbyLock, ScaleMode.ScaleToFit);
             }
-            Text(new Rect(x,row.y+3,row.xMax-x-10,29), RadioLink.Clean(room.name), 21, Paper, TextAnchor.MiddleLeft, true);
-            Text(new Rect(row.x+12,row.y+31,row.width-24,25), RoomDetails(room), 16, Muted);
+            Text(new Rect(x,row.y+3,row.xMax-x-10,29), caption, 21, Paper, TextAnchor.MiddleLeft, true);
+            Text(new Rect(x,row.y+29,row.xMax-x-12,24), RoomDetails(room), 16, Muted);
             if (GUI.Button(row,GUIContent.none,GUIStyle.none)) Click(select);
         }
 

@@ -109,7 +109,10 @@ namespace MeowDeep.Tests
             Light HandLight() => Array.Find(LooseItems.Current.GetComponentsInChildren<Light>(),
                 value => value.type == LightType.Point && value.range >= 7f);
             yield return Until(() => LooseItems.Current && HandLight());
+            string fullLantern = LootKinds.Slot(LootKinds.Lantern, "");
+            yield return Until(() => Local.quickSlots[0] != null && Local.quickSlots[0] != fullLantern);
             Assert.True(Hotbar.Select(2, Local));
+            string storedLantern = Local.quickSlots[0];
             yield return Until(() => !HandLight());
 
             Assert.True(Session.SelectSlot(1, 1, false, false));
@@ -130,10 +133,10 @@ namespace MeowDeep.Tests
             Assert.True(KeyRules.Take(Session.State, Local, 0, false));
             Assert.AreEqual(KeyRules.Key(0), LootKinds.InPaws(Local));
             Assert.AreEqual(1, KeyRules.Insert(Session.State, Local));
-            Assert.AreEqual(LootKinds.Slot(LootKinds.Lantern, ""), Local.quickSlots[0]);
+            Assert.AreEqual(storedLantern, Local.quickSlots[0], "The stored lantern keeps its remaining durability across floors.");
 
             Assert.True(Hotbar.Select(3, Local));
-            Session.Submit(new PilotInput { useItem = true, yaw = Local.yaw, pitch = Local.pitch });
+            Session.Submit(new PilotInput { useItem = true, yaw = Local.yaw, pitch = -78f });
             yield return Until(() => Local.clubRecovery > 0);
             Assert.AreEqual(LootKinds.Slot(LootKinds.Club, ""), LootKinds.InPaws(Local));
         }
