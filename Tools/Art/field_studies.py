@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bpy
 from mathutils import Vector
-from art_paths import artist_root
+from art_paths import artist_root, artifact_models
 
 from geometry import ROOT,clear
 destination=ROOT/"Build/Checks/ArtStudies"
@@ -20,6 +20,37 @@ def place(src,pos,yaw=0):
     ob=src.copy();bpy.context.collection.objects.link(ob)
     ob.location=pos;ob.rotation_euler.z=yaw
     return ob
+
+def apply_artifact_material(model, path):
+    # The artist ships the PBR maps separately from the FBX.
+    tree = model.data.materials[0].node_tree
+    shader = next(node for node in tree.nodes if node.type == "BSDF_PRINCIPLED")
+
+    def texture(suffix, data=False):
+        node = tree.nodes.new("ShaderNodeTexImage")
+        node.image = bpy.data.images.load(str(path.with_name(f"{path.stem}_{suffix}.png")))
+        if data:
+            node.image.colorspace_settings.name = "Non-Color"
+        return node
+
+    tree.links.new(texture("BaseColor").outputs["Color"], shader.inputs["Base Color"])
+    normal = tree.nodes.new("ShaderNodeNormalMap")
+    tree.links.new(texture("Normal", True).outputs["Color"], normal.inputs["Color"])
+    tree.links.new(normal.outputs["Normal"], shader.inputs["Normal"])
+    packed = texture("MetallicSmoothness", True)
+    packed.image.alpha_mode = "CHANNEL_PACKED"
+    split = tree.nodes.new("ShaderNodeSeparateColor")
+    tree.links.new(packed.outputs["Color"], split.inputs["Color"])
+    tree.links.new(split.outputs["Red"], shader.inputs["Metallic"])
+    invert = tree.nodes.new("ShaderNodeMath")
+    invert.operation = "SUBTRACT"
+    invert.inputs[0].default_value = 1
+    tree.links.new(packed.outputs["Alpha"], invert.inputs[1])
+    tree.links.new(invert.outputs[0], shader.inputs["Roughness"])
+    emission = {"Anchor": 1, "Eye": 1, "Furnace": 2}.get(path.stem, 0)
+    if emission:
+        tree.links.new(texture("Emission").outputs["Color"], shader.inputs["Emission Color"])
+        shader.inputs["Emission Strength"].default_value = emission
 
 def light(pos,energy,color,diameter,at):
     l=bpy.data.lights.new("Softbox","AREA")
@@ -61,7 +92,17 @@ for i,name in enumerate(("Wayfarer","Watcher")):
     rig.rotation_euler.z=.20 if i==0 else -.20
     bpy.context.scene.frame_set(9)
     scene(name,(1.3,-3.9,1.30),(0,0,.64),1.86,False)
-clear();pieces=append_source("Relics")
-for i in range(6):
-    place(pieces["Relic"+str(i+1)],((i-2.5)*.45,0,0),.25)
+clear()
+models = artifact_models(ROOT) + [ROOT / "Game/Assets/MeowArt/Models/FinalKey.fbx"]
+for index, path in enumerate(models):
+    bpy.ops.import_scene.fbx(filepath=str(path), use_anim=False)
+    model, = [obj for obj in bpy.context.selected_objects if obj.type == "MESH"]
+    if path.stem != "FinalKey":
+        apply_artifact_material(model, path)
+    corners = [model.matrix_world @ Vector(p) for p in model.bound_box]
+    low = Vector(tuple(min(p[a] for p in corners) for a in range(3)))
+    high = Vector(tuple(max(p[a] for p in corners) for a in range(3)))
+    scale = .39 / max(high - low)
+    model.scale *= scale
+    model.location += Vector(((index - 2.5) * .48, 0, 0)) - (low + high) * (.5 * scale)
 scene("Relics",(.19,-5,1.35),(0,0,0),2.90,True)

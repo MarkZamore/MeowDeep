@@ -36,7 +36,7 @@ try {
         Invoke-PaintScript 'paint.py'
         Invoke-ModelScript 'stages.py'
         Invoke-ModelScript 'traveller.py'
-        Invoke-ModelScript 'relics.py'
+        Invoke-ModelScript 'final_key.py'
         Invoke-ModelScript 'shop_items.py'
         Invoke-ModelScript 'expedition_chest.py'
         Invoke-PaintScript 'graphics.py'

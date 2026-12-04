@@ -14,6 +14,7 @@ namespace MeowDeep
         public Renderer exitLamp;
         public Material openMaterial, closedMaterial;
         private Collider[] hitBoxes;
+        private Vector3[] socketOffsets;
         private Light flashLight;
         private AudioSource bellSource;
         private int bellEpoch = -1, lastBellPulse;
@@ -21,16 +22,51 @@ namespace MeowDeep
 
         private void Awake()
         {
-            chests = GetComponent<WorldMap>().chests;
+            var map = GetComponent<WorldMap>();
+            chests = map.chests;
             hitBoxes = new Collider[items.Length];
+            socketOffsets = new Vector3[items.Length];
             for (int i=0; i<items.Length; i++)
-                hitBoxes[i] = items[i].GetComponent<Collider>();
+            {
+                var view = items[i];
+                hitBoxes[i] = view.GetComponent<SphereCollider>();
+                if (map.floor == 5 && i < 5)
+                {
+                    var bounds = MeshBounds(view.transform);
+                    var foot = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                    socketOffsets[i] = Vector3.Scale(foot, view.transform.lossyScale);
+                }
+            }
+            foreach (var offering in offerings)
+                if (offering) offering.SetActive(false);
             var source = new GameObject("Ocular flash");
             source.transform.SetParent(transform);
             flashLight = source.AddComponent<Light>();
             flashLight.range = 4.3f;
             flashLight.color = new Color(.78f,.93f,1f);
             flashLight.enabled = false;
+        }
+
+        // Bounds of the meshes below root in its own space, including inactive scene instances.
+        internal static Bounds MeshBounds(Transform root)
+        {
+            bool any = false;
+            var result = new Bounds(Vector3.zero, Vector3.zero);
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!filter.sharedMesh) continue;
+                var mesh = filter.sharedMesh.bounds;
+                var toRoot = root.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    var point = mesh.center + Vector3.Scale(mesh.extents,
+                        new Vector3((corner & 1) == 0 ? -1 : 1, (corner & 2) == 0 ? -1 : 1, (corner & 4) == 0 ? -1 : 1));
+                    point = toRoot.MultiplyPoint3x4(point);
+                    if (!any) { result = new Bounds(point, Vector3.zero); any = true; }
+                    else result.Encapsulate(point);
+                }
+            }
+            return any ? result : new Bounds(Vector3.zero, Vector3.one * .3f);
         }
 
         private void LateUpdate()
@@ -54,12 +90,16 @@ namespace MeowDeep
             {
                 var view = items[i];
                 var relic = i < state.items.Length ? state.items[i] : null;
-                bool visible = relic != null && relic.active;
+                bool seated = relic != null && !relic.active && state.floor == 5 && relic.id is >= 1 and <= 5 &&
+                    (state.fusedParts & (1 << (relic.id - 1))) != 0;
+                bool visible = relic != null && (relic.active || seated);
                 if (view.activeSelf != visible) view.SetActive(visible);
                 if (!visible) continue;
                 var carrier = string.IsNullOrEmpty(relic.owner) ? null : state.Find(relic.owner);
-                hitBoxes[i].enabled = carrier == null;
-                if (carrier != null && carrier.id == session.LocalId && ActorStage.PlayerCamera != null)
+                hitBoxes[i].enabled = !seated && carrier == null;
+                if (seated)
+                    view.transform.SetPositionAndRotation(relic.position - relic.rotation * socketOffsets[i], relic.rotation);
+                else if (carrier != null && carrier.id == session.LocalId && ActorStage.PlayerCamera != null)
                     ActorStage.HoldInView(view.transform, new Vector3(.21f,-.24f,.48f), Quaternion.identity);
                 else if (carrier != null)
                     ActorStage.DrawCarried(view.transform, carrier, Quaternion.identity);
@@ -78,11 +118,6 @@ namespace MeowDeep
             }
             for (int i=0; i<socketLamps.Length; i++)
                 SetLamp(socketLamps[i], (state.sockets & 1<<i) != 0);
-            for (int i = 0; i < offerings.Length; i++)
-            {
-                bool filled = (state.sockets & (1 << i)) != 0;
-                if (offerings[i].activeSelf != filled) offerings[i].SetActive(filled);
-            }
             SetLamp(exitLamp, state.exitOpen);
             flashLight.enabled = false;
             foreach (var actor in state.crew)
