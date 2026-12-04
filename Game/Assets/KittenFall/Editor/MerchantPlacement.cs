@@ -21,10 +21,16 @@ namespace MeowDeep.EditorTools
             var sign = art.Find($"Geometry/F{floor:00}_edit_{(floor == 4 ? 12 : 8):000}")
                 .GetComponent<MeshRenderer>();
             counter.gameObject.AddComponent<Station>().kind = StationKind.Shop;
-            Place(layout, counter, sign.bounds.center - counter.bounds.center, "MouseSeller", 1.82f);
+            var seller = Place(layout, counter, sign.bounds.center - counter.bounds.center, "MouseSeller", 1.82f);
+            if (floor == 3)
+            {
+                var lamp = seller.Find("Counter lamp").GetComponent<Light>();
+                lamp.enabled = false;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(lamp);
+            }
         }
 
-        static void Place(Transform parent, Collider counter, Vector3 toCustomer, string prefab, float height)
+        static Transform Place(Transform parent, Collider counter, Vector3 toCustomer, string prefab, float height)
         {
             // The sign can be slightly off-centre. All five desks face a cardinal direction.
             var forward = Mathf.Abs(toCustomer.x) > Mathf.Abs(toCustomer.z)
@@ -42,6 +48,7 @@ namespace MeowDeep.EditorTools
             // Each desk mesh is axis-aligned, but its FBX may use local Z for height and non-unit scale.
             var size = counter.transform.InverseTransformVector(seller.TransformVector(new Vector3(.90f, height * .55f, .72f)));
             upperBody.size = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z));
+            return seller;
         }
     }
 }

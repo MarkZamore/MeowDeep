@@ -34,7 +34,7 @@ namespace MeowDeep.EditorTools
 
         internal static void Lobby()
         {
-            var root = new GameObject("Зал ночной гильдии");
+            var root = new GameObject("Р—Р°Р» РЅРѕС‡РЅРѕР№ РіРёР»СЊРґРёРё");
             var map = root.AddComponent<WorldMap>();
             var art = GuildHall(root.transform);
             Transform Marker(string name) => art.Find("InteractionPoints/Interact_" + name);
@@ -124,11 +124,11 @@ namespace MeowDeep.EditorTools
             RenderSettings.ambientMode = AmbientMode.Skybox;
             RenderSettings.ambientIntensity = 1f;
             RenderSettings.reflectionIntensity = 1f;
-            if (floor == 4 || floor == 5)
+            if (floor >= 3 && floor <= 5)
             {
                 RenderSettings.ambientMode = AmbientMode.Flat;
-                RenderSettings.ambientLight = floor == 4 ? new Color(.13f, .20f, .115f) : new Color(.19f, .135f, .095f);
-                RenderSettings.reflectionIntensity = floor == 4 ? .36f : .22f;
+                RenderSettings.ambientLight = floor <= 4 ? new Color(.13f, .20f, .115f) : new Color(.19f, .135f, .095f);
+                RenderSettings.reflectionIntensity = floor <= 4 ? .36f : .22f;
             }
             camera.clearFlags = CameraClearFlags.Skybox;
             RenderSettings.fog = floor > 1;

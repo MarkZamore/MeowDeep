@@ -137,13 +137,12 @@ namespace MeowDeep.EditorTools
                 1 => new Vector3(1.85f, 0f, -56.55f),
                 2 => new Vector3(28.65f, 0f, -1.56f),
                 4 => new Vector3(26.01f, 0f, -23.67f),
-                _ => new Vector3(24.1f, 0f, -12.85f)
+                3 => new Vector3(24.34f, 0f, -13.02f),
+                _ => throw new ArgumentOutOfRangeException(nameof(floor))
             };
             var stand = JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab", position, layout);
-            if (floor == 4)
+            if (floor == 3 || floor == 4)
             {
-                stand.transform.localRotation = Quaternion.Euler(0, 90f, 0);
-                PrefabUtility.RecordPrefabInstancePropertyModifications(stand.transform);
                 foreach (string part in new[] { "Shoe", "Stem", "Plinth" })
                     HidePanelPart(stand.transform.Find(part).gameObject);
                 var halo = stand.transform.Find("Halo");
@@ -151,6 +150,16 @@ namespace MeowDeep.EditorTools
                 halo.GetComponent<MeshRenderer>().enabled = false;
                 PrefabUtility.RecordPrefabInstancePropertyModifications(halo);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(halo.GetComponent<MeshRenderer>());
+                if (floor == 3)
+                {
+                    // The lift stand is part of the artist interior. Bind its interaction to the bowl.
+                    var box = stand.AddComponent<BoxCollider>();
+                    box.center = new Vector3(.075f, .72f, 0);
+                    box.size = new Vector3(1.1835f, 1.4394f, 1.0335f);
+                    return;
+                }
+                stand.transform.localRotation = Quaternion.Euler(0, 90f, 0);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(stand.transform);
                 var artistStand = JamAssets.Place("Assets/MeowdeepLocations/Models/Interiors/LiftOfferingPedestal.fbx",
                     Vector3.zero, stand.transform);
                 var shape = artistStand.GetComponentInChildren<MeshFilter>();
@@ -199,7 +208,7 @@ namespace MeowDeep.EditorTools
             {
                 1 => (new Vector3(10.21f, 0, -62.72f), 270f),
                 2 => (new Vector3(29.217f, 0, 4.623f), 180f),
-                3 => (new Vector3(23.880f, 0, -18.623f), 0f),
+                3 => (new Vector3(23.772f, 0, -10.80f), 270f),
                 4 => (new Vector3(31.30f, 0, -23.60f), 0f),
                 5 => (new Vector3(37.3f, 0, -4.85f), 0f),
                 _ => throw new ArgumentOutOfRangeException(nameof(floor))
@@ -208,20 +217,23 @@ namespace MeowDeep.EditorTools
                 position, layout);
             capsule.transform.localRotation = Quaternion.Euler(0, yaw, 0);
             PrefabUtility.RecordPrefabInstancePropertyModifications(capsule.transform);
-            if (floor == 4)
+            if (floor == 3 || floor == 4)
             {
-                // The Barracks artist model uses the full-size capsule from the shared FBX.
                 var shell = capsule.transform.Find("Incubator");
-                shell.localScale = Vector3.one;
-                // Face the glass toward the wall and keep the revival point facing into the room.
-                shell.localRotation *= Quaternion.Euler(0, 180f, 0);
+                if (floor == 3)
+                    HidePanelPart(shell.gameObject); // This floor already includes the artist's capsule.
+                else
+                {
+                    shell.localScale = Vector3.one;
+                    shell.localRotation *= Quaternion.Euler(0, 180f, 0);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(shell);
+                }
                 var box = capsule.GetComponent<BoxCollider>();
-                box.size = new Vector3(2.573f, 4.48f, 2.507f);
+                box.size = floor == 3 ? new Vector3(2.2833f, 3.9757f, 2.2248f) : new Vector3(2.573f, 4.48f, 2.507f);
                 box.center = Vector3.up * (box.size.y * .5f);
                 var station = capsule.GetComponent<Incubator>();
-                station.cradle = new Vector3(0, .035f, 1.90f);
+                station.cradle = new Vector3(0, .035f, floor == 3 ? 1.62f : 1.90f);
                 station.glow.transform.localPosition = station.cradle + Vector3.up * 1.05f;
-                PrefabUtility.RecordPrefabInstancePropertyModifications(shell);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(box);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(station);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(station.glow.transform);
