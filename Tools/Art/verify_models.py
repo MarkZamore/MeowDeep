@@ -32,6 +32,13 @@ for path in floors + artifacts + sorted(models.glob("*.fbx")):
         assert hinge.x > 0 and abs(hinge.y) > .02 and abs(hinge.z) < .001
         assert all(bpy.data.objects[part].data.materials[0].name == "F01_A11_Opaque"
                    for part in ("ChestBody", "ChestLid"))
+    elif path.stem == "Plank":
+        assert set(facts) == {"Plank32", "Plank52", "Plank68"}, sorted(facts)
+        for plank in meshes:
+            length = int(plank.name[5:]) / 10
+            width, along, height = plank.dimensions
+            assert abs(along - length) < .05 and .6 < width < .7 and .12 < height < .2, (plank.name, tuple(plank.dimensions))
+            assert plank.data.materials.keys() == ["PlankWood", "Ink", "Rivet"], plank.data.materials.keys()
     elif path not in floors:
         arm=next(o for o in bpy.context.scene.objects if o.type=="ARMATURE")
         actions=[a.name for a in bpy.data.actions]

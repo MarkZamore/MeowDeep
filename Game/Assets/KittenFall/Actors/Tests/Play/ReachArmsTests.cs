@@ -67,6 +67,20 @@ namespace MeowDeep.Tests
             return prop;
         }
 
+        // A plank lying on the floor and pointing away from the cat, its near end at the given point.
+        PhysicsProp Plank(Vector3 nearEnd, float length, float weight)
+        {
+            var plank = Make(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            plank.transform.localScale = new Vector3(.62f, .15f, length);
+            plank.transform.position = nearEnd + new Vector3(0, .075f, length * .5f);
+            plank.AddComponent<Rigidbody>();
+            var prop = plank.AddComponent<PhysicsProp>();
+            prop.Weight = weight;
+            prop.Beam = true;
+            Physics.SyncTransforms();
+            return prop;
+        }
+
         static void Run(ReachArms arms, CrewMember actor, PilotInput input, int ticks)
         {
             for (int i = 0; i < ticks; i++)
@@ -280,6 +294,34 @@ namespace MeowDeep.Tests
             Assert.That(wobble, Is.LessThan(.25f), "The held crate does not wobble.");
             Assert.That(drift, Is.LessThan(.05f), "The held crate settles instead of sagging away.");
             Assert.That(turn, Is.LessThan(5f), "The held crate keeps its hold pose.");
+        }
+
+        [Test]
+        public void OnePawOnlyDragsAPlankButBothPawsCarryItLevel()
+        {
+            var actor = Cat("plank", 0, Field, 42f);
+            Expedition.I.State.crew = new[] { actor };
+            var arms = Arms(actor);
+            var plank = Plank(Field + new Vector3(0, 0, .9f), 4f, 24f);
+            var shape = plank.GetComponent<Collider>();
+            var one = new PilotInput { reachLeft = true, pitch = 42f };
+            Run(arms, actor, one, 15);
+            Assert.That(arms.Holding(true), Is.EqualTo(ArmGrip.Prop), "The left paw did not take the plank.");
+            actor.pitch = one.pitch = 30f;
+            Run(arms, actor, one, 100);
+            Assert.That(shape.bounds.min.y - Field.y, Is.LessThan(.05f), "One paw cannot lift the 24 kg plank off the floor.");
+            var both = new PilotInput { reachLeft = true, reachRight = true, pitch = 30f };
+            for (int i = 0; i < 40 && arms.Holding(false) != ArmGrip.Prop; i++) Run(arms, actor, both, 1);
+            Assert.That(arms.Holding(false), Is.EqualTo(ArmGrip.Prop), "The right paw did not join on the plank.");
+            Run(arms, actor, both, 150);
+            Assert.That(shape.bounds.min.y - Field.y, Is.GreaterThan(.2f), "Both paws lift the plank.");
+            var along = plank.transform.forward;
+            Assert.That(Vector3.Angle(along, Vector3.ProjectOnPlane(along, Vector3.up)), Is.LessThan(8f),
+                "The plank rides level although the paws hold it by one end.");
+            Jitter(arms, actor, both, plank.Body, out float shake, out float wobble, out float drift, out _);
+            Assert.That(shake, Is.LessThan(.003f), "The carried plank does not shake.");
+            Assert.That(wobble, Is.LessThan(.3f), "The carried plank does not wobble.");
+            Assert.That(drift, Is.LessThan(.06f), "The carried plank does not sag away.");
         }
 
         // Over one second of steady holding: the sharpest tick-to-tick jerk of a held load in position (metres)

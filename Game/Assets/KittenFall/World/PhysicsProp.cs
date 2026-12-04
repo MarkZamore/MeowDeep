@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace MeowDeep
 {
-    // A loose object that the paws can drag: a crate now, later a door on a hinge or other props.
+    // A loose object that the paws can drag: a crate, a plank to lay over a pit, later other props.
     // The host simulates the rigid body. Guests receive its pose in snapshots and follow it kinematically.
     // Put the component on the rigid body root. The art can replace the child meshes and colliders.
     [DisallowMultipleComponent]
@@ -13,6 +13,8 @@ namespace MeowDeep
     {
         [Tooltip("Масса предмета в килограммах. Одна лапа поднимает до 18 кг, две - до 36 кг. Более тяжёлый предмет можно только тащить по полу.")]
         [SerializeField, Min(.1f)] float weight = 6f;
+        [Tooltip("Длинная доска или балка. Обе лапы одного кота несут её за центр масс и держат ровно, за какой край ни взяться. Одна лапа тянет её за точку хвата.")]
+        [SerializeField] bool beam;
 
         static readonly List<PhysicsProp> live = new List<PhysicsProp>();
         static readonly List<PhysicsProp> indexed = new List<PhysicsProp>();
@@ -30,6 +32,12 @@ namespace MeowDeep
         {
             get => weight;
             set { weight = Mathf.Max(.1f, value); Body.mass = weight; }
+        }
+
+        public bool Beam
+        {
+            get => beam;
+            set => beam = value;
         }
 
         static bool Simulated => !Expedition.I || Expedition.I.IsHost;

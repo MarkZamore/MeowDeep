@@ -152,9 +152,11 @@ namespace MeowDeep
 
         // Paws hold a load firmly: a critically damped turn brings it back to its hold pose and brakes its spin
         // relative to the turning body, instead of letting it swing round the line through the grips.
-        // The torque is limited by the strength of the holding paws, so a heavy load still sags.
+        // The torque is limited by the strength of the holding paws, so a heavy load still sags. Both paws on a beam
+        // carry it by its centre of mass instead (ReachArms.Haul), so its weight tips it no more and the limit
+        // follows its inertia: a long plank turns as briskly as a short one, at BeamTurn at most.
         public static Vector3 Steady(Quaternion rotation, Quaternion goal, Vector3 spin, Vector3 viewSpin,
-            Quaternion inertiaFrame, Vector3 inertia, int paws, in ArmSettings s)
+            Quaternion inertiaFrame, Vector3 inertia, int paws, in ArmSettings s, bool beam = false)
         {
             (goal * Quaternion.Inverse(rotation)).ToAngleAxis(out float angle, out var axis);
             if (angle > 180f) angle -= 360f;
@@ -162,8 +164,16 @@ namespace MeowDeep
             var acceleration = error * (s.steady * s.steady * .25f) + (viewSpin - spin) * s.steady;
             var local = Quaternion.Inverse(inertiaFrame) * acceleration;
             var torque = inertiaFrame * Vector3.Scale(inertia, local);
-            return Vector3.ClampMagnitude(torque, s.strength * .15f * Mathf.Max(1, paws));
+            float limit = Carries(beam, paws) ? BeamTurn * Mathf.Max(inertia.x, Mathf.Max(inertia.y, inertia.z))
+                : s.strength * .15f * Mathf.Max(1, paws);
+            return Vector3.ClampMagnitude(torque, limit);
         }
+
+        // Angular acceleration in rad/s² with which two paws turn a beam towards its hold pose.
+        public const float BeamTurn = 9f;
+
+        // A beam needs both paws of one cat: a single paw only drags it by its end.
+        public static bool Carries(bool beam, int paws) => beam && paws >= 2;
 
         // A paw holds a face from the side its shoulder is on. If a held target would put the shoulder behind the
         // gripped face, the arm would reach through the load, so the target moves back along the face normal

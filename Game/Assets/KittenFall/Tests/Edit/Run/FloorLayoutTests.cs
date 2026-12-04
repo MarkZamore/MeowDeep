@@ -81,13 +81,57 @@ namespace MeowDeep.Tests
                     .Where(prop => prop.TryGetComponent<Meowdeep.LevelAssets.LocationAnchor>(out var anchor) &&
                         anchor.role == "carry_crate").ToArray();
                 Assert.AreEqual(floor == 1 ? 0 : floor == 2 ? 2 : 1, crates.Length);
+                var steps = layout.Cast<Transform>().Where(child => child.name == EditorTools.CrossingAssets.StepCrate)
+                    .Select(child => child.GetComponent<PhysicsProp>()).ToArray();
+                Assert.AreEqual(crates.Length, steps.Length, "Every big crate has its step crate.");
+                float onePaw = ArmSettings.Default.strength / -Physics.gravity.y;
                 foreach (var prop in crates)
                 {
                     var hitbox = prop.GetComponent<BoxCollider>();
                     var art = prop.GetComponent<MeshRenderer>();
-                    Assert.That(hitbox.bounds.size.y, Is.InRange(.30f, ActorTuning.JumpHeight - .04f), prop.name);
-                    Assert.That(art.bounds.size.y, Is.EqualTo(hitbox.bounds.size.y).Within(.02f), prop.name);
+                    var size = hitbox.bounds.size;
+                    // A crate, not a slab: the art's own proportions at one scale.
+                    Assert.That(prop.transform.lossyScale.z, Is.EqualTo(prop.transform.lossyScale.x).Within(.001f), prop.name);
+                    Assert.That(size.y, Is.InRange(ActorTuning.ClimbHeight + .3f, 2f * ActorTuning.ClimbHeight), prop.name);
+                    Assert.That(Mathf.Min(size.x, size.z) / size.y, Is.InRange(.8f, 1.3f), prop.name);
+                    Assert.That(art.bounds.size.y, Is.EqualTo(size.y).Within(.02f), prop.name);
                     Assert.That(hitbox.bounds.min.y, Is.EqualTo(prop.transform.position.y).Within(.015f), prop.name);
+                    Assert.That(prop.Weight, Is.InRange(onePaw + 1f, 2f * onePaw - 4f), "One paw drags it, two lift it.");
+                    // Onto the step and from it onto the crate are a jump each.
+                    var step = steps.OrderBy(s => (s.transform.position - prop.transform.position).sqrMagnitude).First();
+                    var low = step.GetComponent<BoxCollider>().bounds;
+                    Assert.That(low.size.y, Is.InRange(ActorTuning.ClimbHeight - .2f, ActorTuning.ClimbHeight), step.name);
+                    Assert.That(size.y - low.size.y, Is.InRange(.3f, ActorTuning.ClimbHeight), step.name);
+                    Assert.That(low.min.y, Is.EqualTo(hitbox.bounds.min.y).Within(.02f), step.name);
+                    Assert.That(Vector3.Distance(hitbox.bounds.ClosestPoint(low.center), low.ClosestPoint(hitbox.bounds.center)),
+                        Is.InRange(.05f, .5f), "The step crate stands just beside the crate.");
+                    Assert.AreEqual(art.sharedMaterials, step.GetComponent<MeshRenderer>().sharedMaterials);
+                    Assert.Less(step.Weight, onePaw);
+                }
+                if (floor == 3)
+                {
+                    // The crates stand in front of the upper passage, on the side of the floor's entrance.
+                    var passage = layout.GetComponentsInChildren<Collider>().Single(c => c.name == "F03_floor_0342").bounds;
+                    foreach (var prop in crates.Concat(steps))
+                        Assert.Greater(prop.GetComponent<Collider>().bounds.min.x, passage.max.x - .05f, prop.name);
+                }
+                var planks = layout.Cast<Transform>().Where(child => child.name == EditorTools.CrossingAssets.PitPlank)
+                    .Select(child => child.GetComponent<PhysicsProp>()).ToArray();
+                Assert.AreEqual(floor == 5 ? 0 : 1, planks.Length, "One plank on each floor with a pit it can span.");
+                foreach (var plank in planks)
+                {
+                    Assert.IsTrue(plank.Beam, plank.name);
+                    Assert.That(plank.Weight, Is.InRange(onePaw + 1f, 2f * onePaw - 4f), "One paw drags the plank, both paws carry it.");
+                    var bounds = plank.GetComponent<BoxCollider>().bounds;
+                    // Horizontal gap between the plank and a pit.
+                    float Gap(Bounds pit) => new Vector2(Mathf.Max(0f, Mathf.Max(pit.min.x - bounds.max.x, bounds.min.x - pit.max.x)),
+                        Mathf.Max(0f, Mathf.Max(pit.min.z - bounds.max.z, bounds.min.z - pit.max.z))).magnitude;
+                    var pit = map.pits.Select(p => p.bounds).OrderBy(Gap).First();
+                    Assert.IsFalse(map.InPit(bounds.center, true), "The plank lies beside its pit.");
+                    Assert.That(Gap(pit), Is.InRange(.3f, 1.5f), "The plank lies on the bank of its pit.");
+                    float span = Mathf.Min(pit.size.x, pit.size.z);
+                    Assert.That(Mathf.Max(bounds.size.x, bounds.size.z), Is.GreaterThanOrEqualTo(span + .8f), "The plank rests 40 cm on each bank.");
+                    Assert.That(bounds.min.y, Is.InRange(-.02f, .3f), plank.name);
                 }
                 var data = AssetDatabase.LoadAssetAtPath<NavMeshData>($"Assets/KittenFall/Navigation/{name}.asset");
                 Assert.IsNotNull(data);

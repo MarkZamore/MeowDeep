@@ -75,6 +75,9 @@ namespace MeowDeep
         public const float ItemMoveLag = .006f;          // and trails the walk by these metres per m/s.
         public const float ItemBlend = .09f;             // Seconds the item takes to catch up.
         public const float JumpHeight = .42f;
+        // The highest ledge a standing cat gets onto with a jump and the step offset: .64 m measured against a box,
+        // less a margin. The crates and step crates on the floors keep every rise within it.
+        public const float ClimbHeight = .6f;
         public const float JumpTime = .64f;              // Gravity 8.2 m/s²: a little floatier than before.
         public const float Gravity = 8f * JumpHeight / (JumpTime * JumpTime);
         public const float BoostHeight = 1.9f;

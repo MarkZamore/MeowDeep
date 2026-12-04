@@ -39,6 +39,7 @@ try {
         Invoke-ModelScript 'final_key.py'
         Invoke-ModelScript 'shop_items.py'
         Invoke-ModelScript 'expedition_chest.py'
+        Invoke-ModelScript 'plank.py'
         Invoke-PaintScript 'graphics.py'
         Invoke-PaintScript 'unity_art.py'
     }

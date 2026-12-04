@@ -163,6 +163,26 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void BothPawsTurnABeamByItsInertiaButOnePawOnlyByItsStrength()
+        {
+            var s = ArmSettings.Default;
+            var still = Quaternion.identity;
+            var tipped = Quaternion.Euler(-30f, 0, 0);
+            var plank = new Vector3(40f, 40f, .8f);
+            var crate = ArmRules.Steady(tipped, still, Vector3.zero, Vector3.zero, still, plank, 2, s);
+            var dragged = ArmRules.Steady(tipped, still, Vector3.zero, Vector3.zero, still, plank, 1, s, true);
+            var carried = ArmRules.Steady(tipped, still, Vector3.zero, Vector3.zero, still, plank, 2, s, true);
+            Assert.That(crate.magnitude, Is.EqualTo(s.strength * .3f).Within(.01f), "A crate's turn is limited by both paws.");
+            Assert.That(dragged.magnitude, Is.EqualTo(s.strength * .15f).Within(.01f), "One paw on a plank only drags it.");
+            Assert.That(carried.magnitude, Is.GreaterThan(crate.magnitude * 3f), "Both paws keep a long plank level.");
+            Assert.That(carried.magnitude, Is.LessThanOrEqualTo(ArmRules.BeamTurn * 40f + .01f));
+            Assert.That(carried.x, Is.GreaterThan(0f), "The plank is turned back to its hold pose.");
+            Assert.IsTrue(ArmRules.Carries(true, 2));
+            Assert.IsFalse(ArmRules.Carries(true, 1));
+            Assert.IsFalse(ArmRules.Carries(false, 2));
+        }
+
+        [Test]
         public void AHeldFaceStaysOnTheSideOfItsShoulder()
         {
             var shoulder = new Vector3(0, .8f, 0);

@@ -81,6 +81,7 @@ namespace MeowDeep
             public Quaternion rotation;
             public Collider[] colliders;
             public bool jointed;
+            public bool beam;         // PhysicsProp.Beam: both paws carry it by its centre of mass.
         }
 
         const float FaceSlope = .05f;
@@ -319,11 +320,12 @@ namespace MeowDeep
         void Brake(Rigidbody body, in ArmFrame frame, Vector3 viewSpin, in ArmSettings s)
         {
             if (!body || body.isKinematic || s.steady <= 0f || !holds.TryGetValue(body, out var hold) || hold.jointed) return;
-            int paws = (leftGrip.body == body ? 1 : 0) + (rightGrip.body == body ? 1 : 0);
             var goal = Quaternion.Euler(0, frame.yaw, 0) * hold.rotation;
             body.AddTorque(ArmRules.Steady(body.rotation, goal, body.angularVelocity, viewSpin,
-                body.rotation * body.inertiaTensorRotation, body.inertiaTensor, paws, s));
+                body.rotation * body.inertiaTensorRotation, body.inertiaTensor, Paws(body), s, hold.beam));
         }
+
+        int Paws(Rigidbody body) => (leftGrip.body == body ? 1 : 0) + (rightGrip.body == body ? 1 : 0);
 
         void ForgetReleasedHolds()
         {
@@ -447,7 +449,8 @@ namespace MeowDeep
                             position = inverse * (grip.body.position - frame.eye) + shift,
                             rotation = Quaternion.Inverse(Quaternion.Euler(0, frame.yaw, 0)) * grip.body.rotation,
                             colliders = grip.body.GetComponentsInChildren<Collider>(),
-                            jointed = grip.body.GetComponent<Joint>()
+                            jointed = grip.body.GetComponent<Joint>(),
+                            beam = prop && prop.Beam
                         };
                     }
                     return true;
@@ -485,7 +488,9 @@ namespace MeowDeep
             if (body) body.Place(feet);
         }
 
-        // The pull acts at the gripped point, so a crate swings under the paw.
+        // The pull acts at the gripped point, so a crate swings under the paw. Both paws of one cat on a beam pull
+        // its centre of mass to where the hold pose puts it instead: the plank rides level in front of the cat,
+        // even when it was taken by one end, and Brake turns it with the view.
         void Haul(CrewMember actor, in ArmFrame frame, Grip grip, Vector3 anchor, in ArmSettings s)
         {
             var body = grip.body;
@@ -493,6 +498,11 @@ namespace MeowDeep
             if (!holds.TryGetValue(body, out var hold)) return;
             var turn = Quaternion.Euler(0, frame.yaw, 0) * hold.rotation;
             var target = HoldCentre(body, hold, frame, s) + turn * grip.local;
+            if (ArmRules.Carries(hold.beam, Paws(body)))
+            {
+                target += turn * (body.centerOfMass - grip.local);
+                anchor = body.worldCenterOfMass;
+            }
             // Damp the motion relative to the walking cat, so a carried crate does not trail behind.
             var velocity = body.GetPointVelocity(anchor) - ActorTuning.Horizontal(actor.velocity);
             var force = ArmRules.Pull(anchor, target, velocity, body.mass, Holders(body), -Physics.gravity.y, s);
