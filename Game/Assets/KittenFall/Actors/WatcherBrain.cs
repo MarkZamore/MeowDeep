@@ -38,6 +38,9 @@ namespace MeowDeep
         Vector3 clue, destination, lastProgress;
         Vector3[] corners = Array.Empty<Vector3>();
         RatSwarm rats;
+        ParticleSystem stunSparks;
+        Material sparkMaterial;
+        ParticleSystem.Particle[] stunStars;
         string markedPlayer = "";
         Vector3 scale = Vector3.one;
         Vector3[] PatrolPoints => !map ? Array.Empty<Vector3>()
@@ -67,6 +70,12 @@ namespace MeowDeep
         {
             instances.Remove(this);
             CrewMotion.NoiseMade -= Heard;
+            if (sparkMaterial) Destroy(sparkMaterial);
+        }
+
+        void OnDisable()
+        {
+            if (stunSparks) stunSparks.gameObject.SetActive(false);
         }
 
         public void Configure(int id, EnemyKind kind, Vector3 spawn, bool disguised)
@@ -158,20 +167,21 @@ namespace MeowDeep
             ResetProgress();
         }
 
-        internal static void StunInFrontOf(CrewMember actor)
+        internal static bool StunInFrontOf(CrewMember actor)
         {
             var direction = CrewMotion.Look(actor) * Vector3.forward;
-            if (Physics.SphereCast(CrewMotion.Eyes(actor), .16f, direction, out var hit, 1.65f,
+            return Physics.SphereCast(CrewMotion.Eyes(actor), .16f, direction, out var hit, 1.65f,
                 Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore) &&
-                hit.collider.TryGetComponent<WatcherBrain>(out var watcher)) watcher.Stun(actor.position);
+                hit.collider.TryGetComponent<WatcherBrain>(out var watcher) && watcher.Stun(actor.position);
         }
 
-        void Stun(Vector3 source)
+        bool Stun(Vector3 source)
         {
-            if (!deployed || Disguised || stunRemaining > 0) return;
+            if (!deployed || Disguised || stunRemaining > 0) return false;
             InvestigateClue(source);
             mode = Stunned;
             stunRemaining = ActorTuning.ClubStun;
+            return true;
         }
 
         internal void Tick(Expedition session, float dt)
@@ -668,6 +678,44 @@ namespace MeowDeep
             }
             float speed = displayed == Chase ? 2f : displayed == Investigate || displayed == Patrol && pause <= 0 ? 1f : 0f;
             animator.SetFloat("Speed", speed);
+        }
+
+        void LateUpdate()
+        {
+            var session = Expedition.I;
+            bool stunned = deployed && !Disguised && stunRemaining > 0f && session &&
+                session.State.scene == gameObject.scene.name && !session.State.transitioning;
+            if (!stunned)
+            {
+                if (stunSparks && stunSparks.gameObject.activeSelf) stunSparks.gameObject.SetActive(false);
+                return;
+            }
+            if (!stunSparks)
+            {
+                stunSparks = GoldSparks.Create(transform, "Stun stars", true, out sparkMaterial);
+                stunStars = new ParticleSystem.Particle[3];
+            }
+            if (!stunSparks.gameObject.activeSelf)
+            {
+                stunSparks.gameObject.SetActive(true);
+                stunSparks.Play();
+            }
+            float phase = Time.time * 4.8f;
+            float height = Mathf.Max(capsule.height, ActorTuning.EnemyEye * scale.y) + .24f;
+            Color gold = GoldSparks.Gold;
+            gold.a *= Mathf.Clamp01(stunRemaining / .23f);
+            for (int i = 0; i < stunStars.Length; i++)
+            {
+                float angle = phase + i * (2f * Mathf.PI / stunStars.Length);
+                stunStars[i] = new ParticleSystem.Particle
+                {
+                    position = new Vector3(.30f * Mathf.Cos(angle), height + .06f * Mathf.Sin(2f * angle),
+                        .22f * Mathf.Sin(angle)),
+                    startLifetime = 1f, remainingLifetime = 1f, startColor = gold,
+                    startSize = .12f + .025f * Mathf.Sin(angle), rotation = i * 32f + phase * 18f
+                };
+            }
+            stunSparks.SetParticles(stunStars, stunStars.Length);
         }
     }
 }

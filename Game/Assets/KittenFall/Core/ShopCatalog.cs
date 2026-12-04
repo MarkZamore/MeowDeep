@@ -23,9 +23,9 @@ namespace MeowDeep
 
         public static readonly ShopItem[] Items =
         {
-            new ShopItem(LootKinds.Lantern, "Светит, пока в лапах", 1),
+            new ShopItem(LootKinds.Lantern, $"Светит в лапах и на земле до {LootKinds.LanternSeconds / 60} мин", 1),
             new ShopItem(LootKinds.Potion, "Восстанавливает до 40 HP", 1),
-            new ShopItem(LootKinds.Club, "Оглушает врага на 2,5 с", 1),
+            new ShopItem(LootKinds.Club, $"Оглушает врага на 2,5 с · {LootKinds.ClubHits} попаданий", 1),
         };
 
         internal static bool ValidOrder(int order) => order > 0 && order <= Items.Length;

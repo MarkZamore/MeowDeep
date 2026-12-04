@@ -80,7 +80,15 @@ namespace MeowDeep.Tests
             Use(chests[0]);
             Assert.True(KeyRules.LidOpen(game.State,0));
             Assert.False(KeyRules.Taken(game.State,0), "The first use only opens the chest.");
-            yield return new WaitForSeconds(.9f);
+            ParticleSystem reveal = null;
+            float deadline = Time.time + .8f;
+            while (Time.time < deadline && (!reveal || reveal.particleCount == 0))
+            {
+                yield return null;
+                reveal = firstChest.GetComponentInChildren<ParticleSystem>();
+            }
+            Assert.IsTrue(reveal && reveal.particleCount > 0, "Gold sparks mark the key reveal.");
+            yield return new WaitForSeconds(.6f);
             Assert.That(Quaternion.Angle(firstChest.lid.localRotation, Quaternion.AngleAxis(100f, firstChest.hingeAxis)), Is.LessThan(1f));
             var keyView = firstChest.contents.Cast<Transform>().Single(child => child.name.StartsWith("GateKey"));
             Assert.True(keyView.gameObject.activeSelf, "The key lies in the open chest.");
@@ -125,6 +133,56 @@ namespace MeowDeep.Tests
             Assert.Zero(game.State.defeatRemaining);
             Assert.That(carried.owner, Is.Empty);
             Assert.False(map.InPit(carried.position));
+        }
+
+        [UnityTest]
+        public IEnumerator ClubHitShowsStarsOnlyWhileTheWatcherIsStunned()
+        {
+            while (!Expedition.I) yield return null;
+            Expedition.I.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor1");
+            yield return null;
+            var body = new GameObject("Stun presentation fixture");
+            try
+            {
+                var position = new Vector3(250f, 50f, 250f);
+                var watcher = body.AddComponent<WatcherBrain>();
+                watcher.Configure(100, EnemyKind.Blind, position, false);
+                Physics.SyncTransforms();
+                var attacker = new CrewMember { position = position + Vector3.back * 1.2f };
+                attacker.selectedSlot = 1;
+                attacker.quickSlots[0] = LootKinds.Slot(LootKinds.Club, "1");
+                Assert.IsNull(body.GetComponentInChildren<ParticleSystem>());
+                var game = Expedition.I;
+                attacker.yaw = 180f;
+                game.UseItemInPaws(attacker);
+                Assert.AreEqual("stun-club:1", attacker.quickSlots[0], "A miss does not wear the club.");
+                attacker.clubRecovery = 0f;
+                attacker.yaw = 0f;
+                game.UseItemInPaws(attacker);
+                Assert.IsNull(attacker.quickSlots[0], "The last hit breaks the club.");
+                Assert.AreEqual(Hotbar.Hands, attacker.selectedSlot);
+                yield return null;
+                yield return null;
+                var stars = body.GetComponentInChildren<ParticleSystem>();
+                Assert.IsNotNull(stars);
+                var particles = new ParticleSystem.Particle[3];
+                Assert.AreEqual(3, stars.GetParticles(particles));
+                Assert.That(particles[0].position.y, Is.GreaterThan(body.GetComponent<CharacterController>().height));
+
+                var saved = watcher.Capture();
+                watcher.Step(Expedition.I.State, ActorTuning.ClubStun + .1f);
+                yield return null;
+                yield return null;
+                Assert.IsFalse(stars.gameObject.activeSelf);
+                watcher.RenderReplica(saved);
+                yield return null;
+                yield return null;
+                Assert.IsTrue(stars.gameObject.activeSelf, "A guest renders the same stun from the snapshot.");
+                Assert.AreEqual(3, stars.particleCount);
+            }
+            finally { Object.Destroy(body); }
         }
 
         [UnityTest]

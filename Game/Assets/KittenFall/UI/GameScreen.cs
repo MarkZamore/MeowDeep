@@ -65,6 +65,7 @@ namespace MeowDeep
         void Awake()
         {
             instance=this; DontDestroyOnLoad(gameObject);
+            gameObject.AddComponent<InteractionOutline>();
             SceneManager.sceneLoaded+=Entered;
             Expedition.PanelRequested+=RequestPanel;
             charcoal = MakePaper();

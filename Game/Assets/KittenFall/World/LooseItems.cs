@@ -297,7 +297,7 @@ namespace MeowDeep
                 if (!seen.Contains(pair.Key)) stale.Add(pair.Key);
             foreach (int key in stale)
             {
-                if (lootViews[key]) Destroy(lootViews[key]);
+                RemoveView(lootViews[key]);
                 lootViews.Remove(key);
             }
             Paws(game);
@@ -326,11 +326,9 @@ namespace MeowDeep
                 seenPaws.Add(actor.id);
                 if (!pawViews.TryGetValue(actor.id, out var view) || !view || pawKinds[actor.id] != kind)
                 {
-                    if (view) { view.SetActive(false); Destroy(view); }
+                    RemoveView(view);
                     pawViews[actor.id] = view = Visual(kind, false);
                     pawKinds[actor.id] = kind;
-                    if (kind == LootKinds.Lantern)
-                        Instantiate(Resources.Load<GameObject>("MeowDeep/ShopItems/LanternLight"), view.transform, false);
                 }
                 var tilt = Quaternion.Euler(LootKinds.Find(kind).heldPitch, 0, 0);
                 if (kind == LootKinds.Club && actor.clubRecovery > ActorTuning.ClubRecovery - ActorTuning.ClubSwing)
@@ -363,7 +361,7 @@ namespace MeowDeep
                 if (!seenPaws.Contains(pair.Key)) staleNames.Add(pair.Key);
             foreach (var id in staleNames)
             {
-                if (pawViews[id]) Destroy(pawViews[id]);
+                RemoveView(pawViews[id]);
                 pawViews.Remove(id);
                 pawKinds.Remove(id);
             }
@@ -371,11 +369,18 @@ namespace MeowDeep
 
         void HideAll()
         {
-            foreach (var view in lootViews.Values) if (view) Destroy(view);
-            foreach (var view in pawViews.Values) if (view) Destroy(view);
+            foreach (var view in lootViews.Values) RemoveView(view);
+            foreach (var view in pawViews.Values) RemoveView(view);
             lootViews.Clear();
             pawViews.Clear();
             pawKinds.Clear();
+        }
+
+        void RemoveView(GameObject view)
+        {
+            if (!view) return;
+            view.SetActive(false);
+            Destroy(view);
         }
 
         GameObject LootView(Loot loot)
@@ -414,6 +419,8 @@ namespace MeowDeep
                 foreach (var surface in view.GetComponentsInChildren<Renderer>())
                     surface.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
+            if (kind == LootKinds.Lantern)
+                Instantiate(Resources.Load<GameObject>("MeowDeep/ShopItems/LanternLight"), view.transform, false);
             return view;
         }
     }
