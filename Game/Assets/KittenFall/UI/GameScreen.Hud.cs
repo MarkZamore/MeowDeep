@@ -17,7 +17,7 @@ namespace MeowDeep
             {
                 case StationKind.Slots: return host ? "Настроить забег" : "Забег настраивает хост";
                 case StationKind.Departure: return !host ? "Спуск открывает хост" :
-                    Expedition.I.HasPreparedRun ? "Открыть дверь и начать спуск" : "Сначала выберите забег у верстака";
+                    "Открыть дверь и начать спуск";
                 case StationKind.Shop: return "Открыть магазин";
                 case StationKind.Gate: return GateHint(local);
                 case StationKind.Door: return DoorHint();

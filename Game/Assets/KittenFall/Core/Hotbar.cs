@@ -32,6 +32,12 @@ namespace MeowDeep
             return Toggle(local, slot);
         }
 
+        internal static int ScrollFrom(int slot, int direction)
+        {
+            if (slot == Hands) return direction > 0 ? 1 : Size;
+            return (slot - 1 + (direction > 0 ? 1 : Size - 1)) % Size + 1;
+        }
+
         internal static bool Toggle(CrewMember actor, int slot)
         {
             if (slot is < 1 or > Size || actor == null || !actor.CanAct) return false;

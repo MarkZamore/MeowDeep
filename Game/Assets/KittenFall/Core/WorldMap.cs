@@ -15,6 +15,32 @@ namespace MeowDeep
             guardPatrol = Array.Empty<Vector3>();
         public ExpeditionChest[] chests = Array.Empty<ExpeditionChest>();
         public Collider[] pits = Array.Empty<Collider>();
+        Collider liftDeck;
+        internal Collider LiftDeck
+        {
+            get
+            {
+                if (liftDeck || floor is < 1 or > 4) return liftDeck;
+                var art = GetComponentInChildren<Meowdeep.LevelAssets.DungeonFloor>();
+                if (!art) return null;
+                foreach (var anchor in art.anchors)
+                {
+                    if (anchor.role != "elevator") continue;
+                    foreach (Transform part in anchor.transform)
+                        if (part.name.Contains("_floor_") && part.TryGetComponent(out liftDeck)) return liftDeck;
+                }
+                return null;
+            }
+        }
+
+        internal bool StandingOnLift(CrewMember actor)
+        {
+            var deck = LiftDeck;
+            if (!deck || !actor.CanAct || !actor.grounded) return false;
+            var feet = actor.position;
+            return deck.Raycast(new Ray(feet + Vector3.up * .12f, Vector3.down), out var contact, .25f) &&
+                contact.normal.y >= .65f;
+        }
         // A pit of the floor art or of a puzzle prefab: whatever falls in leaves the play area.
         public bool InPit(Vector3 point, bool includeSpaceAbove = false) =>
             InFloorPit(point, includeSpaceAbove) || PuzzlePit.At(point, includeSpaceAbove);
@@ -67,7 +93,11 @@ namespace MeowDeep
             return 90f;
         }
 
-        private void OnEnable() => Current = this;
+        private void OnEnable()
+        {
+            Current = this;
+            FloodWater.Prepare(this);
+        }
         private void OnDisable() { if (Current == this) Current = null; }
     }
 }

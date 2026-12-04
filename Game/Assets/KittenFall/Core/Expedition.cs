@@ -66,6 +66,10 @@ namespace MeowDeep
         bool active, directPreview, waitingForMap, returningToMenu, colorContact;
         string requestedScene;
         readonly Queue<int> quickSelections = new Queue<int>();
+        int sentQuickSlot, sentQuickSequence;
+        readonly Dictionary<string, (int coins, long revision)> departedWallets =
+            new Dictionary<string, (int, long)>();
+        const string ShopWaitingForHost = "Дождитесь, пока хост выберет сохранение.";
         int lastSnapshot = -1, localColor, localSequence, localShopOrder;
         double nextBroadcast;
 
@@ -100,6 +104,9 @@ namespace MeowDeep
             LocalId = id;
             State.crew = new[] { Person(id, name, 0) };
             State.crew[0].dev = State.test;
+            var wallet = ReadLocalWallet(id);
+            State.crew[0].coins = wallet.coins;
+            State.crew[0].coinRevision = wallet.revision;
         }
 
         static CrewMember Person(string id, string name, int index)
@@ -128,7 +135,7 @@ namespace MeowDeep
             LocalId = id;
         }
 
-        public bool Admit(string id, string name, out string reason)
+        public bool Admit(string id, string name, out string reason, int coins = 0, long coinRevision = 0)
         {
             if (!active || !IsHost || !RadioLink.CanAdvance || IsSolo || (State.phase != "Lobby" && State.phase != "Dungeon"))
                 reason = "Сессия недоступна.";
@@ -159,6 +166,9 @@ namespace MeowDeep
                     if (!State.transitioning && WorldMap.Current && WorldMap.Current.floor == State.floor)
                         Place(newcomer, WorldMap.Current);
                 }
+                if (departedWallets.TryGetValue(id, out var known))
+                    newcomer.ImportCoins(known.coins, known.revision);
+                newcomer.ImportCoins(coins, coinRevision);
                 var crew = new List<CrewMember>(State.crew) { newcomer };
                 State.crew = crew.ToArray();
                 if (newcomer.hp > 0) State.defeatRemaining = -1;
@@ -178,6 +188,7 @@ namespace MeowDeep
         {
             var member = State.Find(id);
             if (id == LocalId || member == null) return;
+            departedWallets[id] = (member.coins, member.coinRevision);
             DropHeldItem(member, Vector3.zero);
             if (State.phase == "Dungeon" || State.phase == "Lobby") SpillLoot(member, Vector3.zero);
             if (State.phase == "Dungeon" && member.participated)
@@ -222,6 +233,7 @@ namespace MeowDeep
             LocalId = Message = "";
             controls.Clear();
             voiceHeardAt.Clear();
+            departedWallets.Clear();
             queuedVoice = 0;
             ForgetRun();
             Hotbar.Clear();
@@ -353,6 +365,7 @@ namespace MeowDeep
             actor.emote = -1;
             actor.grounded = true;
             actor.crouched = actor.sprinting = actor.exhausted = false;
+            actor.waterTime = 0f;
             actor.leftArm = actor.rightArm = default;
             actor.ResetReaction();
         }
@@ -375,7 +388,9 @@ namespace MeowDeep
                 }
             }
             lastSnapshot = incoming.snapshot;
+            if (incoming.runPrepared && Message == ShopWaitingForHost) Message = "";
             State = incoming;
+            SaveLocalWallet();
             RecordLocalVictory();
             if (requestedScene == incoming.scene && waitingForMap) return;
             if (changedScene || SceneManager.GetActiveScene().name != incoming.scene || finale)
@@ -389,7 +404,12 @@ namespace MeowDeep
             else localSequence = input.sequence;
             input.sceneEpoch = State.sceneEpoch;
             input.hostEpoch = State.hostEpoch;
-            if (quickSelections.Count != 0) input.quickSlot = quickSelections.Dequeue();
+            if (quickSelections.Count != 0)
+            {
+                input.quickSlot = quickSelections.Dequeue();
+                sentQuickSlot = input.quickSlot;
+                sentQuickSequence = input.sequence;
+            }
             if (localShopOrder != 0) { input.shopOrder = localShopOrder; localShopOrder = 0; }
             if (localColor > 0) { input.colorSelection = localColor; localColor = 0; }
             if (queuedVoice != 0) { input.voiceCommand = queuedVoice; queuedVoice = 0; }
@@ -403,7 +423,16 @@ namespace MeowDeep
             var actor = State.Find(LocalId);
             var target = CrewMotion.Aim(actor, input.yaw, input.pitch);
             if (!target) return;
-            if (target.kind == StationKind.Shop) PanelRequested?.Invoke("Shop");
+            if (target.kind == StationKind.Shop)
+            {
+                if (CanBuyFromShop) PanelRequested?.Invoke("Shop");
+                else if (IsHost)
+                {
+                    shown.Clear();
+                    PanelRequested?.Invoke("ShopSetup");
+                }
+                else Message = ShopWaitingForHost;
+            }
             if (target.kind == StationKind.Color && State.phase == "Lobby") PanelRequested?.Invoke("Colors");
         }
 
@@ -452,6 +481,8 @@ namespace MeowDeep
                 FinishDefeat();
                 return;
             }
+            FloodWater.Tick(this, dt);
+            if (State.transitioning) return;
             PhysicsProp.Capture(State);
             Mechanism.Simulate(State, map.gameObject.scene, dt);
             if (WearLanterns(State, dt)) BroadcastSoon();
@@ -560,6 +591,7 @@ namespace MeowDeep
         void ClearLocalActions()
         {
             quickSelections.Clear();
+            sentQuickSlot = sentQuickSequence = 0;
             localColor = 0;
             localShopOrder = 0;
             queuedVoice = 0;
@@ -568,9 +600,11 @@ namespace MeowDeep
         internal bool ShopsOpen => active && !waitingForMap && !State.transitioning && RadioLink.CanAdvance &&
             (State.phase == "Lobby" || State.phase == "Dungeon" && State.floor is >= 1 and <= 4);
 
+        internal bool CanBuyFromShop => ShopsOpen && (State.phase != "Lobby" || HasPreparedRun);
+
         public bool OrderFromShop(int order)
         {
-            if (!ShopsOpen || State.Find(LocalId)?.CanAct != true ||
+            if (!CanBuyFromShop || State.Find(LocalId)?.CanAct != true ||
                 localShopOrder != 0 || !ShopCatalog.ValidOrder(order)) return false;
             localShopOrder = order;
             return true;
@@ -579,12 +613,22 @@ namespace MeowDeep
         void BuyFromShop(CrewMember actor, PilotInput action)
         {
             // Damage can clear the input queue between two deliveries of the same order.
-            if (!ShopsOpen || action.sequence <= actor.shopReceipt) return;
+            if (!CanBuyFromShop || action.sequence <= actor.shopReceipt) return;
             var target = CrewMotion.Aim(actor);
             actor.shopResult = target && target.kind == StationKind.Shop
                 ? ShopCatalog.Buy(actor, ShopCatalog.Items[action.shopOrder - 1]) : ShopResult.TooFar;
             actor.shopReceipt = action.sequence;
             BroadcastSoon();
+        }
+
+        internal void ScrollQuickSlot(int direction)
+        {
+            var actor = State.Find(LocalId);
+            if (direction == 0 || actor == null || actor.held != 0) return;
+            int selected = actor.lastInput < sentQuickSequence ? sentQuickSlot : actor.selectedSlot;
+            foreach (int pending in quickSelections)
+                selected = selected == pending ? Hotbar.Hands : pending;
+            ChooseQuickSlot(Hotbar.ScrollFrom(selected, direction));
         }
 
         internal bool ChooseQuickSlot(int slot)

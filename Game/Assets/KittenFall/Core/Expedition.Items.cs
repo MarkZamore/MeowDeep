@@ -180,7 +180,7 @@ namespace MeowDeep
         // Q: the item slips out of the paws and falls in front of the cat.
         public void Drop(string id)
         {
-            if (!IsHost || !RadioLink.CanAdvance) return;
+            if (!IsHost || !RadioLink.CanAdvance || State.phase == "Lobby") return;
             var actor = State.Find(id);
             if (actor == null) return;
             if (actor.held != 0) DropHeldItem(actor, Vector3.zero);
@@ -191,7 +191,7 @@ namespace MeowDeep
         // it takes. A tired cat throws only as hard as its stamina pays for.
         public void Toss(string id, float charge)
         {
-            if (!IsHost || !RadioLink.CanAdvance || !Finite(charge)) return;
+            if (!IsHost || !RadioLink.CanAdvance || State.phase == "Lobby" || !Finite(charge)) return;
             var actor = State.Find(id);
             if (actor == null || !actor.CanAct || LootKinds.PawsEmpty(actor)) return;
             bool heavy = actor.held == 4;
@@ -316,7 +316,12 @@ namespace MeowDeep
             int index = target.index;
             if (!ChestRules.Opened(State, index))
             {
-                if (ChestRules.Open(State, actor, index, EncounterDirector.WakeMimic)) BroadcastSoon();
+                if (ChestRules.Open(State, actor, index, EncounterDirector.WakeMimic))
+                {
+                    if (index == State.mimicChestIndex && WorldMap.Current.chests[index])
+                        WorldMap.Current.chests[index].RevealMimic();
+                    BroadcastSoon();
+                }
                 return;
             }
             int key = ChestRules.KeyAt(State, index);

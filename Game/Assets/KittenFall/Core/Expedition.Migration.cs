@@ -82,7 +82,11 @@ namespace MeowDeep
             State = JsonUtility.FromJson<WorldState>(JsonUtility.ToJson(checkpoint));
             ++State.hostEpoch;
             prepared = default;
+            State.runPrepared = false;
             IsHost = true;
+            var wallet = ReadLocalWallet(LocalId);
+            State.Find(LocalId).ImportCoins(wallet.coins, wallet.revision);
+            SaveLocalWallet();
             controls.Clear();
             ClearLocalActions();
             shown.Clear();

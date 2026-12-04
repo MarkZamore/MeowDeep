@@ -42,6 +42,23 @@ namespace MeowDeep
         public bool participated;
         public string[] quickSlots = new string[Hotbar.Size];
         public int selectedSlot, coins;
+        public long coinRevision;
+        [NonSerialized] internal float waterTime;
+
+        internal void SetCoins(int balance)
+        {
+            if (balance < 0 || balance == coins) return;
+            coins = balance;
+            if (coinRevision < long.MaxValue) coinRevision++;
+            Expedition.I?.SaveLocalWallet(this);
+        }
+
+        internal void ImportCoins(int balance, long revision)
+        {
+            if (balance < 0 || revision <= coinRevision) return;
+            coins = balance;
+            coinRevision = revision;
+        }
         public int shopReceipt;
         public ShopResult shopResult;
         public float clubRecovery;
@@ -65,7 +82,7 @@ namespace MeowDeep
 
         internal bool ValidEquipmentAndReaction()
         {
-            if (!Hotbar.Valid(quickSlots, selectedSlot, coins) || held != 0 && selectedSlot != Hotbar.Hands ||
+            if (coinRevision < 0 || !Hotbar.Valid(quickSlots, selectedSlot, coins) || held != 0 && selectedSlot != Hotbar.Hands ||
                 shopReceipt < 0 || (int)shopResult is < 0 or > (int)ShopResult.InventoryFull ||
                 !Finite(clubRecovery) || clubRecovery < 0 ||
                 (int)reaction < 0 || (int)reaction > (int)CrewReaction.GetUp ||
@@ -244,7 +261,7 @@ namespace MeowDeep
         public bool chestGearFound;
         public float defeatRemaining = -1f;
         public string[] elevatorVisitors = Array.Empty<string>();
-        public bool exitOpen, transitioning, test;
+        public bool exitOpen, transitioning, test, runPrepared;
         public CrewMember[] crew = Array.Empty<CrewMember>();
         public Relic[] items = Array.Empty<Relic>();
         public PropState[] props = Array.Empty<PropState>();

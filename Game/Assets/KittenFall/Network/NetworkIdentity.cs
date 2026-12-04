@@ -16,6 +16,8 @@ namespace MeowDeep
     internal sealed class JoinProof
     {
         public string id, name, modulus, passwordProof, signature, clientNonce;
+        public int coins;
+        public long coinRevision;
     }
 
     internal sealed class NetworkIdentity : IDisposable
@@ -81,20 +83,20 @@ namespace MeowDeep
             return kdf.GetBytes(32);
         }
 
-        static byte[] ProofBytes(JoinChallenge challenge, string name, string id, string clientNonce)
+        static byte[] ProofBytes(JoinChallenge challenge, string name, string id, string clientNonce, int coins, long coinRevision)
         {
             // Fixed-size protocol fields and the name as the final field bind the proof to this attempt.
-            return Encoding.UTF8.GetBytes(challenge.protocol + "/" + challenge.nonce + "/" + clientNonce + "/" + id + "/" + name);
+            return Encoding.UTF8.GetBytes(challenge.protocol + "/" + challenge.nonce + "/" + clientNonce + "/" + id + "/" + coins + "/" + coinRevision + "/" + name);
         }
 
-        internal JoinProof Answer(JoinChallenge challenge, string name, string password)
+        internal JoinProof Answer(JoinChallenge challenge, string name, string password, int coins = 0, long coinRevision = 0)
         {
             string nonce = RandomToken();
-            var data = ProofBytes(challenge, name, Id, nonce);
+            var data = ProofBytes(challenge, name, Id, nonce, coins, coinRevision);
             using var mac = new HMACSHA256(RoomKey(challenge.locked ? password : "", challenge.salt));
             return new JoinProof
             {
-                id = Id, name = name, modulus = modulus, clientNonce = nonce,
+                id = Id, name = name, modulus = modulus, clientNonce = nonce, coins = coins, coinRevision = coinRevision,
                 passwordProof = Convert.ToBase64String(mac.ComputeHash(data)),
                 signature = Convert.ToBase64String(rsa.SignData(data, "SHA256"))
             };
@@ -109,12 +111,12 @@ namespace MeowDeep
 
         internal static bool Verify(JoinChallenge challenge, JoinProof proof, byte[] roomKey)
         {
-            if (proof == null || !Guid.TryParseExact(proof.id, "D", out _) ||
+            if (proof == null || proof.coins < 0 || proof.coinRevision < 0 || !Guid.TryParseExact(proof.id, "D", out _) ||
                 proof.modulus?.Length != 344 || proof.signature?.Length != 344 ||
                 !ValidToken(proof.passwordProof) || !ValidToken(proof.clientNonce)) return false;
             try
             {
-                var data = ProofBytes(challenge, proof.name, proof.id, proof.clientNonce);
+                var data = ProofBytes(challenge, proof.name, proof.id, proof.clientNonce, proof.coins, proof.coinRevision);
                 using var mac = new HMACSHA256(roomKey);
                 var expected = mac.ComputeHash(data);
                 var supplied = Convert.FromBase64String(proof.passwordProof);

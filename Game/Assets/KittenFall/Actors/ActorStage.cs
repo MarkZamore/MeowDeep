@@ -235,6 +235,11 @@ namespace MeowDeep
             use |= CrewControls.Pressed("interact");
             useItem |= !wardrobe && LootKinds.Parse(LootKinds.InPaws(actor), out var kind, out _) &&
                 (kind is LootKinds.Potion or LootKinds.Club) && CrewControls.Pressed("reachLeft");
+            if (session.State.phase == "Lobby")
+            {
+                pressStarted = chargeStarted = -1f;
+                return;
+            }
             bool holding = !LootKinds.PawsEmpty(actor);
             // Q with something in the paws: a tap drops it; held past TossHoldDelay it charges a throw,
             // and releasing the key throws.

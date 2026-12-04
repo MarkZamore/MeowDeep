@@ -124,7 +124,7 @@ namespace MeowDeep
             var entry = JsonUtility.FromJson<RunCheckpoint>(JsonUtility.ToJson(State.entry));
             var saved = Array.Find(entry.health, member => member.id == actor.id);
             if (saved == null) return false;
-            saved.coins = Math.Min(saved.coins, actor.coins - price);
+            saved.coins = actor.coins - price;
             entry.soloIncubatorEntry = null;
             entry.soloIncubatorEntry = JsonUtility.ToJson(entry);
             try { if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, entry); }
@@ -156,7 +156,7 @@ namespace MeowDeep
             {
                 if (actor.rebirthPaid || actor.coins < price) return;
                 if (!RememberIncubator(actor, price)) return;
-                actor.coins -= price;
+                actor.SetCoins(actor.coins - price);
                 actor.rebirthPaid = true;
                 actor.rebirthPoint = incubator.Cradle;
                 actor.rebirthYaw = incubator.Facing;
@@ -166,7 +166,7 @@ namespace MeowDeep
             }
             var fallen = SoulInPaws(actor);
             if (fallen == null || fallen.hp > 0 || actor.coins < price) return;
-            actor.coins -= price;
+            actor.SetCoins(actor.coins - price);
             actor.quickSlots[actor.selectedSlot - 1] = null;
             actor.selectedSlot = Hotbar.Hands;
             Revive(fallen, incubator.Cradle, incubator.Facing);
@@ -220,7 +220,7 @@ namespace MeowDeep
         public string CheatCoins(string playerId, int coins)
         {
             if (!DeveloperInWorld(playerId, out var actor)) return "Требуются права разработчика в активной локации.";
-            actor.coins = Mathf.Max(0, coins);
+            actor.SetCoins(Mathf.Max(0, coins));
             BroadcastSoon();
             return "Монет: " + actor.coins + ".";
         }

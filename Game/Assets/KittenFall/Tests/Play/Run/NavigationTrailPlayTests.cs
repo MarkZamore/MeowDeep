@@ -30,6 +30,7 @@ namespace MeowDeep.Tests
                 var state = game.State;
                 var actor = state.Find(game.LocalId);
                 state.difficulty = 2;
+                ChestRules.Layout(state, world.chests.Length);
                 var gate = world.GetComponentsInChildren<FloorDoor>().Single(door => door.gate);
                 var bridge = world.GetComponentInChildren<PuzzleBridge>();
 

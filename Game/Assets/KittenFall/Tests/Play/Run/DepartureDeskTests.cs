@@ -60,10 +60,46 @@ namespace MeowDeep.Tests
             var map = WorldMap.Current;
             actor.position = kind == StationKind.Shop ? map.shop :
                 kind == StationKind.Departure ? map.exit : map.slots;
-            var look = Quaternion.LookRotation(collider.bounds.center - CrewMotion.Eyes(actor)).eulerAngles;
+            var axis = CrewMotion.Eyes(actor);
+            var forward = ActorTuning.Horizontal(collider.bounds.center - axis).normalized;
+            var origin = ActorView.FaceEye(axis, axis + forward * ActorTuning.FaceDistance(actor.height));
+            var look = Quaternion.LookRotation(collider.bounds.center - origin).eulerAngles;
             actor.yaw = look.y;
             actor.pitch = Mathf.DeltaAngle(0, look.x);
             return CrewMotion.Aim(actor) == target;
+        }
+
+        static Vector3 LiftPoint(WorldMap map)
+        {
+            Assert.NotNull(map.LiftDeck, "The floor must have a wooden cabin platform.");
+            var bounds = map.LiftDeck.bounds;
+            Assert.True(map.LiftDeck.Raycast(new Ray(bounds.center + Vector3.up * 2f, Vector3.down), out var hit, 4f));
+            return hit.point + Vector3.up * .015f;
+        }
+
+        [UnityTest] public IEnumerator WalletSurvivesASeparateSessionAndIgnoresAnOldSlotBalance()
+        {
+            Local.SetCoins(12);
+            Assert.True(Session.Admit("wallet-guest", "Барс", out _, 35, 4));
+            var guest = Session.State.Find("wallet-guest");
+            Assert.That(guest.coins, Is.EqualTo(35));
+            guest.SetCoins(31);
+            guest.ImportCoins(35, 4);
+            Assert.That(guest.coins, Is.EqualTo(31), "An older balance must not roll back a purchase.");
+            var original = RunCheckpoint.AtEntry(1, 1, 0, Session.State.crew);
+            Array.Find(original.health, entry => entry.id == Local.id).coins = 40;
+            disk.Save(disk.Read(2), original);
+
+            Session.Leave();
+            yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
+            Session.TestMode = true;
+            Session.HostReady("test-host", "Рысь");
+            yield return Until(() => !Session.State.transitioning && SceneManager.GetActiveScene().name == "Lobby");
+            Assert.That(Local.coins, Is.EqualTo(12));
+            Assert.True(Session.SelectSlot(2, 1, true, false));
+            Assert.True(Session.Depart());
+            yield return Until(() => !Session.State.transitioning && SceneManager.GetActiveScene().name == "Floor1");
+            Assert.That(Local.coins, Is.EqualTo(12));
         }
 
         [UnityTest] public IEnumerator TheLiftRemembersVisitsAndRestartRestoresTheEntry()
@@ -78,7 +114,7 @@ namespace MeowDeep.Tests
             var guest = state.Find("lift-guest");
             Local.hp = 50;
             state.gateKeys = 1;
-            Local.position = map.exit;
+            Local.position = LiftPoint(map);
             yield return Until(() => Array.IndexOf(state.elevatorVisitors, Local.id) >= 0, "the host's first lift visit");
             Assert.True(Session.RestartFloor());
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
@@ -87,14 +123,14 @@ namespace MeowDeep.Tests
             Assert.That(state.gateKeys, Is.Zero);
             Assert.That(state.elevatorVisitors, Is.Empty);
 
-            Local.position = WorldMap.Current.exit;
+            Local.position = LiftPoint(WorldMap.Current);
             yield return Until(() => Array.IndexOf(state.elevatorVisitors, Local.id) >= 0, "the host's lift visit");
             Local.position = WorldMap.Current.spawns[0];
             state.exitOpen = true;
             state.delivered = 1;
             yield return new WaitForSeconds(.2f);
             Assert.That(state.floor, Is.EqualTo(1), "The guest still has to visit.");
-            guest.position = WorldMap.Current.exit;
+            guest.position = LiftPoint(WorldMap.Current);
             yield return Until(() => state.floor == 2, "transition after both visits");
         }
 
@@ -120,7 +156,7 @@ namespace MeowDeep.Tests
             Assert.That(Local.coins, Is.EqualTo(30 - capsule.Price));
             Session.State.delivered = 1;
             Session.State.exitOpen = true;
-            Local.position = WorldMap.Current.exit;
+            Local.position = LiftPoint(WorldMap.Current);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor2" &&
                 !Session.State.transitioning && !ScreenCinema.BlocksInput);
             Session.Damage(Local.id, 100);
@@ -132,17 +168,132 @@ namespace MeowDeep.Tests
             Assert.That(disk.Read(1).floor, Is.EqualTo(1));
         }
 
+        [UnityTest] public IEnumerator WaterSupportsTheCatAndCostsFiveHealthPerSecond()
+        {
+            Session.Leave();
+            yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor4");
+            yield return Until(() => !Session.State.transitioning && WorldMap.Current);
+            var map = WorldMap.Current;
+            var ground = Array.Find(map.GetComponentsInChildren<BoxCollider>(), box => box.name == "Submerged floor");
+            Assert.NotNull(ground);
+            var shore = Array.Find(map.GetComponentsInChildren<BoxCollider>(), box => box.name == "SM_East_bank Support");
+            Assert.NotNull(shore);
+            Assert.That(shore.bounds.max.y - ground.bounds.max.y, Is.InRange(.22f, ActorTuning.JumpHeight));
+            Local.position = ground.bounds.center + Vector3.up * (ground.bounds.extents.y + .02f);
+            Local.hp = 100;
+            Local.waterTime = 0;
+            FloodWater.Tick(Session, .75f);
+            Assert.AreEqual(100, Local.hp);
+            FloodWater.Tick(Session, .25f);
+            Assert.AreEqual(95, Local.hp);
+            FloodWater.Tick(Session, 1f);
+            Assert.AreEqual(90, Local.hp);
+            Local.position += Vector3.up * .5f;
+            FloodWater.Tick(Session, 1f);
+            Assert.AreEqual(90, Local.hp);
+        }
+
+        [UnityTest] public IEnumerator AllFourCabinsHaveAPhysicalWoodenDeck()
+        {
+            for (int floor = 1; floor <= 4; floor++)
+            {
+                Session.Leave();
+                yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
+                yield return SceneManager.LoadSceneAsync("Floor" + floor);
+                yield return Until(() => !Session.State.transitioning && WorldMap.Current);
+                var map = WorldMap.Current;
+                var feet = LiftPoint(map);
+                var probe = new CrewMember { position = feet, grounded = true };
+                Assert.True(map.StandingOnLift(probe), map.name);
+                probe.grounded = false;
+                Assert.False(map.StandingOnLift(probe), map.name);
+                probe.grounded = true;
+                probe.position += Vector3.right * (map.LiftDeck.bounds.size.x + .3f);
+                Assert.False(map.StandingOnLift(probe), map.name);
+            }
+        }
+
+        [UnityTest] public IEnumerator AnOpenedMimicLeavesTheChestPosition()
+        {
+            Session.Leave();
+            yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor2");
+            yield return Until(() => !Session.State.transitioning && WorldMap.Current);
+            WatcherBrain Mimic() => Array.Find(UnityEngine.Object.FindObjectsByType<WatcherBrain>(FindObjectsSortMode.None),
+                brain => brain.Kind == EnemyKind.Mimic);
+            yield return Until(() => Mimic(), "the disguised mimic");
+            var mimic = Mimic();
+            var map = WorldMap.Current;
+            int index = Session.State.mimicChestIndex;
+            var chest = map.chests[index];
+            Vector3 start = mimic.transform.position;
+            Assert.True(ChestRules.Open(Session.State, Local, index, EncounterDirector.WakeMimic));
+            chest.RevealMimic();
+            var route = new UnityEngine.AI.NavMeshPath();
+            Assert.True(UnityEngine.AI.NavMesh.SamplePosition(start, out var from, 1.1f, UnityEngine.AI.NavMesh.AllAreas));
+            for (int angle = 0; angle < 360; angle += 30)
+            {
+                var candidate = start + Quaternion.Euler(0, angle, 0) * Vector3.forward * 4f;
+                if (!UnityEngine.AI.NavMesh.SamplePosition(candidate, out var to, .7f, UnityEngine.AI.NavMesh.AllAreas) ||
+                    !UnityEngine.AI.NavMesh.CalculatePath(from.position, to.position, UnityEngine.AI.NavMesh.AllAreas, route) ||
+                    route.status != UnityEngine.AI.NavMeshPathStatus.PathComplete) continue;
+                Local.position = to.position;
+                mimic.Hear(to.position, 10f, false);
+                break;
+            }
+            yield return Until(() => mimic && !mimic.Disguised && mimic.GetComponent<CharacterController>().enabled);
+            mimic.Hear(Local.position, 10f, false);
+            yield return Until(() => Vector3.Distance(start, mimic.transform.position) > .5f, "mimic movement after opening");
+        }
+
+        [UnityTest] public IEnumerator CrosshairPicksTheVisibleRelicAtStandingAndCrouchingHeight()
+        {
+            Assert.True(Session.Depart());
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
+                !Session.State.transitioning && !ScreenCinema.BlocksInput);
+            var map = WorldMap.Current;
+            var display = map.GetComponent<WorldDisplay>();
+            var relic = Session.State.items[0];
+            var view = display.items[0];
+            var basePoint = map.spawns[0];
+            var forward = Quaternion.Euler(0, Local.yaw, 0) * Vector3.forward;
+            relic.position = basePoint + forward * .86f + Vector3.up * .2f;
+            Local.position = basePoint;
+            yield return null;
+            yield return null;
+            var pickup = Array.Find(view.GetComponents<BoxCollider>(), shape => shape.isTrigger);
+            Assert.True(pickup.enabled);
+            var station = view.GetComponent<Station>();
+            foreach (float height in new[] { ActorTuning.StandingHeight, ActorTuning.CrouchHeight })
+            {
+                Local.height = height;
+                var face = ActorView.FaceEye(CrewMotion.Eyes(Local), CrewMotion.Face(Local));
+                var look = Quaternion.LookRotation(pickup.bounds.center - face).eulerAngles;
+                Assert.AreEqual(station, CrewMotion.Aim(Local, look.y, Mathf.DeltaAngle(0, look.x)));
+            }
+        }
+
         [UnityTest] public IEnumerator ShopStandOpensTheShopPanel()
         {
+            Assert.False(Session.OrderFromShop(1));
             Assert.True(AimAt(StationKind.Shop), "The shop cannot be reached by aiming at its collider.");
             Session.Submit(new PilotInput { interact = true, yaw = Local.yaw, pitch = Local.pitch });
+            yield return Until(() => GameScreen.CurrentPage == "Slots");
+            Assert.False(Session.OrderFromShop(1));
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+            var ui = typeof(GameScreen).GetField("instance", flags).GetValue(null);
+            typeof(GameScreen).GetField("selectedSlot", flags).SetValue(ui, 1);
+            typeof(GameScreen).GetMethod("Pick", flags).Invoke(ui, new object[] { false, false });
             yield return Until(() => GameScreen.CurrentPage == "Shop");
+            Assert.True(Session.HasPreparedRun);
             Assert.AreEqual("Lobby", Session.State.scene);
-            Assert.That(ShopCatalog.Items, Is.Not.Empty);
         }
 
         [UnityTest] public IEnumerator ShopFillsTheExistingHotbarAndPurchasedItemsWorkOnTheFloor()
         {
+            Assert.True(Session.SelectSlot(1, 1, false, false));
             IEnumerator Order(int order, ShopResult result)
             {
                 Assert.True(AimAt(StationKind.Shop));
@@ -209,6 +360,7 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator HostChargesOnlyTheGuestWhoIsAimingAtTheShop()
         {
+            Assert.True(Session.SelectSlot(1, 1, false, false));
             Assert.True(Session.Admit("shop-guest", "Уголёк", out var reason), reason);
             var guest = Session.State.Find("shop-guest");
             guest.coins = 2;
@@ -338,6 +490,7 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator PreparedRunStaysInLobbyAndRechecksTheSlotAtTheDoor()
         {
+            disk.Save(disk.Read(3), RunCheckpoint.AtEntry(1, 1, 0, Session.State.crew));
             Assert.False(Session.Depart());
             var empty = disk.Read(1);
             Assert.True(Session.SelectSlot(1, 1, false, false));
@@ -370,7 +523,7 @@ namespace MeowDeep.Tests
             Assert.True(disk.Read(1).SameVersion(replacement));
         }
 
-        [UnityTest] public IEnumerator LobbyTestCubeIsPickedUpThrownForStaminaAndStaysInTheLobby()
+        [UnityTest] public IEnumerator LobbyTestCubeCanBePickedUpButCannotBeThrownOrDropped()
         {
             Station Cube() => Array.Find(UnityEngine.Object.FindObjectsByType<Station>(FindObjectsSortMode.None),
                 station => station.kind == StationKind.Loot);
@@ -383,7 +536,8 @@ namespace MeowDeep.Tests
             var center = Cube().transform.position;
             Local.position = new Vector3(center.x - 1.2f, 0f, center.z);
             Local.yaw = 90f;
-            Local.pitch = Mathf.Atan2(CrewMotion.Eyes(Local).y - center.y, 1.2f) * Mathf.Rad2Deg;
+            var eyes = ActorView.FaceEye(CrewMotion.Eyes(Local), CrewMotion.Face(Local));
+            Local.pitch = Mathf.Atan2(eyes.y - center.y, center.x - eyes.x) * Mathf.Rad2Deg;
             Physics.SyncTransforms();
             Assert.AreEqual(Cube(), CrewMotion.Aim(Local), "The cube cannot be reached by aiming at it.");
             Session.Interact(Session.LocalId);
@@ -393,11 +547,10 @@ namespace MeowDeep.Tests
 
             Local.stamina = ActorTuning.StaminaCapacity;
             Session.Toss(Session.LocalId, 1f);
-            Assert.True(LootKinds.PawsEmpty(Local), "The throw empties the paws.");
-            Assert.That(Local.stamina, Is.EqualTo(ActorTuning.StaminaCapacity - ActorTuning.TossMaxCost).Within(.001f),
-                "A full throw spends its stamina.");
-            Assert.AreEqual(1, Session.State.loot.Length);
-            Assert.True(Session.State.loot[0].loose);
+            Session.Drop(Session.LocalId);
+            Assert.False(LootKinds.PawsEmpty(Local));
+            Assert.That(Local.stamina, Is.EqualTo(ActorTuning.StaminaCapacity).Within(.001f));
+            Assert.IsEmpty(Session.State.loot);
 
             // A cube still in the inventory when the run starts stays behind.
             Local.quickSlots[0] = LootKinds.Slot(LootKinds.TestCube, "");
@@ -411,7 +564,6 @@ namespace MeowDeep.Tests
         [UnityTest] public IEnumerator NewRunStartsAtOnceWithTheWholeLobby()
         {
             Assert.True(Session.Admit("test-guest", "Уголёк", out var reason), reason);
-            Assert.True(Session.SelectSlot(1, 1, false, false));
             Assert.True(Session.Depart(), Session.Message);
             Assert.True(Session.State.transitioning);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
@@ -434,7 +586,7 @@ namespace MeowDeep.Tests
             Assert.AreEqual(0, Session.State.Find("test-guest").hp);
             Session.State.exitOpen = true;
             Session.State.delivered |= 8;
-            Local.position = WorldMap.Current.exit;
+            Local.position = LiftPoint(WorldMap.Current);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor5" && !Session.State.transitioning);
             Assert.AreEqual(65, Local.hp);
             Assert.AreEqual(100, Session.State.Find("test-guest").hp);
@@ -482,7 +634,7 @@ namespace MeowDeep.Tests
             Assert.False(Session.Admit(former.id, "Другой", out _));
             for (int i = 0; i < 3; ++i) Assert.True(Session.Admit("extra" + i, "Кот", out reason), reason);
             Assert.False(Session.Admit("seventh", "Лишний", out _));
-            Local.position = restored.position = WorldMap.Current.exit;
+            Local.position = restored.position = LiftPoint(WorldMap.Current);
             Session.State.exitOpen = true;
             Session.State.delivered = 1;
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor2" && !Session.State.transitioning);
@@ -545,7 +697,7 @@ namespace MeowDeep.Tests
             Assert.True(Session.Admit("successor", "Рысь", out var reason), reason);
             var successor = Session.State.Find("successor");
             successor.hp = 73;
-            successor.coins = 37;
+            successor.ImportCoins(37, 2);
             Assert.True(Hotbar.Put(successor, "Фонарь"));
             Assert.True(Hotbar.Put(successor, "Бинт"));
             Assert.True(Hotbar.Put(successor, "Карта"));

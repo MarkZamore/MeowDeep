@@ -97,10 +97,17 @@ namespace MeowDeep
             performers = scene == "Menu" ? MenuPerformers.Locate() : null;
             if (page==ScreenPage.Main && !string.IsNullOrWhiteSpace(RadioLink.Status)) Notify(RadioLink.Status);
         }
+        bool shopAfterSetup;
+
         void RequestPanel(string which)
         {
             if (!WorldMap.Current || ScreenCinema.BlocksInput) return;
-            if (which=="Slots") { difficulty=1; unlocked=Mathf.Max(1,Expedition.I.Unlocked); Show(ScreenPage.Slots); }
+            if (which is "Slots" or "ShopSetup")
+            {
+                shopAfterSetup = which == "ShopSetup";
+                difficulty=1; unlocked=Mathf.Max(1,Expedition.I.Unlocked);
+                Show(ScreenPage.Slots);
+            }
             else if (which=="Colors" && page==ScreenPage.Play) { rugDismissed=false; Show(ScreenPage.Colors); }
             else if (which=="Shop")
             {
@@ -112,6 +119,8 @@ namespace MeowDeep
         }
         void Show(ScreenPage next)
         {
+            if (next is not (ScreenPage.Slots or ScreenPage.Run or ScreenPage.Recovered or ScreenPage.Overwrite))
+                shopAfterSetup = false;
             hoveredHome = null;
             page=next; controls.Clear();
             menuScroll = Vector2.zero;
@@ -143,7 +152,7 @@ namespace MeowDeep
         void Update()
         {
             UpdateMerchant();
-            if (page == ScreenPage.Shop && (Local?.CanAct != true || !Expedition.I.ShopsOpen))
+            if (page == ScreenPage.Shop && (Local?.CanAct != true || !Expedition.I.CanBuyFromShop))
                 Show(ScreenPage.Play);
             // The fur panel belongs to the rug: it shows while the cat stands on the rug, also after a dialog or a
             // cut scene that was open when the cat stepped on it, and stepping off closes it.
@@ -209,6 +218,8 @@ namespace MeowDeep
                 else if (!ActorStage.DirectorActive && RadioLink.CanAdvance &&
                     NavigationTrail.Available(WorldMap.Current, session?.State) && CrewControls.Pressed(NavigationTrail.Action))
                     navigation.Activate(WorldMap.Current, session?.State, Local);
+                else if (Mouse.current != null && Mathf.Abs(Mouse.current.scroll.ReadValue().y) > .001f)
+                    session?.ScrollQuickSlot(Mouse.current.scroll.ReadValue().y < 0f ? 1 : -1);
                 else if (QuickSlotPressed(kb) > 0)
                 {
                     if (!Hotbar.Select(QuickSlotPressed(kb),Local) && Local?.held>0) Notify("Артефакт нельзя убрать в инвентарь.");
