@@ -14,7 +14,7 @@ namespace MeowDeep
         SlotInfo entryOnDisk;
         // This choice belongs to the current host's disk. It is never included in a network snapshot.
         (SlotInfo slot, int difficulty, bool resume, bool replace, SlotInfo recovery) prepared;
-        public bool HasPreparedRun => prepared.slot != null;
+        public bool HasPreparedRun => IsHost ? prepared.slot != null : State.runPrepared;
         readonly Dictionary<int, SlotInfo> shown = new Dictionary<int, SlotInfo>();
 
         RunStore Disk
@@ -33,6 +33,34 @@ namespace MeowDeep
                 }
                 return disk;
             }
+        }
+
+        RunStore.Wallet activeWallet;
+
+        internal RunStore.Wallet ReadLocalWallet(string id)
+        {
+            if (activeWallet != null) return activeWallet;
+            try { return activeWallet = Disk.ReadWallet(id, RadioLink.LegacyInstallationId); }
+            catch (Exception error) when (StorageFailure(error) || error is ArgumentException)
+            {
+                StorageMessage(error);
+                return activeWallet = new RunStore.Wallet();
+            }
+        }
+
+        internal void SaveLocalWallet(CrewMember actor = null)
+        {
+            actor ??= State.Find(LocalId);
+            if (actor == null || actor.id != LocalId || actor != State.Find(LocalId)) return;
+            var wallet = ReadLocalWallet(actor.id);
+            if (actor.coinRevision <= wallet.revision) return;
+            try
+            {
+                Disk.SaveWallet(actor.coins, actor.coinRevision);
+                wallet.coins = actor.coins;
+                wallet.revision = actor.coinRevision;
+            }
+            catch (Exception error) when (StorageFailure(error) || error is ArgumentException) { StorageMessage(error); }
         }
 
         public int Unlocked
@@ -82,6 +110,7 @@ namespace MeowDeep
         {
             prepared = default;
             disk = runDisk = null;
+            activeWallet = null;
             transferred = false;
             creditedVictory = null;
             nextAwardRetry = 0;
@@ -122,10 +151,24 @@ namespace MeowDeep
             var choice = prepared;
             if (choice.slot == null)
             {
+                try
+                {
+                    var first = Disk.Read(1);
+                    if (first.status == SlotCondition.Empty && Disk.Read(2).status == SlotCondition.Empty &&
+                        Disk.Read(3).status == SlotCondition.Empty)
+                        return ApplySelection(first, 1, false, false, null, true);
+                }
+                catch (Exception error) when (StorageFailure(error))
+                {
+                    StorageMessage(error);
+                    return false;
+                }
                 Message = "Сначала выберите забег у верстака.";
                 return false;
             }
             prepared = default;
+            State.runPrepared = false;
+            BroadcastSoon();
             return ApplySelection(choice.slot, choice.difficulty, choice.resume, choice.replace, choice.recovery, true);
         }
 
@@ -182,6 +225,8 @@ namespace MeowDeep
                 if (!depart)
                 {
                     prepared = (current, difficulty, resume, replace, recovery);
+                    State.runPrepared = true;
+                    BroadcastSoon();
                     Message = "Слот " + slot + " выбран. Откройте дверь «Спуск».";
                     return true;
                 }
@@ -197,7 +242,7 @@ namespace MeowDeep
                 State.delivered = entry.delivered;
                 foreach (var actor in State.crew)
                 {
-                    entry.Restore(actor);
+                    entry.Restore(actor, restoreCoins: false);
                     actor.participated = true;
                 }
                 var absent = new List<CrewMember>();
@@ -205,7 +250,7 @@ namespace MeowDeep
                 {
                     if (State.Find(previous.id) != null) continue;
                     var member = new CrewMember { id = previous.id, participated = true };
-                    previous.Restore(member);
+                    previous.Restore(member, restoreCoins: false);
                     absent.Add(member);
                 }
                 State.absent = absent.ToArray();
@@ -221,16 +266,15 @@ namespace MeowDeep
             }
         }
 
-        void MarkElevatorVisitors(Vector3 exit)
+        void MarkElevatorVisitors(WorldMap map)
         {
             State.elevatorVisitors ??= Array.Empty<string>();
             if (State.elevatorVisitors.Length >= 250)
                 State.elevatorVisitors = Array.FindAll(State.elevatorVisitors, id => State.Find(id) != null);
             foreach (var actor in State.crew)
             {
-                var offset = actor.position - exit;
-                if (actor.hp <= 0 || Mathf.Abs(offset.x) > 1.35f || Mathf.Abs(offset.z) > 1.35f ||
-                    Mathf.Abs(offset.y) > .55f || Array.IndexOf(State.elevatorVisitors, actor.id) >= 0) continue;
+                if (actor.hp <= 0 || !map.StandingOnLift(actor) ||
+                    Array.IndexOf(State.elevatorVisitors, actor.id) >= 0) continue;
                 int count = State.elevatorVisitors.Length;
                 Array.Resize(ref State.elevatorVisitors, count + 1);
                 State.elevatorVisitors[count] = actor.id;
@@ -265,7 +309,7 @@ namespace MeowDeep
                 State.floor is < 1 or > 5) return;
             if (State.floor < 5)
             {
-                MarkElevatorVisitors(map.exit);
+                MarkElevatorVisitors(map);
                 if (!State.exitOpen || !AllLivingVisited(State.crew, State.elevatorVisitors)) return;
             }
             else if (!State.exitOpen) return;
@@ -428,10 +472,10 @@ namespace MeowDeep
                     actor.participated = false;
                     continue;
                 }
-                entry.Restore(actor);
+                entry.Restore(actor, restoreCoins: false);
                 actor.participated = true;
             }
-            foreach (var member in State.absent) entry.Restore(member);
+            foreach (var member in State.absent) entry.Restore(member, restoreCoins: false);
             Message = "";
             MoveTo("Floor" + entry.floor);
         }
@@ -456,6 +500,8 @@ namespace MeowDeep
 
         void BackToLobby(bool finale = false)
         {
+            prepared = default;
+            State.runPrepared = false;
             foreach (var actor in State.crew) { actor.hp = 100; actor.participated = false; }
             State.absent = Array.Empty<CrewMember>();
             State.runId = "";

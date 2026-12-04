@@ -50,7 +50,7 @@ namespace MeowDeep
                     AddGate(gate, goals, 0, false);
                     return;
                 }
-                int outstanding = KeyRules.Both & ~state.gateKeys;
+                int outstanding = (KeyRules.Required(state) == 1 ? 1 : KeyRules.Both) & ~state.gateKeys;
                 int missing = outstanding & ~state.keyChests;
                 bool first = KeyRules.Required(state) == 1 || outstanding == KeyRules.Both && state.keyChests == 0;
                 foreach (var loot in state.loot)

@@ -242,7 +242,7 @@ namespace MeowDeep
         }
         void Pick(bool resume,bool overwrite)
         {
-            if (Expedition.I.SelectSlot(selectedSlot,difficulty,resume,overwrite)) Show(ScreenPage.Play);
+            if (Expedition.I.SelectSlot(selectedSlot,difficulty,resume,overwrite)) FinishRunSelection();
             else Notify(Expedition.I.Message);
         }
         void RecoveredRuns()
@@ -267,8 +267,14 @@ namespace MeowDeep
         }
         void PickRecovered(bool replace)
         {
-            if (Expedition.I.SelectRecovered(selectedSlot,recoveredId,replace)) Show(ScreenPage.Play);
+            if (Expedition.I.SelectRecovered(selectedSlot,recoveredId,replace)) FinishRunSelection();
             else Notify(Expedition.I.Message);
+        }
+
+        void FinishRunSelection()
+        {
+            if (shopAfterSetup) RequestPanel("Shop");
+            else Show(ScreenPage.Play);
         }
 
         static GUIStyle sliderThumbStyle;

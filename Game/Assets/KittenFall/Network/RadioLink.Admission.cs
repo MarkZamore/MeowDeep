@@ -99,8 +99,9 @@ namespace MeowDeep
                 var existing = game.State.Find(proof.id);
                 if (existing == null) { Reject(peer, "Участник отсутствует в снимке."); return; }
                 existing.name = name;
+                existing.ImportCoins(proof.coins, proof.coinRevision);
             }
-            else if (!game.Admit(proof.id, name, out var reason))
+            else if (!game.Admit(proof.id, name, out var reason, proof.coins, proof.coinRevision))
             { Reject(peer, reason); return; }
 
             waiting.Remove(peer);
@@ -124,7 +125,8 @@ namespace MeowDeep
             { QueueFailure("Некорректный запрос хоста."); return; }
             if (answerNonce != challenge.nonce)
             {
-                var proof = identity.Answer(challenge, localName, password);
+                var wallet = Expedition.I.ReadLocalWallet(LocalId);
+                var proof = identity.Answer(challenge, localName, password, wallet.coins, wallet.revision);
                 answer = new RadioPacket(RadioOp.Hello, JsonUtility.ToJson(proof));
                 answerNonce = challenge.nonce;
                 clientNonce = proof.clientNonce;

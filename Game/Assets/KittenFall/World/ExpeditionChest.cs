@@ -23,6 +23,8 @@ namespace MeowDeep
             return item;
         }
 
+        internal void RevealMimic() => gameObject.SetActive(false);
+
         internal void Show(WorldState state, int index)
         {
             bool opened = ChestRules.Opened(state, index);

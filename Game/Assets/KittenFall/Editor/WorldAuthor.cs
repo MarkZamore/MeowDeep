@@ -119,11 +119,11 @@ namespace MeowDeep.EditorTools
         {
             const string folder = "Assets/MeowArt/Skyboxes/";
             RenderSettings.skybox = Asset<Material>(folder + "Moonless Golf.mat");
-            RenderSettings.customReflectionTexture = Asset<Cubemap>(folder + "moonless_golf_1k.hdr");
-            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture = null;
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = .35f;
-            RenderSettings.reflectionIntensity = .35f;
+            RenderSettings.ambientIntensity = 1f;
+            RenderSettings.reflectionIntensity = 1f;
             camera.clearFlags = CameraClearFlags.Skybox;
             RenderSettings.fog = floor > 1;
             if (RenderSettings.fog)

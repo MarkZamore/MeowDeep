@@ -388,9 +388,7 @@ namespace MeowDeep
         {
             var view = Visual(loot.kind, true);
             view.name = LootKinds.Find(loot.kind).caption + " " + loot.id;
-            var hit = view.AddComponent<SphereCollider>();
-            hit.isTrigger = true;
-            hit.radius = Mathf.Max(.2f, LootKinds.Find(loot.kind).radius * 1.6f * LootKinds.ItemScale) / Mathf.Max(.01f, view.transform.lossyScale.x);
+            WorldDisplay.AddPickupBox(view);
             var station = view.AddComponent<Station>();
             station.kind = StationKind.Loot;
             station.index = loot.id;

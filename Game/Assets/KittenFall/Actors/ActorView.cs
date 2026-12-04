@@ -150,7 +150,7 @@ namespace MeowDeep
 
         // The camera on the cat's face. A face pressed to a wall stops short of it, so the view never
         // passes into the wall.
-        static Vector3 FaceEye(Vector3 axis, Vector3 face)
+        internal static Vector3 FaceEye(Vector3 axis, Vector3 face)
         {
             Vector3 ahead = face - axis;
             float length = ahead.magnitude;

@@ -104,8 +104,8 @@ namespace MeowDeep
             if (kind == EnemyKind.Mimic)
             {
                 float height = chestHeight > .2f ? chestHeight : .85f;
-                capsule.height = height;
                 capsule.radius = Mathf.Min(height * .41f, ActorTuning.EnemyRadius);
+                capsule.height = height;
                 capsule.center = Vector3.up * (height * .5f);
                 capsule.stepOffset = Mathf.Min(.2f, height * .25f);
                 scale *= height / 1.98f;
@@ -128,6 +128,8 @@ namespace MeowDeep
             if (!Disguised || !deployed) return;
             Disguised = false;
             revealIn = MimicRevealTime;
+            if (NavMesh.SamplePosition(transform.position, out var ground, 1.2f, NavMesh.AllAreas))
+                transform.position = ground.position + Vector3.up * .025f;
             PlayRevealSmoke();
             var opener = Expedition.I ? Expedition.I.State.Find(actorId) : null;
             InvestigateClue(opener?.position ?? transform.position);
@@ -746,14 +748,16 @@ namespace MeowDeep
             {
                 var ray = Quaternion.AngleAxis(angle, Vector3.up) * direction;
                 // Look ahead along the body instead of rejecting the floor the capsule rests on.
-                var offset = Vector3.up * .55f;
-                int n = Physics.SphereCastNonAlloc(transform.position + offset, ActorTuning.EnemyRadius - .06f,
+                var offset = Vector3.up * Mathf.Min(.55f, capsule.height * .5f);
+                float radius = Mathf.Max(.04f, capsule.radius - .06f);
+                int n = Physics.SphereCastNonAlloc(transform.position + offset, radius,
                     ray, hits, .65f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 bool blocked = false;
                 for (int i = 0; i < n; i++)
                     if (hits[i].collider != capsule && hits[i].normal.y < .6f && !Gives(hits[i], ray) &&
                         !(mode == Chase && CrewMotion.IsActor(hits[i].collider, victim))) { blocked = true; break; }
-                if (!blocked && !NavMesh.Raycast(transform.position, transform.position + ray * .35f, out _, NavMesh.AllAreas)) return ray;
+                if (!blocked && NavMesh.SamplePosition(transform.position, out var footing, .4f, NavMesh.AllAreas) &&
+                    !NavMesh.Raycast(footing.position, footing.position + ray * .35f, out _, NavMesh.AllAreas)) return ray;
             }
             return Vector3.zero;
         }

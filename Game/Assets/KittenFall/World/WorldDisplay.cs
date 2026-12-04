@@ -29,7 +29,9 @@ namespace MeowDeep
             for (int i=0; i<items.Length; i++)
             {
                 var view = items[i];
-                hitBoxes[i] = view.GetComponent<SphereCollider>();
+                if (view.TryGetComponent<SphereCollider>(out var legacy)) legacy.enabled = false;
+                hitBoxes[i] = AddPickupBox(view);
+                hitBoxes[i].enabled = false;
                 if (map.floor == 5 && i < 5)
                 {
                     var bounds = MeshBounds(view.transform);
@@ -45,6 +47,16 @@ namespace MeowDeep
             flashLight.range = 4.3f;
             flashLight.color = new Color(.78f,.93f,1f);
             flashLight.enabled = false;
+        }
+
+        internal static BoxCollider AddPickupBox(GameObject view)
+        {
+            var bounds = MeshBounds(view.transform);
+            var hit = view.AddComponent<BoxCollider>();
+            hit.isTrigger = true;
+            hit.center = bounds.center;
+            hit.size = Vector3.Max(bounds.size, Vector3.one * .06f);
+            return hit;
         }
 
         // Bounds of the meshes below root in its own space, including inactive scene instances.
