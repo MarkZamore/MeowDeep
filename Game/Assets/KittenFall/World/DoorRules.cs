@@ -74,6 +74,15 @@ namespace MeowDeep
             return torque > .1f ? 1 : torque < -.1f ? -1 : 0;
         }
 
+        // The way the leaf turned to `angle` swings away from a body at `point`: -1 when the body stands on the side
+        // a positive turn moves the leaf to, +1 otherwise. A shove at the hinge or along the leaf uses it.
+        public static int AwaySide(in Leaf leaf, Vector3 hinge, Vector3 point, float angle)
+        {
+            var turn = Quaternion.AngleAxis(angle * leaf.openAngle, leaf.axis);
+            float side = Vector3.Dot(Vector3.ProjectOnPlane(point - hinge, leaf.axis), turn * leaf.across) - leaf.middle;
+            return side > 0f ? -1 : 1;
+        }
+
         // A leaf seen from above: a thick strip that turns round the hinge axis. `along` points from the hinge to the
         // free edge in the shut pose, `across` to the forward side; the strip covers `near`..`far` along it and
         // `middle` ± `half` across it.

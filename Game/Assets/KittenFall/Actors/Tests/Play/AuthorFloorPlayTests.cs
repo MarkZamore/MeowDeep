@@ -235,6 +235,71 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator WatcherStuckAtADoorWalksThroughItAndCollidesWithItAgainAfterwards()
+        {
+            while (!Expedition.I) yield return null;
+            var game = Expedition.I;
+            game.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor1");
+            yield return null;
+            var source = WorldMap.Current.GetComponentsInChildren<FloorDoor>().First(door => !door.gate);
+            var isolated = new GameObject("Isolated stuck door fixture");
+            isolated.transform.SetPositionAndRotation(new Vector3(250f, 50f, -250f), source.transform.parent.rotation);
+            var doorObject = Object.Instantiate(source.gameObject, isolated.transform, false);
+            var body = new GameObject("Watcher stuck at the door");
+            try
+            {
+                var door = doorObject.GetComponent<FloorDoor>();
+                door.index = FloorDoor.MaxDoors - 1;
+                var closed = door.leaf.bounds;
+                var through = door.Forward;
+                var start = closed.center - through * (ActorTuning.EnemyRadius + .1f);
+                start.y = closed.min.y + .05f;
+                body.transform.position = start;
+                var brain = body.AddComponent<WatcherBrain>();
+                var capsule = body.GetComponent<CharacterController>();
+                capsule.enabled = true;
+                Physics.SyncTransforms();
+
+                // A leaf met edge-on, along its own face, still gives way instead of standing as a wall.
+                var along = Vector3.Cross(Vector3.up, through).normalized;
+                Assert.True(door.Yields(closed.center, along, start), "A shove along the leaf turns it away from the enemy.");
+
+                // The watcher tries to walk on but gets nowhere at the shut door.
+                float waited = 0f;
+                while (waited < ActorTuning.EnemyDoorUnstuckTime - .3f)
+                {
+                    brain.WatchDoors(Time.deltaTime, true);
+                    waited += Time.deltaTime;
+                    yield return null;
+                }
+                Assert.IsNull(brain.Passing, "A short wait at the door is not yet being stuck.");
+                Assert.False(Physics.GetIgnoreCollision(door.leaf, capsule));
+                for (float time = 0f; time < .6f && !brain.Passing; time += Time.deltaTime)
+                {
+                    brain.WatchDoors(Time.deltaTime, true);
+                    yield return null;
+                }
+                Assert.AreSame(door, brain.Passing, "Stuck long enough, the watcher passes the door.");
+                Assert.True(Physics.GetIgnoreCollision(door.leaf, capsule), "It walks through the leaf.");
+
+                capsule.Move(through * (ActorTuning.EnemyRadius + 2.6f));
+                Assert.That(Vector3.Dot(body.transform.position - closed.center, through), Is.GreaterThan(2f),
+                    "Nothing of the leaf holds the watcher back.");
+                brain.WatchDoors(Time.deltaTime, true);
+                Assert.IsNull(brain.Passing, "Out of the doorway, the watcher no longer passes the door.");
+                Assert.False(Physics.GetIgnoreCollision(door.leaf, capsule), "It collides with the leaf again.");
+            }
+            finally
+            {
+                Object.Destroy(isolated);
+                Object.Destroy(body);
+                game.Leave();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator WatcherWalksThroughABrokenLeafThatStillStopsACat()
         {
             while (!Expedition.I) yield return null;

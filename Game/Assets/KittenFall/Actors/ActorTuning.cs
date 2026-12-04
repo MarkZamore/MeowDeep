@@ -169,6 +169,12 @@ namespace MeowDeep
         public const float DoorVoiceSpeed = 140f;       // °/s: a spoken word swings the leaf open or shut.
         public const float EnemyDoorSpeed = 150f;       // °/s: an enemy shoves a leaf out of its path.
         public const float RatDoorSpeed = 90f;
+        // An enemy that tries to walk on beside a door this long without getting anywhere shoves the leaf away and
+        // walks through it, then collides with it again once it has left the doorway or after EnemyDoorPassTime.
+        public const float EnemyDoorUnstuckTime = 3f;
+        public const float EnemyDoorReach = 1.4f;       // Metres from the doorway or the leaf where an enemy counts as at the door.
+        public const float EnemyDoorProgress = .6f;     // Metres an enemy must cover to count as getting anywhere.
+        public const float EnemyDoorPassTime = 4f;
         // An enemy at a shut door with a cat close behind it often breaks the door: the leaf flies off its hinges.
         public const float DoorBreakChance = .6f;
         public const float DoorBreakRadius = 3.5f;      // Metres from the doorway to a cat on the far side.

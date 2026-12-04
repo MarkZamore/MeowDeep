@@ -290,6 +290,21 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void AShoveAtTheHingeOrAlongTheLeafTurnsItAwayFromTheEnemy()
+        {
+            var leaf = TestLeaf();
+            Assert.That(DoorRules.AwaySide(leaf, Hinge, new Vector3(.5f, 0f, .6f), 0f), Is.EqualTo(1),
+                "An enemy on +z swings the shut leaf to -z.");
+            Assert.That(DoorRules.AwaySide(leaf, Hinge, new Vector3(.5f, 0f, -.6f), 0f), Is.EqualTo(-1));
+            // The leaf open a quarter runs along -z and opens further to -x; an enemy on its -x face swings it back.
+            Assert.That(DoorRules.AwaySide(leaf, Hinge, new Vector3(-.4f, 0f, -.5f), 1f), Is.EqualTo(-1));
+            var enemy = new Vector3(.5f, 0f, .6f);
+            int side = DoorRules.AwaySide(leaf, Hinge, enemy, 0f);
+            Assert.False(DoorRules.Strikes(leaf, Hinge, enemy, ActorTuning.EnemyRadius, 0f, side * .3f),
+                "The way away never turns the leaf into the enemy.");
+        }
+
+        [Test]
         public void TheLeafStopsAtABodyButMayLeaveIt()
         {
             var leaf = TestLeaf();

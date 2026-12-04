@@ -330,7 +330,8 @@ namespace MeowDeep
                     pawViews[actor.id] = view = Visual(kind, false);
                     pawKinds[actor.id] = kind;
                 }
-                var tilt = Quaternion.Euler(LootKinds.Find(kind).heldPitch, 0, 0);
+                var held = LootKinds.Find(kind);
+                var tilt = Quaternion.Euler(held.heldPitch, 0, 0) * Quaternion.Euler(0, held.heldYaw, 0);
                 if (kind == LootKinds.Club && actor.clubRecovery > ActorTuning.ClubRecovery - ActorTuning.ClubSwing)
                 {
                     float progress = (ActorTuning.ClubRecovery - actor.clubRecovery) / ActorTuning.ClubSwing;

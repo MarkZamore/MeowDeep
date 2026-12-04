@@ -48,6 +48,12 @@ namespace MeowDeep
         int corner, node = -1;
         float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, pursuitRetry, stunRemaining;
         bool struck, deployed, inspectedCover, forcefulStrike;
+        // Host only: the door this enemy walks through after it got stuck there, and how long it has been stuck.
+        FloorDoor passing;
+        Vector3 doorStuckFrom;
+        float passingSince, doorStuck, shovedAt = float.NegativeInfinity;
+        bool striding;
+        internal FloorDoor Passing => passing;
 
         void Awake()
         {
@@ -70,6 +76,7 @@ namespace MeowDeep
         {
             instances.Remove(this);
             CrewMotion.NoiseMade -= Heard;
+            ReleaseDoor();
             if (sparkMaterial) Destroy(sparkMaterial);
         }
 
@@ -164,6 +171,10 @@ namespace MeowDeep
             victim = "";
             pause = 4f;
             stunRemaining = 0;
+            ReleaseDoor();
+            doorStuck = 0;
+            doorStuckFrom = transform.position;
+            shovedAt = float.NegativeInfinity;
             ResetProgress();
         }
 
@@ -194,6 +205,8 @@ namespace MeowDeep
         internal void Step(WorldState state, float dt)
         {
             if (!deployed || Disguised) return;
+            WatchDoors(dt, striding);
+            striding = false;
             if (stunRemaining > 0)
             {
                 stunRemaining = Mathf.Max(0, stunRemaining - dt);
@@ -295,7 +308,10 @@ namespace MeowDeep
         internal void Restore(WatcherState saved)
         {
             if (saved == null || !saved.Valid()) return;
+            ReleaseDoor();
+            doorStuck = 0;
             RenderReplica(saved);
+            doorStuckFrom = transform.position;
             if (Kind == EnemyKind.RatKing && Expedition.I) rats.PrimeContacts(Expedition.I.State.crew);
             victim = saved.victim;
             clue = saved.clue;
@@ -558,6 +574,7 @@ namespace MeowDeep
 
         bool Travel(Vector3 goal, float speed, float dt)
         {
+            striding = true;
             pathRefresh -= dt;
             if (pathRefresh <= 0 || corners.Length == 0)
             {
@@ -573,9 +590,11 @@ namespace MeowDeep
                 Face(forward, 420 * dt);
                 capsule.Move((forward * speed + Vector3.down * 1.5f) * dt);
             }
+            // Only real ground covered counts as progress. Shoving a leaf that turns gives a little more time, but a
+            // leaf that keeps bouncing off its stop no longer keeps the enemy rubbing against it for ever.
             if (FlatDistance(lastProgress, transform.position) >= .25f) ResetProgress();
             progressTime += dt;
-            return progressTime < 1.1f;
+            return progressTime < (Time.time - shovedAt < .4f ? 2f : 1.1f);
         }
 
         // Walking into a door leaf shoves it away along the stride; it never swings back into the enemy, so the
@@ -586,7 +605,46 @@ namespace MeowDeep
             if (stride.sqrMagnitude < .04f) return;
             var door = hit.collider.GetComponentInParent<FloorDoor>();
             if (!door || door.Broken || hit.collider != door.leaf) return;
-            if (door.Shove(this, hit.point, stride)) ResetProgress();
+            if (door.Shove(this, hit.point, stride)) shovedAt = Time.time;
+        }
+
+        // Host: an enemy that has tried to walk on beside a door for EnemyDoorUnstuckTime without covering
+        // EnemyDoorProgress shoves the leaf away and walks through it. It collides with the leaf again once it has
+        // left the doorway, or after EnemyDoorPassTime when the leaf no longer cuts into it.
+        internal void WatchDoors(float dt, bool trying)
+        {
+            var feet = transform.position;
+            if (passing)
+            {
+                bool clear = !passing.Overlaps(feet, ActorTuning.EnemyRadius + .05f);
+                if (clear && (Time.time - passingSince >= ActorTuning.EnemyDoorPassTime ||
+                    !passing.Near(feet, ActorTuning.EnemyRadius + .3f))) ReleaseDoor();
+            }
+            else passing = null;
+            var door = FloorDoor.Nearest(gameObject.scene, feet, ActorTuning.EnemyDoorReach);
+            if (!door || door == passing || FlatDistance(doorStuckFrom, feet) >= ActorTuning.EnemyDoorProgress)
+            {
+                doorStuck = 0;
+                doorStuckFrom = feet;
+                if (!door || door == passing) return;
+            }
+            if (trying) doorStuck += dt;
+            if (doorStuck < ActorTuning.EnemyDoorUnstuckTime) return;
+            doorStuck = 0;
+            doorStuckFrom = feet;
+            ReleaseDoor();
+            passing = door;
+            passingSince = Time.time;
+            door.Pass(capsule, true);
+            door.SwingAwayFrom(feet);
+            pathRefresh = 0;
+            ResetProgress();
+        }
+
+        void ReleaseDoor()
+        {
+            if (passing && capsule) passing.Pass(capsule, false);
+            passing = null;
         }
 
         Vector3 Bypass(Vector3 direction)
@@ -611,10 +669,10 @@ namespace MeowDeep
         bool Gives(RaycastHit hit, Vector3 ray)
         {
             if (!(hit.collider.GetComponentInParent<FloorDoor>() is FloorDoor door) || door.gate) return false;
-            if (door.Broken) return door.IsLeaf(hit.collider);
+            if (door.Broken || door == passing) return door.IsLeaf(hit.collider);
             if (hit.collider != door.leaf) return false;
             var point = hit.distance > 0f ? hit.point : hit.collider.ClosestPoint(transform.position + Vector3.up * .55f);
-            return door.Yields(point, ray);
+            return door.Yields(point, ray, transform.position);
         }
 
         void ResetProgress() { progressTime = 0; lastProgress = transform.position; }

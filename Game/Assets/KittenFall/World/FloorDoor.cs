@@ -201,8 +201,7 @@ namespace MeowDeep
             var game = Expedition.I;
             if (gate || broken || !measured || !game || !game.IsHost || !RadioLink.CanAdvance || game.State.transitioning) return false;
             var state = game.State;
-            int side = DoorRules.ShoveSide(point - hinge, direction, shape.axis);
-            if (side == 0) return false;
+            int side = ShoveSide(point, direction, enemy.transform.position);
             if (Mathf.Abs(angle) < .2f && Time.time >= rollAfter && state.phase == "Dungeon" && CatBehind(state, enemy.transform.position))
             {
                 rollAfter = Time.time + ActorTuning.DoorBreakRetry;
@@ -219,13 +218,64 @@ namespace MeowDeep
             return true;
         }
 
-        // Whether a shove at `point` along `direction` would turn the leaf, so an enemy may walk into it.
-        internal bool Yields(Vector3 point, Vector3 direction)
+        // Whether a shove at `point` along `direction` by an enemy at `from` would turn the leaf, so it may walk into it.
+        internal bool Yields(Vector3 point, Vector3 direction, Vector3 from)
         {
             var game = Expedition.I;
             if (gate || broken || !measured || !game) return false;
+            return Gives(game.State, ShoveSide(point, direction, from));
+        }
+
+        // The stride turns the leaf its way. A shove at the hinge or along the leaf still turns it away from the enemy,
+        // so a leaf met edge-on never stops it.
+        int ShoveSide(Vector3 point, Vector3 direction, Vector3 from)
+        {
             int side = DoorRules.ShoveSide(point - hinge, direction, shape.axis);
-            return side != 0 && Gives(game.State, side);
+            return side != 0 ? side : DoorRules.AwaySide(shape, hinge, from, angle);
+        }
+
+        // An enemy stands within `reach` of the doorway or of the leaf as it is turned now.
+        internal bool Near(Vector3 feet, float reach) =>
+            measured && !broken && !gate && (Touches(feet, reach) || DoorRules.Depth(shape, hinge, feet, reach, angle) > 0f);
+
+        // The leaf as it is turned now cuts into a round body standing at `feet`.
+        internal bool Overlaps(Vector3 feet, float radius) =>
+            measured && !broken && DoorRules.Depth(shape, hinge, feet, radius, angle) > 0f;
+
+        // The closest whole door of the scene within `reach` of an enemy's feet.
+        internal static FloorDoor Nearest(UnityEngine.SceneManagement.Scene scene, Vector3 feet, float reach)
+        {
+            FloorDoor nearest = null;
+            float best = float.PositiveInfinity;
+            foreach (var door in live)
+            {
+                if (!door || door.gameObject.scene != scene || !door.Near(feet, reach)) continue;
+                float distance = door.doorway.SqrDistance(feet + Vector3.up * .5f);
+                if (distance < best)
+                {
+                    best = distance;
+                    nearest = door;
+                }
+            }
+            return nearest;
+        }
+
+        // Host, from WatcherBrain: an enemy stuck at the leaf gives it a last shove away from itself, then walks
+        // through it until it has left the doorway (Pass).
+        internal void SwingAwayFrom(Vector3 point)
+        {
+            var game = Expedition.I;
+            if (gate || broken || !measured || !game || !game.IsHost) return;
+            float shove = ActorTuning.EnemyDoorSpeed / shape.openAngle;
+            spin = DoorRules.AwaySide(shape, hinge, point, angle) * shove;
+            voiceGoal = float.NaN;
+        }
+
+        // Lets an enemy's body pass through the leaf, or collide with it again. A broken leaf always lets enemies by.
+        internal void Pass(Collider enemy, bool through)
+        {
+            if (!through && broken) return;
+            LetThrough(enemy, through);
         }
 
         bool Gives(WorldState state, int side)
@@ -316,7 +366,8 @@ namespace MeowDeep
                 next = angle;
                 spin = driven ? 0f : -spin * .15f;
             }
-            if (!driven && Mathf.Abs(next) > 0f && DoorRules.Latches(next, spin, shape.openAngle))
+            // The latch never snaps the leaf shut onto a cat, an enemy or a loose body in its way.
+            if (!driven && Mathf.Abs(next) > 0f && DoorRules.Latches(next, spin, shape.openAngle) && !Blocked(state, next, 0f))
             {
                 next = 0f;
                 spin = 0f;
@@ -427,11 +478,11 @@ namespace MeowDeep
                 if (enemy) LetThrough(enemy.Body);
         }
 
-        void LetThrough(Collider enemy)
+        void LetThrough(Collider enemy, bool through = true)
         {
             if (!enemy || !motion) return;
             foreach (var part in motion.GetComponentsInChildren<Collider>())
-                if (part != enemy) Physics.IgnoreCollision(part, enemy, true);
+                if (part != enemy) Physics.IgnoreCollision(part, enemy, through);
         }
 
         internal bool IsLeaf(Collider collider) => collider && motion && collider.transform.IsChildOf(motion.transform);

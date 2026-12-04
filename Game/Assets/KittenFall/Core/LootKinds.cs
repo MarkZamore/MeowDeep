@@ -14,9 +14,10 @@ namespace MeowDeep
         public readonly bool box; // The loose body is a cube with edges of 2 * radius instead of a ball.
         public readonly Vector3 size; // When set, the loose body is a box of this size in the visual's axes.
         public readonly float heldPitch; // Tilts the item towards the eyes while it is held in the paws, degrees.
+        public readonly float heldYaw; // Turns the item round its up axis in the paws before the tilt, degrees.
 
         public LootKind(string id, string caption, string visual, float mass, float radius, bool box = false,
-            Vector3 size = default, float heldPitch = 0f)
+            Vector3 size = default, float heldPitch = 0f, float heldYaw = 0f)
         {
             this.id = id;
             this.caption = caption;
@@ -26,6 +27,7 @@ namespace MeowDeep
             this.box = box || size != Vector3.zero;
             this.size = size != Vector3.zero ? size : Vector3.one * (2f * radius);
             this.heldPitch = heldPitch;
+            this.heldYaw = heldYaw;
         }
     }
 
@@ -44,7 +46,8 @@ namespace MeowDeep
         {
             new LootKind(Soul, "Душа", "Soul", .3f, .13f),
             new LootKind(TestCube, "Тестовый куб", "TestCube", 1f, .12f, true),
-            new LootKind(GateKey, "Ключ от решётки", "GateKey", .25f, .06f, size: new Vector3(.25f, .024f, .085f), heldPitch: -55f),
+            new LootKind(GateKey, "Ключ от решётки", "GateKey", .25f, .06f, size: new Vector3(.25f, .024f, .085f),
+                heldPitch: -20f, heldYaw: -100f), // The bit (+x) points ahead, a little towards the crosshair.
             new LootKind(Lantern, "Ручной фонарь", "ShopItems/Lantern", .6f, .14f, size: new Vector3(.19f, .35f, .18f)),
             new LootKind(Potion, "Зелье лечения", "ShopItems/HealingPotion", .25f, .12f, size: new Vector3(.17f, .27f, .14f)),
             new LootKind(Club, "Дубинка", "ShopItems/StunClub", .8f, .20f, size: new Vector3(.12f, .43f, .11f), heldPitch: -12f),
