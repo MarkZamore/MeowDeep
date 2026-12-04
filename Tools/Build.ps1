@@ -15,7 +15,10 @@ $checks = [IO.Directory]::CreateDirectory((Join-Path $repo 'Build/Checks')).Full
 $arguments = @('-projectPath', ('"'+$repo+'/Game"'), '-logFile', ('"'+$checks+'/'+$Task+'.log"'))
 switch ($Task) {
     Author { $arguments += @('-batchmode','-nographics','-quit','-executeMethod','MeowDeep.EditorTools.JamProject.Generate') }
-    Windows { $arguments += @('-batchmode','-quit','-executeMethod','MeowDeep.EditorTools.JamProject.BuildWindows') }
+    Windows {
+        $arguments += @('-batchmode','-quit','-activeBuildProfile','"Assets/MeowDeep/Windows x64.asset"',
+                        '-executeMethod','MeowDeep.EditorTools.JamProject.BuildWindows')
+    }
     EditTests { $arguments += @('-batchmode','-runTests','-testPlatform','EditMode','-testFilter','MeowDeep.Tests','-testResults',('"'+$checks+'/edit.xml"')) }
     PlayTests { $arguments += @('-runTests','-testPlatform','PlayMode','-testFilter','MeowDeep.Tests','-testResults',('"'+$checks+'/play.xml"')) }
 }
