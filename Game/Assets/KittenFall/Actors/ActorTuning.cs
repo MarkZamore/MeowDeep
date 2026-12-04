@@ -158,9 +158,12 @@ namespace MeowDeep
         public const float RebirthProtection = 2f;
         // Doors. A paw on a leaf turns it with the mouse: forward pushes the gripped point away from the cat, back pulls
         // it closer, and a faster stroke swings the leaf faster. A released leaf keeps its momentum and slows down.
-        public const float DoorMouseReach = .012f;      // Metres the gripped point travels per degree of mouse stroke.
+        public const float DoorMouseReach = .032f;      // Metres the gripped point travels per degree of mouse stroke.
         public const float DoorPawAcceleration = 900f;  // °/s² one paw can speed up or brake a leaf.
         public const float DoorPawSpeed = 260f;         // °/s: the fastest a paw swings a leaf.
+        public const float DoorBodyMinSpeed = .9f;      // m/s of intended movement into the leaf.
+        public const float DoorBodySpeed = 80f;         // °/s a cat can reach by walking into a leaf.
+        public const float DoorBodyAcceleration = 360f; // °/s²: a body builds up the push while it stays in contact.
         public const float DoorFriction = 1.4f;         // 1/s: a free leaf loses this share of its speed per second.
         public const float DoorHingeDrag = 18f;         // °/s²: steady friction of the hinge, so a leaf comes to rest.
         public const float DoorBounce = .3f;            // Share of its speed a leaf keeps when it strikes its stop.

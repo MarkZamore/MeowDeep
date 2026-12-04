@@ -7,7 +7,7 @@ namespace MeowDeep
     // A floor door, or the floor gate. The gate rises and lowers. A door leaf swings both ways round its hinge as a
     // body with an angle and a spin: it keeps its momentum, slows down by friction, bounces off its stops and latches
     // shut when it comes slowly to the frame. It never turns into a cat or an enemy standing in its way.
-    // A cat's paw on the leaf turns it with the mouse (ReachArms), an enemy shoves it out of its path, a spoken word
+    // A cat turns the leaf with a paw or by walking into it, an enemy shoves it out of its path, a spoken word
     // swings it open or shut. An enemy at a shut door with a cat close behind it may break the door instead: the leaf
     // flies off its hinges as a loose rigid body, knocks down any cat it strikes and shakes the view of everyone near.
     // The host simulates every leaf and sends its angle, or the pose of a broken leaf, in the snapshot. Guests draw it.
@@ -34,7 +34,7 @@ namespace MeowDeep
 
         // Gate: how far it has risen. Door: the angle and spin the host simulates and the angle a guest draws.
         float fraction, angle, spin, shown, posed = float.NaN;
-        float pawSpin, voiceGoal = float.NaN, voiceUntil, rollAfter, brokeAt;
+        float pawSpin, bodySpin, voiceGoal = float.NaN, voiceUntil, rollAfter, brokeAt;
         int paws;
         bool broken, primed;
 
@@ -193,6 +193,16 @@ namespace MeowDeep
             paws++;
         }
 
+        // Host, from the player's controller contact. Unlike an enemy shove, this only builds a modest swing.
+        internal void PushByCat(Vector3 point, Vector3 normal, Vector3 velocity, Vector3 from)
+        {
+            if (gate || broken || !measured || Expedition.I.State.transitioning) return;
+            float speed = DoorRules.BodyPushSpeed(velocity, normal) / shape.openAngle;
+            if (speed <= Mathf.Abs(bodySpin)) return;
+            int side = ShoveSide(point, velocity, from);
+            if (Gives(Expedition.I.State, side)) bodySpin = side * speed;
+        }
+
         // Host, from WatcherBrain: an enemy walking into the leaf at `point` along `direction` shoves it out of its
         // way. The leaf only ever turns away from the enemy, so it never swings back into it. A shut door with a cat
         // close behind it is often broken instead. False when the leaf cannot give way.
@@ -344,10 +354,18 @@ namespace MeowDeep
                 return;
             }
             NudgedByRats(state);
-            bool driven = paws > 0;
-            if (driven)
+            bool driven = paws > 0 || bodySpin != 0f;
+            if (paws > 0)
             {
                 spin = DoorRules.Steer(spin, pawSpin / paws, paws, dt, shape.openAngle);
+                voiceGoal = float.NaN;
+            }
+            else if (bodySpin != 0f)
+            {
+                spin = DoorRules.Coast(spin, dt, shape.openAngle);
+                // A cat walking behind a leaf does not brake a stronger shove in the same direction.
+                if (spin * Mathf.Sign(bodySpin) < Mathf.Abs(bodySpin))
+                    spin = Mathf.MoveTowards(spin, bodySpin, ActorTuning.DoorBodyAcceleration / shape.openAngle * dt);
                 voiceGoal = float.NaN;
             }
             else if (!float.IsNaN(voiceGoal))
@@ -360,6 +378,7 @@ namespace MeowDeep
             else spin = DoorRules.Coast(spin, dt, shape.openAngle);
             paws = 0;
             pawSpin = 0f;
+            bodySpin = 0f;
             float next = DoorRules.Advance(angle, ref spin, dt);
             if (next != angle && Blocked(state, angle, next))
             {

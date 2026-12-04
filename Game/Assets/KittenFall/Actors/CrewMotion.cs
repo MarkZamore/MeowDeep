@@ -115,7 +115,7 @@ namespace MeowDeep
             Vector3 displacement = (velocity + (actor.knockback + push) * .5f +
                 Vector3.up * ((vertical + nextVertical) * .5f)) * dt;
             Vector3 previous = controller.transform.position;
-            var result = controller.Move(displacement);
+            var result = view.Move(displacement, actor.CanAct ? direction * speed : Vector3.zero);
             bool grounded = (result & CollisionFlags.Below) != 0;
             if (grounded && !actor.grounded && nextVertical < -1f) Noise(controller.transform.position, ActorTuning.LandingNoise);
             actor.grounded = grounded;

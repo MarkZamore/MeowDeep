@@ -186,6 +186,69 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator WalkingCatPushesAShutDoorAndCrossesTheThreshold()
+        {
+            while (!Expedition.I) yield return null;
+            var game = Expedition.I;
+            game.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor1");
+            yield return null;
+
+            var source = WorldMap.Current.GetComponentsInChildren<FloorDoor>().First(door => !door.gate);
+            var fixture = new GameObject("Isolated player door fixture");
+            fixture.transform.SetPositionAndRotation(new Vector3(270f, 50f, 250f), source.transform.parent.rotation);
+            var door = Object.Instantiate(source.gameObject, fixture.transform, false).GetComponent<FloorDoor>();
+            door.index = FloorDoor.MaxDoors - 1;
+            var oldMode = Physics.simulationMode;
+            try
+            {
+                Physics.simulationMode = SimulationMode.Script;
+                var closed = door.leaf.bounds;
+                var through = door.Forward;
+                var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                ground.transform.SetParent(fixture.transform, true);
+                ground.transform.position = new Vector3(closed.center.x, closed.min.y - .1f, closed.center.z);
+                ground.transform.localScale = new Vector3(8, .2f, 8);
+                var actor = game.State.Find(game.LocalId);
+                var start = closed.center - through * 1.2f;
+                start.y = closed.min.y + .03f;
+                actor.position = start;
+                actor.velocity = Vector3.zero;
+                var body = ActorStage.Body(actor);
+                body.Place(start);
+                Physics.SyncTransforms();
+
+                const float dt = .02f;
+                body.Move(through * 1.4f, Vector3.zero);
+                door.Step(game.State, dt);
+                Assert.Zero(door.Angle, "Contact without movement input does not push the door.");
+
+                float largestStep = 0f;
+                var input = new PilotInput { move = Vector2.up, yaw = Quaternion.LookRotation(through).eulerAngles.y };
+                for (int i = 0; i < 125; i++)
+                {
+                    CrewMotion.Step(actor, input, dt);
+                    float previous = door.Angle;
+                    door.Step(game.State, dt);
+                    largestStep = Mathf.Max(largestStep, Mathf.Abs(door.Angle - previous));
+                    Physics.Simulate(dt);
+                    if (Vector3.Dot(actor.position - closed.center, through) > .6f) break;
+                }
+                Assert.That(door.Angle, Is.GreaterThan(.25f), "Walking into the leaf swings it out of the way.");
+                Assert.That(Vector3.Dot(actor.position - closed.center, through), Is.GreaterThan(.6f),
+                    "The cat walks through without sprinting or using a paw.");
+                Assert.That(largestStep, Is.LessThan(ActorTuning.EnemyDoorSpeed / 90f * dt));
+            }
+            finally
+            {
+                Physics.simulationMode = oldMode;
+                Object.Destroy(fixture);
+                game.Leave();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator WatcherShovesAShutDoorAwayAndWalksThrough()
         {
             while (!Expedition.I) yield return null;

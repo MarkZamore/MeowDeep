@@ -35,6 +35,14 @@ namespace MeowDeep
         public static float Steer(float spin, float goal, int paws, float dt, float openAngle) =>
             Mathf.MoveTowards(spin, goal, ActorTuning.DoorPawAcceleration / Mathf.Max(1f, openAngle) * Mathf.Max(1, paws) * dt);
 
+        // A deliberate walk into the face of the leaf pushes it. Grazing the edge or treading lightly does not.
+        internal static float BodyPushSpeed(Vector3 intendedVelocity, Vector3 contactNormal)
+        {
+            float approach = -Vector3.Dot(intendedVelocity, ActorTuning.Horizontal(contactNormal));
+            return approach < ActorTuning.DoorBodyMinSpeed ? 0f :
+                ActorTuning.DoorBodySpeed * Mathf.Clamp01(approach / ActorTuning.WalkSpeed);
+        }
+
         // A free leaf slows down: in proportion to its speed, and by the steady drag of the hinge.
         public static float Coast(float spin, float dt, float openAngle)
         {
