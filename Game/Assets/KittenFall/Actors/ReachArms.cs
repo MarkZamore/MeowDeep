@@ -7,8 +7,7 @@ namespace MeowDeep
     // the right button the right one. A paw grips the first solid thing it touches: it drags loose props,
     // anchors on walls and partners without lifting them, and lets go on release. A gripping paw tethers
     // the cat: it walks away only as far as the arm reaches and drags a load only if the paws can move it.
-    // A paw on a door leaf opens and closes the door with the mouse: a stroke forward pushes the leaf away from the
-    // cat, a stroke back pulls it towards the cat, and a faster stroke swings it faster (FloorDoor, DoorRules).
+    // A paw on a door leaf steers it using the cat's desired movement and the mouse stroke (FloorDoor, DoorRules).
     // The host runs the grips and the pulling forces. Every machine draws the paws from the snapshot;
     // the local cat also predicts its own open paws so they follow the mouse without delay.
     // The prefab Resources/MeowDeep/ReachArms holds the settings and the look of both paws.
@@ -215,8 +214,10 @@ namespace MeowDeep
             float stroke = dragged ? DoorRules.DragDelta(input.doorDrag, lastDrag) : 0f;
             lastDrag = input.doorDrag;
             dragged = true;
-            actor.leftArm = Step(actor, frame, true, free && input.reachLeft, actor.leftArm, leftGrip, settings, stroke, dt);
-            actor.rightArm = Step(actor, frame, false, free && input.reachRight, actor.rightArm, rightGrip, settings, stroke, dt);
+            var doorWalk = ActorTuning.Wish(input.move, frame.yaw) *
+                (actor.crouched ? ActorTuning.WalkSpeed * ActorTuning.CrouchMultiplier : ActorTuning.WalkSpeed);
+            actor.leftArm = Step(actor, frame, true, free && input.reachLeft, actor.leftArm, leftGrip, settings, stroke, dt, doorWalk);
+            actor.rightArm = Step(actor, frame, false, free && input.reachRight, actor.rightArm, rightGrip, settings, stroke, dt, doorWalk);
             ForgetReleasedHolds();
             Steady(frame, settings, dt);
             PlaceHitboxes(actor, frame, settings);
@@ -370,7 +371,7 @@ namespace MeowDeep
         }
 
         ArmState Step(CrewMember actor, in ArmFrame frame, bool leftPaw, bool reaching, ArmState state, Grip grip,
-            in ArmSettings s, float stroke, float dt)
+            in ArmSettings s, float stroke, float dt, Vector3 doorWalk)
         {
             if (!reaching) grip.Clear();
             var shoulder = ArmRules.Shoulder(frame, leftPaw, s);
@@ -385,7 +386,7 @@ namespace MeowDeep
                 else
                 {
                     if (grip.kind == ArmGrip.Prop) Haul(actor, frame, grip, anchor, s);
-                    if (grip.door && dt > 0f) grip.door.Drive(anchor, frame.eye, stroke, dt);
+                    if (grip.door && dt > 0f) grip.door.Drive(anchor, frame.eye, stroke, dt, doorWalk);
                     state.extend = 1f;
                     state.grip = grip.kind;
                     state.target = grip.target;
@@ -401,7 +402,7 @@ namespace MeowDeep
             state.normal = Vector3.zero;
             bool touched = ArmRules.Probe(frame, leftPaw, s, state.extend, out state.hand, out var contact);
             if (reaching && touched && Take(frame, contact, grip, s, actor.stamina >= ActorTuning.CarryMinStamina))
-                return Step(actor, frame, leftPaw, true, state, grip, s, stroke, 0f);
+                return Step(actor, frame, leftPaw, true, state, grip, s, stroke, 0f, doorWalk);
             return state;
         }
 

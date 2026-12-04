@@ -4,7 +4,7 @@ namespace MeowDeep.Tests
 {
     public sealed class KeyRulesTests
     {
-        static WorldState Floor() => new WorldState { phase = "Dungeon", floor = 1 };
+        static WorldState Floor(int difficulty = 2) => new WorldState { phase = "Dungeon", floor = 1, difficulty = difficulty };
 
         [Test] public void AClosedChestShowsItsKeyOnlyOnceTheLidIsUp()
         {
@@ -72,6 +72,18 @@ namespace MeowDeep.Tests
             Assert.False(state.gateOpen, "One key does not open the gate.");
 
             Assert.AreEqual(1, KeyRules.Insert(state, second));
+            Assert.True(KeyRules.Unlocked(state));
+            Assert.True(state.gateOpen);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public void EitherKeyOpensTheGateOnDifficultyOne(int chest)
+        {
+            var state = Floor(1);
+            var cat = new CrewMember { id = "cat" };
+            Assert.True(KeyRules.Take(state, cat, chest, false));
+            Assert.AreEqual(1, KeyRules.Insert(state, cat));
             Assert.True(KeyRules.Unlocked(state));
             Assert.True(state.gateOpen);
         }

@@ -92,6 +92,8 @@ namespace MeowDeep
                 var relic = i < state.items.Length ? state.items[i] : null;
                 bool seated = relic != null && !relic.active && state.floor == 5 && relic.id is >= 1 and <= 5 &&
                     (state.fusedParts & (1 << (relic.id - 1))) != 0;
+                seated |= relic != null && !relic.active && state.floor is >= 1 and <= 4 &&
+                    state.exitOpen && relic.id == state.floor;
                 bool visible = relic != null && (relic.active || seated);
                 if (view.activeSelf != visible) view.SetActive(visible);
                 if (!visible) continue;

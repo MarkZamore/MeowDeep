@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MeowDeep
@@ -72,33 +73,27 @@ namespace MeowDeep
             GUI.color = color;
         }
 
+        readonly Dictionary<Texture2D, Texture2D> backings = new Dictionary<Texture2D, Texture2D>();
+
         public void Panel(Rect bounds, bool hud = false, float opacity = 1)
         {
             if (Event.current.type != EventType.Repaint) return;
             var frame = hud ? hudFrame : dialogFrame;
-            if (hud || !dialogFill)
+            if (!frame)
             {
-                var previous = GUI.color;
-                GUI.color = hud ? glass : panel;
-                GUI.color = new Color(GUI.color.r, GUI.color.g, GUI.color.b, GUI.color.a * opacity);
-                var inset = new Rect(bounds.x + 2, bounds.y + 2, bounds.width - 4, bounds.height - 4);
-                GUI.DrawTexture(inset, Texture2D.whiteTexture);
-                GUI.color = previous;
+                Plate(bounds, hud ? glass : panel);
+                return;
             }
-            else
-            {
-                var inset = new Rect(bounds.x + 5, bounds.y + 5, bounds.width - 10, bounds.height - 10);
-                Draw(inset, dialogFill, opacity: opacity);
-            }
-            if (frame) Draw(bounds, frame, opacity: opacity);
-            else Plate(bounds, Color.clear);
+            bool textured = !hud && dialogFill;
+            FillFrame(bounds, frame, textured ? Color.white : hud ? glass : panel, textured ? dialogFill : null, opacity);
+            Draw(bounds, frame, opacity: opacity);
         }
 
         public void Control(Rect bounds, Texture2D image, bool active, bool inset = false)
         {
             if (image)
             {
-                if (inset) FillInset(bounds, active ? selected : button);
+                if (inset) FillFrame(bounds, image, active ? selected : button);
                 Draw(bounds, image);
             }
             else Plate(bounds, active ? selected : button, active);
@@ -109,20 +104,75 @@ namespace MeowDeep
             var image = active ? inputFocused : inputFrame;
             if (image)
             {
-                FillInset(bounds, button);
+                FillFrame(bounds, image, button);
                 Draw(bounds, image);
             }
             else Plate(bounds, button, active);
         }
 
-        static void FillInset(Rect bounds, Color color)
+        void FillFrame(Rect bounds, Texture2D frame, Color color, Texture2D fill = null, float opacity = 1f)
         {
             if (Event.current.type != EventType.Repaint) return;
+            if (!backings.TryGetValue(frame, out var backing))
+                backings.Add(frame, backing = CreateBacking(frame, fill));
             var previous = GUI.color;
             GUI.color = color;
-            GUI.DrawTexture(new Rect(bounds.x + 6, bounds.y + 4, bounds.width - 12, bounds.height - 8),
-                Texture2D.whiteTexture);
+            Draw(bounds, backing, opacity: opacity);
             GUI.color = previous;
+        }
+
+        static Texture2D CreateBacking(Texture2D frame, Texture2D fill)
+        {
+            const int width = 384, height = 192;
+            var pixels = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            pixels.name = frame.name + " backing";
+            pixels.hideFlags = HideFlags.HideAndDontSave;
+            pixels.wrapMode = TextureWrapMode.Clamp;
+            var buffer = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+            var previous = RenderTexture.active;
+            Color32[] Sample(Texture2D source)
+            {
+                Graphics.Blit(source, buffer);
+                RenderTexture.active = buffer;
+                pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                return pixels.GetPixels32();
+            }
+            try
+            {
+                var border = Sample(frame);
+                var painted = fill ? Sample(fill) : null;
+                var left = new int[height];
+                var right = new int[height];
+                var bottom = new int[width];
+                var top = new int[width];
+                Array.Fill(left, width);
+                Array.Fill(bottom, height);
+                for (int y = 0; y < height; y++)
+                    for (int x = 0; x < width; x++)
+                    {
+                        if (border[y * width + x].a < 140) continue;
+                        left[y] = Math.Min(left[y], x);
+                        right[y] = x;
+                        bottom[x] = Math.Min(bottom[x], y);
+                        top[x] = y;
+                    }
+                // Keep the filler inside the visible outline while leaving the frame's filigree exposed.
+                for (int y = 0; y < height; y++)
+                    for (int x = 0; x < width; x++)
+                    {
+                        int i = y * width + x;
+                        bool inside = x > left[y] && x < right[y] && y > bottom[x] && y < top[x];
+                        border[i] = !inside ? default : painted == null ? new Color32(255, 255, 255, 255) : painted[i];
+                    }
+                pixels.SetPixels32(border);
+                pixels.Apply(false, true);
+                return pixels;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(buffer);
+            }
         }
 
         public void Meter(Rect bounds, float fraction, Color tint, bool slider = false)

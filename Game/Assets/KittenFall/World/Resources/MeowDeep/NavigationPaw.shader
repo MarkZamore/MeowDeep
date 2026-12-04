@@ -34,7 +34,7 @@ Shader "MeowDeep/NavigationPaw"
             {
                 half2 mask = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).rg;
                 half3 glow = lerp(half3(1.15, .45, .055), half3(2.4, 1.55, .55), mask.r);
-                return half4(glow, max(mask.r, mask.g * .48) * input.color.a);
+                return half4(glow * (2.0h / 3.0h), max(mask.r, mask.g * .48) * input.color.a);
             }
             ENDHLSL
         }

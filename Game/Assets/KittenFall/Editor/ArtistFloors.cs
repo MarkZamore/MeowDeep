@@ -4,6 +4,7 @@ using System.Linq;
 using Meowdeep.LevelAssets;
 using Unity.AI.Navigation;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using Object = UnityEngine.Object;
@@ -49,8 +50,7 @@ namespace MeowDeep.EditorTools
                             break;
                         case "altar_socket": StationAt(a, StationKind.Socket, socket++); break;
                         case "portal":
-                        case "elevator_button":
-                            if ((a.role == "portal") == (floor == 5)) StationAt(a, StationKind.HandIn, 0);
+                            if (floor == 5) StationAt(a, StationKind.HandIn, 0);
                             break;
                     }
                 }
@@ -59,11 +59,7 @@ namespace MeowDeep.EditorTools
                 if (floor <= 4) MerchantPlacement.PlaceFloor(root.transform, art.transform, floor);
                 if (floor <= 4) PuzzleAssets.PlaceInRoom(root.transform, art.transform, floor);
                 CrossingAssets.PlaceInLayout(root.transform, art.transform, floor);
-                if (floor == 3)
-                {
-                    // The control panel stands inside the enclosed lift bay. The receiver faces its approach.
-                    JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab", new Vector3(24.1f, 0, -12.85f), root.transform);
-                }
+                if (floor <= 4) PlaceElevatorReceiver(root.transform, floor);
                 if (floor == 1)
                 {
                     // Two floor tiles stop short of one another under the seventh doorway.
@@ -76,6 +72,54 @@ namespace MeowDeep.EditorTools
                 return PrefabUtility.SaveAsPrefabAsset(root, $"Assets/Rooms/Floor{floor}/Layout.prefab");
             }
             finally { Object.DestroyImmediate(root); }
+        }
+
+        static Vector3 ReceiverPoint(Transform layout) =>
+            layout.Find("Receiver/Halo").position + Vector3.up * .06f;
+
+        static void PlaceElevatorReceiver(Transform layout, int floor)
+        {
+            var button = layout.GetComponentInChildren<DungeonFloor>().anchors.Single(a => a.role == "elevator_button");
+            button.gameObject.SetActive(false);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(button.gameObject);
+            if (layout.Find("Receiver")) return;
+            // Put the stand beside the cabin entrance, clear of the cabin and its passage.
+            var position = floor switch
+            {
+                1 => new Vector3(1.85f, 0f, -56.55f),
+                2 => new Vector3(28.65f, 0f, -1.56f),
+                4 => new Vector3(29.05f, 0f, -25.05f),
+                _ => new Vector3(24.1f, 0f, -12.85f)
+            };
+            JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab", position, layout);
+        }
+
+        // Patch the saved layouts and the station position in the four scenes without regenerating the dungeon.
+        public static void InstallElevatorReceivers()
+        {
+            for (int floor = 1; floor <= 4; floor++)
+            {
+                string path = $"Assets/Rooms/Floor{floor}/Layout.prefab";
+                var layout = PrefabUtility.LoadPrefabContents(path);
+                try
+                {
+                    PlaceElevatorReceiver(layout.transform, floor);
+                    var button = layout.GetComponentInChildren<DungeonFloor>().anchors.Single(a => a.role == "elevator_button");
+                    if (button.TryGetComponent(out Station oldStation) &&
+                        PrefabUtility.IsAddedComponentOverride(oldStation))
+                        Object.DestroyImmediate(oldStation);
+                    if (!PrefabUtility.SaveAsPrefabAsset(layout, path))
+                        throw new InvalidOperationException("Could not save " + path);
+                }
+                finally { PrefabUtility.UnloadPrefabContents(layout); }
+
+                var scene = EditorSceneManager.OpenScene(JamProject.ScenePath("Floor" + floor), OpenSceneMode.Single);
+                var map = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<WorldMap>()).Single();
+                map.handIn = ReceiverPoint(map.transform.Find("Layout"));
+                EditorUtility.SetDirty(map);
+                if (!EditorSceneManager.SaveScene(scene))
+                    throw new InvalidOperationException("Could not save " + scene.path);
+            }
         }
 
         // Wall positions in the five spawn rooms, with the return point facing into the room.
@@ -169,9 +213,7 @@ namespace MeowDeep.EditorTools
             map.enemySpawns = spread.Skip(1).Take(7).ToArray();
             map.enemy = map.enemySpawns[0];
             map.patrol = map.enemySpawns;
-            map.handIn = At(map.floor == 5 ? "portal" : "elevator_button");
-            if (map.floor == 3)
-                map.handIn = layout.transform.Find("Receiver").position + Vector3.up * .9f;
+            map.handIn = map.floor == 5 ? At("portal") : ReceiverPoint(layout.transform);
             var exitAnchor = map.floor == 5 ? map.handIn : At("elevator");
             map.exit = Ground(exitAnchor,4);
             if (map.floor == 5 || !Reachable(map.exit))

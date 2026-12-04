@@ -277,6 +277,48 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator ALatchedPawSwingsTheDoorInBothWalkingDirections()
+        {
+            while (!Expedition.I) yield return null;
+            var game = Expedition.I;
+            game.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor1");
+            yield return null;
+            var source = WorldMap.Current.GetComponentsInChildren<FloorDoor>().First(door => !door.gate);
+            var fixture = new GameObject("Isolated paw door fixture");
+            fixture.transform.SetPositionAndRotation(new Vector3(270f, 50f, 250f), source.transform.parent.rotation);
+            var door = Object.Instantiate(source.gameObject, fixture.transform, false).GetComponent<FloorDoor>();
+            door.index = FloorDoor.MaxDoors - 1;
+            try
+            {
+                Physics.SyncTransforms();
+                const float dt = .02f;
+                var forward = door.Forward;
+                var cat = door.leaf.bounds.center - forward * 1.1f;
+                for (int i = 0; i < 30 && door.Angle < .35f; i++)
+                {
+                    door.Drive(door.leaf.bounds.center, cat, 0f, dt, forward * ActorTuning.WalkSpeed);
+                    door.Step(game.State, dt);
+                    Physics.SyncTransforms();
+                }
+                Assert.That(door.Angle, Is.GreaterThan(.25f), "Walking drives the gripped leaf with no mouse stroke.");
+                for (int i = 0; i < 40 && door.Angle > .05f; i++)
+                {
+                    door.Drive(door.leaf.bounds.center, cat, 0f, dt, -forward * ActorTuning.WalkSpeed);
+                    door.Step(game.State, dt);
+                    Physics.SyncTransforms();
+                }
+                Assert.That(door.Angle, Is.LessThan(.1f), "Reversing the walk closes the leaf.");
+            }
+            finally
+            {
+                Object.Destroy(fixture);
+                game.Leave();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator WatcherShovesAShutDoorAwayAndWalksThrough()
         {
             while (!Expedition.I) yield return null;

@@ -41,10 +41,8 @@ namespace MeowDeep
                 default: return "";
             }
         }
-        // A door opens with the paws, not with the use key: a paw holds the leaf, a mouse stroke forward pushes the
-        // leaf away and a stroke back pulls it closer.
         static string DoorHint()=>
-            "["+CrewControls.Label("reachLeft")+"/"+CrewControls.Label("reachRight")+"] лапой, мышь вперёд - от себя, назад - на себя";
+            "["+CrewControls.Label("reachLeft")+"/"+CrewControls.Label("reachRight")+"] Схватить створку и двигаться или потянуть мышью";
         static string ChestHint(int index,CrewMember local)
         {
             var state=Expedition.I.State;
@@ -62,8 +60,9 @@ namespace MeowDeep
             if (state.gateOpen) return "";
             if (KeyRules.Unlocked(state)) return "Открыть решётку";
             int carried=KeyRules.Carried(local);
-            if (carried>0) return carried==1&&state.gateKeys==0?"Вставить ключ (нужен ещё один)":"Вставить ключи";
-            return state.gateKeys!=0?"Нужен второй ключ":"Найдите два ключа в сундуках";
+            int needed=KeyRules.Required(state)-KeyRules.Count(state.gateKeys);
+            if (carried>0) return carried<needed?"Вставить ключ (нужен ещё один)":needed==1?"Вставить ключ":"Вставить ключи";
+            return needed==1?"Найдите ключ в сундуке":"Найдите два ключа в сундуках";
         }
         static string LootHint(int id,CrewMember local)
         {
@@ -80,7 +79,7 @@ namespace MeowDeep
             string cost=price+" "+ShopCatalog.Currency;
             if (game.IsSolo)
             {
-                if (local.rebirthPaid) return "Возрождение оплачено до конца этажа";
+                if (local.rebirthPaid) return "Следующее возрождение оплачено";
                 return local.coins>=price?"Оплатить возрождение: "+cost:"Возрождение стоит "+cost;
             }
             string slot=LootKinds.InPaws(local);
@@ -204,6 +203,9 @@ namespace MeowDeep
                 Theme.Panel(rect, hud: true);
                 Text(rect,"Передача хоста…",23,Brass,TextAnchor.MiddleCenter,true);
             }
+            else if (state.floor is >= 1 and <= 4 && state.exitOpen &&
+                state.elevatorVisitors != null && System.Array.IndexOf(state.elevatorVisitors, local.id) >= 0)
+                Text(new Rect(pad,22,w-2*pad,45),"В ожидании других игроков",18,Paper,TextAnchor.UpperLeft);
             else if (!string.IsNullOrEmpty(game.Message))
                 Text(new Rect(pad,22,w-2*pad,45),RadioLink.Clean(game.Message),18,Paper,TextAnchor.UpperLeft);
             Coins(w,pad);
@@ -391,7 +393,7 @@ namespace MeowDeep
         {
             var rect=new Rect(28,canvas.height-177,Mathf.Min(630,canvas.width*.55f),44);
             Theme.Field(rect, true); GUI.SetNextControlName("draft");
-            chatDraft=GUI.TextField(new Rect(rect.x+2,rect.y+2,rect.width-4,rect.height-4),chatDraft,240,input);
+            chatDraft=GUI.TextField(FieldInterior(rect),chatDraft,240,input);
         }
         static int Sector(Vector2 offset)
         {
@@ -400,7 +402,6 @@ namespace MeowDeep
         }
         void Wheel()
         {
-            Box(canvas,new Color(0,0,0,.36f));
             for(int i=0;i<4;i++)
             {
                 float radians=i*Mathf.PI*.5f;

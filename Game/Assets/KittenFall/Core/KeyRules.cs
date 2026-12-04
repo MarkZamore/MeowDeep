@@ -3,7 +3,7 @@ namespace MeowDeep
     // The two key chests of a floor and the gate they unlock. The first use of a closed chest lifts its lid
     // and shows the key inside; the next use puts the key into a free quick slot of that cat. Keys can be
     // dropped, thrown and handed over like any other item. A cat at the gate puts in every key it carries,
-    // and the second key opens the gate. A lost key returns to its chest.
+    // and the gate opens once it has enough keys for the difficulty. A lost key returns to its chest.
     public static class KeyRules
     {
         public const int Chests = 2, Both = (1 << Chests) - 1;
@@ -23,7 +23,9 @@ namespace MeowDeep
 
         public static bool LidOpen(WorldState state, int chest) => Valid(chest) && (state.keyChestsOpen & (1 << chest)) != 0;
         public static bool Taken(WorldState state, int chest) => Valid(chest) && (state.keyChests & (1 << chest)) != 0;
-        public static bool Unlocked(WorldState state) => state.gateKeys == Both;
+        public static int Required(WorldState state) => state.difficulty <= 1 ? 1 : Chests;
+        public static bool Unlocked(WorldState state) => Count(state.gateKeys) >= Required(state);
+        internal static int Count(int mask) => (mask & 1) + ((mask >> 1) & 1);
 
         // The key lies in the chest and can be seen: the lid is up, or the chest has no lid to lift.
         public static bool KeyShown(WorldState state, int chest, bool lidded) =>
@@ -48,7 +50,7 @@ namespace MeowDeep
             return true;
         }
 
-        // Puts every key the cat carries into the gate. Returns how many went in; the second key opens the gate.
+        // Puts every key the cat carries into the gate and returns how many went in.
         public static int Insert(WorldState state, CrewMember actor)
         {
             if (actor == null || !actor.CanAct) return 0;

@@ -19,7 +19,7 @@ namespace MeowDeep
             var item = Instantiate(prefab, contents, false);
             item.transform.localPosition = offset;
             item.transform.localRotation = Quaternion.Euler(0, 18f, 0);
-            item.transform.localScale *= .62f;
+            item.transform.localScale *= .62f * LootKinds.ItemScale;
             return item;
         }
 
