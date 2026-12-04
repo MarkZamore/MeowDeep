@@ -49,6 +49,10 @@ namespace MeowDeep
         Material sparkMaterial;
         ParticleSystem.Particle[] stunStars;
         string markedPlayer = "";
+        // Host only: the cat this enemy struck last and the time left before it may strike again
+        // (ActorTuning.AttackCooldown).
+        string bitten = "";
+        float rest;
         Vector3 scale = Vector3.one;
         Vector3[] PatrolPoints => !map ? Array.Empty<Vector3>()
             : Kind == EnemyKind.Golem && map.guardPatrol.Length > 0 ? map.guardPatrol : map.patrol;
@@ -445,6 +449,11 @@ namespace MeowDeep
                 markedPlayer = "";
             }
             float nearestClose = float.PositiveInfinity, nearestSeen = float.PositiveInfinity;
+            // The struck cat is left alone while it lies or gets up, and for the cooldown after it stands.
+            rest = Mathf.Max(0, rest - dt);
+            var struckCat = string.IsNullOrEmpty(bitten) ? null : state.Find(bitten);
+            if (struckCat != null && struckCat.hp > 0 && !struckCat.CanAct) rest = Mathf.Max(rest, ActorTuning.AttackCooldown);
+            else if (rest <= 0) bitten = "";
             foreach (var actor in state.crew)
             {
                 if (actor.hp <= 0) { attention.Remove(actor.id); continue; }
@@ -467,7 +476,8 @@ namespace MeowDeep
                     seen = actor;
                     nearestSeen = distance;
                 }
-                if (distance <= ActorTuning.AttackRange && !sight.sheltered && distance < nearestClose && InReach(actor, false))
+                if (distance <= ActorTuning.AttackRange && actor.CanAct && !sight.sheltered && distance < nearestClose &&
+                    InReach(actor, false))
                 {
                     close = actor;
                     nearestClose = distance;
@@ -483,13 +493,18 @@ namespace MeowDeep
                     if (target != null && target.hp > 0 && InReach(target, true))
                     {
                         float force = forcefulStrike ? ActorTuning.LungingBiteForce : ActorTuning.BiteForce;
-                        Expedition.I.Damage(target.id, ActorTuning.BiteDamage, target.position - transform.position, force);
+                        Expedition.I?.Damage(target.id, ActorTuning.BiteDamage, target.position - transform.position, force);
+                        bitten = target.id;
                     }
                 }
-                if (strikeTime >= ActorTuning.AttackDuration) InvestigateClue(clue);
+                if (strikeTime >= ActorTuning.AttackDuration)
+                {
+                    rest = ActorTuning.AttackCooldown;
+                    InvestigateClue(clue);
+                }
                 return;
             }
-            if (close != null && (marked == null || close == marked))
+            if (close != null && rest <= 0 && (marked == null || close == marked))
             {
                 Face(close.position - transform.position, 360);
                 forcefulStrike = mode == Chase;

@@ -34,7 +34,7 @@ namespace MeowDeep.EditorTools
 
         internal static void Lobby()
         {
-            var root = new GameObject("Р вЂ”Р В°Р В» Р Р…Р С•РЎвЂЎР Р…Р С•Р в„– Р С–Р С‘Р В»РЎРЉР Т‘Р С‘Р С‘");
+            var root = new GameObject("Зал ночной гильдии");
             var map = root.AddComponent<WorldMap>();
             var art = GuildHall(root.transform);
             Transform Marker(string name) => art.Find("InteractionPoints/Interact_" + name);

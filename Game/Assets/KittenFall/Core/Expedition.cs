@@ -355,8 +355,17 @@ namespace MeowDeep
 
         static void Place(CrewMember actor, WorldMap map)
         {
-            if (map.spawns.Length > 0) actor.position = map.spawns[Mathf.Min(actor.index, map.spawns.Length - 1)];
-            actor.yaw = map.SpawnYaw(actor.position);
+            // From the second floor on the squad arrives in the lift cabin, facing its doorway.
+            if (map.LiftPad(actor.index, out var feet, out float yaw))
+            {
+                actor.position = feet;
+                actor.yaw = yaw;
+            }
+            else
+            {
+                if (map.spawns.Length > 0) actor.position = map.spawns[Mathf.Min(actor.index, map.spawns.Length - 1)];
+                actor.yaw = map.SpawnYaw(actor.position);
+            }
             actor.pitch = actor.flash = actor.hurt = actor.crouchHold = actor.emoteTime = 0;
             actor.carryElapsed = actor.biteProtection = actor.noiseTravel = 0;
             actor.clubRecovery = 0;

@@ -33,7 +33,9 @@ namespace MeowDeep.Tests
                     Assert.That(Vector3.Angle(first, facing), Is.LessThan(.1f), $"Floor {floor}, pad {pad}");
                 }
                 var actor = game.State.Find(game.LocalId);
-                Assert.That(Mathf.Abs(Mathf.DeltaAngle(actor.yaw, map.SpawnYaw(map.spawns[0]))), Is.LessThan(.1f));
+                // Floors 2-5 are entered in the lift, facing its open doorway; the first floor starts at its pad.
+                float expected = map.LiftPad(actor.index, out _, out float liftYaw) ? liftYaw : map.SpawnYaw(map.spawns[0]);
+                Assert.That(Mathf.Abs(Mathf.DeltaAngle(actor.yaw, expected)), Is.LessThan(.1f));
             }
             game.Leave();
         }

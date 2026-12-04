@@ -205,9 +205,8 @@ namespace MeowDeep
                 Theme.Panel(rect, hud: true);
                 Text(rect,"Передача хоста…",23,Brass,TextAnchor.MiddleCenter,true);
             }
-            else if (state.floor is >= 1 and <= 4 && state.exitOpen &&
-                state.elevatorVisitors != null && System.Array.IndexOf(state.elevatorVisitors, local.id) >= 0)
-                Text(new Rect(pad,22,w-2*pad,45),"В ожидании других игроков",18,Paper,TextAnchor.UpperLeft);
+            else if (state.floor is >= 1 and <= 4 && state.exitOpen && !state.transitioning && local.hp>0)
+                Text(new Rect(pad,22,w-2*pad,45),LiftCall(state,local),18,Paper,TextAnchor.UpperLeft);
             else if (!string.IsNullOrEmpty(game.Message))
                 Text(new Rect(pad,22,w-2*pad,45),RadioLink.Clean(game.Message),18,Paper,TextAnchor.UpperLeft);
             Coins(w,pad);
@@ -224,6 +223,23 @@ namespace MeowDeep
             DrawMessages(page==ScreenPage.Chat ? 8 : 3);
             if(local.flash>0) Box(canvas,Color.white);
         }
+        // The artifact is on the receiver: the lift leaves once the whole living squad stands in its cabin.
+        internal static string LiftCall(WorldState state, CrewMember local)
+        {
+            int living = 0, aboard = 0;
+            var riders = state.elevatorVisitors ?? System.Array.Empty<string>();
+            foreach (var member in state.crew)
+            {
+                if (member.hp <= 0) continue;
+                living++;
+                if (System.Array.IndexOf(riders, member.id) >= 0) aboard++;
+            }
+            if (living <= 1) return "Артефакт на месте. Зайдите в лифт";
+            return System.Array.IndexOf(riders, local.id) >= 0
+                ? $"В лифте {aboard} из {living}. Ждём остальных"
+                : $"Артефакт на месте. Соберитесь в лифте: {aboard} из {living}";
+        }
+
         // Where the hit came from relative to the view: 0 = ahead, 90 = right, ±180 = behind, -90 = left.
         public static float HitAngle(CrewMember member)
         {

@@ -16,21 +16,58 @@ namespace MeowDeep
         public ExpeditionChest[] chests = Array.Empty<ExpeditionChest>();
         public Collider[] pits = Array.Empty<Collider>();
         Collider liftDeck;
+        Vector3 liftDoorway;
+        // The wooden deck of the floor's lift cabin. Floors 1-4 are left by it, floors 2-5 are entered in it.
         internal Collider LiftDeck
         {
             get
             {
-                if (liftDeck || floor is < 1 or > 4) return liftDeck;
+                if (liftDeck || floor is < 1 or > 5) return liftDeck;
                 var art = GetComponentInChildren<Meowdeep.LevelAssets.DungeonFloor>();
                 if (!art) return null;
                 foreach (var anchor in art.anchors)
                 {
                     if (anchor.role != "elevator") continue;
+                    Collider deck = null;
+                    Vector3 rails = Vector3.zero;
+                    int count = 0;
                     foreach (Transform part in anchor.transform)
-                        if (part.name.Contains("_floor_") && part.TryGetComponent(out liftDeck)) return liftDeck;
+                    {
+                        if (part.name.Contains("_floor_")) { if (!deck) part.TryGetComponent(out deck); }
+                        else if (part.TryGetComponent<Renderer>(out var rail)) { rails += rail.bounds.center; count++; }
+                    }
+                    if (!deck) continue;
+                    // The cabin's two handrails stand at its doorway.
+                    var centre = deck.bounds.center;
+                    var outward = ActorTuning.Horizontal(count > 0 ? rails / count - centre : exit - centre);
+                    liftDoorway = outward.sqrMagnitude > .0001f ? outward.normalized : Vector3.forward;
+                    return liftDeck = deck;
                 }
                 return null;
             }
+        }
+
+        // Horizontal direction from the middle of the lift cabin out through its doorway.
+        internal Vector3 LiftDoorway => LiftDeck ? liftDoorway : Vector3.zero;
+
+        // Where a cat arrives on floors 2-5: on the lift deck, three abreast in two rows, facing the open doorway.
+        internal const float LiftPadSpacing = 1.05f;
+        internal bool LiftPad(int index, out Vector3 feet, out float yaw)
+        {
+            feet = default;
+            yaw = 0;
+            var deck = LiftDeck;
+            if (floor < 2 || !deck) return false;
+            var outward = liftDoorway;
+            var across = Vector3.Cross(Vector3.up, outward);
+            index = Mathf.Clamp(index, 0, 5);
+            int column = index % 3, row = index / 3;
+            float side = column == 0 ? 0 : column == 1 ? -LiftPadSpacing : LiftPadSpacing;
+            var above = deck.bounds.center + outward * (row == 0 ? .3f : -.75f) + across * side + Vector3.up * 3f;
+            if (!deck.Raycast(new Ray(above, Vector3.down), out var contact, 6f)) return false;
+            feet = contact.point + Vector3.up * .02f;
+            yaw = Quaternion.LookRotation(outward).eulerAngles.y;
+            return true;
         }
 
         internal bool StandingOnLift(CrewMember actor)
