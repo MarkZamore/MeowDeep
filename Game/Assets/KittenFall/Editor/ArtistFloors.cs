@@ -135,13 +135,13 @@ namespace MeowDeep.EditorTools
             var position = floor switch
             {
                 1 => new Vector3(1.85f, 0f, -56.55f),
-                2 => new Vector3(28.65f, 0f, -1.56f),
+                2 => new Vector3(29.97f, 0f, 1.53f),
                 4 => new Vector3(26.01f, 0f, -23.67f),
                 3 => new Vector3(24.34f, 0f, -13.02f),
                 _ => throw new ArgumentOutOfRangeException(nameof(floor))
             };
             var stand = JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab", position, layout);
-            if (floor == 3 || floor == 4)
+            if (floor >= 2 && floor <= 4)
             {
                 foreach (string part in new[] { "Shoe", "Stem", "Plinth" })
                     HidePanelPart(stand.transform.Find(part).gameObject);
@@ -150,7 +150,7 @@ namespace MeowDeep.EditorTools
                 halo.GetComponent<MeshRenderer>().enabled = false;
                 PrefabUtility.RecordPrefabInstancePropertyModifications(halo);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(halo.GetComponent<MeshRenderer>());
-                if (floor == 3)
+                if (floor == 2 || floor == 3)
                 {
                     // The lift stand is part of the artist interior. Bind its interaction to the bowl.
                     var box = stand.AddComponent<BoxCollider>();
@@ -207,7 +207,7 @@ namespace MeowDeep.EditorTools
             var (position, yaw) = floor switch
             {
                 1 => (new Vector3(10.21f, 0, -62.72f), 270f),
-                2 => (new Vector3(29.217f, 0, 4.623f), 180f),
+                2 => (new Vector3(29.313f, 0, 3.58f), 270f),
                 3 => (new Vector3(23.772f, 0, -10.80f), 270f),
                 4 => (new Vector3(31.30f, 0, -23.60f), 0f),
                 5 => (new Vector3(37.3f, 0, -4.85f), 0f),
@@ -217,10 +217,10 @@ namespace MeowDeep.EditorTools
                 position, layout);
             capsule.transform.localRotation = Quaternion.Euler(0, yaw, 0);
             PrefabUtility.RecordPrefabInstancePropertyModifications(capsule.transform);
-            if (floor == 3 || floor == 4)
+            if (floor >= 2 && floor <= 4)
             {
                 var shell = capsule.transform.Find("Incubator");
-                if (floor == 3)
+                if (floor == 2 || floor == 3)
                     HidePanelPart(shell.gameObject); // This floor already includes the artist's capsule.
                 else
                 {
@@ -229,10 +229,23 @@ namespace MeowDeep.EditorTools
                     PrefabUtility.RecordPrefabInstancePropertyModifications(shell);
                 }
                 var box = capsule.GetComponent<BoxCollider>();
-                box.size = floor == 3 ? new Vector3(2.2833f, 3.9757f, 2.2248f) : new Vector3(2.573f, 4.48f, 2.507f);
+                box.size = floor switch
+                {
+                    2 => new Vector3(2.0355f, .9f, 1.9833f),
+                    3 => new Vector3(2.2833f, 3.9757f, 2.2248f),
+                    _ => new Vector3(2.573f, 4.48f, 2.507f)
+                };
                 box.center = Vector3.up * (box.size.y * .5f);
+                if (floor == 2)
+                {
+                    // The library capsule narrows above the plinth, beside a wall lantern.
+                    var canopy = capsule.AddComponent<BoxCollider>();
+                    canopy.center = new Vector3(0f, 2.2221f, -.2982f);
+                    canopy.size = new Vector3(1.8183f, 2.6442f, .8897f);
+                }
                 var station = capsule.GetComponent<Incubator>();
-                station.cradle = new Vector3(0, .035f, floor == 3 ? 1.62f : 1.90f);
+                float approach = floor switch { 2 => 1.50f, 3 => 1.62f, _ => 1.90f };
+                station.cradle = new Vector3(0, .035f, approach);
                 station.glow.transform.localPosition = station.cradle + Vector3.up * 1.05f;
                 PrefabUtility.RecordPrefabInstancePropertyModifications(box);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(station);
