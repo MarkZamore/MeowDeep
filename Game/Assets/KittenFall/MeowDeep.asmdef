@@ -6,6 +6,7 @@
     "MetaVoiceChat.Runtime",
     "Unity.InputSystem",
     "Unity.AI.Navigation",
+    "Unity.Timeline",
     "Unity.RenderPipelines.Universal.Runtime",
     "Unity.RenderPipelines.Core.Runtime",
     "UnityEngine.UI",

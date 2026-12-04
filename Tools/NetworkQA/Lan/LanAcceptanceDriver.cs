@@ -34,7 +34,10 @@ namespace MeowDeep.Acceptance
             public int openedChests, mimicChestIndex, keyChests, openDoors;
             public bool gateOpen;
             public bool finalArtifactTaken;
-            public string navigationThought;
+            public string navigationThought, barracksThought, barracksWitness;
+            public int barracksScene;
+            public float barracksDoor;
+            public long barracksVideoFrame;
             public float navigationCharge;
             public int navigationPrints;
             public ChatLine[] chat;
@@ -252,6 +255,23 @@ namespace MeowDeep.Acceptance
                         RunCheckpoint.AtEntry(5, 1, 15, session.State.crew, prepared.runId));
                     if (!session.SelectSlot(1, 1, true, false) || !session.Depart()) throw new InvalidOperationException(session.Message);
                     break;
+                case "barracks-ritual": RequireHost();
+                    if (session.State.floor != 5) throw new InvalidOperationException("Expected Barracks");
+                    session.State.sockets = session.State.fusedParts = 31;
+                    if (!RitualRules.Complete(session.State)) throw new InvalidOperationException("Failed to complete ritual");
+                    session.BroadcastSoon();
+                    break;
+                case "barracks-take": RequireHost();
+                    UseStation(StationKind.Key, 6, c.target, true);
+                    if (session.State.Find(c.target)?.held != 6) throw new InvalidOperationException("Expected the combined artifact");
+                    break;
+                case "barracks-approach": RequireHost();
+                    var witness = session.State.Find(c.target);
+                    witness.position = BarracksFinale.Approach(FloorDoor.BarracksDoor(WorldMap.Current.gameObject.scene));
+                    witness.velocity = Vector3.zero;
+                    witness.grounded = true;
+                    session.BroadcastSoon();
+                    break;
                 case "touch-rat":
                     RequireHost();
                     var king = session.State.watchers.Single(e => e.kind == EnemyKind.RatKing);
@@ -380,10 +400,17 @@ namespace MeowDeep.Acceptance
             var views = FindObjectsByType<ActorView>(FindObjectsSortMode.None);
             var devices=Microphone.devices;
             var navigation = Navigation();
+            var map = WorldMap.Current;
+            var barracksDoor = map ? FloorDoor.BarracksDoor(map.gameObject.scene) : null;
+            var film = FindObjectsByType<UnityEngine.Video.VideoPlayer>(FindObjectsSortMode.None)
+                .FirstOrDefault(player => player.clip && player.clip.name == "RatKing");
             var trail = GameObject.Find("Navigation Trail");
             int prints = trail ? trail.GetComponent<MeshFilter>().sharedMesh.vertexCount / 4 : 0;
             var reading=new Reading{command=done,scene=SceneManager.GetActiveScene().name,phase=state.phase,id=game.LocalId,
                 navigationThought=navigation?.Thought, navigationCharge=navigation?.Charge ?? 0f, navigationPrints=prints,
+                barracksThought=GameScreen.BarracksSubtitle, barracksScene=(int)state.barracksScene,
+                barracksWitness=state.barracksWitness, barracksDoor=barracksDoor ? barracksDoor.Angle : 0f,
+                barracksVideoFrame=film ? film.frame : -1,
                 host=game.IsHost,solo=game.IsSolo,connected=RadioLink.IsConnected,busy=RadioLink.Busy,test=state.test,
                 status=RadioLink.Status,message=game.Message,error=error,movingMap=state.transitioning,cinema=ScreenCinema.BlocksInput,
                 transport=net && net.TransportManager.Transport ? net.TransportManager.Transport.GetType().Name :

@@ -261,6 +261,7 @@ namespace MeowDeep
             State.watcher = null;
             State.watchers = Array.Empty<WatcherState>();
             State.finalArtifactTaken = false;
+            BarracksFinale.Reset(State);
             State.mimicChestIndex = -1;
             State.openedChests = State.keyChests = State.openDoors = State.reversedDoors = State.voiceSwitches = 0;
             State.brokenDoors = 0;
@@ -376,7 +377,8 @@ namespace MeowDeep
             if (!active || IsHost || incoming == null || incoming.hostEpoch < State.hostEpoch ||
                 (incoming.hostEpoch == State.hostEpoch && (incoming.snapshot <= lastSnapshot || incoming.sceneEpoch < State.sceneEpoch))) return;
             bool changedScene = incoming.sceneEpoch != State.sceneEpoch;
-            if (changedScene || incoming.hostEpoch != State.hostEpoch) ClearLocalActions();
+            if (changedScene || incoming.hostEpoch != State.hostEpoch ||
+                BarracksFinale.Playing(incoming) != BarracksFinale.Playing(State)) ClearLocalActions();
             bool finale = lastSnapshot >= 0 && incoming.victory > State.victory && incoming.scene == "Lobby";
             if (!waitingForMap && incoming.sceneEpoch == State.sceneEpoch)
             {
@@ -400,7 +402,7 @@ namespace MeowDeep
 
         public void Submit(PilotInput input)
         {
-            if (!active || LocalId == "" || waitingForMap || State.transitioning) return;
+            if (!active || LocalId == "" || waitingForMap || State.transitioning || BarracksFinale.Playing(State)) return;
             if (input.sequence <= 0) input.sequence = ++localSequence;
             else localSequence = input.sequence;
             input.sceneEpoch = State.sceneEpoch;
@@ -441,7 +443,8 @@ namespace MeowDeep
 
         public void HostInput(string id, PilotInput input)
         {
-            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || input.sceneEpoch != State.sceneEpoch || input.hostEpoch != State.hostEpoch ||
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || BarracksFinale.Playing(State) ||
+                input.sceneEpoch != State.sceneEpoch || input.hostEpoch != State.hostEpoch ||
                 input.sequence <= 0 ||
                 !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch) || !Finite(input.toss) ||
                 !Finite(input.voice) || !Finite(input.doorDrag)) return;
@@ -476,6 +479,7 @@ namespace MeowDeep
 
         void Simulate(WorldMap map, float dt)
         {
+            if (SimulateBarracksScreen(map, dt)) return;
             if (State.phase == "Dungeon" && NoSurvivors()) BeginDefeat();
             if (State.defeatRemaining == 0)
             {
@@ -544,6 +548,7 @@ namespace MeowDeep
             }
             // The paws have stroked the doors; now every leaf swings by one step.
             FloorDoor.Simulate(State, map.gameObject.scene, dt);
+            if (TryStartBarracksScreen(map)) return;
             if (State.defeatRemaining >= 0)
             {
                 State.defeatRemaining -= dt;

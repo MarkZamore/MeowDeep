@@ -52,7 +52,8 @@ namespace MeowDeep
 
         internal static bool Available(WorldMap world, WorldState state) =>
             world && state != null && state.phase == "Dungeon" && state.floor is >= 1 and <= 5 &&
-            state.floor == world.floor && state.scene == world.gameObject.scene.name && !state.transitioning;
+            state.floor == world.floor && state.scene == world.gameObject.scene.name && !state.transitioning &&
+            !BarracksFinale.Playing(state);
 
         internal static float Recharge(float remaining) => 1 - Mathf.Clamp01(remaining / Cooldown);
         internal float Charge => Recharge(readyAt - Time.unscaledTime);

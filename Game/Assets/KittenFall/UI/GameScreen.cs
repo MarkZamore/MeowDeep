@@ -152,6 +152,7 @@ namespace MeowDeep
         void Update()
         {
             UpdateMerchant();
+            UpdateBarracksThought();
             if (page == ScreenPage.Shop && (Local?.CanAct != true || !Expedition.I.CanBuyFromShop))
                 Show(ScreenPage.Play);
             // The fur panel belongs to the rug: it shows while the cat stands on the rug, also after a dialog or a

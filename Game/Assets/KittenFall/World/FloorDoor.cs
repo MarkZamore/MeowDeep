@@ -31,6 +31,17 @@ namespace MeowDeep
         Bounds doorway, navigationOpening;
         Rigidbody body;
         bool measured;
+        UnityEngine.AI.NavMeshObstacle storyBlocker;
+
+        internal bool StoryLock => name == BarracksFinale.RedDoor && gameObject.scene.name == "Floor5";
+
+        internal static FloorDoor BarracksDoor(UnityEngine.SceneManagement.Scene scene)
+        {
+            if (scene.name != "Floor5") return null;
+            foreach (var door in live)
+                if (door && door.gameObject.scene == scene && door.StoryLock) return door;
+            return null;
+        }
 
         // Gate: how far it has risen. Door: the angle and spin the host simulates and the angle a guest draws.
         float fraction, angle, spin, shown, posed = float.NaN;
@@ -48,12 +59,22 @@ namespace MeowDeep
             if (!motion || !leaf) return;
             doorway = leaf.bounds;
             closedCentre = doorway.center;
-            if (gate)
+            if (gate || StoryLock)
             {
                 navigationOpening = doorway;
                 foreach (var part in motion.GetComponentsInChildren<Collider>())
                     if (part.enabled && !part.isTrigger) navigationOpening.Encapsulate(part.bounds);
-                return;
+                if (gate) return;
+                var blocker = new GameObject("Barracks closed passage");
+                blocker.transform.SetParent(transform.parent, false);
+                blocker.transform.SetPositionAndRotation(navigationOpening.center, Quaternion.identity);
+                var scale = blocker.transform.lossyScale;
+                storyBlocker = blocker.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+                storyBlocker.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+                storyBlocker.size = new Vector3(Mathf.Max(.22f, navigationOpening.size.x) / Mathf.Abs(scale.x),
+                    navigationOpening.size.y / Mathf.Abs(scale.y), navigationOpening.size.z / Mathf.Abs(scale.z));
+                storyBlocker.carving = true;
+                storyBlocker.carveOnlyStationary = false;
             }
             hinge = motion.transform.position;
             Quaternion delta = motion.openLocalRotation * Quaternion.Inverse(motion.closedLocalRotation);
@@ -68,7 +89,7 @@ namespace MeowDeep
                 turn = 360f - turn;
                 axis = -axis;
             }
-            if (turn < 1f || !float.IsFinite(axis.x))
+            if (StoryLock || turn < 1f || !float.IsFinite(axis.x))
             {
                 turn = 90f;
                 axis = Vector3.up;
@@ -112,6 +133,7 @@ namespace MeowDeep
 
         void OnDisable()
         {
+            if (storyBlocker) storyBlocker.enabled = false;
             live.Remove(this);
             VoiceTargets.Remove(this);
         }
@@ -120,7 +142,7 @@ namespace MeowDeep
         internal static FloorDoor LeafAt(Vector3 point)
         {
             foreach (var door in live)
-                if (door.measured && !door.broken && door.leaf && door.leaf.enabled &&
+                if (!door.StoryLock && door.measured && !door.broken && door.leaf && door.leaf.enabled &&
                     (door.leaf.ClosestPoint(point) - point).sqrMagnitude < .15f * .15f) return door;
             return null;
         }
@@ -166,6 +188,7 @@ namespace MeowDeep
         // Doors answer "открой" and "закрой". The gate also rises and lowers, but on a floor only once both keys are in it.
         public bool Accepts(WorldState state, VoiceCommand command)
         {
+            if (StoryLock) return false;
             if (gate)
             {
                 bool unlocked = state.phase != "Dungeon" || KeyRules.Unlocked(state);
@@ -196,7 +219,7 @@ namespace MeowDeep
         // Host, from ReachArms: a paw at `grip` of a cat at `from` strokes the mouse by `stroke` degrees this step.
         internal void Drive(Vector3 grip, Vector3 from, float stroke, float dt, Vector3 walk = default)
         {
-            if (gate || broken || !measured) return;
+            if (StoryLock || gate || broken || !measured) return;
             var turn = DoorRules.Turn(shape, grip - hinge);
             float mouse = DoorRules.PawSpin(grip - from, turn, stroke, dt, shape.openAngle);
             float walking = turn.sqrMagnitude > .0001f ? Vector3.Dot(walk, turn) / turn.sqrMagnitude : 0f;
@@ -208,7 +231,7 @@ namespace MeowDeep
         // Host, from the player's controller contact. Unlike an enemy shove, this only builds a modest swing.
         internal void PushByCat(Vector3 point, Vector3 normal, Vector3 velocity, Vector3 from)
         {
-            if (gate || broken || !measured || Expedition.I.State.transitioning) return;
+            if (StoryLock || gate || broken || !measured || Expedition.I.State.transitioning) return;
             float speed = DoorRules.BodyPushSpeed(velocity, normal) / shape.openAngle;
             if (speed <= Mathf.Abs(bodySpin)) return;
             int side = ShoveSide(point, velocity, from);
@@ -221,7 +244,7 @@ namespace MeowDeep
         internal bool Shove(WatcherBrain enemy, Vector3 point, Vector3 direction)
         {
             var game = Expedition.I;
-            if (gate || broken || !measured || !game || !game.IsHost || !RadioLink.CanAdvance || game.State.transitioning) return false;
+            if (StoryLock || gate || broken || !measured || !game || !game.IsHost || !RadioLink.CanAdvance || game.State.transitioning) return false;
             var state = game.State;
             int side = ShoveSide(point, direction, enemy.transform.position);
             if (Mathf.Abs(angle) < .2f && Time.time >= rollAfter && state.phase == "Dungeon" && CatBehind(state, enemy.transform.position))
@@ -244,7 +267,7 @@ namespace MeowDeep
         internal bool Yields(Vector3 point, Vector3 direction, Vector3 from)
         {
             var game = Expedition.I;
-            if (gate || broken || !measured || !game) return false;
+            if (StoryLock || gate || broken || !measured || !game) return false;
             return Gives(game.State, ShoveSide(point, direction, from));
         }
 
@@ -258,7 +281,7 @@ namespace MeowDeep
 
         // An enemy stands within `reach` of the doorway or of the leaf as it is turned now.
         internal bool Near(Vector3 feet, float reach) =>
-            measured && !broken && !gate && (Touches(feet, reach) || DoorRules.Depth(shape, hinge, feet, reach, angle) > 0f);
+            !StoryLock && measured && !broken && !gate && (Touches(feet, reach) || DoorRules.Depth(shape, hinge, feet, reach, angle) > 0f);
 
         // The leaf as it is turned now cuts into a round body standing at `feet`.
         internal bool Overlaps(Vector3 feet, float radius) =>
@@ -287,7 +310,7 @@ namespace MeowDeep
         internal void SwingAwayFrom(Vector3 point)
         {
             var game = Expedition.I;
-            if (gate || broken || !measured || !game || !game.IsHost) return;
+            if (StoryLock || gate || broken || !measured || !game || !game.IsHost) return;
             float shove = ActorTuning.EnemyDoorSpeed / shape.openAngle;
             spin = DoorRules.AwaySide(shape, hinge, point, angle) * shove;
             voiceGoal = float.NaN;
@@ -296,7 +319,7 @@ namespace MeowDeep
         // Lets an enemy's body pass through the leaf, or collide with it again. A broken leaf always lets enemies by.
         internal void Pass(Collider enemy, bool through)
         {
-            if (!through && broken) return;
+            if (StoryLock || !through && broken) return;
             LetThrough(enemy, through);
         }
 
@@ -358,6 +381,17 @@ namespace MeowDeep
             primed = true;
             // The host moves the leaf in physics steps and draws it between them.
             if (body.interpolation != RigidbodyInterpolation.Interpolate) body.interpolation = RigidbodyInterpolation.Interpolate;
+            if (StoryLock)
+            {
+                angle = Stored(state, index);
+                float nextAngle = BarracksFinale.Armed(state) ? Mathf.MoveTowards(angle, 1f, dt / BarracksFinale.OpeningTime) : 0f;
+                if (!Blocked(state, angle, nextAngle)) angle = nextAngle;
+                if (angle != posed) Pose(angle, true);
+                posed = angle;
+                storyBlocker.enabled = angle < .999f;
+                Publish(state);
+                return;
+            }
             if (!broken && BrokenIn(state)) Adopt(state);
             if (broken)
             {
@@ -464,6 +498,12 @@ namespace MeowDeep
             var rotation = Quaternion.SlerpUnclamped(motion.closedLocalRotation, motion.openLocalRotation, turn);
             var position = Vector3.Lerp(motion.closedLocalPosition, motion.openLocalPosition, Mathf.Abs(turn));
             var parent = motion.transform.parent;
+            if (StoryLock)
+            {
+                var axis = parent ? parent.InverseTransformDirection(Vector3.up) : Vector3.up;
+                rotation = Quaternion.AngleAxis(turn * 90f, axis) * motion.closedLocalRotation;
+                position = motion.closedLocalPosition;
+            }
             if (simulated && body && body.isKinematic)
             {
                 body.MovePosition(parent ? parent.TransformPoint(position) : position);
@@ -608,6 +648,17 @@ namespace MeowDeep
             // Guests draw the leaf from the snapshot.
             if (body.interpolation != RigidbodyInterpolation.None) body.interpolation = RigidbodyInterpolation.None;
             posed = float.NaN;
+            if (StoryLock)
+            {
+                angle = BarracksFinale.Armed(state) ? Stored(state, index) : 0f;
+                shown = primed ? Mathf.Lerp(shown, angle, 1f - Mathf.Exp(-24f * Time.deltaTime)) : angle;
+                if (Mathf.Abs(shown - angle) < .002f || BarracksFinale.Playing(state) || state.barracksScene == BarracksScene.Seen)
+                    shown = angle;
+                storyBlocker.enabled = shown < .999f;
+                primed = true;
+                Pose(shown, false);
+                return;
+            }
             if (BrokenIn(state))
             {
                 if (!broken)

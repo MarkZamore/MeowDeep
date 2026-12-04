@@ -17,6 +17,7 @@ namespace MeowDeep
         WorldMap map;
         Camera playerCamera;
         CrewMember lastSnapshot;
+        bool watchedBarracksScreen;
         int sequence, acknowledged = -1, spectator = -1, hostEpoch, sceneEpoch;
         float yaw, pitch, pressStarted = -1f, chargeStarted = -1f, toss, doorDrag, quake;
         Quaternion impactLook;
@@ -303,6 +304,11 @@ namespace MeowDeep
         {
             if (!GetActor(out var session, out var actor) || !initializedLook || session.State.transitioning) return;
             CheckGeneration(session.State, actor);
+            if (BarracksFinale.Playing(session.State))
+            {
+                ClearActions();
+                return;
+            }
             if (session.IsHost && RadioLink.CanAdvance)
                 foreach (var member in session.State.crew)
                     if (member.CanAct) Body(member).Presentation.BeforeStep(member);
@@ -408,7 +414,21 @@ namespace MeowDeep
             if (!GetActor(out var session, out var local)) return;
             CheckGeneration(session.State, local);
             var party = session.State.crew;
-            bool running = RadioLink.CanAdvance && !session.State.transitioning;
+            bool watchingBarracks = BarracksFinale.Playing(session.State);
+            if (watchingBarracks != watchedBarracksScreen)
+            {
+                watchedBarracksScreen = watchingBarracks;
+                unconfirmed.Clear();
+                lastSnapshot = null;
+                acknowledged = -1;
+                ClearActions();
+                sway.Reset();
+                foreach (var view in bodies.Values)
+                    if (view) view.Presentation.Reset();
+                if (!watchingBarracks && session.State.barracksScene == BarracksScene.Seen &&
+                    session.State.barracksWitness == local.id) Face(local.yaw, local.pitch);
+            }
+            bool running = RadioLink.CanAdvance && !session.State.transitioning && !watchingBarracks;
             bool usePrediction = !session.IsHost && running && local.CanAct && acknowledged >= 0 &&
                 hostEpoch == session.State.hostEpoch && predicted.id == local.id;
             bool firstPerson = local.hp > 0;
@@ -431,6 +451,7 @@ namespace MeowDeep
                 }
                 body.Present(displayed, !DirectorActive && firstPerson && member == local,
                     session.IsHost && RadioLink.CanAdvance, null, pose);
+                body.PauseRagdoll(watchingBarracks);
             }
             // Paws can hold partners, so draw them once every body stands in its final place.
             foreach (var member in party)

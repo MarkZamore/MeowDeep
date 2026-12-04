@@ -16,6 +16,9 @@ namespace MeowDeep
             public Vector3 restPosition;
             public Quaternion restRotation;
             public RagdollJointPose blendFrom, animationTarget;
+            public Vector3 pausedVelocity, pausedSpin;
+            public CollisionDetectionMode pausedCollision;
+            public bool heldByCut;
         }
 
         static readonly Vector2[] standOffsets =
@@ -282,8 +285,34 @@ namespace MeowDeep
             receivedPose = true;
         }
 
+        public void SetPaused(bool pause)
+        {
+            foreach (var part in parts)
+            {
+                var body = part.body;
+                if (pause && Active && !body.isKinematic)
+                {
+                    part.pausedVelocity = body.linearVelocity;
+                    part.pausedSpin = body.angularVelocity;
+                    part.pausedCollision = body.collisionDetectionMode;
+                    part.heldByCut = true;
+                    body.collisionDetectionMode = CollisionDetectionMode.Discrete;
+                    body.isKinematic = true;
+                }
+                else if (!pause && part.heldByCut)
+                {
+                    part.heldByCut = false;
+                    body.isKinematic = false;
+                    body.collisionDetectionMode = part.pausedCollision;
+                    body.linearVelocity = part.pausedVelocity;
+                    body.angularVelocity = part.pausedSpin;
+                }
+            }
+        }
+
         public void End()
         {
+            SetPaused(false);
             Active = false;
             receivedPose = false;
             tracked = false;

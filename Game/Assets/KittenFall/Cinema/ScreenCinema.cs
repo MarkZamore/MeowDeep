@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 namespace MeowDeep
 {
     [DefaultExecutionOrder(-960)]
-    public sealed class ScreenCinema : MonoBehaviour
+    public sealed partial class ScreenCinema : MonoBehaviour
     {
         const float Fade = .48f, Slide = 2.55f, Cross = .75f;
         static ScreenCinema instance;
@@ -37,7 +37,8 @@ namespace MeowDeep
             ("Столетиями хранители берегли печать. На очередном обходе они увидели, как она треснула. Камень под лапами рухнул, и весь отряд провалился под землю.", 34),
             ("Пролом остался слишком высоко. Оставаться на месте было опасно, и коты пошли в темноту искать другой выход.", 43),
         };
-        public static bool BlocksInput => (instance && instance.active) || consumedFrame == Time.frameCount;
+        public static bool BlocksInput => (instance && instance.active) || consumedFrame == Time.frameCount ||
+            BarracksFinale.Playing(Expedition.I?.State);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -52,6 +53,7 @@ namespace MeowDeep
         }
         void OnDestroy()
         {
+            ReleaseBarracks();
             SceneManager.sceneLoaded -= Loaded;
             if (instance == this) instance = null;
         }
@@ -61,6 +63,7 @@ namespace MeowDeep
         }
         void Update()
         {
+            UpdateBarracks();
             if (active && canSkip && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             {
                 skip = true;
@@ -263,7 +266,7 @@ namespace MeowDeep
 
         void OnGUI()
         {
-            if (!active) return;
+            if (DrawBarracks() || !active) return;
             int oldDepth = GUI.depth; Color oldColor = GUI.color;
             GUI.depth = -9000;
             var rect = new Rect(0,0,Screen.width,Screen.height);

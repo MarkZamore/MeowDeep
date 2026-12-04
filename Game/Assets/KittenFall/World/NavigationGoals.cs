@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace MeowDeep
 {
-    internal enum TrailTarget { Chest, DroppedKey, Gate, Puzzle, Relic, Socket, HandIn, Exit, BridgeBank, Climb, Plank, Ritual, FinalLevers }
+    internal enum TrailTarget { Chest, DroppedKey, Gate, Puzzle, Relic, Socket, HandIn, Exit, BridgeBank, Climb, Plank, Ritual, FinalLevers, BarracksDoor }
 
     internal readonly struct TrailGoal
     {
@@ -85,6 +85,12 @@ namespace MeowDeep
                 return;
             }
 
+            if (state.barracksScene == BarracksScene.Ready &&
+                FloorDoor.BarracksDoor(map.gameObject.scene) is { } entrance)
+            {
+                goals.Add(new TrailGoal(TrailTarget.BarracksDoor, 0, BarracksFinale.Approach(entrance)));
+                return;
+            }
             int finalRelic = state.floor == 5 ? 6 : state.floor;
             if (state.floor == 5 && state.sockets != 31)
             {
