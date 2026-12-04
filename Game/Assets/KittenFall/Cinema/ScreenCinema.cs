@@ -20,6 +20,20 @@ namespace MeowDeep
         Color tone;
         Texture2D first, second;
         GUIStyle text;
+        GUIStyle subtitleStyle;
+        GUIStyle skipStyle;
+        int caption = -1;
+        static readonly (string text, float seconds)[] Intro = {
+            ("Давным-давно, когда мир ещё помнил первые чудеса, на земле соседствовали два королевства: светлое королевство котов, живущее магией и технологиями, и мрачное королевство крыс, тлеющее в дыму, нужде и старой зависти, что копилась годами.", 15f),
+            ("Однажды, движимые этой завистью, крысиные лазутчики тайком прокрались в кошачьи владения и выкрали древние свитки и сияющие кристаллы.", 8.5f),
+            ("Не зная законов кошачьей магии, крысы перекроили её в запретную силу - грубую и полную гибели -", 6f),
+            ("и влили эту тьму в собственных воинов, превратив их в бессмертных чудовищ, лишённых разума.", 6f),
+            ("Так разразилась война. Светлая магия котов оказалась бессильна перед натиском неубиваемых тварей. Города пылали, земли содрогались, а небеса озарило зарево гибнущего мира.", 11f),
+            ("Из последних сил Совет Высших котов загнал чудовищ вместе с запретной магией глубоко под землю и запер проход могучей рунной печатью.", 8.5f),
+            ("Шли столетия, давняя буря стала легендой, но старая руна всё равно требовала ухода - и её берегли коты-хранители.", 7.5f),
+            ("Однажды отряд хранителей пришёл на обычный обход, не зная, что многовековая злая магия в глубинах уже подточила камень и сломала печать -", 9f),
+            ("земля рухнула, утянув котов в темноту подземелья, откуда теперь оставался только один путь: найти дорогу обратно.", 7.5f),
+        };
         public static bool BlocksInput => (instance && instance.active) || consumedFrame == Time.frameCount;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -140,7 +154,7 @@ namespace MeowDeep
             canSkip = true;
             tone = finale ? Color.white : Color.black;
             string story = finale ? "Final" : "Intro";
-            var slides = new Texture2D[finale ? 2 : 9];
+            var slides = new Texture2D[finale ? 2 : Intro.Length];
             for (int i = 0; i < slides.Length; i++)
                 slides[i] = Resources.Load<Texture2D>($"MeowCinema/{story}{i + 1}");
             AsyncOperation lobby = null;
@@ -152,16 +166,20 @@ namespace MeowDeep
                 yield return Animate(Fade,t=>veil=t,true);
             }
             first = slides[0];
+            caption = finale ? -1 : 0;
             yield return Animate(Fade,t=>veil=1-t,true);
-            yield return Animate(Slide,_=>{},true);
+            yield return Animate(finale ? Slide : Intro[0].seconds,_=>{},true);
             for (int i = 1; i < slides.Length && !skip; i++)
             {
                 second = slides[i];
-                yield return Animate(Cross,t=>blend=t,true);
+                yield return Animate(Cross,t=>{
+                    blend = t;
+                    if (!finale && t >= .5f) caption = i;
+                },true);
                 first = second;
                 second = null;
                 blend = 0;
-                yield return Animate(Slide,_=>{},true);
+                yield return Animate(finale ? Slide : Intro[i].seconds,_=>{},true);
             }
             yield return Animate(Fade,t=>veil=t,true);
             first = second = null;
@@ -183,6 +201,30 @@ namespace MeowDeep
             {
                 GUI.color = Color.white; GUI.DrawTexture(rect,first,ScaleMode.ScaleAndCrop);
                 if (second && blend>0) { GUI.color = new Color(1,1,1,blend); GUI.DrawTexture(rect,second,ScaleMode.ScaleAndCrop); }
+            }
+            if (first && caption >= 0)
+            {
+                subtitleStyle ??= new GUIStyle(GUI.skin.label) { font = GameTypography.Font, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+                subtitleStyle.fontSize = Mathf.Max(12, Mathf.RoundToInt(Mathf.Min(Screen.height / 30f, Screen.width / 45f)));
+                subtitleStyle.normal.textColor = Color.white;
+                string line = Intro[caption].text;
+                float width = rect.width * .88f;
+                float height = subtitleStyle.CalcHeight(new GUIContent(line), width);
+                float pad = subtitleStyle.fontSize * .5f;
+                var box = new Rect((rect.width-width)/2, rect.height*.95f-height-pad, width, height);
+                float offset = Mathf.Max(1, subtitleStyle.fontSize * .075f);
+                GUI.color = new Color(0,0,0,.95f);
+                GUI.Label(new Rect(box.x+offset,box.y+offset,width,height),line,subtitleStyle);
+                GUI.color = Color.white;
+                GUI.Label(box,line,subtitleStyle);
+                skipStyle ??= new GUIStyle(subtitleStyle) { alignment = TextAnchor.UpperRight, wordWrap = false };
+                skipStyle.fontSize = Mathf.Max(12, subtitleStyle.fontSize * 3 / 4);
+                const string hint = "Нажмите ESC, чтобы пропустить";
+                var corner = new Rect(0, pad, rect.width - pad * 2, skipStyle.lineHeight + pad);
+                GUI.color = Color.black;
+                GUI.Label(new Rect(corner.x+offset,corner.y+offset,corner.width,corner.height),hint,skipStyle);
+                GUI.color = Color.white;
+                GUI.Label(corner,hint,skipStyle);
             }
             if (veil > 0)
             {
