@@ -11,7 +11,7 @@ namespace MeowDeep
         AudioMixer mixer;
         AudioMixerGroup worldGroup, musicGroup, interfaceGroup;
         AudioSource menu, depths, room, buttons;
-        RoomReverb reverb;
+        AudioReverbZone reverb;
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         float menuTarget, depthsTarget;
         float nextDiscovery;
@@ -36,8 +36,11 @@ namespace MeowDeep
             depths = Source("Нижние ярусы", "music/dungeon-loop", musicGroup);
             room = Source("Воздух", "ambience/room-tone", worldGroup);
             buttons = Source("Пульт", null, interfaceGroup);
-            reverb = new GameObject("Акустика помещения").AddComponent<RoomReverb>();
+            reverb = new GameObject("Акустика этажа").AddComponent<AudioReverbZone>();
             reverb.transform.SetParent(transform, false);
+            reverb.minDistance = 1f;
+            reverb.maxDistance = 2f;
+            reverb.reverbPreset = AudioReverbPreset.Off;
             SceneManager.sceneLoaded += Change;
         }
         void Start() { ApplyLevels(); }
@@ -89,8 +92,15 @@ namespace MeowDeep
 
         void Change(Scene scene, LoadSceneMode mode)
         {
-            bool dungeon = scene.name.StartsWith("Floor", System.StringComparison.Ordinal);
-            reverb.SetScene(scene.name == "Lobby" || dungeon);
+            reverb.reverbPreset = scene.name switch
+            {
+                "Lobby" => AudioReverbPreset.Room,
+                "Floor1" or "Floor2" => AudioReverbPreset.StoneCorridor,
+                "Floor3" or "Floor5" => AudioReverbPreset.Stoneroom,
+                "Floor4" => AudioReverbPreset.Cave,
+                _ => AudioReverbPreset.Off
+            };
+            bool dungeon = scene.name.StartsWith("Floor");
             menuTarget = scene.name == "Menu" || scene.name == "Lobby" ? .84f : 0;
             depthsTarget = dungeon ? .76f : 0;
             room.Stop();
@@ -110,6 +120,9 @@ namespace MeowDeep
         void Update() { Fade(menu,menuTarget); Fade(depths,depthsTarget); }
         void LateUpdate()
         {
+            var listener = SpeakerRoute.Listener;
+            reverb.enabled = listener && reverb.reverbPreset != AudioReverbPreset.Off;
+            if (reverb.enabled) reverb.transform.position = listener.transform.position;
             if (Time.unscaledTime >= nextDiscovery) DiscoverSources();
         }
 
