@@ -289,6 +289,7 @@ namespace MeowDeep
 
         void LoadMap(string scene, bool finale)
         {
+            if (scene != "Menu" && SceneManager.GetActiveScene().name == "Menu") Soundscape.LeaveMenu();
             requestedScene = scene;
             waitingForMap = true;
             if (finale)

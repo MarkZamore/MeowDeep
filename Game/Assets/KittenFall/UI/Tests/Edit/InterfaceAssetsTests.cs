@@ -98,12 +98,15 @@ namespace MeowDeep.Tests
                 Assert.That(mixer.FindMatchingGroups(bus),Has.Length.EqualTo(1),bus);
             foreach(string path in new[]{"music/menu-loop","music/dungeon-loop","ambience/room-tone",
                     "sfx/step-stone-01","sfx/step-stone-02","sfx/step-stone-03","sfx/ingredient-pickup",
+                    "sfx/enemy-step-01","sfx/enemy-step-02","sfx/enemy-step-03","sfx/item-thud","sfx/door-break",
                     "sfx/enemy-alert","sfx/relic-bell","ui/ui-hover","ui/ui-click"})
             {
                 var clip=Resources.Load<AudioClip>("MeowAudio/"+path);
                 Assert.NotNull(clip,path);
                 Assert.Greater(clip.length,.1f,path);
             }
+            // The carried bell rings every 1.1 s, and each ring restarts the clip.
+            Assert.Less(Resources.Load<AudioClip>("MeowAudio/sfx/relic-bell").length,1.1f);
         }
         [TestCase(0f,0f,1f,0f,0f,0f)]
         [TestCase(0f,180f,0f,0f,1f,0f)]

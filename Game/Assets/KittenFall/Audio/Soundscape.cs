@@ -101,7 +101,8 @@ namespace MeowDeep
                 _ => AudioReverbPreset.Off
             };
             bool dungeon = scene.name.StartsWith("Floor");
-            menuTarget = scene.name == "Menu" || scene.name == "Lobby" ? .84f : 0;
+            // The menu theme belongs to the menu only; LeaveMenu starts its fade as soon as a game is created.
+            menuTarget = scene.name == "Menu" ? .84f : 0;
             depthsTarget = dungeon ? .76f : 0;
             room.Stop();
             room.volume = scene.name switch
@@ -117,7 +118,12 @@ namespace MeowDeep
             if (room.volume > 0 && room.clip) room.Play();
             DiscoverSources(FindObjectsInactive.Include);
         }
-        void Update() { Fade(menu,menuTarget); Fade(depths,depthsTarget); }
+        // Leaving the menu lets its theme die away over about three seconds instead of cutting it.
+        const float MenuFadeOut = .3f;
+        void Update() { Fade(menu,menuTarget,MenuFadeOut); Fade(depths,depthsTarget); }
+
+        // Called when a solo or network game starts loading the lobby from the menu.
+        public static void LeaveMenu() { if (instance) instance.menuTarget = 0; }
         void LateUpdate()
         {
             var listener = SpeakerRoute.Listener;
@@ -162,10 +168,11 @@ namespace MeowDeep
             source.reverbZoneMix *= .28f;
             BindAcoustics(source, source.volume);
         }
-        static void Fade(AudioSource source, float target)
+        static void Fade(AudioSource source, float target, float fadeOut = .65f)
         {
             if (target > 0 && source.clip && !source.isPlaying) source.Play();
-            source.volume = Mathf.MoveTowards(source.volume, target, Time.unscaledDeltaTime*.65f);
+            float rate = target < source.volume ? fadeOut : .65f;
+            source.volume = Mathf.MoveTowards(source.volume, target, Time.unscaledDeltaTime*rate);
             if (source.isPlaying && source.volume == 0 && target == 0) source.Stop();
         }
         void Blip(string path)
@@ -201,11 +208,14 @@ namespace MeowDeep
 
         static string StepClip(int seq) => "step-stone-0" + (Mathf.Abs(seq % 3) + 1);
         public static void Step(Vector3 p, int seq) => World(StepClip(seq), p + Vector3.up * .2f, .55f, 1.2f, 13f);
-        public static void EnemyStep(Vector3 p, int seq) => World(StepClip(seq), p + Vector3.up * .2f, .72f, 1.3f, 17f, .76f);
+        // Enemies drag their feet on their own recording, so they never sound like a cat.
+        public static void EnemyStep(Vector3 p, int seq) =>
+            World("enemy-step-0" + (Mathf.Abs(seq % 3) + 1), p + Vector3.up * .2f, .72f, 1.3f, 17f);
         public static void Alert(Vector3 p) => World("enemy-alert", p + Vector3.up * .9f, .9f, 2f, 23f);
         public static void Pickup(Vector3 p) => World("ingredient-pickup", p, .85f, 1f, 9f);
-        // Placeholder impact of a dropped or thrown item until it has its own clip.
-        public static void Thud(Vector3 p, float gain) => World(StepClip(Mathf.RoundToInt(p.x * 7 + p.z * 3)), p, Mathf.Clamp01(gain), 1.2f, 15f);
+        // A dropped or thrown item hitting the floor; the position varies the pitch a little between impacts.
+        public static void Thud(Vector3 p, float gain) =>
+            World("item-thud", p, Mathf.Clamp01(gain), 1.2f, 15f, .9f + .2f * Mathf.Repeat(p.x * 7 + p.z * 3, 1f));
         // A door torn off its hinges: splintering wood and a heavy knock.
         public static void DoorBreak(Vector3 p) => World("door-break", p, 1f, 2f, 23f);
 
