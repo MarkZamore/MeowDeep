@@ -83,6 +83,51 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator HoverPlaysTheLeadCatsEmoteOnceAndRearmsOnReentry()
+        {
+            yield return ConfirmSuggestedName();
+            var originalMouse = Mouse.current;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var lead = Camera.main.GetComponent<MenuArrival>().lead.GetComponentInChildren<Animator>();
+            var theme = GuildInterface.Current;
+            IEnumerator Move(Vector2 position)
+            {
+                InputSystem.QueueStateEvent(mouse, new MouseState { position = position });
+                yield return null;
+                yield return null;
+            }
+            IEnumerator Hover(int row, string state)
+            {
+                var rect = theme.firstButton;
+                rect.y += row * theme.buttonSpacing;
+                yield return Move(new Vector2(rect.center.x * Screen.width, (1 - rect.center.y) * Screen.height));
+                float deadline = Time.realtimeSinceStartup + 2;
+                while (!lead.GetCurrentAnimatorStateInfo(0).IsName(state) && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.IsTrue(lead.GetCurrentAnimatorStateInfo(0).IsName(state), "Expected " + state + " on button " + row);
+            }
+            try
+            {
+                yield return Move(Vector2.zero);
+                yield return Hover(0, "Joy");
+                var head = lead.GetComponentInParent<ActorRagdollRig>().head;
+                var joyPose = head.localRotation;
+                yield return new WaitForSecondsRealtime(.55f);
+                Assert.Greater(Quaternion.Angle(joyPose, head.localRotation), .5f);
+                yield return Hover(5, "Sad");
+                yield return new WaitForSecondsRealtime(4.2f);
+                Assert.IsTrue(lead.GetCurrentAnimatorStateInfo(0).IsName("Idle"));
+                yield return Move(Vector2.zero);
+                yield return Hover(5, "Sad");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                if (originalMouse != null && originalMouse.added) originalMouse.MakeCurrent();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator IndependentSoloActionOpensTheThreeDimensionalLobby()
         {
             yield return ConfirmSuggestedName();
