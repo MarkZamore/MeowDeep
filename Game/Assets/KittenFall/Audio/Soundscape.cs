@@ -10,7 +10,7 @@ namespace MeowDeep
         static Soundscape instance;
         AudioMixer mixer;
         AudioMixerGroup worldGroup, musicGroup, interfaceGroup;
-        AudioSource menu, depths, room, buttons;
+        AudioSource menu, depths, room, buttons, merchant;
         AudioReverbZone reverb;
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         float menuTarget, depthsTarget;
@@ -208,6 +208,23 @@ namespace MeowDeep
         public static void Thud(Vector3 p, float gain) => World(StepClip(Mathf.RoundToInt(p.x * 7 + p.z * 3)), p, Mathf.Clamp01(gain), 1.2f, 15f);
         // A door torn off its hinges: splintering wood and a heavy knock.
         public static void DoorBreak(Vector3 p) => World("door-break", p, 1f, 2f, 23f);
+
+        // A shopkeeper's voiced line from their head; a new line cuts off the previous one. Returns the clip length.
+        public static float MerchantVoice(string path, Vector3 pos)
+        {
+            if (!instance || path == null) return 0;
+            var clip = instance.Clip(path);
+            if (!clip) return 0;
+            if (instance.merchant) Destroy(instance.merchant.gameObject);
+            var obj = new GameObject("Реплика торговца");
+            obj.transform.position = pos;
+            instance.merchant = obj.AddComponent<AudioSource>();
+            ConfigureWorld(instance.merchant, 1f, 2.5f, 18f);
+            instance.merchant.clip = clip;
+            instance.merchant.Play();
+            Destroy(obj, clip.length + .15f);
+            return clip.length;
+        }
 
         public static AudioSource AttachBell(GameObject item)
         {

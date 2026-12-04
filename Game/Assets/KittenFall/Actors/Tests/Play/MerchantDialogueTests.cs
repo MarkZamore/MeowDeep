@@ -29,6 +29,29 @@ namespace MeowDeep.Tests
             Assert.AreEqual(41, all.Count);
         }
 
+        [Test] public void EveryLineHasItsOwnRecordedTake()
+        {
+            var dialogue = new MerchantDialogue();
+            var voices = new Dictionary<string, string>();
+            foreach (MerchantCue cue in System.Enum.GetValues(typeof(MerchantCue)))
+            for (int floor = 0; floor <= 4; floor++)
+            for (int i = 0; i < 200; i++)
+            {
+                var text = dialogue.Pick(floor, cue, out string voice);
+                if (text == null) { Assert.IsNull(voice); continue; }
+                if (voices.TryGetValue(voice, out var known)) Assert.AreEqual(known, text, voice);
+                else voices[voice] = text;
+            }
+            // Shared rat lines are recorded once per floor rat.
+            Assert.AreEqual(62, voices.Count);
+            foreach (var voice in voices.Keys)
+            {
+                var clip = Resources.Load<AudioClip>("MeowAudio/" + voice);
+                Assert.NotNull(clip, voice);
+                Assert.Greater(clip.length, .5f, voice);
+            }
+        }
+
         [Test] public void GreetingRearmsOnlyAfterTwentyContinuousSecondsAway()
         {
             var visit = new MerchantVisit();
