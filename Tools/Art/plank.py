@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from geometry import PALETTE, ROOT, clear, export, material
 
 OUTPUT = ROOT / 'Game/Assets/MeowArt/Models'
-LENGTHS = (3.2, 5.2, 6.8)          # Metres: the floors' pits are 2.15, 3.95-4.15 and 5.65 m across.
+LENGTHS = (3.2, 5.2, 6.0, 6.8)     # Metres: the floors' pits are 2.15, 3.95-4.15 and 5.65 m across.
 WIDTH = .62                        # Three boards and two seams.
 BOARD = .2
 BOARD_THICK = .09

@@ -156,7 +156,7 @@ Rigidbody:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4484482661212051532}
   serializedVersion: 5
-  m_Mass: 24
+  m_Mass: 21
   m_LinearDamping: 0
   m_AngularDamping: 0.6
   m_CenterOfMass: {x: 0, y: 0, z: 0}
@@ -187,5 +187,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 67f2d2c88864103458c7d4175f74f449, type: 3}
   m_Name: 
   m_EditorClassIdentifier: MeowDeep::MeowDeep.PhysicsProp
-  weight: 24
+  weight: 21
   beam: 1

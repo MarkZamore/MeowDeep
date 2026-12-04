@@ -23,6 +23,8 @@ namespace MeowDeep
         Rigidbody body;
         Vector3 spawnPosition;
         Quaternion spawnRotation;
+        Collider[] shapes;
+        float restBottom;
         bool authoredKinematic, jointed, followed;
         int warps, shownWarp;
 
@@ -55,6 +57,8 @@ namespace MeowDeep
             authoredKinematic = Body.isKinematic;
             jointed = GetComponent<Joint>();
             Body.mass = weight;
+            shapes = System.Array.FindAll(GetComponentsInChildren<Collider>(true), shape => !shape.isTrigger);
+            restBottom = Lowest().y;
         }
 
         void OnEnable() => live.Add(this);
@@ -80,7 +84,37 @@ namespace MeowDeep
                 Body.isKinematic = kinematic;
                 Body.interpolation = host ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
             }
-            if (host && (Body.position.y < spawnPosition.y - 60f || WorldMap.Current && WorldMap.Current.InPit(Body.position))) ReturnToStart();
+            if (host && (Body.position.y < spawnPosition.y - 60f || Swallowed)) ReturnToStart();
+        }
+
+        // The prop has fallen into a pit of the current map and goes back to its start.
+        internal bool Swallowed => WorldMap.Current && WorldMap.Current.Swallows(Lowest(), restBottom);
+
+        // The lowest point of the prop's solid shapes: a corner of a box, the bottom of other shapes.
+        Vector3 Lowest()
+        {
+            var lowest = Body.position;
+            float best = float.PositiveInfinity;
+            foreach (var shape in shapes)
+            {
+                if (!shape || !shape.enabled) continue;
+                if (shape is BoxCollider box)
+                {
+                    var half = box.size * .5f;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var corner = box.transform.TransformPoint(box.center + new Vector3(
+                            (i & 1) == 0 ? -half.x : half.x, (i & 2) == 0 ? -half.y : half.y, (i & 4) == 0 ? -half.z : half.z));
+                        if (corner.y < best) { best = corner.y; lowest = corner; }
+                    }
+                }
+                else
+                {
+                    var bounds = shape.bounds;
+                    if (bounds.min.y < best) { best = bounds.min.y; lowest = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z); }
+                }
+            }
+            return lowest;
         }
 
         void LateUpdate()

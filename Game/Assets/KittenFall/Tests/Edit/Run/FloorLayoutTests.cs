@@ -103,17 +103,24 @@ namespace MeowDeep.Tests
                     Assert.That(low.size.y, Is.InRange(ActorTuning.ClimbHeight - .2f, ActorTuning.ClimbHeight), step.name);
                     Assert.That(size.y - low.size.y, Is.InRange(.3f, ActorTuning.ClimbHeight), step.name);
                     Assert.That(low.min.y, Is.EqualTo(hitbox.bounds.min.y).Within(.02f), step.name);
-                    Assert.That(Vector3.Distance(hitbox.bounds.ClosestPoint(low.center), low.ClosestPoint(hitbox.bounds.center)),
-                        Is.InRange(.05f, .5f), "The step crate stands just beside the crate.");
+                    float apart = Vector3.Distance(hitbox.bounds.ClosestPoint(low.center), low.ClosestPoint(hitbox.bounds.center));
+                    // On floor 3 the cats drag both to the passage first; elsewhere the step stands ready.
+                    if (floor == 3) Assert.Greater(apart, 3f, "The step crate lies apart from the crate.");
+                    else Assert.That(apart, Is.InRange(.05f, .5f), "The step crate stands just beside the crate.");
                     Assert.AreEqual(art.sharedMaterials, step.GetComponent<MeshRenderer>().sharedMaterials);
                     Assert.Less(step.Weight, onePaw);
                 }
                 if (floor == 3)
                 {
-                    // The crates stand in front of the upper passage, on the side of the floor's entrance.
+                    // The crates lie in front of the upper passage, on the side of the floor's entrance, but not under it.
                     var passage = layout.GetComponentsInChildren<Collider>().Single(c => c.name == "F03_floor_0342").bounds;
                     foreach (var prop in crates.Concat(steps))
-                        Assert.Greater(prop.GetComponent<Collider>().bounds.min.x, passage.max.x - .05f, prop.name);
+                    {
+                        var box = prop.GetComponent<Collider>().bounds;
+                        Assert.Greater(box.min.x, passage.max.x - .05f, prop.name);
+                        Assert.Greater(Vector2.Distance(new Vector2(box.center.x, box.center.z), new Vector2(passage.center.x, passage.center.z)),
+                            2.5f, prop.name + " lies away from the passage.");
+                    }
                 }
                 var planks = layout.Cast<Transform>().Where(child => child.name == EditorTools.CrossingAssets.PitPlank)
                     .Select(child => child.GetComponent<PhysicsProp>()).ToArray();

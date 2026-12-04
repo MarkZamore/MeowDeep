@@ -11,9 +11,10 @@ namespace MeowDeep.EditorTools
 {
     // Ways over the obstacles of floors 2-5 and the pits of stakes of floors 1-4. Every big crate of the art stands
     // at its natural proportions with a small step crate beside it: a cat jumps onto the step, then onto the crate
-    // and over the wall it serves. On floor 3 both stand in front of the upper passage and none behind it, so the
-    // way back leads over the pit. Each floor with a pit that a plank can span gets one plank lying beside it: a
-    // beam that one paw only drags and both paws of a cat carry level (PhysicsProp.Beam, ReachArms.Haul).
+    // and over the wall it serves. On floor 3 both lie apart in the room in front of the upper passage, so the cats
+    // drag them under it first, and none stand behind it, so the way back leads over the pit. Each floor with a pit
+    // that a plank can span gets one plank lying beside it: a beam that one paw only drags and both paws of a cat
+    // carry level (PhysicsProp.Beam, ReachArms.Haul).
     // Tools/Art/plank.py makes the plank model and its wood texture.
     public static class CrossingAssets
     {
@@ -34,18 +35,18 @@ namespace MeowDeep.EditorTools
         internal const float StepWeight = 6f;
         const float StepGap = .2f;
 
-        // Plank lengths, as named in Plank.fbx, and their weights: more than one paw lifts, less than two.
-        internal static readonly (float length, float weight)[] Planks = { (3.2f, 20f), (5.2f, 24f), (6.8f, 28f) };
+        // Plank lengths, as named in Plank.fbx, and their weights: a little more than one paw lifts, well short of two,
+        // so both paws carry them easily.
+        internal static readonly (float length, float weight)[] Planks = { (3.2f, 19.5f), (5.2f, 21f), (6f, 22f), (6.8f, 23f) };
 
         internal static string PlankName(float length) => "Plank" + Mathf.RoundToInt(length * 10);
         internal static string PlankPrefab(float length) => $"{Props}/{PlankName(length)}.prefab";
 
-        // Floor 3: the art crate stood behind the upper passage of room 04. It moves in front of the passage.
-        static readonly (string crate, Vector3 position)[] Moves = { ("F03_carry_crate_0286", new Vector3(-1.7f, 0, .08f)) };
-
-        // The side of each big crate its step crate stands on; west unless listed. On floor 3 the step stands
-        // towards the room, away from the passage.
-        static readonly (string crate, Vector3 side)[] Sides = { ("F03_carry_crate_0286", Vector3.right) };
+        // Floor 3: the art crate stood behind the upper passage of room 04. It moves into room 04, in front of the
+        // passage, far from it by the east wall, and its step crate lies by the room's entrance, turned a little.
+        // Neither stands under the passage: the cats drag both there before they climb.
+        static readonly (string crate, Vector3 position, Vector3 step, float stepYaw)[] Moves =
+            { ("F03_carry_crate_0286", new Vector3(1.2f, 0, 6.6f), new Vector3(1.45f, 0, -1.4f), 25f) };
 
         // Per floor: the plank on the floor beside the pit it spans, on the side the party reaches first. On floor 3
         // it lies behind the upper passage, for the way back. The Barracks pit is 11 m across and has none.
@@ -53,7 +54,7 @@ namespace MeowDeep.EditorTools
         {
             (1, new Vector3(12.32f, .01f, -37.8f), 0f, 3.2f),   // West of the 2.2 m pit, along it.
             (2, new Vector3(3f, .01f, 12.1f), 90f, 6.8f),       // East of the 5.7 m chasm across the corridor.
-            (3, new Vector3(-20.3f, .01f, -15.3f), 90f, 5.2f),  // West of the 4.2 m pit in the exhaust gallery.
+            (3, new Vector3(-20.3f, .01f, -15.3f), 90f, 6f),    // West of the 4.2 m pit in the exhaust gallery.
             (4, new Vector3(8.3f, .22f, 17.1f), 90f, 5.2f),     // On the walkway east of the 4 m north pit.
         };
 
@@ -88,8 +89,8 @@ namespace MeowDeep.EditorTools
             foreach (var anchor in crates)
             {
                 var crate = anchor.transform;
-                foreach (var (id, position) in Moves)
-                    if (id == anchor.id) crate.position = position;
+                var move = Moves.FirstOrDefault(m => m.crate == anchor.id);
+                if (move.crate != null) crate.position = move.position;
                 crate.localScale = Vector3.one * CrateScale;
                 var prop = anchor.GetComponent<PhysicsProp>();
                 if (!prop) prop = anchor.gameObject.AddComponent<PhysicsProp>();
@@ -97,8 +98,9 @@ namespace MeowDeep.EditorTools
                 prop.Weight = CrateWeight;
                 foreach (var component in new Component[] { crate, prop, prop.Body })
                     if (PrefabUtility.IsPartOfPrefabInstance(component)) PrefabUtility.RecordPrefabInstancePropertyModifications(component);
-                var side = Sides.Where(s => s.crate == anchor.id).Select(s => s.side).DefaultIfEmpty(Vector3.left).First();
-                AddStep(layout, anchor.gameObject, side);
+                var step = AddStep(layout, anchor.gameObject, Vector3.left);
+                if (move.crate != null)
+                    step.transform.SetPositionAndRotation(move.step, Quaternion.Euler(0, move.stepYaw, 0) * crate.rotation);
             }
             foreach (var (_, position, yaw, length) in PlankSpots.Where(spot => spot.floor == floor))
             {
@@ -109,7 +111,7 @@ namespace MeowDeep.EditorTools
         }
 
         // A smaller copy of the floor's own crate, so it wears the same wood.
-        static void AddStep(Transform layout, GameObject crate, Vector3 side)
+        static GameObject AddStep(Transform layout, GameObject crate, Vector3 side)
         {
             var box = crate.GetComponent<BoxCollider>();
             var turn = crate.transform.rotation;
@@ -132,6 +134,7 @@ namespace MeowDeep.EditorTools
             var body = Copy<Rigidbody>(crate, step);
             body.isKinematic = false;
             step.AddComponent<PhysicsProp>().Weight = StepWeight;
+            return step;
         }
 
         static Vector3 Extents(Vector3 half, Quaternion turn)

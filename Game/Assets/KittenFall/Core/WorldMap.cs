@@ -23,13 +23,22 @@ namespace MeowDeep
 
         public bool HasPits => pits.Length > 0 || PuzzlePit.Any;
 
-        bool InFloorPit(Vector3 point, bool includeSpaceAbove)
+        // A loose prop has fallen into a pit once its lowest point touches a pit volume, or sinks PropPitSink below
+        // where it rested over a pit of the floor, its walls included. A plank wedged on its edge between the walls of
+        // a deep pit never reaches the volume at the bottom; one laid across the pit stays level with the banks.
+        public bool Swallows(Vector3 lowest, float restY) =>
+            InPit(lowest) || lowest.y < restY - PropPitSink && InFloorPit(lowest, true, PropPitWall);
+
+        public const float PropPitSink = .45f;
+        public const float PropPitWall = .25f;
+
+        bool InFloorPit(Vector3 point, bool includeSpaceAbove, float margin = 0f)
         {
             foreach (var pit in pits)
             {
                 var bounds = pit.bounds;
-                if ((includeSpaceAbove || point.y <= bounds.max.y) && point.x >= bounds.min.x && point.x <= bounds.max.x &&
-                    point.z >= bounds.min.z && point.z <= bounds.max.z) return true;
+                if ((includeSpaceAbove || point.y <= bounds.max.y) && point.x >= bounds.min.x - margin && point.x <= bounds.max.x + margin &&
+                    point.z >= bounds.min.z - margin && point.z <= bounds.max.z + margin) return true;
             }
             return false;
         }
