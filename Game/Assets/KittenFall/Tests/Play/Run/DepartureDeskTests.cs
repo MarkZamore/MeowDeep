@@ -32,7 +32,7 @@ namespace MeowDeep.Tests
             Session.Leave();
             yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
             Session.TestMode = true;
-            Session.HostReady("test-host", "Р С‹СЃСЊ");
+            Session.HostReady("test-host", "Рысь");
             yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" && !Session.State.transitioning);
             // Panels do not open while the arrival flight into the lobby holds the input.
             yield return Until(() => !ScreenCinema.BlocksInput, "the lobby arrival to finish");
@@ -68,7 +68,7 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator TheLiftRemembersVisitsAndRestartRestoresTheEntry()
         {
-            Assert.True(Session.Admit("lift-guest", "Р‘Р°СЂСЃ", out _));
+            Assert.True(Session.Admit("lift-guest", "Барс", out _));
             Assert.True(Session.SelectSlot(1, 1, false, false));
             Assert.True(Session.Depart());
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
@@ -209,7 +209,7 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator HostChargesOnlyTheGuestWhoIsAimingAtTheShop()
         {
-            Assert.True(Session.Admit("shop-guest", "РЈРіРѕР»С‘Рє", out var reason), reason);
+            Assert.True(Session.Admit("shop-guest", "Уголёк", out var reason), reason);
             var guest = Session.State.Find("shop-guest");
             guest.coins = 2;
             Assert.True(AimAt(StationKind.Shop, guest));
@@ -297,7 +297,7 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator WardrobeCommandsApplyOnlyToTheGuestInTheCurrentEpoch()
         {
-            Assert.True(Session.Admit("guest", "Р С‹СЃСЊ", out var reason), reason);
+            Assert.True(Session.Admit("guest", "Рысь", out var reason), reason);
             var map = WorldMap.Current;
             var guest = Session.State.Find("guest");
             guest.position = map.color + Vector3.up * .05f;
@@ -410,7 +410,7 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator NewRunStartsAtOnceWithTheWholeLobby()
         {
-            Assert.True(Session.Admit("test-guest", "РЈРіРѕР»С‘Рє", out var reason), reason);
+            Assert.True(Session.Admit("test-guest", "Уголёк", out var reason), reason);
             Assert.True(Session.SelectSlot(1, 1, false, false));
             Assert.True(Session.Depart(), Session.Message);
             Assert.True(Session.State.transitioning);
@@ -422,7 +422,7 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator ResumePreservesCasualtyAndNextEntryRevivesIt()
         {
-            Assert.True(Session.Admit("test-guest", "РЈРіРѕР»С‘Рє", out var reason), reason);
+            Assert.True(Session.Admit("test-guest", "Уголёк", out var reason), reason);
             var health = new[] {
                 new CrewMember { id = Local.id, hp = 65 }, new CrewMember { id = "test-guest", hp = 0 }
             };
@@ -447,15 +447,15 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator LateViewerAndReturningCarrierShareSixPlacesWithoutDuplicatingItems()
         {
-            Assert.True(Session.Admit("carrier", "РљРѕС‚", out var reason), reason);
+            Assert.True(Session.Admit("carrier", "Кот", out var reason), reason);
             Assert.True(Session.SelectSlot(1, 1, false, false));
             Assert.True(Session.Depart(), Session.Message);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
             var former = Session.State.Find("carrier");
             former.hp = 57;
-            Assert.True(Hotbar.Put(former, "РљР°СЂС‚Р°"));
-            Assert.True(Hotbar.Put(former, "Р‘РёРЅС‚"));
-            Assert.True(Hotbar.Put(former, "Р¤РѕРЅР°СЂСЊ"));
+            Assert.True(Hotbar.Put(former, "Карта"));
+            Assert.True(Hotbar.Put(former, "Бинт"));
+            Assert.True(Hotbar.Put(former, "Фонарь"));
             former.coins = 7;
             former.selectedSlot = 3;
             former.dev = true;
@@ -465,11 +465,11 @@ namespace MeowDeep.Tests
             Session.Depart(former.id);
             Assert.That(relic.owner, Is.Empty);
             Assert.That(Session.State.crew, Has.Length.EqualTo(1));
-            Assert.True(Session.Admit("viewer", "Р—СЂРёС‚РµР»СЊ", out reason), reason);
+            Assert.True(Session.Admit("viewer", "Зритель", out reason), reason);
             var viewer = Session.State.Find("viewer");
             Assert.False(viewer.participated);
             Assert.AreEqual(0, viewer.hp);
-            Assert.True(Session.Admit(former.id, "Р’РµСЂРЅСѓР»СЃСЏ", out reason), reason);
+            Assert.True(Session.Admit(former.id, "Вернулся", out reason), reason);
             var restored = Session.State.Find(former.id);
             Assert.AreEqual(57, restored.hp);
             Assert.AreEqual(position, restored.position);
@@ -477,11 +477,11 @@ namespace MeowDeep.Tests
             Assert.AreEqual(0, restored.held);
             Assert.AreEqual(Hotbar.Hands, restored.selectedSlot);
             Assert.AreEqual(7, restored.coins);
-            CollectionAssert.AreEqual(new[] { "РљР°СЂС‚Р°", "Р‘РёРЅС‚", "Р¤РѕРЅР°СЂСЊ" }, restored.quickSlots);
+            CollectionAssert.AreEqual(new[] { "Карта", "Бинт", "Фонарь" }, restored.quickSlots);
             Assert.True(relic.active);
-            Assert.False(Session.Admit(former.id, "Р”СЂСѓРіРѕР№", out _));
-            for (int i = 0; i < 3; ++i) Assert.True(Session.Admit("extra" + i, "РљРѕС‚", out reason), reason);
-            Assert.False(Session.Admit("seventh", "Р›РёС€РЅРёР№", out _));
+            Assert.False(Session.Admit(former.id, "Другой", out _));
+            for (int i = 0; i < 3; ++i) Assert.True(Session.Admit("extra" + i, "Кот", out reason), reason);
+            Assert.False(Session.Admit("seventh", "Лишний", out _));
             Local.position = restored.position = WorldMap.Current.exit;
             Session.State.exitOpen = true;
             Session.State.delivered = 1;
@@ -493,7 +493,7 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator SuccessorPreservesFullRunAndUsesRecoveryWhenPersonalSlotsAreOccupied()
         {
-            Assert.True(Session.Admit("successor", "Р С‹СЃСЊ", out var reason), reason);
+            Assert.True(Session.Admit("successor", "Рысь", out var reason), reason);
             Assert.True(Session.SelectSlot(1, 1, false, false));
             Assert.True(Session.Depart(), Session.Message);
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" && !Session.State.transitioning);
@@ -542,13 +542,13 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator ImmediateLaunchAndVictorySurviveHandoverToAnIndependentProfile()
         {
-            Assert.True(Session.Admit("successor", "Р С‹СЃСЊ", out var reason), reason);
+            Assert.True(Session.Admit("successor", "Рысь", out var reason), reason);
             var successor = Session.State.Find("successor");
             successor.hp = 73;
             successor.coins = 37;
-            Assert.True(Hotbar.Put(successor, "Р¤РѕРЅР°СЂСЊ"));
-            Assert.True(Hotbar.Put(successor, "Р‘РёРЅС‚"));
-            Assert.True(Hotbar.Put(successor, "РљР°СЂС‚Р°"));
+            Assert.True(Hotbar.Put(successor, "Фонарь"));
+            Assert.True(Hotbar.Put(successor, "Бинт"));
+            Assert.True(Hotbar.Put(successor, "Карта"));
             successor.selectedSlot = 2;
             var source = RunCheckpoint.AtEntry(5, 3, 15, Session.State.crew);
             disk.Save(disk.Read(1), source);
@@ -573,10 +573,10 @@ namespace MeowDeep.Tests
             Assert.AreEqual(73, Local.hp);
             Assert.AreEqual(2, Local.selectedSlot);
             Assert.AreEqual(37, Local.coins);
-            CollectionAssert.AreEqual(new[] { "Р¤РѕРЅР°СЂСЊ", "Р‘РёРЅС‚", "РљР°СЂС‚Р°" }, Local.quickSlots);
+            CollectionAssert.AreEqual(new[] { "Фонарь", "Бинт", "Карта" }, Local.quickSlots);
             Assert.AreEqual(3, Session.State.difficulty);
             Assert.AreEqual(source.runId, Session.State.runId);
-            Assert.True(Session.Admit("late-viewer", "Р—СЂРёС‚РµР»СЊ", out reason), reason);
+            Assert.True(Session.Admit("late-viewer", "Зритель", out reason), reason);
             Assert.That(Session.RecoveredRuns(), Has.Length.EqualTo(1));
             string recovery = Path.Combine(profile, "test-runs", "recovered", source.runId, "slot-1.json");
             string beforeFinale = File.ReadAllText(recovery);
