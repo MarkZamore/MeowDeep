@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Serialization;
 
 namespace MeowDeep
@@ -46,6 +47,25 @@ namespace MeowDeep
         [FormerlySerializedAs("cube")] public Vector3 shop;
         public float lobbySpawnYaw;
         public Transform lobbyDoor;
+
+        internal float SpawnYaw(Vector3 feet)
+        {
+            if (gameObject.scene.name == "Lobby") return lobbySpawnYaw;
+            if (floor is < 1 or > 5) return 90f;
+
+            // Face the first leg of the walkable route, even when the exit is behind a wall.
+            var route = new NavMeshPath();
+            if (NavMesh.CalculatePath(feet, exit, NavMesh.AllAreas, route))
+            {
+                foreach (var corner in route.corners)
+                {
+                    var heading = ActorTuning.Horizontal(corner - feet);
+                    if (heading.sqrMagnitude > .01f) return Quaternion.LookRotation(heading).eulerAngles.y;
+                }
+            }
+            return 90f;
+        }
+
         private void OnEnable() => Current = this;
         private void OnDisable() { if (Current == this) Current = null; }
     }

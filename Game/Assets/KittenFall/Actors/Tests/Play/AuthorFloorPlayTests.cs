@@ -11,6 +11,34 @@ namespace MeowDeep.Tests
     public sealed class AuthorFloorPlayTests
     {
         [UnityTest]
+        public IEnumerator EveryDungeonSpawnFacesTheRouteOut()
+        {
+            while (!Expedition.I) yield return null;
+            var game = Expedition.I;
+            for (int floor = 1; floor <= 5; floor++)
+            {
+                game.Leave();
+                yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+                yield return SceneManager.LoadSceneAsync("Floor" + floor);
+                var map = WorldMap.Current;
+                Assert.AreEqual(6, map.spawns.Length);
+                foreach (var pad in map.spawns)
+                {
+                    var path = new UnityEngine.AI.NavMeshPath();
+                    Assert.True(UnityEngine.AI.NavMesh.CalculatePath(pad, map.exit,
+                        UnityEngine.AI.NavMesh.AllAreas, path), $"Floor {floor}, pad {pad}");
+                    var first = path.corners.Select(corner => ActorTuning.Horizontal(corner - pad))
+                        .First(direction => direction.sqrMagnitude > .01f);
+                    var facing = Quaternion.Euler(0, map.SpawnYaw(pad), 0) * Vector3.forward;
+                    Assert.That(Vector3.Angle(first, facing), Is.LessThan(.1f), $"Floor {floor}, pad {pad}");
+                }
+                var actor = game.State.Find(game.LocalId);
+                Assert.That(Mathf.Abs(Mathf.DeltaAngle(actor.yaw, map.SpawnYaw(map.spawns[0]))), Is.LessThan(.1f));
+            }
+            game.Leave();
+        }
+
+        [UnityTest]
         public IEnumerator BothKeyChestsUnlockTheGateAndPitDeathOverridesSoloRebirth()
         {
             while (!Expedition.I) yield return null;
