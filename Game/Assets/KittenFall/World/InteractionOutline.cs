@@ -147,7 +147,8 @@ namespace MeowDeep
                     (KeyRules.Unlocked(state) || KeyRules.Carried(actor) > 0),
                 StationKind.Socket => state.floor == 5 && actor.held is >= 1 and <= 5 &&
                     (state.sockets & (1 << index)) == 0 && (state.fusedParts & (1 << (actor.held - 1))) == 0,
-                StationKind.HandIn => !state.exitOpen && KeyRules.Unlocked(state) &&
+                StationKind.FinalLever => state.floor == 5 && !state.exitOpen,
+                StationKind.HandIn => !state.exitOpen && KeyRules.Unlocked(state) && FinalReceiver.Allows(station, state) &&
                     (state.floor == 5 ? actor.held == 6 && state.sockets == 31 : actor.held == state.floor && state.floor > 0),
                 StationKind.Incubator => CanUseIncubator(game, actor, station),
                 _ => false

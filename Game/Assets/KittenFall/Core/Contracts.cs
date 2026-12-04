@@ -294,7 +294,7 @@ namespace MeowDeep
     }
 
     // Append only: scenes and prefabs store these as numbers.
-    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot, KeyChest, Door, Gate, Departure, Vane }
+    public enum StationKind { Slots, Shop, Color, Part, Socket, HandIn, Exit, Key, Chest, Incubator, Loot, KeyChest, Door, Gate, Departure, Vane, FinalLever }
 
     public static class GameIdentity
     {

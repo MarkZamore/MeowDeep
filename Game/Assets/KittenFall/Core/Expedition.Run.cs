@@ -221,21 +221,6 @@ namespace MeowDeep
             }
         }
 
-        internal static bool AllLivingAtExit(CrewMember[] crew, Vector3 exit)
-        {
-            bool any = false;
-            foreach (var actor in crew)
-            {
-                if (actor.hp == 0) continue;
-                any = true;
-                var offset = actor.position - exit;
-                if (!actor.CanAct || !actor.grounded || Mathf.Abs(offset.x) > 1.35f || Mathf.Abs(offset.z) > 1.35f ||
-                    Mathf.Abs(offset.y) > .30f)
-                    return false;
-            }
-            return any;
-        }
-
         void MarkElevatorVisitors(Vector3 exit)
         {
             State.elevatorVisitors ??= Array.Empty<string>();
@@ -283,7 +268,7 @@ namespace MeowDeep
                 MarkElevatorVisitors(map.exit);
                 if (!State.exitOpen || !AllLivingVisited(State.crew, State.elevatorVisitors)) return;
             }
-            else if (!State.exitOpen || !AllLivingAtExit(State.crew, map.exit)) return;
+            else if (!State.exitOpen) return;
             try
             {
                 if (State.floor == 5)

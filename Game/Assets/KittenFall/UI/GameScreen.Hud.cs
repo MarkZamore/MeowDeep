@@ -34,7 +34,9 @@ namespace MeowDeep
                     var vane=target.GetComponentInParent<WeatherVane>();
                     return vane?"Повернуть флюгер (сейчас: "+WeatherVane.Name(vane.Heading)+")":"";
                 case StationKind.HandIn: return !KeyRules.Unlocked(Expedition.I.State)?"Сначала откройте решётку":
+                    !FinalReceiver.Allows(target, Expedition.I.State)?"Выставьте рычаги у портала":
                     local.held>0?"Передать предмет":"Узел передачи";
+                case StationKind.FinalLever: return "Переключить рычаг №" + target.index;
                 case StationKind.Exit: return Expedition.I.State.exitOpen?"Соберитесь на площадке":"Выход закрыт";
                 case StationKind.Loot: return LootHint(target.index,local);
                 case StationKind.Incubator: return IncubatorHint(target.GetComponentInParent<Incubator>(),local);

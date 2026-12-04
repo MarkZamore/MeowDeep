@@ -47,6 +47,7 @@ namespace MeowDeep
         [FormerlySerializedAs("cube")] public Vector3 shop;
         public float lobbySpawnYaw;
         public Transform lobbyDoor;
+        public FinalReceiver finalReceiver;
 
         internal float SpawnYaw(Vector3 feet)
         {

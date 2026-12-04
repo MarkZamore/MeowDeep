@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace MeowDeep
 {
-    internal enum TrailTarget { Chest, DroppedKey, Gate, Puzzle, Relic, Socket, HandIn, Exit, BridgeBank, Climb, Plank }
+    internal enum TrailTarget { Chest, DroppedKey, Gate, Puzzle, Relic, Socket, HandIn, Exit, BridgeBank, Climb, Plank, FinalLevers }
 
     internal readonly struct TrailGoal
     {
@@ -99,6 +99,8 @@ namespace MeowDeep
             var item = Array.Find(state.items, relic => relic.id == finalRelic && relic.active);
             if (item == null) return;
             if (string.IsNullOrEmpty(item.owner)) AddPickup(map, item, goals);
+            else if (state.floor == 5 && map.finalReceiver && !map.finalReceiver.Active)
+                goals.Add(new TrailGoal(TrailTarget.FinalLevers, 0, map.finalReceiver.LeverPanel));
             else goals.Add(new TrailGoal(TrailTarget.HandIn, finalRelic, map.handIn));
         }
 

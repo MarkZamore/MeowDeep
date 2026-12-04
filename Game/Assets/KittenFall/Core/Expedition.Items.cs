@@ -461,8 +461,12 @@ namespace MeowDeep
                         BroadcastSoon();
                     }
                     break;
+                case StationKind.FinalLever:
+                    if (target.TryGetComponent(out FinalLever lever)) lever.Toggle();
+                    break;
                 case StationKind.HandIn:
-                    if (KeyRules.Unlocked(State) && RelicRules.Offer(State, actor, Item(actor.held)))
+                    if (KeyRules.Unlocked(State) && FinalReceiver.Allows(target, State) &&
+                        RelicRules.Offer(State, actor, Item(actor.held)))
                     {
                         if (State.floor < 5) SeatRelic(Item(State.floor), target);
                         actor.carryElapsed = 0;

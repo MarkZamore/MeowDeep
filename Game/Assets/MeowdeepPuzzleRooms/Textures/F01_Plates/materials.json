@@ -1,0 +1,14 @@
+{
+  "materials": [
+    {
+      "name": "F01_A00_Opaque",
+      "base": "F01_A00_Base.png",
+      "normal": "F01_A00_Normal.png",
+      "mask": "F01_A00_MetalSmooth.png",
+      "emission": "",
+      "emissionScale": 8.0,
+      "alpha": 1.0,
+      "transparent": false
+    }
+  ]
+}

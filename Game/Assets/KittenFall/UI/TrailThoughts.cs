@@ -57,6 +57,9 @@ namespace MeowDeep
         static readonly string[] Plank = { "Подними доску двумя лапами, чтобы перекинуть её через пропасть.",
             "Возьми доску обеими лапами и положи её поперёк провала.", "Чтобы перенести доску к пропасти, возьмись за неё двумя лапами." };
 
+        static readonly string[] FinalLevers = { "Надо проверить рычаги у портала.",
+            "Рычаги у портала управляют узлом передачи.", "Подойду к рычагам у врат." };
+
         internal static string[] For(TrailGoal goal) => goal.target switch
         {
             TrailTarget.Chest => goal.thought == 0 ? FirstKey : NextKey,
@@ -69,6 +72,7 @@ namespace MeowDeep
             TrailTarget.Exit => Exits[goal.index - 1],
             TrailTarget.Climb => Climb,
             TrailTarget.Plank => Plank,
+            TrailTarget.FinalLevers => FinalLevers,
             _ => BridgeBank
         };
 
