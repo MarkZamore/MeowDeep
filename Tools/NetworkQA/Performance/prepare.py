@@ -20,7 +20,7 @@ for file in debug.glob("*.debug"):
     if file.name.endswith((".dll.debug", ".pdb.debug")):
         shutil.copy2(file, assemblies / file.stem)
 
-probe = assets / "KittenFall/LanAcceptance"
+probe = assets / "MeowDeep/LanAcceptance"
 probe.mkdir(exist_ok=True)
 for file in [source / "PerformanceProbe.cs", source.parent / "Lan/LanAcceptanceDriver.cs"]:
     shutil.copy2(file, probe / file.name)
@@ -41,7 +41,7 @@ insert(bridge / "PhotonRoom.cs", "args.StartGameCancellationToken = lifetime.Tok
 insert(bridge / "PhotonRoom.cs", "host = active.IsServer;",
        "host = active.IsServer;\n                PerformanceConditions.RecordRoute(active);")
 
-stage = assets / "KittenFall/Actors/ActorStage.cs"
+stage = assets / "MeowDeep/Actors/ActorStage.cs"
 insert(stage, "session.Submit(input);", "PerformanceProbe.Submitted = input.sequence;\n            session.Submit(input);")
 text = stage.read_text(encoding="utf-8")
 if "PerformanceProbe.Replays++" not in text:
@@ -52,5 +52,5 @@ if "PerformanceProbe.Replays++" not in text:
         insert(stage, "Predict(pending);", "PerformanceProbe.Replays++; Predict(pending);")
     else:
         print("Prediction replay instrumentation unavailable for this revision")
-messages = assets / "KittenFall/Network/RadioLink.Messages.cs"
+messages = assets / "MeowDeep/Network/RadioLink.Messages.cs"
 insert(messages, "game.ApplySnapshot(state);", "game.ApplySnapshot(state);\n                    if (ReferenceEquals(game.State, state)) PerformanceProbe.ArrivalObserved(state.snapshot, packet.data.Length);")

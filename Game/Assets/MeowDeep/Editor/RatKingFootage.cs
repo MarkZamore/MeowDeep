@@ -19,10 +19,10 @@ namespace MeowDeep.EditorTools
     // An isolated set preserves the playable floor and gives the trailer and the in-game cut the same frames.
     public static class RatKingFootage
     {
-        const string Set = "Assets/KittenFall/Scenes/Floor5RatKing.unity";
-        const string Timeline = "Assets/KittenFall/Scenes/Floor5RatKing.playable";
+        const string Set = "Assets/MeowDeep/Scenes/Floor5RatKing.unity";
+        const string Timeline = "Assets/MeowDeep/Scenes/Floor5RatKing.playable";
         const string Film = "Assets/MeowArt/Resources/MeowCinema/RatKing.mp4";
-        const string Source = "Assets/KittenFall/Scenes/Floor5.unity";
+        const string Source = "Assets/MeowDeep/Scenes/Floor5.unity";
         const string King = "Assets/MeowdeepEnemies/Resources/EnemyArt/Enemy_king_rat.prefab";
         const string Model = "Assets/MeowdeepEnemies/king_rat/king_rat.fbx";
         const int Width = 1920, Height = 1080, Rate = 30;
@@ -212,7 +212,7 @@ namespace MeowDeep.EditorTools
                     return;
                 }
                 // Batch Editor does not resolve an unpreloaded plug-in by filename. Use the project's absolute path.
-                library = LoadLibrary(Path.GetFullPath("Assets/KittenFall/Console/Plugins/x86_64/MeowDeepFootage.dll"));
+                library = LoadLibrary(Path.GetFullPath("Assets/MeowDeep/Console/Plugins/x86_64/MeowDeepFootage.dll"));
                 if (library == IntPtr.Zero) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
                 var begin = Entry<BeginFootage>(library, nameof(BeginFootage));
                 var write = Entry<WriteFootage>(library, nameof(WriteFootage));

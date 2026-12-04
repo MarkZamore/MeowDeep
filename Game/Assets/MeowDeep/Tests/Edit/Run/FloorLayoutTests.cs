@@ -42,7 +42,7 @@ namespace MeowDeep.Tests
         [TestCase(1), TestCase(2), TestCase(3), TestCase(4), TestCase(5)]
         public void FloorUsesItsOwnVisibilityBakeAndOnlyFixedOpaqueOccluders(int floor)
         {
-            string path = $"Assets/KittenFall/Scenes/Floor{floor}";
+            string path = $"Assets/MeowDeep/Scenes/Floor{floor}";
             string data = path + "/OcclusionCullingData.asset";
             bool expected = floor != 5 || System.IO.File.Exists(data);
             Assert.AreEqual(expected, AssetDatabase.GetDependencies(path + ".unity", false).Contains(data));
@@ -68,7 +68,7 @@ namespace MeowDeep.Tests
         public void BakedPathsConnectRoomsStationsAndEncounterSites(int floor)
         {
             string name = "Floor" + floor;
-            var scene = EditorSceneManager.OpenPreviewScene($"Assets/KittenFall/Scenes/{name}.unity");
+            var scene = EditorSceneManager.OpenPreviewScene($"Assets/MeowDeep/Scenes/{name}.unity");
             NavMeshDataInstance instance = default;
             try
             {
@@ -140,7 +140,7 @@ namespace MeowDeep.Tests
                     Assert.That(Mathf.Max(bounds.size.x, bounds.size.z), Is.GreaterThanOrEqualTo(span + .8f), "The plank rests 40 cm on each bank.");
                     Assert.That(bounds.min.y, Is.InRange(-.02f, .3f), plank.name);
                 }
-                var data = AssetDatabase.LoadAssetAtPath<NavMeshData>($"Assets/KittenFall/Navigation/{name}.asset");
+                var data = AssetDatabase.LoadAssetAtPath<NavMeshData>($"Assets/MeowDeep/Navigation/{name}.asset");
                 Assert.IsNotNull(data);
                 var surface = map.GetComponent<NavMeshSurface>();
                 Assert.IsNotNull(surface);

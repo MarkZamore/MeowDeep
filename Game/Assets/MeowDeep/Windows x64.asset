@@ -21,23 +21,23 @@ MonoBehaviour:
   m_OverrideGlobalSceneList: 1
   m_Scenes:
   - m_enabled: 1
-    m_path: Assets/KittenFall/Scenes/Intro.unity
+    m_path: Assets/MeowDeep/Scenes/Intro.unity
   - m_enabled: 1
-    m_path: Assets/KittenFall/Scenes/Menu.unity
+    m_path: Assets/MeowDeep/Scenes/Menu.unity
   - m_enabled: 1
-    m_path: Assets/KittenFall/Scenes/Lobby.unity
+    m_path: Assets/MeowDeep/Scenes/Lobby.unity
   - m_enabled: 1
-    m_path: Assets/KittenFall/Scenes/Floor1.unity
+    m_path: Assets/MeowDeep/Scenes/Floor1.unity
   - m_enabled: 1
-    m_path: Assets/KittenFall/Scenes/Floor2.unity
+    m_path: Assets/MeowDeep/Scenes/Floor2.unity
   - m_enabled: 1
-    m_path: Assets/KittenFall/Scenes/Floor3.unity
+    m_path: Assets/MeowDeep/Scenes/Floor3.unity
   - m_enabled: 1
-    m_path: Assets/KittenFall/Scenes/Floor4.unity
+    m_path: Assets/MeowDeep/Scenes/Floor4.unity
   - m_enabled: 1
-    m_path: Assets/KittenFall/Scenes/Floor5.unity
+    m_path: Assets/MeowDeep/Scenes/Floor5.unity
   - m_enabled: 1
-    m_path: Assets/KittenFall/Scenes/VoiceRoom.unity
+    m_path: Assets/MeowDeep/Scenes/VoiceRoom.unity
   m_HasScriptingDefines: 0
   m_ScriptingDefines: []
   m_PlayerSettingsYaml:

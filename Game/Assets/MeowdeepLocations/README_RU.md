@@ -14,7 +14,7 @@
 ## Подключение
 
 1. В проекте с URP проверьте в Package Manager наличие Universal RP и AI Navigation. Откройте **Assets → Import Package → Custom Package…**, выберите пакет и импортируйте его целиком.
-2. В проекте MeowDeep открывайте игровые сцены `Assets/KittenFall/Scenes/Floor1.unity`–`Floor5.unity`. Для просмотра исходного префаба отдельно откройте `Assets/MeowdeepLocations/Prefabs/Floor01.prefab`–`Floor05.prefab` в Prefab Mode.
+2. В проекте MeowDeep открывайте игровые сцены `Assets/MeowDeep/Scenes/Floor1.unity`–`Floor5.unity`. Для просмотра исходного префаба отдельно откройте `Assets/MeowdeepLocations/Prefabs/Floor01.prefab`–`Floor05.prefab` в Prefab Mode.
 3. Windows-профиль уже содержит пять игровых сцен. Для собственного проекта добавьте свои сцены в **File → Build Profiles → Scene List** и выгружайте предыдущий этаж при аддитивной загрузке.
 4. Разместите игровой контроллер и камеру в точке `DungeonFloor.playerSpawn`. Сцена предоставляет окружение. Появление сетевых игроков, камеру, ввод и запуск раунда обеспечивает игра.
 
@@ -51,6 +51,6 @@
 
 ## Этажи в кампании MeowDeep
 
-Каждый игровой этаж использует префаб художника внутри соответствующего `Assets/Rooms/FloorN/Layout.prefab`. Команда `MeowDeep/Rebuild floors from room layouts` собирает сцены `Assets/KittenFall/Scenes/Floor1.unity`–`Floor5.unity` и запекает их навигацию. Расстановку игровых сундуков, подходы к решётке, появление отряда и цели этажа задают `ArtistFloors` и `ChestPlacement`. На этажах 1–4 сведения о лавках находятся в `Data/Refresh/FloorNN.json`.
+Каждый игровой этаж использует префаб художника внутри соответствующего `Assets/Rooms/FloorN/Layout.prefab`. Команда `MeowDeep/Rebuild floors from room layouts` собирает сцены `Assets/MeowDeep/Scenes/Floor1.unity`–`Floor5.unity` и запекает их навигацию. Расстановку игровых сундуков, подходы к решётке, появление отряда и цели этажа задают `ArtistFloors` и `ChestPlacement`. На этажах 1–4 сведения о лавках находятся в `Data/Refresh/FloorNN.json`.
 
 При обновлении геометрии следуйте разделу о замене моделей в корневом AGENTS.md. Для v4 запечена видимость этажей 1–4. В Казармах три парных замера в Play Mode дали медианный P95 кадра 8,04 мс без отсечения и 9,87 мс с ним. Поэтому сцена Floor5 поставляется без запечённого отсечения.

@@ -9,7 +9,7 @@ namespace MeowDeep.EditorTools
 {
     internal static class JamAssets
     {
-        internal const string Root = "Assets/KittenFall";
+        internal const string Root = "Assets/MeowDeep";
         internal const string Fixtures = "Assets/Environment/Fixtures";
         internal const string Cast = "Assets/Characters/Resources/MeowDeep";
         internal static Material Mat(string name) =>

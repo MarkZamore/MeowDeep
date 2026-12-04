@@ -37,7 +37,7 @@ namespace MeowDeep.Tests
             };
             var extensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
                 { ".cs", ".json", ".md", ".txt", ".csv", ".unity", ".prefab", ".asset", ".uxml", ".uss", ".shader" };
-            foreach (var name in new[] {"KittenFall", "Rooms", "Environment", "Characters", "Artifacts", "Materials"})
+            foreach (var name in new[] {"MeowDeep", "Rooms", "Environment", "Characters", "Artifacts", "Materials"})
             {
                 string directory = Path.Combine(Application.dataPath, name);
                 if (!Directory.Exists(directory)) continue;

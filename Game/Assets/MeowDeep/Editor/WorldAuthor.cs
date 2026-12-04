@@ -76,7 +76,7 @@ namespace MeowDeep.EditorTools
                 Quaternion.LookRotation(Vector3.left, Vector3.up));
             mirror.size = new Vector2(bounds.size.z, bounds.size.y);
             mirror.glass = glass;
-            mirror.shader = Asset<Shader>("Assets/KittenFall/World/LobbyMirror.shader");
+            mirror.shader = Asset<Shader>("Assets/MeowDeep/World/LobbyMirror.shader");
         }
 
         internal static void Floor(int n)

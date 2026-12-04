@@ -10,7 +10,7 @@ $projectPath = (Resolve-Path -LiteralPath $Project).Path
 $editorPath = (Resolve-Path -LiteralPath $Editor).Path
 $fusionPackage = (Resolve-Path -LiteralPath $Fusion).Path
 $voicePackage = (Resolve-Path -LiteralPath $Voice).Path
-$bridge = Join-Path $projectPath 'Assets/KittenFall/Network/Photon/InstallBridge.py'
+$bridge = Join-Path $projectPath 'Assets/MeowDeep/Network/Photon/InstallBridge.py'
 if (!(Test-Path -LiteralPath $bridge)) { throw "Expected a MeowDeep Unity project at $projectPath" }
 if (Test-Path -LiteralPath (Join-Path $projectPath 'Assets/Photon/PhotonLibs/Photon3Unity3D.dll')) {
     throw 'Move the previous Photon SDK and its .meta outside Assets before installing Fusion.'

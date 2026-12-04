@@ -13,7 +13,7 @@ namespace MeowDeep
 {
     public sealed class NetworkAssets : IPostprocessBuildWithReport
     {
-        const string Folder = "Assets/KittenFall/Network/Resources/MeowDeep";
+        const string Folder = "Assets/MeowDeep/Network/Resources/MeowDeep";
         [MenuItem("MeowDeep/Build network prefab")]
         public static void Build()
         {

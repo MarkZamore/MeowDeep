@@ -4,7 +4,7 @@ import uuid
 import wave
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2] / 'Game/Assets/KittenFall/Audio/Resources/MeowAudio'
+ROOT = Path(__file__).resolve().parents[2] / 'Game/Assets/MeowDeep/Audio/Resources/MeowAudio'
 RATE = 32000
 RNG = np.random.default_rng(21642)
 
