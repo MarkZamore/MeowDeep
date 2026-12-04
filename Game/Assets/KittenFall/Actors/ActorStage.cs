@@ -220,9 +220,13 @@ namespace MeowDeep
             if (mouse != null && (!wardrobe || GameScreen.LookingAround))
             {
                 Vector2 delta = mouse.delta.ReadValue() * (.10f * GameSettings.Data.sensitivity);
-                yaw = Mathf.Repeat(yaw + delta.x, 360f);
+                // A paw on a door locks the view: the mouse only pushes and pulls the leaf.
                 if (DraggingDoor) doorDrag = DoorRules.AddDrag(doorDrag, delta.y);
-                else pitch = Mathf.Clamp(pitch - delta.y, -ActorTuning.MaxPitch, ActorTuning.MaxPitch);
+                else
+                {
+                    yaw = Mathf.Repeat(yaw + delta.x, 360f);
+                    pitch = Mathf.Clamp(pitch - delta.y, -ActorTuning.MaxPitch, ActorTuning.MaxPitch);
+                }
             }
             jump |= CrewControls.Pressed("jump");
             use |= CrewControls.Pressed("interact");

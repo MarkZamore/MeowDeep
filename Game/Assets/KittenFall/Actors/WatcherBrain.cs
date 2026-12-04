@@ -13,6 +13,7 @@ namespace MeowDeep
         internal static IReadOnlyList<WatcherBrain> All => instances;
         // A body that stands in the world: door leaves stop short of it.
         internal bool Solid => deployed && !Disguised && capsule && capsule.enabled;
+        internal Collider Body => capsule;
         public int Id { get; private set; }
         public EnemyKind Kind { get; private set; }
         public bool Disguised { get; private set; }
@@ -56,6 +57,7 @@ namespace MeowDeep
             capsule.center = Vector3.up * .99f;
             capsule.skinWidth = .035f;
             capsule.stepOffset = .2f;
+            FloorDoor.PassBrokenLeaves(capsule);
             capsule.minMoveDistance = 0;
             capsule.enabled = false;
             CrewMotion.NoiseMade += Heard;
@@ -567,19 +569,13 @@ namespace MeowDeep
         }
 
         // Walking into a door leaf shoves it away along the stride; it never swings back into the enemy, so the
-        // enemy does not get stuck opening the same door again and again. A broken leaf on the floor is kicked aside.
+        // enemy does not get stuck opening the same door again and again. Enemies walk through broken leaves.
         void OnControllerColliderHit(ControllerColliderHit hit)
         {
             var stride = ActorTuning.Horizontal(hit.moveDirection);
             if (stride.sqrMagnitude < .04f) return;
             var door = hit.collider.GetComponentInParent<FloorDoor>();
-            if (!door || hit.collider != door.leaf) return;
-            if (door.Broken)
-            {
-                var body = hit.collider.attachedRigidbody;
-                if (body && !body.isKinematic) body.AddForceAtPosition(stride.normalized * 60f, hit.point, ForceMode.Force);
-                return;
-            }
+            if (!door || door.Broken || hit.collider != door.leaf) return;
             if (door.Shove(this, hit.point, stride)) ResetProgress();
         }
 
@@ -601,11 +597,12 @@ namespace MeowDeep
             return Vector3.zero;
         }
 
-        // A door leaf ahead is no obstacle while a shove along the way would still turn it.
+        // A door leaf ahead is no obstacle while a shove along the way would still turn it, and a broken leaf never is.
         bool Gives(RaycastHit hit, Vector3 ray)
         {
-            if (!(hit.collider.GetComponentInParent<FloorDoor>() is FloorDoor door) || door.gate || door.Broken ||
-                hit.collider != door.leaf) return false;
+            if (!(hit.collider.GetComponentInParent<FloorDoor>() is FloorDoor door) || door.gate) return false;
+            if (door.Broken) return door.IsLeaf(hit.collider);
+            if (hit.collider != door.leaf) return false;
             var point = hit.distance > 0f ? hit.point : hit.collider.ClosestPoint(transform.position + Vector3.up * .55f);
             return door.Yields(point, ray);
         }

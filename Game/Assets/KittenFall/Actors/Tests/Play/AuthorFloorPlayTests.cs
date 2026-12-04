@@ -177,6 +177,67 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator WatcherWalksThroughABrokenLeafThatStillStopsACat()
+        {
+            while (!Expedition.I) yield return null;
+            var game = Expedition.I;
+            game.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor1");
+            yield return null;
+            var source = WorldMap.Current.GetComponentsInChildren<FloorDoor>().First(door => !door.gate);
+            var isolated = new GameObject("Isolated broken door fixture");
+            isolated.transform.SetPositionAndRotation(new Vector3(-250f, 50f, 250f), source.transform.parent.rotation);
+            var doorObject = Object.Instantiate(source.gameObject, isolated.transform, false);
+            var body = new GameObject("Watcher crossing the broken leaf");
+            try
+            {
+                var door = doorObject.GetComponent<FloorDoor>();
+                door.index = FloorDoor.MaxDoors - 1;
+                var leafBody = door.motion.GetComponent<Rigidbody>();
+                // Break the door, then hold the loose leaf still where it stands.
+                typeof(FloorDoor).GetMethod("Loosen", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .Invoke(door, null);
+                leafBody.isKinematic = true;
+                Assert.True(door.Broken);
+                var closed = door.leaf.bounds;
+                var through = door.Forward;
+                Vector3 start = closed.center - through * 1.2f;
+                start.y = closed.min.y + .05f;
+                body.transform.position = start;
+                body.AddComponent<WatcherBrain>();
+                var capsule = body.GetComponent<CharacterController>();
+                capsule.enabled = true;
+                Physics.SyncTransforms();
+                capsule.Move(through * 2.4f);
+                Assert.That(Vector3.Dot(body.transform.position - closed.center, through), Is.GreaterThan(.8f),
+                    "The watcher passes through the broken leaf.");
+
+                var cat = new GameObject("Cat at the broken leaf");
+                try
+                {
+                    cat.transform.position = start;
+                    var controller = cat.AddComponent<CharacterController>();
+                    controller.radius = ActorTuning.CapsuleRadius;
+                    controller.height = 1f;
+                    controller.center = Vector3.up * .5f;
+                    Physics.SyncTransforms();
+                    controller.Move(through * 2.4f);
+                    Assert.That(Vector3.Dot(cat.transform.position - closed.center, through), Is.LessThan(0f),
+                        "A cat still bumps into the broken leaf.");
+                }
+                finally { Object.Destroy(cat); }
+                yield return null;
+            }
+            finally
+            {
+                Object.Destroy(isolated);
+                Object.Destroy(body);
+                game.Leave();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AssistedCatsCrossTheTwoMandatoryUpperPassages()
         {
             while (!Expedition.I) yield return null;

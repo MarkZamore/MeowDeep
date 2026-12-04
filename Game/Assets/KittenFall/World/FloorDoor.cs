@@ -413,9 +413,33 @@ namespace MeowDeep
             Expedition.I?.BroadcastSoon();
         }
 
+        // Enemies pass through a broken leaf, so they never get stuck in the debris; cats still collide with it.
+        internal static void PassBrokenLeaves(Collider enemy)
+        {
+            if (!enemy) return;
+            foreach (var door in live)
+                if (door.broken) door.LetThrough(enemy);
+        }
+
+        void LetEnemiesThrough()
+        {
+            foreach (var enemy in WatcherBrain.All)
+                if (enemy) LetThrough(enemy.Body);
+        }
+
+        void LetThrough(Collider enemy)
+        {
+            if (!enemy || !motion) return;
+            foreach (var part in motion.GetComponentsInChildren<Collider>())
+                if (part != enemy) Physics.IgnoreCollision(part, enemy, true);
+        }
+
+        internal bool IsLeaf(Collider collider) => collider && motion && collider.transform.IsChildOf(motion.transform);
+
         void Loosen()
         {
             broken = true;
+            LetEnemiesThrough();
             spin = 0f;
             voiceGoal = float.NaN;
             body.isKinematic = false;
@@ -508,6 +532,7 @@ namespace MeowDeep
                 {
                     broken = true;
                     body.isKinematic = true;
+                    LetEnemiesThrough();
                     if (primed) Feedback();
                 }
                 var debris = Debris(state, false);
