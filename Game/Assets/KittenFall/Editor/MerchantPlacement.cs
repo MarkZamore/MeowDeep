@@ -18,8 +18,7 @@ namespace MeowDeep.EditorTools
             Physics.SyncTransforms();
             var counter = art.Find($"Geometry/F{floor:00}_edit_{(floor == 4 ? 6 : 2):000}")
                 .GetComponent<MeshCollider>();
-            var sign = art.Find($"Geometry/F{floor:00}_edit_{(floor == 4 ? 12 : 8):000}")
-                .GetComponent<MeshRenderer>();
+            var sign = AlignFloorSign(art, floor);
             counter.gameObject.AddComponent<Station>().kind = StationKind.Shop;
             var seller = Place(layout, counter, sign.bounds.center - counter.bounds.center, "MouseSeller", 1.82f);
             if (floor >= 1 && floor <= 3)
@@ -28,6 +27,34 @@ namespace MeowDeep.EditorTools
                 lamp.enabled = false;
                 PrefabUtility.RecordPrefabInstancePropertyModifications(lamp);
             }
+        }
+
+        internal static MeshRenderer AlignFloorSign(Transform art, int floor)
+        {
+            var sign = art.Find($"Geometry/F{floor:00}_edit_{(floor == 4 ? 12 : 8):000}")
+                .GetComponent<MeshRenderer>();
+            // Bounds centres of the evaluated lettering in the artist's stage files.
+            var center = floor switch
+            {
+                1 => new Vector3(49.77377f, .58852f, -20.74174f),
+                2 => new Vector3(-17.27375f, .49858f, -2.89929f),
+                3 => new Vector3(-11.61832f, .49241f, -5.37500f),
+                4 => new Vector3(5.52402f, .47452f, 4.37564f),
+                _ => throw new System.ArgumentOutOfRangeException(nameof(floor))
+            };
+            MoveCenter(sign, center);
+            // The Library retains its original enamel mesh. The other plaques come from the updated interiors.
+            if (floor == 2)
+                MoveCenter(art.Find("Geometry/F02_edit_007").GetComponent<MeshRenderer>(),
+                    new Vector3(-17.321f, .49919f, -2.89941f));
+            return sign;
+        }
+
+        static void MoveCenter(MeshRenderer renderer, Vector3 center)
+        {
+            var part = renderer.transform;
+            part.position += center - renderer.bounds.center;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(part);
         }
 
         static Transform Place(Transform parent, Collider counter, Vector3 toCustomer, string prefab, float height)
