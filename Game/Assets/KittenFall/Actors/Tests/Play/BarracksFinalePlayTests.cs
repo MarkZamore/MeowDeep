@@ -6,6 +6,7 @@ using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.AI;
 using UnityEngine.TestTools;
 using UnityEngine.Video;
 using Object = UnityEngine.Object;
@@ -38,15 +39,17 @@ namespace MeowDeep.Tests
             Assert.True(RitualRules.Complete(world));
             yield return null;
             Assert.That(world.barracksScene, Is.EqualTo(BarracksScene.Locked));
+            yield return new WaitForSeconds(1.5f);
 
             var relic = Object.FindObjectsByType<Station>(FindObjectsSortMode.None)
                 .Single(station => station.kind == StationKind.Key && station.index == 6);
-            Aim(witness, relic);
+            Aim(witness, relic, map.spawns[0].y);
             game.Interact(witness.id);
             Assert.That(witness.held, Is.EqualTo(6));
             Assert.That(world.barracksScene, Is.EqualTo(BarracksScene.Ready));
-            yield return Until(() => door.Angle >= .999f, 4);
             var closed = door.motion.closedLocalRotation;
+            yield return Until(() => door.Angle >= .999f &&
+                Quaternion.Angle(closed, door.motion.transform.localRotation) >= 89.75f, 4);
             Assert.That(Quaternion.Angle(closed, door.motion.transform.localRotation), Is.EqualTo(90f).Within(.25f));
             Assert.False(door.Accepts(world, VoiceCommand.Close));
             var levers = map.GetComponentsInChildren<FinalLever>();
@@ -79,6 +82,9 @@ namespace MeowDeep.Tests
             witness.position = BarracksFinale.Approach(door);
             yield return null;
             Assert.That(world.barracksScene, Is.EqualTo(BarracksScene.Seen));
+            foreach (var lever in levers.Where(lever => lever.GetComponent<Station>().index is 1 or 4 or 5))
+                lever.Toggle();
+            yield return Until(() => map.finalReceiver.Active, 2);
         }
 
         static IEnumerator Until(Func<bool> finished, float seconds)
@@ -88,13 +94,16 @@ namespace MeowDeep.Tests
             Assert.True(finished(), "The expected Barracks state did not arrive.");
         }
 
-        static void Aim(CrewMember cat, Station station)
+        static void Aim(CrewMember cat, Station station, float floorY)
         {
             var point = station.GetComponentInChildren<Collider>().bounds.center;
-            for (int side = 0; side < 16; ++side)
+            for (int ring = 0; ring < 3; ++ring)
+            for (int side = 0; side < 24; ++side)
             {
-                var offset = Quaternion.Euler(0, side * 22.5f, 0) * Vector3.forward * 1.3f;
-                cat.position = new Vector3(point.x + offset.x, .045f, point.z + offset.z);
+                var radial = Quaternion.Euler(0, side * 15f, 0) * Vector3.forward;
+                var place = new Vector3(point.x, floorY + .2f, point.z) + radial * (1.1f + .4f * ring);
+                if (!NavMesh.SamplePosition(place, out var ground, .5f, NavMesh.AllAreas)) continue;
+                cat.position = ground.position;
                 cat.velocity = Vector3.zero;
                 var aim = Quaternion.LookRotation(point - CrewMotion.Eyes(cat)).eulerAngles;
                 cat.yaw = aim.y;

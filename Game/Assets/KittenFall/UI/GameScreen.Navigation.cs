@@ -50,7 +50,8 @@ namespace MeowDeep
         void DrawNavigationThought()
         {
             string thought = navigation.Thought;
-            if (page != ScreenPage.Play || string.IsNullOrEmpty(thought) || Event.current.type != EventType.Repaint) return;
+            if (page != ScreenPage.Play || string.IsNullOrEmpty(thought) || BarracksSubtitle != null ||
+                Event.current.type != EventType.Repaint) return;
             float width = Mathf.Min(700f, canvas.width - 72f);
             var panel = new Rect(canvas.center.x - width * .5f, QuickSlotCaptionTop(canvas.height) - 69f, width, 56f);
             float opacity = navigation.ThoughtAlpha;
