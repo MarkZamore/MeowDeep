@@ -12,7 +12,7 @@ description: Используй при изменении геометрии, п
 - Пять моделей артефактов с материалами и картами художника лежат в `Game/Assets/MeowdeepArtifacts`. Генератор `Tools/Art/final_key.py` собирает шестой предмет, финальный ключ. Для атласа `field_studies.py` импортирует все шесть игровых FBX.
 - `Tools/Art/plank.py` строит три доски для ям с кольями длиной 3,2, 5,2 и 6,8 м и запекает в палитровом дереве Pine бесшовную текстуру досок с картой нормалей. FBX и обе PNG ложатся в `Game/Assets/MeowArt/Models`, префабы из них собирает `MeowDeep/Rebuild plank prefabs` в Unity. В открытом Blender выполни файл и вызови `build(fresh=False)`, чтобы доски появились в новой сцене.
 - Палитра хранится в `Tools/Art/palette.json`. За окраску поверхностей отвечает `paint.py`, за кадры финала — `cinema.py` из того же каталога. Для пересборки правь соответствующий генератор. Команда `Models` заново записывает исходные сцены моделей, FBX, материалы и их карты.
-- Семь иллюстраций вступления хранятся в `Resources/MeowCinema/Intro1.png`–`Intro7.png`. Субтитры и тайминг задаёт `ScreenCinema.cs`, а дорожка `Resources/MeowCinema/Voice/Intro60.wav` длится ровно минуту. При замене PNG или WAV сохрани их `.meta`.
+- Семь иллюстраций вступления хранятся в `Resources/MeowCinema/Intro1.png`–`Intro7.png`. Субтитры и тайминг задаёт `ScreenCinema.cs`. Дорожка `Resources/MeowCinema/Voice/IntroNarration.wav` должна иметь ту же длительность, что и вступление. При замене PNG или WAV сохрани их `.meta`.
 
 В PowerShell из корня запусти нужный вариант. Скрипт использует Blender 5.3, Python и Pillow. Для портативной установки передай путь параметром `-Blender`.
 
