@@ -23,6 +23,11 @@ RELEASE_FILENAME = rf"MeowDeep-Win64-({PRERELEASE_TAG})\.zip"
 ROOT_FILES = {PLAYER, "UnityPlayer.dll", "UnityCrashHandler64.exe"}
 FISHNET_BUILD_MARKER = "FishNet.SDK.Id"
 RUNTIME_DIRS = {DATA, "MonoBleedingEdge", "D3D12"}
+STEAM_AUDIO_FILES = {
+    f"{DATA}/Managed/SteamAudioUnity.dll",
+    f"{DATA}/StreamingAssets/ThirdParty/SteamAudio-LICENSE.txt",
+    f"{DATA}/StreamingAssets/ThirdParty/SteamAudio-THIRDPARTY.txt",
+}
 EXPECTED = ROOT_FILES | {
     "D3D12/D3D12Core.dll",
     "MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll",
@@ -67,7 +72,8 @@ def validate_names(names):
             name not in ROOT_FILES and name != FISHNET_BUILD_MARKER and p.parts[0] not in RUNTIME_DIRS
         ):
             raise ValueError(f"Unexpected release file: {name}")
-        if "steam" in p.name.casefold() or p.name.casefold() == "photon3unity3d.dll":
+        obsolete_steam = "steam" in p.name.casefold() and name not in STEAM_AUDIO_FILES
+        if obsolete_steam or p.name.casefold() == "photon3unity3d.dll":
             raise ValueError(f"Obsolete network component in release: {name}")
     if missing := EXPECTED.difference(names):
         raise ValueError("Missing release files: " + ", ".join(sorted(missing)))
