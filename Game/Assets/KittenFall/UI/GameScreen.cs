@@ -84,6 +84,7 @@ namespace MeowDeep
         void Entered(Scene loaded, LoadSceneMode _)
         {
             scene = loaded.name; carried.Clear();
+            EnterMerchantScene();
             roomPassword = "";
             selectedRoom = null;
             if (scene == "Menu" && !GameSettings.Data.nameConfirmed) OpenName();
@@ -100,6 +101,7 @@ namespace MeowDeep
             {
                 shownShopReceipt=Local?.shopReceipt??0;
                 notifyUntil=0;
+                if (page != ScreenPage.Shop) MerchantSays(MerchantCue.Open);
                 Show(ScreenPage.Shop);
             }
         }
@@ -132,6 +134,7 @@ namespace MeowDeep
 
         void Update()
         {
+            UpdateMerchant();
             if (page == ScreenPage.Shop && (Local?.CanAct != true || !Expedition.I.ShopsOpen))
                 Show(ScreenPage.Play);
             // The fur panel belongs to the rug: it shows while the cat stands on the rug, also after a dialog or a
@@ -296,6 +299,7 @@ namespace MeowDeep
                     RadioLink.Cancel(); Show(connectionFrom);
                     if (page==ScreenPage.Catalog) RefreshCatalog();
                     break;
+                case ScreenPage.Shop: Show(ScreenPage.Play); MerchantSays(MerchantCue.Close); break;
                 case ScreenPage.Settings: GameSettings.Save(); Show(settingsFrom); break;
                 case ScreenPage.Run: Show(ScreenPage.Slots); break;
                 case ScreenPage.Recovered: Show(ScreenPage.Run); break;
@@ -368,6 +372,7 @@ namespace MeowDeep
                 }
                 else if (scene == "Menu") MenuDialog();
                 else Dialog();
+                DrawMerchantSubtitle();
                 if (pendingField!=null && Event.current.type==EventType.Repaint)
                 {
                     GUI.FocusControl(pendingField); pendingField=null;
@@ -495,7 +500,9 @@ namespace MeowDeep
         void Panel(string caption,float height,float x,float width,bool dim)
         {
             if (dim) Box(canvas,new Color(.018f,.025f,.028f,.68f));
-            panel=new Rect(x,canvas.center.y-height/2,width,height);
+            float top = canvas.center.y - height / 2;
+            if (page == ScreenPage.Shop) top = Mathf.Min(top, QuickSlotCaptionTop(canvas.height) - 114 - height);
+            panel=new Rect(x,top,width,height);
             Box(panel,Ink); Box(new Rect(panel.x,panel.y,panel.width,3),Brass);
             Text(new Rect(panel.x+28,panel.y+12,panel.width-56,50),caption,34,Paper,TextAnchor.MiddleLeft,true);
             pen=panel.y+71;
