@@ -52,11 +52,12 @@ namespace MeowDeep.EditorTools
                     }
                 }
                 if (door > 31 || socket != (floor == 5 ? 5 : 0)) throw new InvalidOperationException(art.name);
-                if (floor <= 4) InteriorAssets.Place(root.transform, art.transform, floor);
+                InteriorAssets.Place(root.transform, art.transform, floor);
                 PlaceIncubator(root.transform, floor);
                 if (floor <= 4) MerchantPlacement.PlaceFloor(root.transform, art.transform, floor);
                 if (floor <= 4) PuzzleAssets.PlaceInRoom(root.transform, art.transform, floor);
                 CrossingAssets.PlaceInLayout(root.transform, art.transform, floor);
+                if (floor == 5) AltarAssets.PlaceInLayout(root.transform, art.transform);
                 if (floor <= 4) PlaceElevatorReceiver(root.transform, floor);
                 else PlaceFinalReceiver(root.transform, art.GetComponent<DungeonFloor>());
                 if (floor == 1)
@@ -135,10 +136,35 @@ namespace MeowDeep.EditorTools
             {
                 1 => new Vector3(1.85f, 0f, -56.55f),
                 2 => new Vector3(28.65f, 0f, -1.56f),
-                4 => new Vector3(29.05f, 0f, -25.05f),
-                _ => new Vector3(24.1f, 0f, -12.85f)
+                4 => new Vector3(26.01f, 0f, -23.67f),
+                3 => new Vector3(24.34f, 0f, -13.02f),
+                _ => throw new ArgumentOutOfRangeException(nameof(floor))
             };
-            JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab", position, layout);
+            var stand = JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab", position, layout);
+            if (floor == 3 || floor == 4)
+            {
+                foreach (string part in new[] { "Shoe", "Stem", "Plinth" })
+                    HidePanelPart(stand.transform.Find(part).gameObject);
+                var halo = stand.transform.Find("Halo");
+                halo.localPosition = Vector3.up * .94f;
+                halo.GetComponent<MeshRenderer>().enabled = false;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(halo);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(halo.GetComponent<MeshRenderer>());
+                if (floor == 3)
+                {
+                    // The lift stand is part of the artist interior. Bind its interaction to the bowl.
+                    var box = stand.AddComponent<BoxCollider>();
+                    box.center = new Vector3(.075f, .72f, 0);
+                    box.size = new Vector3(1.1835f, 1.4394f, 1.0335f);
+                    return;
+                }
+                stand.transform.localRotation = Quaternion.Euler(0, 90f, 0);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(stand.transform);
+                var artistStand = JamAssets.Place("Assets/MeowdeepLocations/Models/Interiors/LiftOfferingPedestal.fbx",
+                    Vector3.zero, stand.transform);
+                var shape = artistStand.GetComponentInChildren<MeshFilter>();
+                shape.gameObject.AddComponent<MeshCollider>().sharedMesh = shape.sharedMesh;
+            }
         }
 
         static void HidePanelPart(GameObject part)
@@ -182,8 +208,8 @@ namespace MeowDeep.EditorTools
             {
                 1 => (new Vector3(10.21f, 0, -62.72f), 270f),
                 2 => (new Vector3(29.217f, 0, 4.623f), 180f),
-                3 => (new Vector3(23.880f, 0, -18.623f), 0f),
-                4 => (new Vector3(26.178f, 0, -23.950f), 90f),
+                3 => (new Vector3(23.772f, 0, -10.80f), 270f),
+                4 => (new Vector3(31.30f, 0, -23.60f), 0f),
                 5 => (new Vector3(37.3f, 0, -4.85f), 0f),
                 _ => throw new ArgumentOutOfRangeException(nameof(floor))
             };
@@ -191,6 +217,27 @@ namespace MeowDeep.EditorTools
                 position, layout);
             capsule.transform.localRotation = Quaternion.Euler(0, yaw, 0);
             PrefabUtility.RecordPrefabInstancePropertyModifications(capsule.transform);
+            if (floor == 3 || floor == 4)
+            {
+                var shell = capsule.transform.Find("Incubator");
+                if (floor == 3)
+                    HidePanelPart(shell.gameObject); // This floor already includes the artist's capsule.
+                else
+                {
+                    shell.localScale = Vector3.one;
+                    shell.localRotation *= Quaternion.Euler(0, 180f, 0);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(shell);
+                }
+                var box = capsule.GetComponent<BoxCollider>();
+                box.size = floor == 3 ? new Vector3(2.2833f, 3.9757f, 2.2248f) : new Vector3(2.573f, 4.48f, 2.507f);
+                box.center = Vector3.up * (box.size.y * .5f);
+                var station = capsule.GetComponent<Incubator>();
+                station.cradle = new Vector3(0, .035f, floor == 3 ? 1.62f : 1.90f);
+                station.glow.transform.localPosition = station.cradle + Vector3.up * 1.05f;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(box);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(station);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(station.glow.transform);
+            }
         }
 
         static Station StationAt(LocationAnchor anchor, StationKind kind, int index)
@@ -292,10 +339,29 @@ namespace MeowDeep.EditorTools
             if (map.floor == 5)
             {
                 map.sockets = anchors.Where(a => a.role == "altar_socket").Select(a=>a.transform.position).ToArray();
-                for (int i=0;i<4;i++) map.parts[i] = pads[i] + Vector3.up * .35f;
                 var altar = At("altar");
+                // The four artifacts brought from the upper floors wait in the altar hall, on the floor below the dais
+                // in front of the sockets they fill.
+                for (int i=0;i<4;i++) map.parts[i] = HallSpot(map.sockets[i], map.parts.Take(i).ToArray()) + Vector3.up * .35f;
+                Vector3 HallSpot(Vector3 socket, Vector3[] taken)
+                {
+                    var outward = Vector3.ProjectOnPlane(socket - altar, Vector3.up).normalized;
+                    for (float radius = 3.2f; radius <= 4.8f; radius += .2f)
+                        for (int turn = 0; turn < 9; turn++)
+                        {
+                            float yaw = (turn + 1) / 2 * 8f * (turn % 2 == 0 ? 1 : -1);
+                            var probe = altar + Quaternion.Euler(0, yaw, 0) * outward * radius;
+                            probe.y = spawn.y;
+                            if (NavMesh.SamplePosition(probe, out var hit, .4f, NavMesh.AllAreas) && hit.position.y < spawn.y + .08f &&
+                                !taken.Any(p => Vector3.Distance(p, hit.position) < 1.2f) && Reachable(hit.position))
+                                return hit.position;
+                        }
+                    throw new InvalidOperationException("Floor 5: no free floor for an artifact in the altar hall");
+                }
+                // The last artifact appears over the central pedestal when the altar ritual is done.
+                var ritual = layout.GetComponentInChildren<AltarRitual>(true);
                 var nearestSocket = map.sockets.OrderBy(p=>(p-spawn).sqrMagnitude).First();
-                map.key = Vector3.Lerp(altar, nearestSocket, .76f) + Vector3.up * .88f;
+                map.key = ritual ? ritual.ArtifactSpot : Vector3.Lerp(altar, nearestSocket, .76f) + Vector3.up * .88f;
                 map.GetComponent<WorldDisplay>().offerings = anchors.Where(a => a.role == "ritual_visual" &&
                     a.sourceName.StartsWith("Подношение",StringComparison.Ordinal)).OrderBy(a=>a.sourceName,StringComparer.Ordinal)
                     .Select(a=>a.gameObject).ToArray();

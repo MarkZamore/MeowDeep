@@ -376,6 +376,10 @@ namespace MeowDeep
                         return $"F {Mask(s.floor == 5 ? s.delivered & 15 : 0)}, G {Mask(s.sockets)}, " +
                             $"ключ H {(s.items.Any(p => p.id == 6 && p.active) || s.exitOpen ? "создан" : "ожидает")}, C/D {(s.exitOpen ? "принято/открыто" : "ожидает/закрыто")}";
                     }
+                    if (op == "unlock" && a.Length == 2 && Game.State.floor == 5)
+                        return Game.CompleteRitual()
+                            ? "Ритуал алтаря считается пройденным, последний артефакт на центральном пьедестале."
+                            : RitualRules.Awake(Game.State) ? "Ритуал уже пройден." : "Сначала поставьте пять артефактов в алтарь.";
                     if (op == "unlock" && a.Length == 2)
                         return PuzzlePedestal.ReleaseAll(WorldMap.Current.gameObject.scene) > 0
                             ? "Головоломка этажа считается решённой, артефакт можно взять."

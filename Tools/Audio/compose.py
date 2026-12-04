@@ -62,6 +62,36 @@ def score(name, bpm, bass, melody, dungeon):
     wav(name, mix)
 
 
+def ritual():
+    # The altar ritual of the fifth floor. Its own generator keeps the other clips exactly as before.
+    rng = np.random.default_rng(55120)
+    def shimmer(length, base, partials, decay):
+        t = clock(length)
+        tone = sum(g * np.sin(phase(base * r, t) + .2 * np.sin(phase(3.1 + i, t))) * np.exp(-t * decay * (1 + .3 * i))
+                   for i, (r, g) in enumerate(partials))
+        return t, tone * (1 - np.exp(-t * 60)) * np.minimum(1, (length - t) / .2)
+    # The five artifacts rise: a low swell that opens into a fifth and an octave.
+    t, swell = shimmer(3.2, 110, [(1, .4), (1.5, .26), (2, .2), (3, .1), (4.01, .06)], .35)
+    swell *= np.minimum(1, t / 1.4)
+    air = np.convolve(rng.normal(0, 1, len(t)), np.ones(40) / 40, mode='same') * .25 * np.sin(np.pi * t / 3.2)
+    wake = swell + air
+    wav('sfx/ritual-wake', wake * (.85 / np.abs(wake).max()))
+    # A new word: two clear tines a fourth apart.
+    lag = int(.07 * RATE)
+    word = .32 * motif(81, 1.1, 'tine') + .2 * np.concatenate([np.zeros(lag), motif(86, 1.1, 'tine')[:-lag]])
+    wav('sfx/ritual-word', word * (.8 / np.abs(word).max()))
+    # A mistake: a falling, beating pair of low tones.
+    t = clock(.9)
+    fall = 1 - .18 * t
+    miss = (np.sin(phase(98 * fall, t)) + .8 * np.sin(phase(104 * fall, t)) + .25 * np.sin(phase(196 * fall, t)))         * (1 - np.exp(-t * 80)) * np.exp(-t * 3.2)
+    wav('sfx/ritual-miss', miss * (.8 / np.abs(miss).max()))
+    # The last artifact appears: a rising bloom of a major chord with a bright bell on top.
+    t, bloom = shimmer(3.6, 220, [(1, .3), (1.26, .24), (1.5, .24), (2, .18), (2.52, .1), (3, .08)], .55)
+    bloom *= np.minimum(1, t / .5)
+    done = bloom + .25 * motif(93, 3.6, 'tine') + .15 * motif(100, 3.6, 'tine')
+    wav('sfx/ritual-done', done * (.9 / np.abs(done).max()))
+
+
 def mixer():
     groups = ['Master','Music','World','Voice','Interface']
     guid = lambda value: uuid.uuid5(uuid.NAMESPACE_DNS,'meowdeep.audio.'+value).hex
@@ -98,4 +128,5 @@ if __name__ == '__main__':
     score('music/dungeon-loop', 66, [38,38,34,37,38,41,34,33],
           [[None,None,24,None,None,None,None,None],[None,19,None,None,None,None,25,None],
            [None,None,None,None,28,None,None,None],[24,None,None,None,None,None,17,None]], True)
+    ritual()
     mixer()

@@ -169,7 +169,7 @@ namespace MeowDeep
             length = float.PositiveInfinity;
             usedBridge = false;
             usedPlank = null;
-            float standHeight = goal.point.y - (goal.target == TrailTarget.Gate ? gate.NavigationOpening.extents.y - .08f : .25f);
+            float standHeight = goal.point.y - (goal.target == TrailTarget.Gate ? gate.NavigationOpening.extents.y - .08f : goal.lift);
             Vector3 ground = new Vector3(goal.point.x, standHeight, goal.point.z);
             int count = goal.target == TrailTarget.Exit ? 1 : goal.target == TrailTarget.Puzzle ? 25 : 17;
             for (int i = 0; i < count; i++)

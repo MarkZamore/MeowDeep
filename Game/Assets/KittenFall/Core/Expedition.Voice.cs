@@ -41,6 +41,11 @@ namespace MeowDeep
         void ObeyVoice(CrewMember actor, VoiceCommand command)
         {
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning || !actor.CanAct) return;
+            if (VoiceLexicon.IsRitual(command))
+            {
+                HearRitual(actor, command);
+                return;
+            }
             var target = VoiceTarget(actor, command);
             if (target == null) return;
             target.Obey(State, command, actor);

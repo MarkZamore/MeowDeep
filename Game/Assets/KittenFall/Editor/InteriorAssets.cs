@@ -17,19 +17,29 @@ namespace MeowDeep.EditorTools
             public string[] hide;
             public Part[] objects;
             public Surface[] materials;
+            public Lamp[] lights;
+            public string[] lampHousings;
+        }
+
+        [Serializable] sealed class Lamp
+        {
+            public string name, previous;
+            public Vector3 position;
+            public Color color;
+            public float energy;
         }
 
         [Serializable] sealed class Part
         {
             public string name;
             public string source;
-            public bool collider, useOriginal;
+            public bool collider, useOriginal, meshCollider;
             public float x, y, z;
         }
 
         [Serializable] sealed class Surface
         {
-            public string key, map;
+            public string key, map, materialAsset;
             public float r, g, b, smooth, metal;
         }
 
@@ -44,6 +54,32 @@ namespace MeowDeep.EditorTools
                 if (!obsolete.Contains(node.name) || node.GetComponent<LocationAnchor>()) continue;
                 node.gameObject.SetActive(false);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(node.gameObject);
+            }
+
+            // A point light inside the metal housing would project its own silhouette across the room.
+            var housings = new HashSet<string>(data.lampHousings ?? Array.Empty<string>(), StringComparer.Ordinal);
+            foreach (var renderer in art.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                if (!housings.Contains(renderer.name)) continue;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            }
+
+            foreach (var source in data.lights ?? Array.Empty<Lamp>())
+            {
+                Transform node;
+                if (string.IsNullOrEmpty(source.previous))
+                {
+                    var light = new GameObject(source.name).AddComponent<Light>();
+                    node = light.transform;
+                    node.SetParent(layout, false);
+                    light.color = source.color.gamma;
+                    light.intensity = source.energy * .04f;
+                    light.range = Mathf.Clamp(Mathf.Sqrt(source.energy) * .9f, 3f, 15f);
+                }
+                else node = art.GetComponentsInChildren<Light>(true).Single(l => l.name == source.previous).transform;
+                node.position = source.position;
+                if (PrefabUtility.IsPartOfPrefabInstance(node)) PrefabUtility.RecordPrefabInstancePropertyModifications(node);
             }
 
             var interior = JamAssets.Place($"{Root}/Models/Interiors/{stem}_Interior.fbx", Vector3.zero, layout);
@@ -64,11 +100,18 @@ namespace MeowDeep.EditorTools
                 var expected = new Vector3(part.x, part.y, part.z);
                 if (Vector3.Distance(renderer.bounds.center, expected) > .18f)
                     throw new InvalidOperationException($"{stem}: {part.source} centre {renderer.bounds.center} != {expected}");
+                if (housings.Contains(renderer.name))
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.sharedMaterials = renderer.sharedMaterials.Select(material => surfaces[material.name]).ToArray();
                 GameObjectUtility.SetStaticEditorFlags(renderer.gameObject, StaticEditorFlags.BatchingStatic);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(renderer.gameObject);
 
+                if (part.meshCollider)
+                {
+                    renderer.gameObject.AddComponent<MeshCollider>().sharedMesh = mesh;
+                    continue;
+                }
                 if (!part.collider) continue;
                 var collider = renderer.gameObject.AddComponent<BoxCollider>();
                 collider.center = mesh.bounds.center;
@@ -78,6 +121,8 @@ namespace MeowDeep.EditorTools
 
         static Material MaterialFor(string stem, Surface surface)
         {
+            if (!string.IsNullOrEmpty(surface.materialAsset))
+                return JamAssets.Asset<Material>($"{Root}/Materials/Interiors/{surface.materialAsset}.mat");
             string folder = $"{Root}/Materials/Interiors";
             if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder($"{Root}/Materials", "Interiors");
             string path = $"{folder}/{stem}_{surface.key}.mat";

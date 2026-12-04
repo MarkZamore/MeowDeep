@@ -181,13 +181,29 @@ namespace MeowDeep.Tests
                 if (floor >= 5) stations = stations.Append(map.key);
                 // A puzzle pedestal may stand on a raised bank of its room.
                 var pedestal = layout.GetComponentInChildren<PuzzlePedestal>();
+                // The last artifact of the fifth floor appears on the central pedestal of the altar, amid the steps of its dais.
+                var ritual = layout.GetComponentInChildren<AltarRitual>(true);
+                Assert.AreEqual(floor == 5, ritual != null, "Only the fifth floor has the altar ritual.");
+                if (ritual)
+                {
+                    Assert.That(Vector3.Distance(map.key, ritual.ArtifactSpot), Is.LessThan(.01f));
+                    // The four artifacts from the upper floors wait on the floor of the altar hall, off the dais.
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var apart = map.parts[i] - ritual.transform.position;
+                        Assert.That(new Vector2(apart.x, apart.z).magnitude, Is.InRange(2.8f, 6f), $"Artifact {i + 1} at {map.parts[i]}");
+                        Assert.That(map.parts[i].y - map.spawns[0].y, Is.InRange(.2f, .5f), $"Artifact {i + 1} rests above the hall floor.");
+                    }
+                    Assert.That(map.parts.Take(4).Distinct().Count(), Is.EqualTo(4));
+                }
                 foreach (var station in stations)
                 {
                     // Stands are solid. Look for a reachable spot within interaction range.
                     float floorHeight = pedestal && (station - pedestal.Spot).sqrMagnitude < .01f ? pedestal.transform.position.y : 0;
-                    var ground = new Vector3(station.x, floorHeight, station.z);
-                    Assert.IsTrue(Enumerable.Range(0, 12).Any(i => Reachable(
-                        ground + Quaternion.Euler(0, i * 30f, 0) * Vector3.forward * 1.2f, .25f)),
+                    var heights = ritual && (station - ritual.ArtifactSpot).sqrMagnitude < .01f
+                        ? new[] { 0f, .15f, .3f, .45f } : new[] { floorHeight };
+                    Assert.IsTrue(heights.Any(height => Enumerable.Range(0, 12).Any(i => Reachable(
+                        new Vector3(station.x, height, station.z) + Quaternion.Euler(0, i * 30f, 0) * Vector3.forward * 1.2f, .25f))),
                         $"Station approach at {station} in {name}");
                 }
                 Assert.GreaterOrEqual(map.enemySpawns.Distinct().Count(), 5);

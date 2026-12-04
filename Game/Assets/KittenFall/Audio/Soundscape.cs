@@ -267,6 +267,9 @@ namespace MeowDeep
             ConfigureWorld(source, 0, 1.5f, 14f);
             return source;
         }
+        // The altar ritual of the fifth floor: "wake" when the five artifacts rise, "word" for a new word,
+        // "miss" for a mistake and "done" when the last artifact appears.
+        public static void Ritual(string cue, Vector3 p) => World("ritual-" + cue, p + Vector3.up * .6f, .95f, 3f, 26f);
 
         // A shopkeeper's voiced line from their head; a new line cuts off the previous one. Returns the clip length.
         public static float MerchantVoice(string path, Vector3 pos)
