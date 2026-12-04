@@ -155,7 +155,7 @@ namespace MeowDeep
                     Text(box,line,19,Paper,TextAnchor.MiddleCenter,true);
                 }
             }
-            const float pad=28;
+            const float pad=HotbarPadding;
             var meter=new Rect(pad,h-pad-80,282,80);
             Box(meter,Glass); Box(new Rect(meter.x,meter.y,3,meter.height),Brass);
             float left=meter.x+14, right=meter.xMax-14;
@@ -271,9 +271,12 @@ namespace MeowDeep
             }
         }
 
+        const float HotbarPadding = 28, SlotSide = 64;
+        static float QuickSlotCaptionTop(float height) => height - HotbarPadding - SlotSide - 30;
+
         void QuickSlots(float w,float h,float pad)
         {
-            const float side=64, gap=12;
+            const float side=SlotSide, gap=12;
             float total=Hotbar.Size*side+(Hotbar.Size-1)*gap;
             float x=canvas.center.x-total/2, y=h-pad-side;
             for(int slot=1;slot<=Hotbar.Size;slot++)
@@ -295,7 +298,7 @@ namespace MeowDeep
             string selected=Hotbar.Item(Hotbar.Selected);
             string caption=Time.unscaledTime<notifyUntil&&!string.IsNullOrEmpty(notice)?notice:
                 Hotbar.Selected==Hotbar.Hands?"Руки":string.IsNullOrEmpty(selected)?"Пусто":LootKinds.Label(selected);
-            Text(new Rect(canvas.center.x-200,y-30,400,26),caption,16,Muted,TextAnchor.MiddleCenter);
+            Text(new Rect(canvas.center.x-200,QuickSlotCaptionTop(h),400,26),caption,16,Muted,TextAnchor.MiddleCenter);
         }
         // A small brass key: a ring on the left, the shaft and two teeth on the right.
         static void KeyIcon(Rect r)

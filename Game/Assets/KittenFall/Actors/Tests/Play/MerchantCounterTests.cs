@@ -99,6 +99,8 @@ namespace MeowDeep.Tests
                 yield return new WaitForFixedUpdate();
                 Physics.SyncTransforms();
 
+                if (floor != 0)
+                    yield return Until(() => GameScreen.MerchantSubtitle != null, "visible rat greets the local buyer", 2);
                 yield return CheckSellerAndCapture(floor == 0 ? "CatSeller" : "MouseSeller", shops[0]);
                 var target = shops[0].GetComponentInChildren<Collider>();
                 Assert.NotNull(target, $"{Scene}: shop collider");
@@ -106,6 +108,24 @@ namespace MeowDeep.Tests
                 Assert.AreEqual(shops[0], CrewMotion.Aim(Buyer), $"{Scene}: customer ray from {CrewMotion.Eyes(Buyer)} to {target.bounds.center}");
                 yield return Tap(Key.E);
                 yield return Until(() => GameScreen.CurrentPage == "Shop" && !string.IsNullOrEmpty(GameScreen.CurrentFocus), "open catalog with E");
+
+                string greeting = GameScreen.MerchantSubtitle;
+                Assert.IsNotEmpty(greeting, Scene + " opening subtitle");
+                yield return Tap(Key.Escape);
+                Assert.AreEqual("Play", GameScreen.CurrentPage);
+                Assert.IsNotEmpty(GameScreen.MerchantSubtitle);
+                Assert.AreNotEqual(greeting, GameScreen.MerchantSubtitle);
+                yield return Tap(Key.E);
+                yield return Until(() => GameScreen.CurrentPage == "Shop", "reopen shop");
+                Assert.AreNotEqual(greeting, GameScreen.MerchantSubtitle);
+                for (int i = 0; i <= ShopCatalog.Items.Length && GameScreen.CurrentFocus != "back"; i++)
+                    yield return Tap(Key.DownArrow);
+                Assert.AreEqual("back", GameScreen.CurrentFocus);
+                yield return Tap(Key.Enter);
+                Assert.AreEqual("Play", GameScreen.CurrentPage);
+                Assert.IsNotEmpty(GameScreen.MerchantSubtitle);
+                yield return Tap(Key.E);
+                yield return Until(() => GameScreen.CurrentPage == "Shop", "open after Close button");
 
                 yield return CheckOrders(approach);
                 Assert.AreEqual("Shop", GameScreen.CurrentPage);
@@ -122,6 +142,7 @@ namespace MeowDeep.Tests
                     Buyer.velocity = Vector3.zero;
                 }
                 yield return Ready("Floor" + (floor + 1));
+                Assert.IsNull(GameScreen.MerchantSubtitle, "Previous merchant subtitle survived travel");
                 Assert.AreEqual("Play", GameScreen.CurrentPage, "Leave the shop window on floor transition.");
             }
             Assert.That(Shops(), Is.Empty, "Barracks shop stations");
