@@ -55,6 +55,7 @@ namespace MeowDeep.EditorTools
                     }
                 }
                 if (door > 31 || socket != (floor == 5 ? 5 : 0)) throw new InvalidOperationException(art.name);
+                if (floor <= 4) MerchantPlacement.PlaceFloor(root.transform, art.transform, floor);
                 if (floor == 3)
                 {
                     // The control panel stands inside the enclosed lift bay. The receiver faces its approach.

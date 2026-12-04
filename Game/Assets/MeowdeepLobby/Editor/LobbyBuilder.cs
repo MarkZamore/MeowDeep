@@ -121,6 +121,7 @@ namespace Meowdeep.LobbyArt.Editor
                 }
 
                 if (spawns.childCount != 6) throw new InvalidOperationException("Expected six spawns.");
+                MeowDeep.EditorTools.MerchantPlacement.PlaceLobby(holder.transform);
                 var prefab = PrefabUtility.SaveAsPrefabAsset(holder, PrefabPath);
                 if (prefab == null) throw new InvalidOperationException("Failed to save lobby prefab.");
                 AssetDatabase.SaveAssets();
