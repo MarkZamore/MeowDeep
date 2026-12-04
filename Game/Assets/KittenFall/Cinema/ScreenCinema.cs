@@ -23,6 +23,8 @@ namespace MeowDeep
         GUIStyle subtitleStyle;
         GUIStyle skipStyle;
         int caption = -1;
+        AudioSource narrator;
+        bool narrationPending;
         static readonly (string text, float seconds)[] Intro = {
             ("Давным-давно, когда мир ещё помнил первые чудеса, на земле соседствовали два королевства: светлое королевство котов, живущее магией и технологиями, и мрачное королевство крыс, тлеющее в дыму, нужде и старой зависти, что копилась годами.", 15f),
             ("Однажды, движимые этой завистью, крысиные лазутчики тайком прокрались в кошачьи владения и выкрали древние свитки и сияющие кристаллы.", 8.5f),
@@ -61,6 +63,7 @@ namespace MeowDeep
             if (active && canSkip && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             {
                 skip = true;
+                if (narrator) narrator.Stop();
                 consumedFrame = Time.frameCount;
             }
         }
@@ -112,6 +115,9 @@ namespace MeowDeep
             if (arrival) arrival.Restore();
             arrival = null;
             active = canSkip = skip = false;
+            caption = -1;
+            narrationPending = false;
+            if (narrator) narrator.Stop();
             first = second = null; title = ""; veil = blend = 0;
             consumedFrame = Time.frameCount;
         }
@@ -149,6 +155,35 @@ namespace MeowDeep
             yield return Animate(.7f,t=>veil=1-t);
             ResetView();
         }
+        AudioClip[] LoadNarration()
+        {
+            if (!narrator)
+            {
+                narrator = gameObject.AddComponent<AudioSource>();
+                narrator.playOnAwake = false;
+                narrator.spatialBlend = 0;
+                narrator.bypassReverbZones = true;
+            }
+            narrator.outputAudioMixerGroup = Soundscape.VoiceGroup;
+            var clips = new AudioClip[Intro.Length];
+            for (int i = 0; i < clips.Length; i++)
+            {
+                string path = $"MeowCinema/Voice/Intro{i + 1}";
+                clips[i] = Resources.Load<AudioClip>(path);
+                if (!clips[i]) Debug.LogWarning($"Missing intro narration: {path}", this);
+            }
+            return clips;
+        }
+
+        void ShowCaption(int index, AudioClip[] clips)
+        {
+            if (skip || caption == index) return;
+            caption = index;
+            narrator.Stop();
+            narrator.clip = clips[index];
+            narrationPending = narrator.clip != null;
+        }
+
         IEnumerator Sequence(bool finale, Action arrived)
         {
             canSkip = true;
@@ -157,6 +192,7 @@ namespace MeowDeep
             var slides = new Texture2D[finale ? 2 : Intro.Length];
             for (int i = 0; i < slides.Length; i++)
                 slides[i] = Resources.Load<Texture2D>($"MeowCinema/{story}{i + 1}");
+            AudioClip[] narration = finale ? null : LoadNarration();
             AsyncOperation lobby = null;
             if (finale)
             {
@@ -166,7 +202,7 @@ namespace MeowDeep
                 yield return Animate(Fade,t=>veil=t,true);
             }
             first = slides[0];
-            caption = finale ? -1 : 0;
+            if (!finale) ShowCaption(0, narration);
             yield return Animate(Fade,t=>veil=1-t,true);
             yield return Animate(finale ? Slide : Intro[0].seconds,_=>{},true);
             for (int i = 1; i < slides.Length && !skip; i++)
@@ -174,7 +210,7 @@ namespace MeowDeep
                 second = slides[i];
                 yield return Animate(Cross,t=>{
                     blend = t;
-                    if (!finale && t >= .5f) caption = i;
+                    if (!finale && t >= .5f) ShowCaption(i, narration);
                 },true);
                 first = second;
                 second = null;
@@ -183,6 +219,7 @@ namespace MeowDeep
             }
             yield return Animate(Fade,t=>veil=t,true);
             first = second = null;
+            if (!finale) narrator.Stop();
             if (finale)
             {
                 if (lobby != null && !lobby.isDone) yield return lobby;
@@ -217,6 +254,11 @@ namespace MeowDeep
                 GUI.Label(new Rect(box.x+offset,box.y+offset,width,height),line,subtitleStyle);
                 GUI.color = Color.white;
                 GUI.Label(box,line,subtitleStyle);
+                if (narrationPending && !skip && veil < 1 && Event.current.type == EventType.Repaint)
+                {
+                    narrationPending = false;
+                    narrator.Play();
+                }
                 skipStyle ??= new GUIStyle(subtitleStyle) { alignment = TextAnchor.UpperRight, wordWrap = false };
                 skipStyle.fontSize = Mathf.Max(12, subtitleStyle.fontSize * 3 / 4);
                 const string hint = "Нажмите ESC, чтобы пропустить";
