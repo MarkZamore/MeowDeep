@@ -21,7 +21,8 @@ namespace MeowDeep
             var fur = furs != null && index < furs.Length ? furs[index] : Color.white;
             foreach (var renderer in body)
                 if (Array.IndexOf(coats, renderer.sharedMaterial) >= 0) Apply(renderer, coat, fur);
-            foreach (var renderer in reaches.Surfaces()) Apply(renderer, coat, fur);
+            if (reaches)
+                foreach (var renderer in reaches.Surfaces()) Apply(renderer, coat, fur);
         }
 
         void Apply(Renderer renderer, Material coat, Color fur)

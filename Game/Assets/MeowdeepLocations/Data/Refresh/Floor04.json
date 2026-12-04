@@ -1,0 +1,1059 @@
+{
+  "floor": 4,
+  "objects": [
+    {
+      "name": "F04_Pit1_Base",
+      "source": "F04_Pit1_Base",
+      "parent": "Pit Beds",
+      "existing": true,
+      "role": "static",
+      "collider": "mesh",
+      "walkable": false,
+      "active": true,
+      "collection": "Провал • верхний",
+      "sourceMaterials": [
+        "Стоки • мутная зеленоватая вода"
+      ],
+      "centerBlender": [
+        -4.32014,
+        11.205,
+        -6.31
+      ],
+      "center": [
+        4.32014,
+        -6.31,
+        -11.205
+      ],
+      "size": [
+        4.986425,
+        1.8,
+        5.844999
+      ],
+      "position": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "positionBlender": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "materials": [
+        "F04_U00_Glass270"
+      ]
+    },
+    {
+      "name": "F04_Pit2_Base",
+      "source": "F04_Pit2_Base",
+      "parent": "Pit Beds",
+      "existing": true,
+      "role": "static",
+      "collider": "mesh",
+      "walkable": false,
+      "active": true,
+      "collection": "Провал • нижний",
+      "sourceMaterials": [
+        "Стоки • мутная зеленоватая вода"
+      ],
+      "centerBlender": [
+        -2.85,
+        -16.800001,
+        -6.31
+      ],
+      "center": [
+        2.85,
+        -6.31,
+        16.800001
+      ],
+      "size": [
+        4.175,
+        1.8,
+        5.855
+      ],
+      "position": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "positionBlender": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "materials": [
+        "F04_U00_Glass270"
+      ]
+    },
+    {
+      "name": "F04_edit_001",
+      "source": "Chalice.003",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "Масляный фонарь • медовая латунь • фактура.005",
+        "Читальня • старое золото тиснения.005"
+      ],
+      "centerBlender": [
+        -5.413901,
+        -5.925585,
+        0.85263
+      ],
+      "center": [
+        5.413901,
+        0.85263,
+        5.925585
+      ],
+      "size": [
+        0.106519,
+        0.167,
+        0.112
+      ],
+      "position": [
+        5.413901,
+        0.76913,
+        5.925585
+      ],
+      "positionBlender": [
+        -5.413901,
+        -5.925585,
+        0.76913
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_002",
+      "source": "Cube",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "Scene Collection",
+      "sourceMaterials": [
+        "Стоки • мутная зеленоватая вода"
+      ],
+      "centerBlender": [
+        -2.711956,
+        11.222153,
+        -3.773208
+      ],
+      "center": [
+        2.711956,
+        -3.773208,
+        -11.222153
+      ],
+      "size": [
+        1.598838,
+        6.915303,
+        5.470363
+      ],
+      "position": [
+        2.724437,
+        -1.314835,
+        -11.280169
+      ],
+      "positionBlender": [
+        -2.724437,
+        11.280169,
+        -1.314835
+      ],
+      "materials": [
+        "F04_U00_Glass270"
+      ]
+    },
+    {
+      "name": "F04_edit_003",
+      "source": "Cube.001",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "Scene Collection",
+      "sourceMaterials": [
+        "Стоки • мутная зеленоватая вода"
+      ],
+      "centerBlender": [
+        -5.909854,
+        11.249624,
+        -3.705516
+      ],
+      "center": [
+        5.909854,
+        -3.705516,
+        -11.249624
+      ],
+      "size": [
+        1.598838,
+        6.915303,
+        5.470363
+      ],
+      "position": [
+        5.922335,
+        -1.247142,
+        -11.30764
+      ],
+      "positionBlender": [
+        -5.922335,
+        11.30764,
+        -1.247142
+      ],
+      "materials": [
+        "F04_U00_Glass270"
+      ]
+    },
+    {
+      "name": "F04_edit_004",
+      "source": "Cube.002",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "Scene Collection",
+      "sourceMaterials": [
+        "Стоки • мутная зеленоватая вода"
+      ],
+      "centerBlender": [
+        -0.820047,
+        -16.884613,
+        -3.798634
+      ],
+      "center": [
+        0.820047,
+        -3.798634,
+        16.884613
+      ],
+      "size": [
+        0.197613,
+        6.927519,
+        5.321172
+      ],
+      "position": [
+        0.820047,
+        -1.334874,
+        17.103861
+      ],
+      "positionBlender": [
+        -0.820047,
+        -17.103861,
+        -1.334874
+      ],
+      "materials": [
+        "F04_U00_Glass270"
+      ]
+    },
+    {
+      "name": "F04_edit_005",
+      "source": "Cube.003",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "Scene Collection",
+      "sourceMaterials": [
+        "Стоки • мутная зеленоватая вода"
+      ],
+      "centerBlender": [
+        -4.821082,
+        -16.724264,
+        -3.811872
+      ],
+      "center": [
+        4.821082,
+        -3.811872,
+        16.724264
+      ],
+      "size": [
+        0.197613,
+        6.927519,
+        5.321172
+      ],
+      "position": [
+        4.821082,
+        -1.348112,
+        16.943512
+      ],
+      "positionBlender": [
+        -4.821082,
+        -16.943512,
+        -1.348112
+      ],
+      "materials": [
+        "F04_U00_Glass270"
+      ]
+    },
+    {
+      "name": "F04_edit_006",
+      "source": "DresserLow.002",
+      "parent": "",
+      "existing": false,
+      "role": "static",
+      "collider": "mesh",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "Читальня • столярный орех • патина.007",
+        "Служебный ход • дуб • патина.007",
+        "Служебный ход • светлый дуб • патина.002",
+        "DP_Iron • патина.007",
+        "DP_Iron_Facet • патина.002",
+        "Служебный ход • стёртая сталь • патина.007"
+      ],
+      "centerBlender": [
+        -5.5239,
+        -5.981898,
+        0.361077
+      ],
+      "center": [
+        5.5239,
+        0.361077,
+        5.981898
+      ],
+      "size": [
+        2.878842,
+        0.811894,
+        0.847165
+      ],
+      "position": [
+        5.5239,
+        -0.04487,
+        5.995585
+      ],
+      "positionBlender": [
+        -5.5239,
+        -5.995585,
+        -0.04487
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_007",
+      "source": "HerbJar.003",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "Алхимия • выдувное стекло.003",
+        "Мастерская • пробка.001",
+        "Служебный ход • пенька.003",
+        "Служебный ход • шалфейный лист.003"
+      ],
+      "centerBlender": [
+        -5.083899,
+        -6.075585,
+        0.86923
+      ],
+      "center": [
+        5.083899,
+        0.86923,
+        6.075585
+      ],
+      "size": [
+        0.132712,
+        0.2002,
+        0.137108
+      ],
+      "position": [
+        5.083899,
+        0.76913,
+        6.075585
+      ],
+      "positionBlender": [
+        -5.083899,
+        -6.075585,
+        0.76913
+      ],
+      "materials": [
+        "F04_U00_Glass270",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_008",
+      "source": "HerbalBottle.003",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "Стоки • зелёное сигнальное стекло.002",
+        "Мастерская • пробка.001",
+        "Декор • гербарная этикетка.001",
+        "Арсенал • пергамент.002"
+      ],
+      "centerBlender": [
+        -5.243889,
+        -6.08547,
+        0.89813
+      ],
+      "center": [
+        5.243889,
+        0.89813,
+        6.08547
+      ],
+      "size": [
+        0.10679,
+        0.258,
+        0.111591
+      ],
+      "position": [
+        5.243899,
+        0.76913,
+        6.085585
+      ],
+      "positionBlender": [
+        -5.243899,
+        -6.085585,
+        0.76913
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_009",
+      "source": "OpenCodex.001",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "Читальня • мареновое сукно.007",
+        "Читальня • пожелтевший обрез.002",
+        "Декор • гравюра западных ворот.002",
+        "Декор • путевые записи.002",
+        "Читальня • кожа старых переплётов.001"
+      ],
+      "centerBlender": [
+        -6.12876,
+        -5.944898,
+        0.814644
+      ],
+      "center": [
+        6.12876,
+        0.814644,
+        5.944898
+      ],
+      "size": [
+        0.565475,
+        0.091029,
+        0.527437
+      ],
+      "position": [
+        6.1239,
+        0.76913,
+        5.975585
+      ],
+      "positionBlender": [
+        -6.1239,
+        -5.975585,
+        0.76913
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_010",
+      "source": "Satchel.001",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "детали • ременная кожа.003",
+        "Читальня • кожа старых переплётов.001",
+        "Масляный фонарь • медовая латунь • фактура.005",
+        "Читальня • льняная нить.004"
+      ],
+      "centerBlender": [
+        -4.571111,
+        -5.929763,
+        0.913045
+      ],
+      "center": [
+        4.571111,
+        0.913045,
+        5.929763
+      ],
+      "size": [
+        0.43968,
+        0.28783,
+        0.285668
+      ],
+      "position": [
+        4.573901,
+        0.76913,
+        5.945586
+      ],
+      "positionBlender": [
+        -4.573901,
+        -5.945586,
+        0.76913
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_011",
+      "source": "ЛАВКА • эмаль.001",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "Читальня • старое золото тиснения.004",
+        "MAT_Teal"
+      ],
+      "centerBlender": [
+        -5.5239,
+        -5.550835,
+        0.47513
+      ],
+      "center": [
+        5.5239,
+        0.47513,
+        5.550835
+      ],
+      "size": [
+        1.09,
+        0.29,
+        0.1065
+      ],
+      "position": [
+        5.5239,
+        0.47513,
+        5.566585
+      ],
+      "positionBlender": [
+        -5.5239,
+        -5.566585,
+        0.47513
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_012",
+      "source": "ЛАВКА.001",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "DP_Wax_Light.002"
+      ],
+      "centerBlender": [
+        -5.524015,
+        -5.503585,
+        0.47452
+      ],
+      "center": [
+        5.524015,
+        0.47452,
+        5.503585
+      ],
+      "size": [
+        0.498873,
+        0.085389,
+        0.0
+      ],
+      "position": [
+        5.5239,
+        0.47513,
+        5.503585
+      ],
+      "positionBlender": [
+        -5.5239,
+        -5.503585,
+        0.47513
+      ],
+      "materials": [
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_013",
+      "source": "Лавка • полосатый полог.001",
+      "parent": "",
+      "existing": false,
+      "role": "static",
+      "collider": "mesh",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "Читальня • старое золото тиснения.004",
+        "Читальня • мареновое сукно.006",
+        "Читальня • льняная нить.003"
+      ],
+      "centerBlender": [
+        -5.5254,
+        -7.046085,
+        2.759969
+      ],
+      "center": [
+        5.5254,
+        2.759969,
+        7.046085
+      ],
+      "size": [
+        3.323,
+        0.809679,
+        2.699
+      ],
+      "position": [
+        9.5439,
+        -0.04487,
+        3.565585
+      ],
+      "positionBlender": [
+        -9.5439,
+        -3.565585,
+        -0.04487
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_014",
+      "source": "Лавка • резная стойка.002",
+      "parent": "",
+      "existing": false,
+      "role": "static",
+      "collider": "mesh",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "Служебный ход • старая оковка.001",
+        "Служебный ход • дуб.001",
+        "Читальня • старое золото тиснения.004"
+      ],
+      "centerBlender": [
+        -4.013899,
+        -5.795585,
+        1.39013
+      ],
+      "center": [
+        4.013899,
+        1.39013,
+        5.795585
+      ],
+      "size": [
+        0.189429,
+        2.87,
+        0.189429
+      ],
+      "position": [
+        4.013899,
+        -0.04487,
+        5.795585
+      ],
+      "positionBlender": [
+        -4.013899,
+        -5.795585,
+        -0.04487
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_015",
+      "source": "Лавка • резная стойка.003",
+      "parent": "",
+      "existing": false,
+      "role": "static",
+      "collider": "mesh",
+      "walkable": false,
+      "active": true,
+      "collection": "06 • Лавка снаряжения",
+      "sourceMaterials": [
+        "Служебный ход • старая оковка.001",
+        "Служебный ход • дуб.001",
+        "Читальня • старое золото тиснения.004"
+      ],
+      "centerBlender": [
+        -7.003901,
+        -5.795585,
+        1.39013
+      ],
+      "center": [
+        7.003901,
+        1.39013,
+        5.795585
+      ],
+      "size": [
+        0.189429,
+        2.87,
+        0.189429
+      ],
+      "position": [
+        7.003901,
+        -0.04487,
+        5.795585
+      ],
+      "positionBlender": [
+        -7.003901,
+        -5.795585,
+        -0.04487
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_edit_017",
+      "source": "Штормовой фонарь • 05.003",
+      "parent": "",
+      "existing": false,
+      "role": "detail",
+      "collider": "none",
+      "walkable": false,
+      "active": true,
+      "collection": "Настенные светильники",
+      "sourceMaterials": [
+        "Светильники • воронёное железо • фактура",
+        "Светильники • патинированная медь • фактура",
+        "Светильники • гранёное стекло • фактура"
+      ],
+      "centerBlender": [
+        -3.196093,
+        -6.004896,
+        2.812012
+      ],
+      "center": [
+        3.196093,
+        2.812012,
+        6.004896
+      ],
+      "size": [
+        0.677004,
+        0.828141,
+        0.364009
+      ],
+      "position": [
+        2.92259,
+        2.857941,
+        6.004896
+      ],
+      "positionBlender": [
+        -2.92259,
+        -6.004896,
+        2.857941
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Glass690"
+      ]
+    },
+    {
+      "name": "F04_static_0263",
+      "source": "Мост 03 • Фильтрационная галерея",
+      "parent": "",
+      "existing": true,
+      "role": "floor",
+      "collider": "mesh",
+      "walkable": true,
+      "active": true,
+      "collection": "Стоки • русло и мосты",
+      "sourceMaterials": [
+        "Стоки • мостовая доска",
+        "Стоки • опорный песчаник",
+        "Стоки • чугун водоспусков"
+      ],
+      "centerBlender": [
+        -2.829011,
+        -17.00177,
+        -0.125
+      ],
+      "center": [
+        2.829011,
+        -0.125,
+        17.00177
+      ],
+      "size": [
+        16.166248,
+        1.63,
+        2.759631
+      ],
+      "position": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "positionBlender": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    },
+    {
+      "name": "F04_static_0265",
+      "source": "Мост 05 • Западный рукав",
+      "parent": "",
+      "existing": true,
+      "role": "floor",
+      "collider": "mesh",
+      "walkable": true,
+      "active": true,
+      "collection": "Стоки • русло и мосты",
+      "sourceMaterials": [
+        "Стоки • мостовая доска",
+        "Стоки • опорный песчаник",
+        "Стоки • чугун водоспусков"
+      ],
+      "centerBlender": [
+        -3.895449,
+        10.329268,
+        -0.125
+      ],
+      "center": [
+        3.895449,
+        -0.125,
+        -10.329268
+      ],
+      "size": [
+        17.235714,
+        1.63,
+        5.749794
+      ],
+      "position": [
+        -0.0,
+        0.0,
+        -0.0
+      ],
+      "positionBlender": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "materials": [
+        "F04_U00_Opaque",
+        "F04_U00_Opaque",
+        "F04_U00_Opaque"
+      ]
+    }
+  ],
+  "poses": [
+    {
+      "name": "F04_static_0356",
+      "source": "Подъёмная решётка • 04.09",
+      "delta": [
+        1.0,
+        0.0,
+        0.0,
+        -11.003743,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        -5.638918,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "centerBlender": [
+        5.407471,
+        -1.914743,
+        0.779999
+      ],
+      "center": [
+        -5.407471,
+        0.779999,
+        1.914743
+      ],
+      "size": [
+        2.972546,
+        1.56,
+        1.037953
+      ],
+      "position": [
+        -5.403743,
+        -0.0,
+        2.032746
+      ],
+      "positionBlender": [
+        5.403743,
+        -2.032746,
+        -0.0
+      ]
+    },
+    {
+      "name": "F04_light_0435",
+      "source": "Свет • Штормовой фонарь • 04.2",
+      "delta": [
+        1.0,
+        0.0,
+        0.0,
+        -11.003743,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        -5.638919,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "position": [
+        -5.403743,
+        1.944,
+        1.986081
+      ],
+      "positionBlender": [
+        5.403743,
+        -1.986081,
+        1.944
+      ]
+    },
+    {
+      "name": "F04_static_0647",
+      "source": "Штормовой фонарь • 04.2",
+      "delta": [
+        1.0,
+        0.0,
+        0.0,
+        -11.003743,
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        -5.638919,
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "centerBlender": [
+        5.403743,
+        -2.402579,
+        2.11407
+      ],
+      "center": [
+        -5.403743,
+        2.11407,
+        2.402579
+      ],
+      "size": [
+        0.364009,
+        0.828141,
+        0.677004
+      ],
+      "position": [
+        -5.403743,
+        2.16,
+        2.676081
+      ],
+      "positionBlender": [
+        5.403743,
+        -2.676081,
+        2.16
+      ]
+    }
+  ],
+  "lights": [
+    {
+      "name": "F04_light_016",
+      "source": "Свет • Штормовой фонарь • 05.003",
+      "parent": "",
+      "position": [
+        3.612591,
+        2.641941,
+        6.004896
+      ],
+      "color": [
+        0.25999999046325684,
+        0.8700000047683716,
+        0.36000001430511475
+      ],
+      "energy": 49.279998779296875,
+      "radius": 0.20000000298023224,
+      "range": 5.199999809265137,
+      "instanced": false
+    }
+  ],
+  "removed": []
+}

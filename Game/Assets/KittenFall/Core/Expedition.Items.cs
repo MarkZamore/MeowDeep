@@ -343,6 +343,27 @@ namespace MeowDeep
             CrewMotion.Noise(at, Mathf.Clamp(speed * 1.6f, 3f, ActorTuning.DropNoise));
         }
 
+        // Store the cushion contact and facing in the snapshot so a guest can place each fused relic independently.
+        static void SeatRelic(Relic relic, Station socket)
+        {
+            relic.position = socket.transform.position;
+            if (socket.TryGetComponent<Renderer>(out var cushion))
+            {
+                var bounds = cushion.bounds;
+                relic.position = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+            }
+            relic.rotation = Quaternion.identity;
+            var map = socket.GetComponentInParent<WorldMap>();
+            if (!map || map.sockets.Length < 2) return;
+            var center = Vector3.zero;
+            foreach (var point in map.sockets) center += point;
+            var outward = Vector3.ProjectOnPlane(relic.position - center / map.sockets.Length, Vector3.up).normalized;
+            if (outward == Vector3.zero) return;
+            // The face is local -Z. Leave room for the seal on the inner side of the cushion.
+            relic.position += outward * .08f;
+            relic.rotation = Quaternion.LookRotation(-outward, Vector3.up);
+        }
+
         public void Interact(string id)
         {
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning) return;
@@ -390,8 +411,13 @@ namespace MeowDeep
                     UseIncubator(actor, target.GetComponentInParent<Incubator>());
                     break;
                 case StationKind.Socket:
-                    if (RelicRules.Fuse(State, actor, Item(actor.held), target.index, ref State.fusedParts))
-                    { actor.carryElapsed = 0; BroadcastSoon(); }
+                    var held = Item(actor.held);
+                    if (RelicRules.Fuse(State, actor, held, target.index, ref State.fusedParts))
+                    {
+                        SeatRelic(held, target);
+                        actor.carryElapsed = 0;
+                        BroadcastSoon();
+                    }
                     break;
                 case StationKind.HandIn:
                     if (KeyRules.Unlocked(State) && RelicRules.Offer(State, actor, Item(actor.held)))

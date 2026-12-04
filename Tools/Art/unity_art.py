@@ -81,9 +81,10 @@ Material:
     return asset_id(mat)
 
 mapping={k:surface(k,*v) for k,v in PALETTE.items()}
-paths=[ASSETS/"MeowArt/Models"/f"{name}.fbx" for name in ("Watcher","Relics")]
+paths=[ASSETS/"MeowArt/Models"/f"{name}.fbx" for name in ("Watcher","FinalKey")]
 for path in paths:
-    entries="".join(f"  - first:\n      type: UnityEngine:Material\n      assembly: UnityEngine.CoreModule\n      name: {name}\n    second: {{fileID: 2100000, guid: {guid}, type: 2}}\n" for name,guid in mapping.items())
+    slots = ("Brass", "Glass", "Copper") if path.stem == "FinalKey" else mapping
+    entries="".join(f"  - first:\n      type: UnityEngine:Material\n      assembly: UnityEngine.CoreModule\n      name: {name}\n    second: {{fileID: 2100000, guid: {mapping[name]}, type: 2}}\n" for name in slots)
     rigged=path.stem == "Watcher"
     cfg=f"""ModelImporter:
   serializedVersion: 24300
