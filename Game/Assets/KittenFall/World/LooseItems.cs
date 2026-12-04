@@ -422,6 +422,7 @@ namespace MeowDeep
             }
             if (kind == LootKinds.Lantern)
                 Instantiate(Resources.Load<GameObject>("MeowDeep/ShopItems/LanternLight"), view.transform, false);
+            Soundscape.AdoptWorldSources(view);
             return view;
         }
     }

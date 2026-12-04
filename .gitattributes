@@ -9,3 +9,4 @@
 *.wav binary
 Game/Assets/MeowdeepLobby/MeowdeepLobby.fbx filter=lfs diff=lfs merge=lfs -text
 Game/Assets/MeowdeepLocations/Models/**/*.fbx filter=lfs diff=lfs merge=lfs -text
+Game/Assets/Plugins/SteamAudio/Binaries/Windows/x86_64/phonon.dll filter=lfs diff=lfs merge=lfs -text

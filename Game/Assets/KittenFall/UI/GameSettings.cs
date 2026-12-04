@@ -16,6 +16,7 @@ namespace MeowDeep
         public int windowWidth = 1280, windowHeight = 720;
         public float sensitivity = 1f, brightness = 1f;
         public float masterVolume = .85f, musicVolume = .55f, worldVolume = .85f, voiceVolume = 1f, uiVolume = .8f;
+        public bool disableBinaural;
         public int radioMode = 2;
         public string language = VoiceLexicon.Russian; // Interface language; for now it selects the voice command model.
         public bool voiceCommands = true;

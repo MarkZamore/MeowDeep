@@ -8,6 +8,7 @@
     "Unity.AI.Navigation",
     "Unity.RenderPipelines.Universal.Runtime",
     "Unity.RenderPipelines.Core.Runtime",
-    "UnityEngine.UI"
+    "UnityEngine.UI",
+    "SteamAudioUnity"
   ]
 }

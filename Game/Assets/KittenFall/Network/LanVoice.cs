@@ -59,6 +59,8 @@ namespace MeowDeep
             source.maxDistance = 20;
             source.rolloffMode = AudioRolloffMode.Linear;
             source.dopplerLevel = 0;
+            source.bypassReverbZones = true;
+            source.spatializePostEffects = true;
             source.outputAudioMixerGroup = Soundscape.VoiceGroup;
             var output = go.AddComponent<VcAudioSourceOutput>();
             output.metaVc = vc;
@@ -120,7 +122,7 @@ namespace MeowDeep
             var avatar = RadioLink.Avatar(id);
             vc.transform.position = (avatar ? avatar.position : member.position) + Vector3.up * .9f;
             var source = ((VcAudioSourceOutput)vc.audioOutput).audioSource;
-            source.spatialBlend = member.hp > 0 ? 1 : 0;
+            Soundscape.PositionVoice(source, member.hp > 0);
             source.volume = RadioLink.Volume(id);
             if (!source.outputAudioMixerGroup) source.outputAudioMixerGroup = Soundscape.VoiceGroup;
         }

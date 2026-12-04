@@ -288,7 +288,7 @@ namespace MeowDeep
         void SettingsPanel()
         {
             var p=GameSettings.Data;
-            Panel("Настройки",tab==2?747:tab==1?640:580);
+            Panel("Настройки",tab==2?747:tab==1?680:580);
             string[] titles={"Графика","Звук","Управление","Профиль"};
             int columns = inMenuColumn && panel.width < 500 ? 2 : titles.Length;
             Rect tabs = default;
@@ -324,6 +324,8 @@ namespace MeowDeep
                 Slider("voice","Голоса",p.voiceVolume,0,1,v=>{p.voiceVolume=v;Soundscape.ApplyLevels();},true);
                 Slider("world","Эффекты",p.worldVolume,0,1,v=>{p.worldVolume=v;Soundscape.ApplyLevels();},true);
                 Slider("ui","Интерфейс",p.uiVolume,0,1,v=>{p.uiVolume=v;Soundscape.ApplyLevels();},true);
+                if (WorldAcoustics.BinauralAvailable)
+                    Toggle("binaural","Объёмный звук в наушниках",!p.disableBinaural,v=>p.disableBinaural=!v);
                 string[] modes={"По голосу","По нажатию","При удержании"};
                 ActionRow("radio","Рация     "+modes[p.radioMode],()=>p.radioMode=(p.radioMode+1)%3);
                 Toggle("voicecommands","Голосовые команды",p.voiceCommands,v=>p.voiceCommands=v);

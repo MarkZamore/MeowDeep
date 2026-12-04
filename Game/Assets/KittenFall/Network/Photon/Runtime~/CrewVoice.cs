@@ -100,6 +100,8 @@ namespace MeowDeep.Cloud
             var audio = go.AddComponent<AudioSource>();
             audio.playOnAwake = false;
             audio.dopplerLevel = 0;
+            audio.bypassReverbZones = true;
+            audio.spatializePostEffects = true;
             audio.minDistance = 1.4f;
             audio.maxDistance = 20;
             audio.rolloffMode = AudioRolloffMode.Linear;
@@ -137,7 +139,7 @@ namespace MeowDeep.Cloud
             if (output.mute) return;
             var avatar = RadioLink.Avatar(owner);
             transform.position = (avatar ? avatar.position : remote.position) + Vector3.up * .9f;
-            output.spatialBlend = remote.hp > 0 ? 1 : 0;
+            Soundscape.PositionVoice(output, remote.hp > 0);
             output.volume = RadioLink.Volume(owner);
             if (!output.outputAudioMixerGroup) output.outputAudioMixerGroup = Soundscape.VoiceGroup;
         }

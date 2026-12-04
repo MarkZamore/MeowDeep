@@ -10,8 +10,8 @@ namespace MeowDeep
         readonly Transform[] cats=new Transform[3];
         readonly Vector3[] origins=new Vector3[3];
         readonly Quaternion[] facing=new Quaternion[3];
-        float reactionEnd, tilt, phase;
-        int emotion;
+        readonly Animator leadAnimator;
+        float tilt, phase;
         MenuPerformers()
         {
             for(int i=0;i<3;i++)
@@ -22,12 +22,14 @@ namespace MeowDeep
                 if (appearance) appearance.SetCoat(MenuCoats[i], cats[i].GetComponentsInChildren<Renderer>(true), null);
                 origins[i]=cats[i].localPosition; facing[i]=cats[i].localRotation;
             }
+            if (cats[0]) leadAnimator = cats[0].GetComponentInChildren<Animator>();
         }
         public static MenuPerformers Locate()=>new MenuPerformers();
         public void React(int focus)
         {
-            emotion=(focus==0 || focus==2 || focus==3)?1:focus==5?-1:0;
-            reactionEnd=emotion==0?0:Time.unscaledTime+.9f;
+            if (!leadAnimator) return;
+            string state = focus == 0 || focus == 2 || focus == 3 ? "Joy" : focus == 5 ? "Sad" : "Idle";
+            leadAnimator.CrossFadeInFixedTime(state, .12f, 0, 0f);
         }
         public void Tick(bool reactToCursor)
         {
@@ -40,21 +42,11 @@ namespace MeowDeep
                 Quaternion rotation=Quaternion.Euler(0,sway*(2.2f+i),sway*(1.4f+i*.6f));
                 if(i==0)
                 {
-                    float t=1-Mathf.Clamp01((reactionEnd-Time.unscaledTime)/.9f);
-                    if(emotion!=0 && t<1)
-                    {
-                        float curve=Mathf.Sin(t*Mathf.PI);
-                        if(emotion>0) p+=Vector3.up*(.14f*curve*Mathf.Abs(Mathf.Sin(t*Mathf.PI*2)));
-                        rotation*=Quaternion.Euler(emotion<0?17*curve:-9*curve,tilt,emotion>0?curve*7:0);
-                    }
-                    else
-                    {
-                        var m=Mouse.current;
-                        float x=m!=null?m.position.ReadValue().x/Mathf.Max(1,Screen.width):.65f;
-                        float target=reactToCursor?Mathf.Clamp((x-.64f)*65,-32,26):0;
-                        tilt=Mathf.Lerp(tilt,target,1-Mathf.Exp(-Time.unscaledDeltaTime*6));
-                        rotation*=Quaternion.Euler(0,tilt,0);
-                    }
+                    var mouse = Mouse.current;
+                    float x = mouse != null ? mouse.position.ReadValue().x / Mathf.Max(1, Screen.width) : .65f;
+                    float target = reactToCursor ? Mathf.Clamp((x - .64f) * 65, -32, 26) : 0;
+                    tilt = Mathf.Lerp(tilt, target, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 6));
+                    rotation *= Quaternion.Euler(0, tilt, 0);
                 }
                 cat.localPosition=p; cat.localRotation=facing[i]*rotation;
             }

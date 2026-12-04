@@ -42,6 +42,7 @@ namespace MeowDeep
         Texture2D charcoal, signalGrain;
         MenuPerformers performers;
         Vector2 lastMouse, pointer;
+        string hoveredHome;
         int mouseFrame = -1;
         readonly Dictionary<string,int> carried = new Dictionary<string,int>();
         public static bool OverlayOpen => instance && instance.page != ScreenPage.Play;
@@ -110,6 +111,7 @@ namespace MeowDeep
         }
         void Show(ScreenPage next)
         {
+            hoveredHome = null;
             page=next; controls.Clear();
             menuScroll = Vector2.zero;
             menuContentHeight = 0;
@@ -412,9 +414,23 @@ namespace MeowDeep
             {
                 controls.Add(new Control{id=id,rect=screenRect,click=click,change=change,isField=isField});
                 if (focused==null) { focused=id; if(isField) pendingField=id; }
+                if (page == ScreenPage.Main && id.StartsWith("home"))
+                {
+                    if (screenRect.Contains(pointer) && Mouse.current != null)
+                    {
+                        if (hoveredHome != id)
+                        {
+                            hoveredHome = id;
+                            if (focused == id) performers?.React(id[id.Length - 1] - '0');
+                            else Focus(id, false);
+                        }
+                    }
+                    else if (hoveredHome == id) hoveredHome = null;
+                    return;
+                }
                 if (capture==null && mouseFrame==Time.frameCount && pointerInside && screenRect.Contains(pointer)) Focus(id,isField);
             }
-            if (capture==null && pointerInside && rect.Contains(current.mousePosition) && (current.type==EventType.MouseDown || current.type==EventType.MouseMove))
+            if (capture==null && pointerInside && rect.Contains(current.mousePosition) && (current.type==EventType.MouseDown || (current.type==EventType.MouseMove && page!=ScreenPage.Main)))
                 Focus(id,isField);
         }
         void Button(Rect rect,string id,string value,Action action,bool home=false,Texture2D icon=null,string detail=null)

@@ -36,6 +36,9 @@ namespace MeowDeep
         CharacterController capsule;
         string mode = Patrol, victim = "", lastVisualMode;
         Vector3 clue, destination, lastProgress;
+        Vector3 lastFootPosition;
+        float footTravel;
+        int foot;
         Vector3[] corners = Array.Empty<Vector3>();
         RatSwarm rats;
         ParticleSystem stunSparks;
@@ -82,6 +85,7 @@ namespace MeowDeep
 
         void OnDisable()
         {
+            ResetFootsteps();
             if (stunSparks) stunSparks.gameObject.SetActive(false);
         }
 
@@ -156,6 +160,7 @@ namespace MeowDeep
             EnsureSkin();
             capsule.enabled = false;
             transform.SetPositionAndRotation(point + Vector3.up * .025f, Quaternion.identity);
+            ResetFootsteps();
             deployed = true;
             capsule.enabled = !Disguised;
             skin.gameObject.SetActive(!Disguised);
@@ -722,9 +727,17 @@ namespace MeowDeep
         void Update()
         {
             var session = Expedition.I;
-            if (!session || session.State.scene != gameObject.scene.name) return;
+            if (!session || session.State.scene != gameObject.scene.name)
+            {
+                ResetFootsteps();
+                return;
+            }
             string displayed = mode;
-            if (!skin || !skin.gameObject.activeSelf) return;
+            if (!skin || !skin.gameObject.activeSelf)
+            {
+                ResetFootsteps();
+                return;
+            }
             if (lastVisualMode != displayed)
             {
                 if (displayed == Stunned) animator.ResetTrigger("Attack");
@@ -736,6 +749,27 @@ namespace MeowDeep
             }
             float speed = displayed == Chase ? 2f : displayed == Investigate || displayed == Patrol && pause <= 0 ? 1f : 0f;
             animator.SetFloat("Speed", speed);
+            Vector3 position = transform.position;
+            float moved = FlatDistance(position, lastFootPosition);
+            lastFootPosition = position;
+            if (session.State.transitioning || speed <= 0f || moved > 2f)
+            {
+                footTravel = 0f;
+                return;
+            }
+            footTravel += moved;
+            const float stride = .73f;
+            if (footTravel >= stride)
+            {
+                footTravel %= stride;
+                Soundscape.EnemyStep(position, foot++);
+            }
+        }
+
+        void ResetFootsteps()
+        {
+            lastFootPosition = transform.position;
+            footTravel = 0f;
         }
 
         void LateUpdate()
