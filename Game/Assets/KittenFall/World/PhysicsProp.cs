@@ -166,7 +166,7 @@ namespace MeowDeep
             if (held || !Loose) { fallSpeed = 0f; return; }
             if (rise < -.3f) { fallSpeed = Mathf.Max(fallSpeed, -rise); return; }
             if (fallSpeed >= ActorTuning.PropFallSpeed)
-                Soundscape.PropFall(Lowest(), Mathf.Lerp(.3f, .8f, Mathf.InverseLerp(ActorTuning.PropFallSpeed, 5f, fallSpeed)));
+                Soundscape.PropFall(Lowest(), Mathf.Lerp(.25f, .6f, Mathf.InverseLerp(ActorTuning.PropFallSpeed, 5f, fallSpeed)));
             fallSpeed = 0f;
         }
 
