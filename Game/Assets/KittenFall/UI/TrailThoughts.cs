@@ -61,6 +61,8 @@ namespace MeowDeep
         static readonly string[] Plank = { "Подними доску двумя лапами, чтобы перекинуть её через пропасть.",
             "Возьми доску обеими лапами и положи её поперёк провала.", "Чтобы перенести доску к пропасти, возьмись за неё двумя лапами." };
 
+        static readonly string[] BarracksDoor = { "Кажется, дверь у лифта открылась.", "Теперь можно заглянуть за дверь у лифта.",
+            "Проверю, что за открытой дверью." };
         static readonly string[] FinalLevers = { "Надо проверить рычаги у портала.",
             "Рычаги у портала управляют узлом передачи.", "Подойду к рычагам у врат." };
 
@@ -78,6 +80,7 @@ namespace MeowDeep
             TrailTarget.Plank => Plank,
             TrailTarget.Ritual => goal.thought == 0 ? RitualStart : RitualWords,
             TrailTarget.FinalLevers => FinalLevers,
+            TrailTarget.BarracksDoor => BarracksDoor,
             _ => BridgeBank
         };
 

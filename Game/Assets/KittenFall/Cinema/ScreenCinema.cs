@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 namespace MeowDeep
 {
     [DefaultExecutionOrder(-960)]
-    public sealed class ScreenCinema : MonoBehaviour
+    public sealed partial class ScreenCinema : MonoBehaviour
     {
         const float Fade = .48f, Cross = .75f;
         static ScreenCinema instance;
@@ -42,7 +42,8 @@ namespace MeowDeep
             ("Тогда хранители поняли, что артефакт открыл выходы по всему подземелью. Они побежали в город предупредить жителей.", 14.5),
             ("Хранители понимали, что сами выпустили крыс. Теперь они взяли на себя защиту города. С артефактом, добытым в подземелье, они отправились к стенам, чтобы встретить крыс.", 21.5),
         };
-        public static bool BlocksInput => (instance && instance.active) || consumedFrame == Time.frameCount;
+        public static bool BlocksInput => (instance && instance.active) || consumedFrame == Time.frameCount ||
+            BarracksFinale.Playing(Expedition.I?.State);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -57,6 +58,7 @@ namespace MeowDeep
         }
         void OnDestroy()
         {
+            ReleaseBarracks();
             SceneManager.sceneLoaded -= Loaded;
             if (instance == this) instance = null;
         }
@@ -66,6 +68,7 @@ namespace MeowDeep
         }
         void Update()
         {
+            UpdateBarracks();
             if (active && canSkip && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             {
                 skip = true;
@@ -367,6 +370,7 @@ namespace MeowDeep
 
         void OnGUI()
         {
+            if (DrawBarracks()) return;
             if (!active)
             {
                 if (cardFloor > 0)

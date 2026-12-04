@@ -18,6 +18,7 @@ namespace MeowDeep
         internal readonly ActorPresentation Presentation = new ActorPresentation();
         Animator animator;
         ActorRagdoll ragdoll;
+        internal void PauseRagdoll(bool paused) => ragdoll?.SetPaused(paused);
         CrewReaction displayedReaction;
         Transform head, leftArm, rightArm, eyeAnchor;
         Vector3 eyeOffset;

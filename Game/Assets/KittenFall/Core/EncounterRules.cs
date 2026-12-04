@@ -51,6 +51,7 @@ namespace MeowDeep
             var random = new Random(seed);
             var candidates = new List<EnemyKind>(pools[world.floor]);
             foreach (var slot in roster) candidates.Remove(slot.kind);
+            if (BarracksFinale.Armed(world)) candidates.Remove(EnemyKind.RatKing);
             chestCount = safeChests?.Count ?? Math.Min(32, chestCount);
             if (chestCount == 0) candidates.Remove(EnemyKind.Mimic);
             var slots = new List<WatcherState>(roster);

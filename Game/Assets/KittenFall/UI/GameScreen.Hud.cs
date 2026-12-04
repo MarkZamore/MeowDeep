@@ -20,7 +20,8 @@ namespace MeowDeep
                     "Открыть дверь и начать спуск";
                 case StationKind.Shop: return "Открыть магазин";
                 case StationKind.Gate: return GateHint(local);
-                case StationKind.Door: return DoorHint();
+                case StationKind.Door:
+                    return target.TryGetComponent<FloorDoor>(out var door) && door.StoryLock ? "" : DoorHint();
                 case StationKind.Chest:
                     return ChestHint(target.index,local);
                 case StationKind.Color: return "Цвет шерсти";

@@ -20,6 +20,7 @@ namespace MeowDeep
         internal bool Selected => selected;
 
         internal void Toggle() => selected = !selected;
+        internal void TurnOff() => selected = false;
 
         protected override bool Evaluate(WorldState state, float dt) => selected;
 

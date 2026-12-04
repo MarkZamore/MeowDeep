@@ -56,12 +56,17 @@ namespace MeowDeep
         float nextMerchantCheck;
         string merchantLine;
         internal static string MerchantSubtitle => instance ? instance.merchantLine : null;
-        float lineStart, lineEnd;
+        float lineStart, lineEnd, doorLineStart, doorLineEnd;
+        bool nearBarracksDoor;
+        const string DoorThought = "Кажется мне пока сюда рано...";
+        internal static string BarracksSubtitle => instance && Time.unscaledTime < instance.doorLineEnd ? DoorThought : null;
         const float RevealTime = .7f, BounceTime = .24f, FadeTime = .18f;
 
         void EnterMerchantScene()
         {
             merchantLine = null;
+            doorLineStart = doorLineEnd = 0f;
+            nearBarracksDoor = false;
             merchantLeftEye = merchantRightEye = null;
             merchantCounter = null;
             merchantSeller = null;
@@ -135,17 +140,39 @@ namespace MeowDeep
         readonly List<Letter> letters = new List<Letter>();
         float subtitleHeight;
 
-        void LayoutSubtitle(float maxWidth)
+        void UpdateBarracksThought()
+        {
+            var state = Expedition.I?.State;
+            var map = WorldMap.Current;
+            var player = Local;
+            if (!map || state?.floor != 5 || BarracksFinale.Armed(state) || player?.CanAct != true)
+            {
+                nearBarracksDoor = false;
+                doorLineEnd = 0f;
+                return;
+            }
+            var door = FloorDoor.BarracksDoor(map.gameObject.scene);
+            bool near = door && BarracksFinale.Near(door, player.position);
+            if (near && !nearBarracksDoor && page == ScreenPage.Play && !BlocksInput)
+            {
+                doorLineStart = Time.unscaledTime;
+                doorLineEnd = doorLineStart + 3.3f;
+                nearBarracksDoor = true;
+            }
+            if (!near) nearBarracksDoor = false;
+        }
+
+        void LayoutSubtitle(string line, float maxWidth)
         {
             merchantStyle ??= new GUIStyle(plain) { fontSize = 35, alignment = TextAnchor.UpperLeft, wordWrap = false,
                 clipping = TextClipping.Overflow };
-            layoutText = merchantLine;
+            layoutText = line;
             layoutWidth = maxWidth;
             letters.Clear();
             var rows = new List<string>();
             string row = "";
             float Width(string s) => merchantStyle.CalcSize(new GUIContent(s)).x;
-            foreach (string word in merchantLine.Split(' '))
+            foreach (string word in line.Split(' '))
             {
                 string candidate = row.Length == 0 ? word : row + " " + word;
                 if (row.Length > 0 && Width(candidate) > maxWidth)
@@ -175,14 +202,16 @@ namespace MeowDeep
 
         void DrawMerchantSubtitle()
         {
-            if (Event.current.type != EventType.Repaint || merchantLine == null || DirectorConsole.HideHud ||
+            bool thought = page == ScreenPage.Play && Time.unscaledTime < doorLineEnd;
+            string line = thought ? DoorThought : merchantLine;
+            if (Event.current.type != EventType.Repaint || line == null || DirectorConsole.HideHud ||
                 (page != ScreenPage.Play && page != ScreenPage.Shop)) return;
             float width = Mathf.Min(canvas.width - 64, 760);
-            if (layoutText != merchantLine || layoutWidth != width) LayoutSubtitle(width);
+            if (layoutText != line || layoutWidth != width) LayoutSubtitle(line, width);
             float bottom = QuickSlotCaptionTop(canvas.height) - 12;
             float top = bottom - subtitleHeight;
-            float age = Time.unscaledTime - lineStart;
-            float opacity = Mathf.Clamp01((lineEnd - Time.unscaledTime) / FadeTime);
+            float age = Time.unscaledTime - (thought ? doorLineStart : lineStart);
+            float opacity = Mathf.Clamp01(((thought ? doorLineEnd : lineEnd) - Time.unscaledTime) / FadeTime);
             for (int i = 0; i < letters.Count; i++)
             {
                 float delay = (RevealTime - BounceTime) * i / Mathf.Max(1, letters.Count - 1);

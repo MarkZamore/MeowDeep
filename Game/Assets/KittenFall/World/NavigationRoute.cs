@@ -171,7 +171,7 @@ namespace MeowDeep
             usedPlank = null;
             float standHeight = goal.point.y - (goal.target == TrailTarget.Gate ? gate.NavigationOpening.extents.y - .08f : goal.lift);
             Vector3 ground = new Vector3(goal.point.x, standHeight, goal.point.z);
-            int count = goal.target == TrailTarget.Exit ? 1 : goal.target == TrailTarget.Puzzle ? 25 : 17;
+            int count = goal.target is TrailTarget.Exit or TrailTarget.BarracksDoor ? 1 : goal.target == TrailTarget.Puzzle ? 25 : 17;
             for (int i = 0; i < count; i++)
             {
                 float radius = i == 0 ? 0 : i <= 8 ? 1.1f : i <= 16 ? 1.75f : 2.6f;
@@ -192,6 +192,8 @@ namespace MeowDeep
 
         bool ApproachVisible(TrailGoal goal, Vector3 feet)
         {
+            if (goal.target == TrailTarget.BarracksDoor)
+                return FloorDoor.BarracksDoor(map.gameObject.scene) is { } door && BarracksFinale.Near(door, feet);
             if (goal.target == TrailTarget.Exit) return (feet - goal.point).sqrMagnitude < 1.1f * 1.1f;
             if (map.InPit(feet)) return false;
             if (goal.target == TrailTarget.Gate && closedGate.Contains(feet + Vector3.up * .4f)) return false;

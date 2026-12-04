@@ -394,7 +394,8 @@ namespace MeowDeep
 
         public void Damage(string id, int amount, Vector3 hitDirection, float force)
         {
-            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || amount <= 0 || !Finite(force) ||
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || BarracksFinale.Playing(State) ||
+                amount <= 0 || !Finite(force) ||
                 !Finite(hitDirection.x) || !Finite(hitDirection.y) || !Finite(hitDirection.z) ||
                 State.phase != "Dungeon") return;
             var actor = State.Find(id);

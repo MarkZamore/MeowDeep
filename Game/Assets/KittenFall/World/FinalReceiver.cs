@@ -40,6 +40,11 @@ namespace MeowDeep
 
         protected override void Switched() => readyGlow.SetActive(Active);
 
+        internal void ResetPanel()
+        {
+            foreach (var lever in levers) lever.TurnOff();
+        }
+
         internal void OpenPortal()
         {
             foreach (var effect in portalEffects)

@@ -152,6 +152,26 @@ namespace MeowDeep
             Sync(displayedSnapshot, false);
         }
 
+        internal void RetireKing(WorldState world)
+        {
+            foreach (var slot in world.watchers)
+            {
+                if (slot.kind != EnemyKind.RatKing) continue;
+                slot.deployed = false;
+                slot.ratPositions = Array.Empty<Vector3>();
+                slot.mode = slot.victim = slot.markedPlayer = "";
+            }
+            for (int i = brains.Count - 1; i >= 0; --i)
+            {
+                var brain = brains[i];
+                if (brain.Kind != EnemyKind.RatKing) continue;
+                brain.gameObject.SetActive(false);
+                Destroy(brain.gameObject);
+                brains.RemoveAt(i);
+            }
+            UpdatePrimary(world);
+        }
+
         internal void Tick(Expedition session, float dt)
         {
             var world = session.State;
@@ -162,7 +182,8 @@ namespace MeowDeep
                 retryAt = Time.time + .8f;
                 foreach (var slot in world.watchers)
                 {
-                    if (slot.deployed || !TrySpawnPoint(world, slot, out var point)) continue;
+                    if (slot.deployed || slot.kind == EnemyKind.RatKing && BarracksFinale.Armed(world) ||
+                        !TrySpawnPoint(world, slot, out var point)) continue;
                     Spawn(world, slot, point).CopyPresentationTo(slot);
                 }
             }
