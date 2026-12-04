@@ -9,7 +9,9 @@ report={}
 floors=[ROOT/"Game/Assets/MeowdeepLocations/Models"/f"Floor{i:02d}.fbx" for i in range(1,6)]
 models = ROOT / "Game/Assets/MeowArt/Models"
 artifacts = artifact_models(ROOT)
-for path in floors + artifacts + sorted(models.glob("*.fbx")):
+carry_names = ("Key", "Lantern", "Potion", "Club")
+carry = [ROOT / "Game/Assets/MeowdeepCarry/Models" / f"{name}.fbx" for name in carry_names]
+for path in floors + artifacts + carry + sorted(models.glob("*.fbx")):
     clear()
     bpy.ops.import_scene.fbx(filepath=str(path),use_anim=True)
     meshes=[o for o in bpy.context.scene.objects if o.type=="MESH"]
@@ -21,6 +23,14 @@ for path in floors + artifacts + sorted(models.glob("*.fbx")):
         model, = meshes
         assert model.name == f"MD_{path.stem}_Model", path
         assert model.data.materials.keys() == [f"MD_{path.stem}"], path
+    elif path in carry:
+        prop, = meshes
+        assert prop.name == path.stem, path
+        materials = {f"{path.stem}_Body"}
+        if path.stem == "Potion":
+            materials.add("Potion_Glass")
+        assert set(prop.data.materials.keys()) == materials, path
+        assert 0 < max(prop.dimensions) < .5, path
     elif path.stem == "FinalKey":
         key, = meshes
         assert key.name == "Relic6" and key.location.length < .00001
