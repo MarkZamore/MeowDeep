@@ -1,0 +1,85 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 12be6ba74a924bf28e45bf4b9fced965, type: 3}
+  m_Name: GuildInterface
+  m_EditorClassIdentifier:
+  panel: {r: 0.064, g: 0.053, b: 0.059, a: 1}
+  button: {r: 0.095, g: 0.078, b: 0.082, a: 0.96}
+  selected: {r: 0.31, g: 0.068, b: 0.078, a: 0.98}
+  metal: {r: 0.48, g: 0.395, b: 0.306, a: 1}
+  gold: {r: 0.88, g: 0.69, b: 0.44, a: 1}
+  ivory: {r: 0.95, g: 0.91, b: 0.82, a: 1}
+  muted: {r: 0.77, g: 0.73, b: 0.66, a: 1}
+  glass: {r: 0.07, g: 0.052, b: 0.058, a: 0.86}
+  stroke: 1
+  corner: 14
+  engraving:
+  - {x: 1, y: 0}
+  - {x: 0.48, y: 0}
+  - {x: 0, y: 0.48}
+  - {x: 0, y: 1}
+  - {x: 0.27, y: 0.74}
+  - {x: 0.27, y: 0.42}
+  - {x: 0.48, y: 0.21}
+  - {x: 0.76, y: 0.21}
+  - {x: 1, y: 0}
+  columnWidth: 0.382
+  titleBounds: {serializedVersion: 2, x: 0.043, y: 0.106, width: 0.329, height: 0.16}
+  firstButton: {serializedVersion: 2, x: 0.043, y: 0.29, width: 0.329, height: 0.078}
+  buttonSpacing: 0.093
+  mainButton: {fileID: 2800000, guid: 2640c80c373a592b843ba637402fd2ba, type: 3}
+  mainButtonFocused: {fileID: 2800000, guid: c3e6b2873d585e918baed4f72862f56d, type: 3}
+  buttonImage: {fileID: 2800000, guid: 428b05d244f65d339ace156aa59a9629, type: 3}
+  buttonFocused: {fileID: 2800000, guid: e0d834f4d5bb5ca9b5a4da9667124f0b, type: 3}
+  inputFrame: {fileID: 2800000, guid: 0eb5c0e0e8005b4ebaa31c39024fa062, type: 3}
+  inputFocused: {fileID: 2800000, guid: 223eed70bdc55708acb5d6bc26a237e4, type: 3}
+  dialogFrame: {fileID: 2800000, guid: 66ebd673aa97561f899150268a32b173, type: 3}
+  dialogFill: {fileID: 2800000, guid: 216249789a255723a96f9206cfd85d60, type: 3}
+  hudFrame: {fileID: 2800000, guid: 1546bddafd415e7da60ed701a5abdc39, type: 3}
+  roomCard: {fileID: 2800000, guid: d0927437676e5f159836f73413e339f1, type: 3}
+  lobbyLock: {fileID: 2800000, guid: 426334a548795776aeb909a1a0147ded, type: 3}
+  titleDivider: {fileID: 2800000, guid: a7e90084bf73531182c5a7ced3830c56, type: 3}
+  focusMarker: {fileID: 2800000, guid: 9d76de48d8115a86bea83f22828a27fa, type: 3}
+  sliderTrack: {fileID: 2800000, guid: 1e4326c0c17a5d8f897d4e398804d3de, type: 3}
+  sliderThumb: {fileID: 2800000, guid: 8edfe76c47905373acf0b70b889b29a0, type: 3}
+  sliderFill: {fileID: 2800000, guid: a1f1990460d75497891519fd5a51023f, type: 3}
+  meterTrack: {fileID: 2800000, guid: 88f46154d8bc5e91813bdd0865c86d29, type: 3}
+  meterFill: {fileID: 2800000, guid: 0e69f0fed8015508af082d4c9c57692c, type: 3}
+  slot: {fileID: 2800000, guid: a2eea5e505a5524681ce5c60f1299f40, type: 3}
+  slotSelected: {fileID: 2800000, guid: 20652553fd0751c2b088b6079e75a1c0, type: 3}
+  emote: {fileID: 2800000, guid: 07439a6b39895b0581da8f92119dc0d4, type: 3}
+  emoteSelected: {fileID: 2800000, guid: a1c8500dd9205755bd92aa0d2ff42cd9, type: 3}
+  controls:
+  - id: home0
+    offset: {x: 0, y: 0}
+    extraSize: {x: 0, y: 0}
+    caption:
+  - id: home1
+    offset: {x: 0, y: 0}
+    extraSize: {x: 0, y: 0}
+    caption:
+  - id: home2
+    offset: {x: 0, y: 0}
+    extraSize: {x: 0, y: 0}
+    caption:
+  - id: home3
+    offset: {x: 0, y: 0}
+    extraSize: {x: 0, y: 0}
+    caption:
+  - id: home4
+    offset: {x: 0, y: 0}
+    extraSize: {x: 0, y: 0}
+    caption:
+  - id: home5
+    offset: {x: 0, y: 0}
+    extraSize: {x: 0, y: 0}
+    caption:

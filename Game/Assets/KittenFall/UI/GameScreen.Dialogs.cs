@@ -259,12 +259,23 @@ namespace MeowDeep
             else Notify(Expedition.I.Message);
         }
 
+        static GUIStyle sliderThumbStyle;
+        static GUIStyle SliderThumbStyle => sliderThumbStyle ??= new GUIStyle(GUIStyle.none) { fixedWidth = 14, fixedHeight = 24 };
+
         void Slider(string id,string caption,float value,float low,float high,Action<float> set,bool percent=false)
         {
-            var line=Row(34);
+            var line = Row(34);
+            Theme.Adjust(id, ref line, ref caption);
             Register(id,line,null,d=>set(Mathf.Clamp(value+d*(high-low)/20,low,high)));
             Text(new Rect(line.x,line.y,line.width*.39f,line.height),caption,18,focused==id?Brass:Paper);
-            float current=GUI.HorizontalSlider(new Rect(line.x+line.width*.42f,line.center.y-6,line.width*.43f,20),value,low,high);
+            var track = new Rect(line.x + line.width*.42f, line.center.y - 12, line.width*.43f, 24);
+            float current = GUI.HorizontalSlider(track, value, low, high, GUIStyle.none, SliderThumbStyle);
+            var rail = new Rect(track.x + 7, track.center.y - 4, track.width - 14, 8);
+            float fraction = Mathf.InverseLerp(low, high, current);
+            Theme.Meter(rail, fraction, Color.white, slider: true);
+            float x = Mathf.Lerp(rail.xMin, rail.xMax, fraction);
+            GuildInterface.Draw(new Rect(x - 8, track.y, 16, 24), Theme.sliderThumb, ScaleMode.ScaleToFit);
+            if (!Theme.sliderThumb) Box(new Rect(x - 3, track.center.y - 5, 6, 10), Brass);
             if(!Mathf.Approximately(current,value)) set(current);
             string label=percent?Mathf.RoundToInt(current*100)+"%":current.ToString("0.00",CultureInfo.InvariantCulture);
             Text(new Rect(line.xMax-76,line.y,76,line.height),label,18,Muted,TextAnchor.MiddleRight);
