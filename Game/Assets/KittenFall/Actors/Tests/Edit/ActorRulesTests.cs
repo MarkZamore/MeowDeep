@@ -84,6 +84,40 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void TheWalkEasesInAndOutWithoutOvershooting()
+        {
+            const float dt = .02f;
+            var walk = Vector3.forward * ActorTuning.WalkSpeed;
+            var velocity = ActorTuning.Accelerate(Vector3.zero, walk, dt);
+            Assert.That(velocity.magnitude, Is.GreaterThan(0f).And.LessThan(ActorTuning.WalkSpeed * .3f),
+                "One step only starts the walk.");
+            float seconds = dt, previous = velocity.magnitude;
+            while (velocity != walk && seconds < 2f)
+            {
+                velocity = ActorTuning.Accelerate(velocity, walk, dt);
+                Assert.That(velocity.magnitude, Is.GreaterThanOrEqualTo(previous).And.LessThanOrEqualTo(ActorTuning.WalkSpeed));
+                previous = velocity.magnitude;
+                seconds += dt;
+            }
+            Assert.That(seconds, Is.InRange(.2f, .6f), "The full walk takes a moment, not an instant.");
+
+            seconds = 0f;
+            float halfway = -1f;
+            while (velocity != Vector3.zero && seconds < 2f)
+            {
+                velocity = ActorTuning.Accelerate(velocity, Vector3.zero, dt);
+                seconds += dt;
+                if (halfway < 0f && velocity.magnitude <= ActorTuning.WalkSpeed * .5f) halfway = seconds;
+                Assert.That(velocity.z, Is.GreaterThanOrEqualTo(0f), "Stopping never reverses the cat.");
+            }
+            Assert.That(halfway, Is.InRange(.04f, .2f), "Most of the speed goes quickly.");
+            Assert.That(seconds, Is.InRange(.25f, .8f), "The last of it settles softly.");
+
+            var back = ActorTuning.Accelerate(walk, -walk, dt);
+            Assert.That(back.z, Is.GreaterThan(0f), "A sharp turn first slows the cat down.");
+        }
+
+        [Test]
         public void LoadsInThePawsSpendStaminaAndStopItsRecovery()
         {
             Assert.Zero(ActorTuning.CarryCost(0, 40f));

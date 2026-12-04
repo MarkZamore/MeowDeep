@@ -196,5 +196,29 @@ namespace MeowDeep.Tests
             var stay = ArmRules.Tether(before, away, shoulder, far, limit);
             Assert.That(stay.z, Is.EqualTo(0f).Within(.01f));
         }
+
+        [Test]
+        public void AStepTowardsAHeldDoorPushesItAndAStepBackPullsIt()
+        {
+            var toGrip = new Vector3(0, 1.2f, .9f);
+            Assert.That(ArmRules.DoorIntent(Vector3.forward, toGrip), Is.EqualTo(1), "Walking towards the paw pushes.");
+            Assert.That(ArmRules.DoorIntent(new Vector3(.5f, 0, .8f), toGrip), Is.EqualTo(1), "A slanted step still pushes.");
+            Assert.That(ArmRules.DoorIntent(Vector3.back, toGrip), Is.EqualTo(-1), "Stepping back pulls.");
+            Assert.That(ArmRules.DoorIntent(Vector3.right, toGrip), Is.Zero, "Walking along the leaf leaves it.");
+            Assert.That(ArmRules.DoorIntent(Vector3.zero, toGrip), Is.Zero, "Standing still only holds it.");
+            Assert.That(ArmRules.DoorIntent(Vector3.forward, Vector3.up), Is.Zero, "A grip right above the cat has no way to go.");
+        }
+
+        [Test]
+        public void AShoveOpensAClosedDoorToItsSideAndClosesAnOpenOne()
+        {
+            Assert.That(FloorDoor.NextSwing(0, .3f), Is.EqualTo(1));
+            Assert.That(FloorDoor.NextSwing(0, -.3f), Is.EqualTo(-1));
+            Assert.That(FloorDoor.NextSwing(1, -.3f), Is.EqualTo(0), "A shove back closes the leaf.");
+            Assert.That(FloorDoor.NextSwing(-1, .3f), Is.EqualTo(0));
+            Assert.That(FloorDoor.NextSwing(1, .3f), Is.EqualTo(1), "A leaf open all the way stays open.");
+            Assert.That(FloorDoor.NextSwing(-1, -.3f), Is.EqualTo(-1));
+            Assert.That(FloorDoor.NextSwing(0, 0f), Is.EqualTo(0), "A shove along the leaf does not turn it.");
+        }
     }
 }

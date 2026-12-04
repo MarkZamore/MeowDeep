@@ -109,6 +109,17 @@ namespace MeowDeep
             return body && !body.isKinematic ? ArmGrip.Prop : ArmGrip.Surface;
         }
 
+        // A paw on a door leaf turns it with the walk: +1 when the cat heads towards the gripped point and pushes the
+        // leaf away, -1 when it steps back and pulls the leaf closer, 0 when it stands or walks along the leaf.
+        public static int DoorIntent(Vector3 wish, Vector3 toGrip)
+        {
+            var walk = new Vector3(wish.x, 0, wish.z);
+            var grip = new Vector3(toGrip.x, 0, toGrip.z);
+            if (walk.sqrMagnitude < .01f || grip.sqrMagnitude < .0001f) return 0;
+            float along = Vector3.Dot(walk.normalized, grip.normalized);
+            return along > .5f ? 1 : along < -.5f ? -1 : 0;
+        }
+
         // A load is held at the distance at which it was grabbed, inside the reach of the arm.
         public static float Hold(float grabbedAt, in ArmSettings s) => Mathf.Clamp(grabbedAt, s.minHold, s.length);
 
