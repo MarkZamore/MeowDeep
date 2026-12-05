@@ -379,6 +379,14 @@ namespace MeowDeep
             }
             WatchDoors(dt, striding);
             striding = false;
+            if (stunRemaining > 0)
+            {
+                stunRemaining = Mathf.Max(0, stunRemaining - dt);
+                if (stunRemaining == 0) InvestigateClue(clue);
+            }
+            else Decide(state, dt);
+
+            // Set the scouts' world poses after the king has moved or turned their parent transform.
             if (rats != null && !state.transitioning)
             {
                 string witness = rats.Tick(state.crew, dt, out var sighting);
@@ -389,13 +397,6 @@ namespace MeowDeep
                     ratReportPending = true;
                 }
             }
-            if (stunRemaining > 0)
-            {
-                stunRemaining = Mathf.Max(0, stunRemaining - dt);
-                if (stunRemaining == 0) InvestigateClue(clue);
-                return;
-            }
-            Decide(state, dt);
         }
 
         internal void CopyPresentationTo(WatcherState state)

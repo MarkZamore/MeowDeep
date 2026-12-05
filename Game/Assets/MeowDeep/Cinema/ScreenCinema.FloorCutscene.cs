@@ -153,7 +153,7 @@ namespace MeowDeep
                 floorFilmSkipStyle.normal.textColor = Color.white;
                 int pad = floorFilmSkipStyle.fontSize;
                 string action = FloorCutscene.HasVote(state, Expedition.I.LocalId)
-                    ? "Голос учтён" : "Esc — пропустить";
+                    ? "Голос учтён" : "Esc - пропустить";
                 string label = $"{action} ({FloorCutscene.CountVotes(state)}/{state.crew.Length})";
                 float width = floorFilmSkipStyle.CalcSize(new GUIContent(label)).x + pad;
                 var box = new Rect(screen.width - pad - width, pad, width, pad * 1.9f);

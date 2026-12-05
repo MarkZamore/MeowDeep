@@ -9,6 +9,11 @@ namespace MeowDeep
         public const int Count = 3;
         const float RoamSpeed = 2f, ReturnSpeed = 3.8f, SightingRadius = 1.35f, ReportDistance = .95f;
         const float Retry = .35f, GiveUpAfter = 4f;
+        const float Radius = .31f, Height = 1.08f, Eye = .55f;
+        const float StepClearance = .20f, SurfaceTolerance = .03f;
+        static readonly int Speed = Animator.StringToHash("Speed");
+        static readonly Vector3 ProbeBottom = Vector3.up * (Radius + StepClearance);
+        static readonly Vector3 ProbeTop = Vector3.up * (Height - Radius);
         static readonly int Crew = LayerMask.GetMask("Crew");
         static readonly int Cover = Physics.DefaultRaycastLayers & ~Crew;
 
@@ -41,9 +46,9 @@ namespace MeowDeep
                 body.name = "Крыса " + (i + 1);
                 var hitbox = body.gameObject.AddComponent<CapsuleCollider>();
                 var scale = body.lossyScale;
-                hitbox.radius = .15f / Mathf.Max(scale.x, scale.z);
-                hitbox.height = .40f / scale.y;
-                hitbox.center = Vector3.up * (.17f / scale.y);
+                hitbox.radius = Radius / Mathf.Max(scale.x, scale.z);
+                hitbox.height = Height / scale.y;
+                hitbox.center = Vector3.up * (.5f * hitbox.height);
                 hitbox.isTrigger = true;
                 // Keep the club hitbox in sight queries and give only player movement a solid body.
                 var collision = new GameObject("Scout body") { layer = LayerMask.NameToLayer("Ignore Raycast") };
@@ -59,16 +64,25 @@ namespace MeowDeep
 
         public void Place()
         {
+            if (!NavMesh.SamplePosition(king.position, out var ground, .5f, NavMesh.AllAreas))
+                ground.position = king.position;
             for (int i = 0; i < Count; i++)
             {
                 var scout = scouts[i];
-                var point = king.position;
-                for (int offset = 0; offset < 6; offset++)
+                var point = ground.position;
+                for (int offset = 0; offset < 12; offset++)
                 {
                     var direction = Quaternion.Euler(0f, 90f + i * 90f + offset * 60f, 0f) * king.forward;
-                    if (!NavMesh.SamplePosition(king.position + direction * 1.25f, out var spot, .65f, NavMesh.AllAreas) ||
-                        NavMesh.Raycast(king.position, spot.position, out _, NavMesh.AllAreas)) continue;
-                    if (Array.Exists(scouts, other => other != scout && (other.position - spot.position).sqrMagnitude < .3f)) continue;
+                    float distance = offset < 6 ? 1.25f : 1.85f;
+                    if (!NavMesh.SamplePosition(ground.position + direction * distance, out var spot, .45f, NavMesh.AllAreas) ||
+                        NavMesh.Raycast(ground.position, spot.position, out _, NavMesh.AllAreas) ||
+                        (spot.position - ground.position).sqrMagnitude < 1f ||
+                        Physics.CheckCapsule(spot.position + ProbeBottom, spot.position + ProbeTop, Radius, Cover,
+                            QueryTriggerInteraction.Ignore)) continue;
+                    bool occupied = false;
+                    for (int placed = 0; placed < i; placed++)
+                        occupied |= (scouts[placed].position - spot.position).sqrMagnitude < 4f * Radius * Radius;
+                    if (occupied) continue;
                     point = spot.position;
                     break;
                 }
@@ -104,8 +118,6 @@ namespace MeowDeep
             sighting = default;
             foreach (var scout in scouts)
             {
-                // The king turns independently. Restore the rat's world pose before testing the path.
-                scout.body.SetPositionAndRotation(scout.position, scout.heading);
                 var state = scout.state;
                 if (state.stunned > 0f)
                 {
@@ -126,7 +138,11 @@ namespace MeowDeep
                     }
                     state.contact = cat?.id;
                 }
-                if (dt <= 0f) continue;
+                if (dt <= 0f)
+                {
+                    scout.body.SetPositionAndRotation(scout.position, scout.heading);
+                    continue;
+                }
                 bool returning = !string.IsNullOrEmpty(state.witness);
                 if (returning && CanReport(scout))
                 {
@@ -165,7 +181,7 @@ namespace MeowDeep
                 Vector3 offset = actor.position - scout.position;
                 float distance = ActorTuning.Horizontal(offset).sqrMagnitude;
                 if (actor.hp <= 0 || Mathf.Abs(offset.y) > .4f || distance >= nearest ||
-                    Physics.Linecast(scout.position + Vector3.up * .18f, actor.position + Vector3.up * .18f,
+                    Physics.Linecast(scout.position + Vector3.up * Eye, actor.position + Vector3.up * Eye,
                         Cover, QueryTriggerInteraction.Ignore)) continue;
                 nearest = distance;
                 selected = actor;
@@ -177,8 +193,8 @@ namespace MeowDeep
         {
             var offset = king.position - scout.position;
             if (Mathf.Abs(offset.y) > .45f || offset.sqrMagnitude > ReportDistance * ReportDistance) return false;
-            var start = scout.position + Vector3.up * .18f;
-            var end = king.position + Vector3.up * .18f;
+            var start = scout.position + Vector3.up * Eye;
+            var end = king.position + Vector3.up * Eye;
             return !Physics.Linecast(start, end, out var hit, Cover, QueryTriggerInteraction.Ignore) ||
                 hit.collider.transform == king;
         }
@@ -221,14 +237,26 @@ namespace MeowDeep
                 return;
             }
             var origin = scout.position;
-            var next = Vector3.MoveTowards(origin, scout.corners[scout.corner], speed * dt);
-            if (NavMesh.SamplePosition(next, out var surface, .18f, NavMesh.AllAreas))
-                next = NavMesh.Raycast(origin, surface.position, out var edge, NavMesh.AllAreas) ? edge.position : surface.position;
+            float stride = speed * dt;
+            var next = Vector3.MoveTowards(origin, scout.corners[scout.corner], stride);
+            // A path corner can sit on a polygon seam. Follow the computed corridor and use
+            // the surface only for footing, since a new ray from the seam can hit its own edge.
+            if (!NavMesh.SamplePosition(next, out var surface, .22f, NavMesh.AllAreas) ||
+                ActorTuning.Horizontal(surface.position - next).sqrMagnitude > SurfaceTolerance * SurfaceTolerance)
+            {
+                Move(scout, origin, 0f);
+                return;
+            }
+            next = Vector3.MoveTowards(origin, surface.position, stride);
             var step = next - origin;
             if (step.sqrMagnitude > .000001f &&
-                Physics.SphereCast(origin + Vector3.up * .17f, .11f, step.normalized, out var hit,
+                Physics.CapsuleCast(origin + ProbeBottom, origin + ProbeTop, Radius, step.normalized, out var hit,
                     step.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                var door = ReachArms.DoorLeaf(hit.collider);
+                if (door) door.PushByRat(hit.point, step, origin);
                 next = origin + step.normalized * Mathf.Max(0f, hit.distance - .01f);
+            }
             Move(scout, next, (next - origin).sqrMagnitude > .000001f ? speed == ReturnSpeed ? 2f : 1f : 0f);
         }
 
@@ -238,7 +266,7 @@ namespace MeowDeep
             if (direction.sqrMagnitude > .000001f && animationSpeed > 0f) scout.heading = Quaternion.LookRotation(direction);
             scout.position = point;
             scout.body.SetPositionAndRotation(point, scout.heading);
-            scout.animator.SetFloat("Speed", animationSpeed);
+            scout.animator.SetFloat(Speed, animationSpeed);
         }
 
         public void Capture(WatcherState saved)
@@ -252,7 +280,7 @@ namespace MeowDeep
                 var state = saved.ratScouts[i] ??= new RatScoutState();
                 state.CopyFrom(source);
                 state.yaw = scouts[i].heading.eulerAngles.y;
-                state.speed = scouts[i].animator.GetFloat("Speed");
+                state.speed = scouts[i].animator.GetFloat(Speed);
             }
         }
 

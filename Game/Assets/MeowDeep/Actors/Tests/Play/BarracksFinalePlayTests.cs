@@ -132,7 +132,7 @@ namespace MeowDeep.Tests
             }
             Assert.True(GameSettings.SawBarracksInAnotherRun(nextRun),
                 $"The completed viewing was not saved. Scene {world.cutscenePhase}, timer {world.cutsceneTime:F2}, " +
-                $"frames {firstFrame}–{lastFrame}, expected run {firstRun}, actual run {world.runId}.");
+                $"frames {firstFrame}-{lastFrame}, expected run {firstRun}, actual run {world.runId}.");
             Assert.False(world.cutsceneSkipped);
 
             var profile = GameSettings.UserData;

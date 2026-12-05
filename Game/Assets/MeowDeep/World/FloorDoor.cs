@@ -55,6 +55,7 @@ namespace MeowDeep
         // The angle and spin the host simulates, and the angle a guest draws.
         float angle, spin, shown, posed = float.NaN;
         float pawSpin, bodySpin, voiceGoal = float.NaN, voiceUntil, rollAfter, brokeAt;
+        int ratShoveSide;
         int paws;
         bool broken, primed;
         readonly SpeedLoop creak = new SpeedLoop("door-creak", ActorTuning.DoorCreakQuiet, ActorTuning.DoorCreakLoud,
@@ -273,6 +274,10 @@ namespace MeowDeep
             if (Gives(state, side)) bodySpin = side * speed;
         }
 
+        // The scouts step after the doors. Apply contact with a leaf on the next door step.
+        internal void PushByRat(Vector3 point, Vector3 stride, Vector3 from) =>
+            ratShoveSide = ShoveSide(point, stride, from);
+
         // Host, from WatcherBrain: an enemy walking into the leaf at `point` along `direction` shoves it out of its
         // way. The leaf only ever turns away from the enemy, so it never swings back into it. A shut door with a cat
         // close behind it is often broken instead. False when the leaf cannot give way.
@@ -447,7 +452,12 @@ namespace MeowDeep
                 Publish(state);
                 return;
             }
-            NudgedByRats(state);
+            if (ratShoveSide != 0 && Gives(state, ratShoveSide))
+            {
+                float nudge = ActorTuning.RatDoorSpeed / shape.openAngle;
+                spin = ratShoveSide > 0 ? Mathf.Max(spin, nudge) : Mathf.Min(spin, -nudge);
+            }
+            ratShoveSide = 0;
             bool driven = paws > 0 || bodySpin != 0f;
             if (paws > 0)
             {
@@ -489,26 +499,6 @@ namespace MeowDeep
             if (angle != posed) Pose(angle, true);
             posed = angle;
             Publish(state);
-        }
-
-        // A rat of the swarm that runs into a shut leaf nudges it open away from itself.
-        void NudgedByRats(WorldState state)
-        {
-            if (Mathf.Abs(angle) > .05f || Mathf.Abs(spin) > .05f) return;
-            foreach (var enemy in state.watchers)
-            {
-                if (!enemy.deployed || enemy.disguised || enemy.ratPositions == null) continue;
-                for (int i = 0; i < enemy.ratPositions.Length; i++)
-                {
-                    var rat = enemy.ratPositions[i];
-                    if (enemy.ratScouts?.Length == enemy.ratPositions.Length && enemy.ratScouts[i].stunned > 0f) continue;
-                    if (Touches(rat, .38f))
-                    {
-                        spin = AwayFrom(rat) * ActorTuning.RatDoorSpeed / shape.openAngle;
-                        return;
-                    }
-                }
-            }
         }
 
         void Publish(WorldState state)

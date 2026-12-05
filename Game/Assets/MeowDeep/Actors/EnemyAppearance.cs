@@ -14,7 +14,7 @@ namespace MeowDeep
             _ => Spawn("stupid_rat", parent, 3.19f)
         };
 
-        internal static Animator CreateFollower(Transform parent) => Spawn("small_rat", parent, .25f);
+        internal static Animator CreateFollower(Transform parent) => Spawn("small_rat", parent, .85f);
 
         static Animator Spawn(string model, Transform parent, float scale)
         {

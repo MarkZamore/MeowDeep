@@ -27,7 +27,7 @@ namespace MeowDeep.EditorTools
                 : arguments[floorArgument + 1].Split(',').Select(int.Parse).Distinct().ToArray();
             string stage = stageArgument < 0 ? "all" : arguments[stageArgument + 1];
             if (floors.Any(floor => floor is < 1 or > 5) || stage is not ("trim" or "share" or "all"))
-                throw new ArgumentException("Expected floors 1–5 and stage trim, share or all.");
+                throw new ArgumentException("Expected floors 1-5 and stage trim, share or all.");
 
             foreach (int floor in floors)
             {

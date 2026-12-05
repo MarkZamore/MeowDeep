@@ -87,6 +87,30 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void ScoutsWaitForOverheadSceneryToClearBeforeWalkingThrough()
+        {
+            var checkpoint = Checkpoint();
+            var start = field + Vector3.forward * 2f;
+            checkpoint.ratPositions[0] = start;
+            checkpoint.ratScouts[0].patrol = -1;
+            swarm.Apply(checkpoint, true);
+            var obstacle = new GameObject("Overhead stone");
+            try
+            {
+                obstacle.transform.position = field + new Vector3(0f, .72f, 2.55f);
+                obstacle.AddComponent<BoxCollider>().size = new Vector3(2.9f, .26f, .16f);
+                Physics.SyncTransforms();
+                for (int i = 0; i < 30; i++) swarm.Tick(Array.Empty<CrewMember>(), .02f, out _);
+                Assert.That(Checkpoint().ratPositions[0].z - start.z, Is.InRange(.1f, .35f));
+                obstacle.SetActive(false);
+                Physics.SyncTransforms();
+                for (int i = 0; i < 25; i++) swarm.Tick(Array.Empty<CrewMember>(), .02f, out _);
+                Assert.That(Checkpoint().ratPositions[0].z - start.z, Is.GreaterThan(.9f));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(obstacle); }
+        }
+
+        [Test]
         public void StunClearsTheReportAndSurvivesHostRestoration()
         {
             var checkpoint = Checkpoint();

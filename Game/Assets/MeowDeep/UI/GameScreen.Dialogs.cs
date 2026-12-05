@@ -95,7 +95,7 @@ namespace MeowDeep
             {
                 var item=goods[i];
                 int order=i+1;
-                Button(Row(62),"item"+i,item.Name+"     "+item.price+" монета",()=>Expedition.I.OrderFromShop(order),
+                Button(Row(62),"item"+i,item.Name+"     "+ShopCatalog.FormatPrice(item.price),()=>Expedition.I.OrderFromShop(order),
                     icon:ItemIcon(item.kind),detail:item.description);
             }
             Note(Time.unscaledTime<notifyUntil?notice:ShopCatalog.Coins==0?"Монеты можно найти в сундуках на этажах.":"",46);
