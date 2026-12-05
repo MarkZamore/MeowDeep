@@ -592,6 +592,8 @@ class Acceptance:
         identity = guest.roster(2)["id"]
         host_id = host.roster(2)["id"]
         host.command("encounter-checkpoint")
+        host.until(lambda s: s["scene"] == "Floor5" and not s["cinema"], "Barracks arrival", 90)
+        host.command("barracks-leave-lift")
 
         def full(state, count):
             foes = state.get("enemies") or []

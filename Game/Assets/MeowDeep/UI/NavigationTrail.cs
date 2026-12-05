@@ -26,7 +26,7 @@ namespace MeowDeep
         Transform plank;
         Vector3 plankPosition;
         Quaternion plankRotation;
-        TrailGoal active;
+        TrailGoal active, objective;
         GameObject view;
         Mesh mesh;
         Material material;
@@ -88,11 +88,10 @@ namespace MeowDeep
                 nextValidate = now + .2f;
                 NavigationGoals.Collect(world, state, actor, gate, goals);
                 bool bank = active.target == TrailTarget.BridgeBank;
-                bool traversal = bank || active.target is TrailTarget.Climb or TrailTarget.Plank;
                 bool movingPlank = plank && ((plank.position - plankPosition).sqrMagnitude > .04f ||
                     Quaternion.Angle(plank.rotation, plankRotation) > 5f);
                 bool lostPlank = active.target == TrailTarget.Plank && !active.fixture;
-                if (state.gateKeys != insertedKeys || (!traversal && !goals.Exists(goal => active.StillMatches(goal))) ||
+                if (state.gateKeys != insertedKeys || !goals.Exists(goal => objective.StillMatches(goal)) ||
                     ((usesBridge || bank) && bridge && Mathf.Abs(bridge.Progress - bridgePose) > .001f) ||
                     movingPlank || lostPlank)
                 {
@@ -111,6 +110,7 @@ namespace MeowDeep
             if (!EnsureView()) return false;
             Clear();
             active = goal;
+            objective = goal.target is TrailTarget.BridgeBank or TrailTarget.Climb or TrailTarget.Plank ? goals[0] : goal;
             bridgePose = bridge ? bridge.Progress : 0f;
             usesBridge = planner.UsedBridge;
             insertedKeys = state.gateKeys;

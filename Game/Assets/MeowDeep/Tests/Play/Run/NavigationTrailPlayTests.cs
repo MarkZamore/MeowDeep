@@ -108,6 +108,8 @@ namespace MeowDeep.Tests
                 }
 
                 int relic = floor == 5 ? 6 : floor;
+                var finishFrom = world.spawns[0];
+                actor.held = relic;
                 state.items.Single(i => i.id == relic).owner = actor.id;
                 if (floor == 3)
                 {
@@ -131,14 +133,23 @@ namespace MeowDeep.Tests
                 }
                 if (floor == 5)
                 {
-                    Find(TrailTarget.FinalLevers, world.spawns[0]);
+                    Assert.True(BarracksFinale.BeginPickup(state, relic));
+                    Find(TrailTarget.BarracksDoor, world.spawns[0]);
+                    state.barracksWitness = actor.id;
+                    state.barracksScene = BarracksScene.Seen;
+                    yield return new WaitForSeconds(.75f);
+                    Assert.True(BarracksFinale.FindLanding(FloorDoor.BarracksDoor(world.gameObject.scene), world, out finishFrom));
+                    Find(TrailTarget.FinalLevers, finishFrom);
                     foreach (var lever in world.GetComponentsInChildren<FinalLever>())
                         if (lever.GetComponent<Station>().index is 1 or 4 or 5) lever.Toggle();
                     Mechanism.Simulate(state, world.gameObject.scene, Time.fixedDeltaTime);
                 }
-                Find(TrailTarget.HandIn, world.spawns[0]);
-                state.exitOpen = true;
-                Find(TrailTarget.Exit, world.spawns[0]);
+                Find(TrailTarget.HandIn, finishFrom);
+                if (floor < 5)
+                {
+                    state.exitOpen = true;
+                    Find(TrailTarget.Exit, finishFrom);
+                }
 
                 void Find(TrailTarget expected, Vector3 from)
                 {

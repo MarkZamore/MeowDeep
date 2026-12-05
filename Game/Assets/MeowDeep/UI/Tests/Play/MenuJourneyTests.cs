@@ -182,6 +182,24 @@ namespace MeowDeep.Tests
             Assert.That(Camera.main.fieldOfView, Is.EqualTo(ActorTuning.PlayerFieldOfView));
             Assert.IsTrue(Expedition.I.IsSolo);
         }
+
+        [UnityTest]
+        public IEnumerator EscapeSkipsTheLobbyFlightAndLeavesThePlayerInControl()
+        {
+            yield return ConfirmSuggestedName();
+            yield return Tap(Key.DownArrow);
+            yield return Tap(Key.DownArrow);
+            yield return Tap(Key.Enter);
+            Assert.True(ScreenCinema.BlocksInput);
+            Assert.AreEqual("Menu", SceneManager.GetActiveScene().name);
+            float skipAt = Time.realtimeSinceStartup;
+            yield return Tap(Key.Escape);
+            yield return AwaitPage("Play");
+            Assert.AreEqual("Lobby", SceneManager.GetActiveScene().name);
+            Assert.Less(Time.realtimeSinceStartup - skipAt, 3f, "Esc should cut the flight before the camera completes its path.");
+            Assert.False(ScreenCinema.BlocksInput);
+        }
+
         [UnityTest]
         public IEnumerator SettingsFollowsSoloAndVoiceTestSceneIsAbsent()
         {

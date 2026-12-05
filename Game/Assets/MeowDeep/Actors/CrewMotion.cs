@@ -107,7 +107,7 @@ namespace MeowDeep
             float vertical = actor.grounded && actor.velocity.y < 0 ? -1f : actor.velocity.y;
             if (input.jump && actor.grounded && ActorTuning.CanJump(actor.stamina))
             {
-                vertical = ActorTuning.JumpSpeed(HasBoost(actor));
+                vertical = JumpSpeed(actor);
                 ActorTuning.Spend(ref actor.stamina, ActorTuning.JumpCost);
             }
             float nextVertical = vertical - ActorTuning.Gravity * dt;
@@ -167,6 +167,15 @@ namespace MeowDeep
         {
             var prop = PhysicsProp.Find(id);
             return prop ? prop.Weight : 6f;
+        }
+
+        static float JumpSpeed(CrewMember actor)
+        {
+            if (HasBoost(actor)) return ActorTuning.JumpSpeed(true);
+            var post = WorldMap.Current.scratchPost;
+            bool parkour = post && ActorTuning.Horizontal(actor.position - post.position).sqrMagnitude <=
+                ActorTuning.ScratchPostApproach * ActorTuning.ScratchPostApproach;
+            return parkour ? Mathf.Sqrt(2f * ActorTuning.Gravity * ActorTuning.ScratchPostJumpHeight) : ActorTuning.JumpSpeed(false);
         }
 
         static bool HasBoost(CrewMember actor)

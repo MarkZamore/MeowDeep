@@ -358,7 +358,8 @@ namespace MeowDeep.Tests
             try
             {
                 var door = doorObject.GetComponent<FloorDoor>();
-                door.index = FloorDoor.MaxDoors - 1;
+                door.index = Enumerable.Range(0, FloorDoor.MaxDoors).Reverse()
+                    .First(index => WorldMap.Current.GetComponentsInChildren<FloorDoor>().All(other => other.index != index));
                 Assert.False(WorldMap.Current.GetComponentsInChildren<FloorDoor>().Any(other => other.index == door.index));
                 var closed = door.leaf.bounds;
                 var through = door.Forward;
@@ -407,7 +408,8 @@ namespace MeowDeep.Tests
             try
             {
                 var door = doorObject.GetComponent<FloorDoor>();
-                door.index = FloorDoor.MaxDoors - 1;
+                door.index = Enumerable.Range(0, FloorDoor.MaxDoors).Reverse()
+                    .First(index => WorldMap.Current.GetComponentsInChildren<FloorDoor>().All(other => other.index != index));
                 var closed = door.leaf.bounds;
                 var through = door.Forward;
                 var start = closed.center - through * (ActorTuning.EnemyRadius + .1f);
@@ -472,7 +474,8 @@ namespace MeowDeep.Tests
             try
             {
                 var door = doorObject.GetComponent<FloorDoor>();
-                door.index = FloorDoor.MaxDoors - 1;
+                door.index = Enumerable.Range(0, FloorDoor.MaxDoors).Reverse()
+                    .First(index => WorldMap.Current.GetComponentsInChildren<FloorDoor>().All(other => other.index != index));
                 var leafBody = door.motion.GetComponent<Rigidbody>();
                 // Break the door, then hold the loose leaf still where it stands.
                 typeof(FloorDoor).GetMethod("Loosen", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)

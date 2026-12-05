@@ -36,7 +36,8 @@ namespace MeowDeep
             Vector3 start = actor.position;
             bool onMesh = Sample(start, .85f, .60f, out var feet) &&
                 ClearLine(start + Vector3.up * .42f, feet + Vector3.up * .42f, .08f) &&
-                (Vector3.Distance(start, feet) < .24f || Supported(start, feet, bridge ? bridge.Deck : null));
+                (map.floor is not (2 or 3) || Vector3.Distance(start, feet) < .24f ||
+                    Supported(start, feet, bridge ? bridge.Deck : null));
             if (onMesh) start = feet;
 
             int priority = int.MaxValue;
@@ -61,11 +62,11 @@ namespace MeowDeep
                 {
                     Vector3 towardsPivot = ActorTuning.Horizontal(bridge.transform.position - plate.transform.position).normalized;
                     var shore = plate.transform.position + towardsPivot * .8f;
-                    if (Sample(shore, .65f, .45f, out var end)) banks.Add(end);
+                    banks.Add(Sample(shore, .65f, .45f, out var end) ? end : shore);
                 }
                 foreach (var end in banks)
                 {
-                    if (!banks.Exists(far => (far - end).sqrMagnitude > 1f && LeadsToGoal(far, goals))) continue;
+                    if (map.floor == 2 && !banks.Exists(far => (far - end).sqrMagnitude > 1f && LeadsToGoal(far, goals))) continue;
                     Vector3[] candidate;
                     float length;
                     if (!onMesh || !OnMesh(start, end, out candidate, out length))
@@ -234,14 +235,16 @@ namespace MeowDeep
             if (goal.target == TrailTarget.Gate && closedGate.Contains(feet + Vector3.up * .4f)) return false;
             float tolerance = goal.target == TrailTarget.Gate ? gate.NavigationOpening.extents.magnitude * .6f : .46f;
             Vector3 look = goal.target == TrailTarget.Gate ? gate.NavigationOpening.ClosestPoint(feet + Vector3.up * 1.05f) : goal.point;
-            var eye = feet + Vector3.up * ActorTuning.StandingEye;
             if (goal.fixture && goal.target is TrailTarget.Chest or TrailTarget.HandIn)
             {
-                var direction = look - eye;
-                var actor = new CrewMember { position = feet, height = ActorTuning.StandingHeight };
-                return goal.fixture.TryGetComponent<Station>(out var station) &&
-                    CrewMotion.Aim(actor, direction.normalized) == station;
+                if (!goal.fixture.TryGetComponent<Station>(out var station)) return false;
+                if (goal.target == TrailTarget.HandIn && map.floor == 5 && station.GetComponentInChildren<Collider>() is { } receiver)
+                    look = receiver.bounds.center;
+                var actor = new CrewMember { position = feet, height = ActorTuning.StandingHeight,
+                    held = goal.target == TrailTarget.HandIn ? goal.index : 0 };
+                return CrewMotion.Aim(actor, (look - CrewMotion.Eyes(actor)).normalized) == station;
             }
+            var eye = feet + Vector3.up * 1.05f;
             float reach = goal.target == TrailTarget.Puzzle ? 3.5f : 2.15f;
             return (look - eye).sqrMagnitude <= reach * reach && ClearLine(eye, look, tolerance, goal.fixture);
         }

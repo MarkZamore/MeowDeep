@@ -8,6 +8,8 @@ namespace MeowDeep
         const float Interval = 1f;
         const int Damage = 5;
         const float BankStep = .30f, WaterBelowBank = .16f;
+        internal const string MainDrainSurface = "F04_water_0055", MainDrainFloor = "Main drain channel floor";
+        const float MainDrainDepth = .09f;
         readonly List<MeshCollider> surfaces = new List<MeshCollider>();
         readonly List<(Transform frame, Vector3 center, Vector3 size, float surface)> channels =
             new List<(Transform, Vector3, Vector3, float)>();
@@ -18,7 +20,10 @@ namespace MeowDeep
             var water = map.gameObject.AddComponent<FloodWater>();
             foreach (var mesh in map.GetComponentsInChildren<MeshFilter>())
                 if (mesh.gameObject.layer == LayerMask.NameToLayer("Water") || mesh.name.Contains("_water_"))
+                {
                     water.AddSurface(mesh);
+                    if (map.floor == 4 && mesh.name == MainDrainSurface && mesh.sharedMesh) AddMainDrainFloor(mesh);
+                }
 
             foreach (var pit in map.GetComponentsInChildren<PuzzlePit>())
                 if (pit.name.StartsWith("Water recovery ", System.StringComparison.Ordinal))
@@ -35,6 +40,16 @@ namespace MeowDeep
             shape.excludeLayers = ~0;
             shape.layerOverridePriority = 20;
             surfaces.Add(shape);
+        }
+
+        static void AddMainDrainFloor(MeshFilter water)
+        {
+            // This channel's water is at -0.22 m. Its accessible banks are about 0 to 0.075 m high.
+            // The same footprint 0.09 m below the surface keeps the whole channel within one normal jump.
+            var floor = new GameObject(MainDrainFloor);
+            floor.transform.SetParent(water.transform, false);
+            floor.transform.position -= Vector3.up * MainDrainDepth;
+            floor.AddComponent<MeshCollider>().sharedMesh = water.sharedMesh;
         }
 
         void AddChannel(PuzzlePit pit)

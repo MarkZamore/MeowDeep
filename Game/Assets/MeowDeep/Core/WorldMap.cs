@@ -109,7 +109,7 @@ namespace MeowDeep
         public Vector3 handIn, exit, key, enemy, slots, color;
         [FormerlySerializedAs("cube")] public Vector3 shop;
         public float lobbySpawnYaw;
-        public Transform lobbyDoor;
+        public Transform lobbyDoor, scratchPost;
         public FinalReceiver finalReceiver;
 
         internal float SpawnYaw(Vector3 feet)
