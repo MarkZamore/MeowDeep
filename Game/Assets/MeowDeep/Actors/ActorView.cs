@@ -214,6 +214,7 @@ namespace MeowDeep
 
         void StartPhysics(CrewMember actor, Vector3 direction, float speed, RagdollJointPose[] pose = null)
         {
+            gait?.Reset();
             DrawRoot.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             Presentation.Reset();
             if (actor.reaction != CrewReaction.GetUp) Place(actor.position);

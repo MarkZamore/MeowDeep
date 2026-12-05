@@ -12,7 +12,7 @@ namespace MeowDeep
         // Original forward travel of the ankle in each FBX half-cycle at CatScale.
         const float AuthoredWalkStep = .18f, AuthoredRunStep = .30f, AuthoredCrouchStep = .105f;
         const float RunSupport = .63f, LegExtension = .985f;
-        float accent, hipHeight, recovery, stanceReach, posture;
+        float accent, hipHeight, recovery, stanceReach, posture, uprightWalk;
         Vector3 balanceOffset;
         float groundHeight;
         readonly int groundMask = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew");
@@ -36,13 +36,16 @@ namespace MeowDeep
         {
             public readonly ActorRagdollRig.Limbs bones;
             public readonly Vector3 home, kneePole;
-            public readonly float sole, upper, lower;
+            public readonly float sole, upper, lower, naturalReach;
+            public float reach;
             public readonly Quaternion footRest;
             public Contact contact, from, destination;
             public Vector3 plannedAnchor;
             public float releaseAge, progress;
             public bool moving, landed;
             public Quaternion footRotation, settleRotation;
+            Vector3 shinOffset, ankleOffset, extendedShin, extendedAnkle;
+            bool extended;
 
             public Leg(Transform root, ActorRagdollRig.Limbs limb)
             {
@@ -53,11 +56,21 @@ namespace MeowDeep
                 footRest = Quaternion.Inverse(root.rotation) * limb.foot.rotation;
                 upper = Vector3.Distance(limb.thigh.position, limb.shin.position);
                 lower = Vector3.Distance(limb.shin.position, limb.foot.position);
+                naturalReach = (upper + lower) * LegExtension;
                 var axis = limb.foot.position - limb.thigh.position;
                 kneePole = root.InverseTransformDirection(Vector3.ProjectOnPlane(limb.shin.position - limb.thigh.position, axis).normalized);
             }
 
             public Vector3 Ankle => contact.point + contact.rotation * Vector3.up * sole;
+
+            public void RestoreLengths()
+            {
+                if (!extended) return;
+                // The Animator may already have sampled a new translation on this bone.
+                if (bones.shin.localPosition == extendedShin) bones.shin.localPosition = shinOffset;
+                if (bones.foot.localPosition == extendedAnkle) bones.foot.localPosition = ankleOffset;
+                extended = false;
+            }
 
             public void Solve(Transform root)
             {
@@ -66,9 +79,21 @@ namespace MeowDeep
                 var ankle = bones.foot;
                 Vector3 delta = Ankle - thigh.position;
                 var axis = delta.normalized;
-                float d = Mathf.Clamp(delta.magnitude, Mathf.Abs(upper - lower) + .0001f, upper + lower - .0001f);
-                float along = (upper * upper - lower * lower + d * d) / (2 * d);
-                float bend = Mathf.Sqrt(Mathf.Max(0, upper * upper - along * along));
+                // Only a long, upright walking step needs extra reach at heel strike and toe-off.
+                // Share it between the two segments, leaving the boot and the planted sole rigid.
+                float stretch = Mathf.Clamp(delta.magnitude / naturalReach, 1f, reach / naturalReach);
+                if (stretch > 1f)
+                {
+                    shinOffset = shin.localPosition;
+                    ankleOffset = ankle.localPosition;
+                    shin.localPosition = extendedShin = shinOffset * stretch;
+                    ankle.localPosition = extendedAnkle = ankleOffset * stretch;
+                    extended = true;
+                }
+                float thighLength = upper * stretch, shinLength = lower * stretch;
+                float d = Mathf.Clamp(delta.magnitude, Mathf.Abs(thighLength - shinLength) + .0001f, thighLength + shinLength - .0001f);
+                float along = (thighLength * thighLength - shinLength * shinLength + d * d) / (2 * d);
+                float bend = Mathf.Sqrt(Mathf.Max(0, thighLength * thighLength - along * along));
                 // Retain the bend plane of the evaluated clip. The reference pose is only a pole for a straight leg.
                 var animatedAxis = ankle.position - thigh.position;
                 var animatedPole = Vector3.ProjectOnPlane(shin.position - thigh.position, animatedAxis);
@@ -91,7 +116,11 @@ namespace MeowDeep
             legs = new[] { new Leg(frame, rig.left), new Leg(frame, rig.right) };
         }
 
-        public void Reset() => initialized = false;
+        public void Reset()
+        {
+            foreach (var leg in legs) leg.RestoreLengths();
+            initialized = false;
+        }
 
         Contact Ground(Vector3 point, Quaternion heading)
         {
@@ -109,7 +138,11 @@ namespace MeowDeep
 
         public void Advance(float dt, float crouch, bool sprint)
         {
-            foreach (var leg in legs) leg.landed = false;
+            foreach (var leg in legs)
+            {
+                leg.RestoreLengths();
+                leg.landed = false;
+            }
             var position = frame.position;
             var rotation = frame.rotation;
             if (!initialized || (position - previousPosition).sqrMagnitude > 1f)
@@ -130,7 +163,7 @@ namespace MeowDeep
                 backward = false;
                 ClipPhase = .25f;
                 Traveling = false;
-                accent = stanceReach = posture = 0f;
+                accent = stanceReach = posture = uprightWalk = 0f;
                 hipHeight = pelvis.position.y - frame.position.y;
                 balanceOffset = Vector3.zero;
                 recovery = 0;
@@ -169,6 +202,7 @@ namespace MeowDeep
             accent = Mathf.Lerp(accent, stretch, 1f - recovery);
             stanceReach = Mathf.Lerp(stanceReach, reach, 1f - (reach > stanceReach ? recovery * recovery : recovery));
             posture = Mathf.Lerp(posture, Traveling ? 1f : 0f, 1f - recovery);
+            uprightWalk = Mathf.Lerp(uprightWalk, sprint ? 0f : 1f - crouch, 1f - recovery);
             previousPosition = position;
             previousRotation = rotation;
         }
@@ -368,7 +402,11 @@ namespace MeowDeep
             }
             if (contacts > 0) groundHeight = groundSum / contacts;
 
-            BalancePelvis();
+            float span = Mathf.Min(legs[0].naturalReach * .94f, stanceReach + .035f * posture);
+            float walkSpan = span * uprightWalk;
+            foreach (var leg in legs)
+                leg.reach = Mathf.Sqrt(leg.naturalReach * leg.naturalReach + walkSpan * walkSpan);
+            BalancePelvis(span);
             foreach (var leg in legs)
             {
                 if (leg.moving || leg.landed) LimitSwingReach(leg);
@@ -376,7 +414,7 @@ namespace MeowDeep
             }
         }
 
-        void BalancePelvis()
+        void BalancePelvis(float span)
         {
             // Centre the hips over the ankle track. Anticipate the full stance span so
             // a nearly straight knee does not pull the entire body down at each touchdown.
@@ -387,8 +425,7 @@ namespace MeowDeep
             // Follow the support plane with a little knee flexion in reserve at full stride.
             // Filtering the height relative to that plane also softens entering/leaving crouch.
             var lead = legs[0];
-            float length = (lead.upper + lead.lower) * LegExtension;
-            float span = Mathf.Min(length * .94f, stanceReach + .035f * posture);
+            float length = lead.reach;
             float target = Mathf.Min(pelvis.position.y - frame.position.y,
                 lead.sole + Mathf.Sqrt(length * length - span * span) - (lead.bones.thigh.position.y - pelvis.position.y));
             hipHeight = Mathf.Lerp(hipHeight, target, 1f - (target > hipHeight ? Mathf.Sqrt(recovery) : recovery));
@@ -442,7 +479,7 @@ namespace MeowDeep
 
         static float ReachRadius(Leg leg)
         {
-            float length = (leg.upper + leg.lower) * LegExtension;
+            float length = leg.reach;
             float height = leg.bones.thigh.position.y - leg.Ankle.y;
             return Mathf.Sqrt(Mathf.Max(.0001f, length * length - height * height));
         }

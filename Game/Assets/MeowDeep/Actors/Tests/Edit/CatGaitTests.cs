@@ -12,7 +12,7 @@ namespace MeowDeep.Tests
         Animator animator;
         AnimationClip walk, run, crouchWalk;
         Quaternion sampledShoulder, sampledForearm, sampledChest;
-        float sampledLift;
+        float sampledLift, sampledHipHeight;
         Vector3 origin;
         float ankleHeight;
 
@@ -57,6 +57,7 @@ namespace MeowDeep.Tests
             sampledForearm = rig.left.forearm.localRotation;
             sampledChest = rig.chest.localRotation;
             sampledLift = rig.left.foot.position.y - origin.y - ankleHeight;
+            sampledHipHeight = rig.hips.position.y - origin.y;
             gait.ApplyContacts();
         }
 
@@ -197,6 +198,37 @@ namespace MeowDeep.Tests
                 Assert.That(lowest, Is.GreaterThan(-.001f), "lowest boot vertex relative to the floor");
             }
             finally { Object.DestroyImmediate(mesh); }
+        }
+
+        [Test]
+        public void WalkingRetainsTheAuthoredUprightHeight()
+        {
+            float authored = 0f, actual = 0f;
+            for (int i = 0; i < 120; i++)
+            {
+                Tick(Vector3.forward * (ActorTuning.WalkSpeed / 60f), 0f, 1f / 60f);
+                if (i < 60) continue;
+                actual += rig.hips.position.y - origin.y;
+                authored += sampledHipHeight;
+            }
+            Assert.That(actual / 60f, Is.EqualTo(authored / 60f).Within(.015f),
+                "The long step should keep the height of the walking clip.");
+        }
+
+        [Test]
+        public void LeavingAWalkingStrideRestoresTheRigOffsets()
+        {
+            var shin = rig.left.shin.localPosition;
+            var ankle = rig.left.foot.localPosition;
+            for (int i = 0; i < 100; i++)
+            {
+                Tick(Vector3.forward * (ActorTuning.WalkSpeed / 60f), 0f, 1f / 60f);
+                if (Vector3.Distance(shin, rig.left.shin.localPosition) > .005f) break;
+            }
+            Assert.Greater(Vector3.Distance(shin, rig.left.shin.localPosition), .005f);
+            gait.Reset();
+            Assert.Less(Vector3.Distance(shin, rig.left.shin.localPosition), .0001f);
+            Assert.Less(Vector3.Distance(ankle, rig.left.foot.localPosition), .0001f);
         }
 
         [TestCase(false, false, ActorTuning.WalkSpeed)]
