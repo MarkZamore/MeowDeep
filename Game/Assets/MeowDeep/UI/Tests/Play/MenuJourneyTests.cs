@@ -201,6 +201,30 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator RunReportOpensOnceInTheLobbyAndClosesBackToPlay()
+        {
+            yield return ConfirmSuggestedName();
+            yield return Tap(Key.DownArrow);
+            yield return Tap(Key.DownArrow);
+            yield return Tap(Key.Enter);
+            yield return Tap(Key.Escape);
+            yield return AwaitPage("Play");
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.AreEqual("Play", GameScreen.CurrentPage, "A report from before the session must not open.");
+            var state = Expedition.I.State;
+            state.report = new RunReport
+            {
+                number = state.report.number + 1, won = false, difficulty = 2, floor = 3,
+                tally = new RunTally { seconds = 754, chests = 5, coins = 3, stuns = 2, falls = 1 }
+            };
+            yield return AwaitPage("Report");
+            yield return Tap(Key.Escape);
+            yield return AwaitPage("Play");
+            for (int i = 0; i < 5; i++) yield return null;
+            Assert.AreEqual("Play", GameScreen.CurrentPage, "Each report opens only once.");
+        }
+
+        [UnityTest]
         public IEnumerator SettingsFollowsSoloAndVoiceTestSceneIsAbsent()
         {
             yield return ConfirmSuggestedName();

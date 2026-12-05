@@ -493,6 +493,7 @@ namespace MeowDeep
 
         void Simulate(WorldMap map, float dt)
         {
+            if (State.phase == "Dungeon") State.tally.seconds += dt;
             if (SimulateCutscene(map, dt)) return;
             if (State.phase == "Dungeon" && NoSurvivors()) BeginDefeat();
             if (State.defeatRemaining == 0)

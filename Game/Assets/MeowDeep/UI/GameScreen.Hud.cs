@@ -171,23 +171,6 @@ namespace MeowDeep
                     : "Вы наблюдаете за отрядом.";
                 Text(new Rect(left,meter.y+35,right-left,33),spectator,16,Muted,TextAnchor.MiddleLeft,false,true);
             }
-            string loot=LootKinds.InPaws(local);
-            string paws=local.held>0 && local.held<Relics.Length ? Relics[local.held] : loot==null ? null : LootKinds.Label(loot);
-            if(paws!=null && local.hp>0)
-            {
-                LootKinds.Parse(loot,out var kind,out _);
-                string use=kind==LootKinds.Lantern?"Светит в лапах и на земле":null;
-                if (kind is LootKinds.Potion or LootKinds.Club)
-                    use=kind==LootKinds.Potion && local.hp>=CrewMember.MaxHealth?"Здоровье полное":
-                        kind==LootKinds.Club && local.clubRecovery>0?"Следующий удар через "+Mathf.CeilToInt(local.clubRecovery)+" с":
-                        "["+CrewControls.Label("reachLeft")+"] "+(kind==LootKinds.Potion?"выпить":"оглушить");
-                var item=new Rect(w-pad-330,h-pad-(use==null?70:94),330,use==null?70:94);
-                Theme.Panel(item, hud: true);
-                Text(new Rect(item.x,item.y+4,item.width,34),paws,20,Paper,TextAnchor.MiddleCenter);
-                if (use!=null) Text(new Rect(item.x,item.y+33,item.width,25),use,16,Paper,TextAnchor.MiddleCenter);
-                Text(new Rect(item.x,item.yMax-34,item.width,28),"["+CrewControls.Label("drop")+"] уронить    [держать "+
-                    CrewControls.Label("drop")+"] бросить",15,Muted,TextAnchor.MiddleCenter);
-            }
             if(state.incubatorActive && local.hp>0)
                 Text(new Rect(meter.x,meter.y-30,meter.width,26),"Инкубатор активен",15,Brass,TextAnchor.MiddleLeft,true);
             if (RadioLink.Migrating)
@@ -295,6 +278,7 @@ namespace MeowDeep
             float abilityOffset=Hotbar.Size*(side+gap);
             float rowWidth=abilityOffset+side;
             float x=canvas.center.x-rowWidth/2, y=canvas.yMax-HotbarPadding-side;
+            var local=Local;
             for(int slot=1;slot<=Hotbar.Size;slot++)
             {
                 var cell=new Rect(x+(slot-1)*(side+gap),y,side,side);
@@ -326,15 +310,43 @@ namespace MeowDeep
                             else Text(iconRect,LootKinds.Label(item),12,Paper,TextAnchor.MiddleCenter,false,true);
                             break;
                     }
+                    // The club in the paws darkens from the top while its next blow is not ready.
+                    if(kind==LootKinds.Club && chosen && local!=null && local.clubRecovery>0)
+                    {
+                        float wait=Mathf.Clamp01(local.clubRecovery/ActorTuning.ClubRecovery)*(cell.height-8);
+                        Box(new Rect(cell.x+4,cell.y+4,cell.width-8,wait),new Color(0,0,0,.5f));
+                    }
                     if(LootKinds.TryDurability(item,out int remaining,out int maximum))
-                        Gauge(new Rect(cell.x+6,cell.yMax-9,cell.width-12,3),remaining/(float)maximum,Brass);
+                        Durability(cell,kind,remaining,maximum);
                 }
             }
             DrawNavigation(new Rect(x+abilityOffset,y,side,side));
             string selected=Hotbar.Item(Hotbar.Selected);
             string caption=Time.unscaledTime<notifyUntil&&!string.IsNullOrEmpty(notice)?notice:
+                local!=null && local.held>0 && local.held<Relics.Length?Relics[local.held]:
                 Hotbar.Selected==Hotbar.Hands?"Руки":string.IsNullOrEmpty(selected)?"Пусто":LootKinds.Label(selected);
             Text(new Rect(canvas.center.x-200,QuickSlotCaptionTop(canvas.height),400,26),caption,16,Muted,TextAnchor.MiddleCenter);
+        }
+        // Wear of an item on its quick slot: a notch for every blow the club has left, a bar for the lantern's oil.
+        static void Durability(Rect cell,string kind,int remaining,int maximum)
+        {
+            float share=maximum>0?Mathf.Clamp01(remaining/(float)maximum):0;
+            var color=share>.5f?new Color(.63f,.77f,.68f):share>.25f?Brass:new Color(.86f,.38f,.3f);
+            var rail=new Rect(cell.x+7,cell.yMax-12,cell.width-14,6);
+            Box(new Rect(rail.x-1,rail.y-1,rail.width+2,rail.height+2),new Color(0,0,0,.6f));
+            if(kind==LootKinds.Club && maximum is > 0 and <= 12)
+            {
+                const float notchGap=2;
+                float notch=(rail.width-notchGap*(maximum-1))/maximum;
+                for(int i=0;i<maximum;i++)
+                    Box(new Rect(rail.x+i*(notch+notchGap),rail.y,notch,rail.height),
+                        i<remaining?color:new Color(1,1,1,.12f));
+            }
+            else
+            {
+                Box(rail,new Color(1,1,1,.12f));
+                Box(new Rect(rail.x,rail.y,rail.width*share,rail.height),color);
+            }
         }
         // A small brass key: a ring on the left, the shaft and two teeth on the right.
         static void KeyIcon(Rect r)

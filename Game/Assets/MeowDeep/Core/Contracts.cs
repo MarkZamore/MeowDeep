@@ -306,6 +306,9 @@ namespace MeowDeep
         public ChestGear[] chestGear = Array.Empty<ChestGear>();
         public bool chestGearFound;
         public float defeatRemaining = -1f;
+        // The tally of the run under way and the report of the last finished one, see RunTally.
+        public RunTally tally = new RunTally();
+        public RunReport report = new RunReport();
         public string[] elevatorVisitors = Array.Empty<string>();
         public bool exitOpen, transitioning, test, runPrepared;
         public bool incubatorActive;
@@ -333,7 +336,7 @@ namespace MeowDeep
         {
             if (crew == null || absent == null || Array.Exists(crew, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
                 Array.Exists(absent, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
-                !Finite(defeatRemaining) || !Finite(incubatorPoint) || !Finite(incubatorYaw) ||
+                !Finite(defeatRemaining) || tally?.Valid() != true || report?.Valid() != true || !Finite(incubatorPoint) || !Finite(incubatorYaw) ||
                 incubatorActive && phase != "Dungeon") return false;
             if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || !ChestRules.Valid(this) || !RitualRules.Valid(this) ||
                 winners == null || winners.Length > 6) return false;

@@ -9,7 +9,7 @@ namespace MeowDeep
     [DefaultExecutionOrder(-400)]
     public sealed partial class GameScreen : MonoBehaviour
     {
-        enum ScreenPage { Play, Name, Main, Transport, Create, Catalog, Password, Connecting, Settings, Pause, RestartFloor, Peers, Addresses, Slots, Run, Recovered, Overwrite, Colors, Shop, Quit, Leave, Chat, Emotes, Setup }
+        enum ScreenPage { Play, Name, Main, Transport, Create, Catalog, Password, Connecting, Settings, Pause, RestartFloor, Peers, Addresses, Slots, Run, Recovered, Overwrite, Colors, Shop, Quit, Leave, Chat, Emotes, Setup, Report }
         struct Control
         {
             public string id;
@@ -156,6 +156,7 @@ namespace MeowDeep
             UpdateMerchant();
             UpdateBarracksThought();
             TickSetup();
+            WatchReport();
             if (page == ScreenPage.Shop && (Local?.CanAct != true || !Expedition.I.CanBuyFromShop))
                 Show(ScreenPage.Play);
             // The fur panel belongs to the rug: it shows while the cat stands on the rug, also after a dialog or a

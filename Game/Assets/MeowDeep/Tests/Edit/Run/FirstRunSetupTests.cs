@@ -27,7 +27,7 @@ namespace MeowDeep.Tests
             Assert.AreEqual(suggested, MachineCheck.SuggestSpatialFor(threads));
 
         [Test]
-        public void ClubRestsInTheLowerRightAndTheBlowCrossesTowardsTheCrosshair()
+        public void ClubStandsUprightAtTheRightAndTheBlowCrossesTowardsTheCrosshair()
         {
             var scale = Vector3.one * (LootKinds.ItemScale * .5f * ClubView.Scale);
             ClubView.Pose(-1f, scale, out var rest, out var restTilt);
@@ -37,7 +37,18 @@ namespace MeowDeep.Tests
             var head = Head(rest, restTilt);
             Assert.Greater(head.x, 0f, "the head rests right of the crosshair");
             Assert.Less(head.y, 0f, "and below it");
-            Assert.Greater(Vector3.Distance(Grip(rest, restTilt), head), .4f, "the club is about half a metre long");
+            Assert.Greater(Vector3.Distance(Grip(rest, restTilt), head), .3f, "the club is long in the paw");
+
+            // On a 16:9 screen: the paw holds it below the frame, the head stands at the right about level with the
+            // crosshair, and the club looks upright.
+            float tanY = Mathf.Tan(ActorTuning.PlayerFieldOfView * .5f * Mathf.Deg2Rad), tanX = tanY * 16f / 9f;
+            Vector2 OnScreen(Vector3 p) => new Vector2(p.x / (p.z * tanX), p.y / (p.z * tanY));
+            Assert.Less(OnScreen(ClubView.RestGrip).y, -1f, "the grip is below the frame");
+            var tip = OnScreen(head);
+            Assert.That(tip.x, Is.InRange(.45f, .85f), "the head is at the right, clear of the crosshair");
+            Assert.That(tip.y, Is.InRange(-.4f, .1f), "the head reaches about the middle of the height");
+            var axis = restTilt * Vector3.up;
+            Assert.Less(Mathf.Abs(Mathf.Atan2(axis.x, axis.y) * Mathf.Rad2Deg), 20f, "the club stands upright");
 
             ClubView.Pose(.07f, scale, out var raised, out var raisedTilt);
             Assert.Greater(Head(raised, raisedTilt).y, head.y, "the wind-up lifts the head");

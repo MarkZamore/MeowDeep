@@ -2,7 +2,8 @@ using UnityEngine;
 
 namespace MeowDeep
 {
-    // The stun club in the local cat's paws: its size, the grip in the lower right of the view and the swing.
+    // The stun club in the local cat's paws: its size, the grip below the lower right edge of the view and the swing.
+    // At rest the club stands almost upright at the right of the view, the head about level with the crosshair.
     // A swing is a short wind-up over the shoulder, a fast diagonal blow towards the crosshair, a moment of
     // follow-through and an eased return. The club turns about its grip, not about its middle.
     public static class ClubView
@@ -11,10 +12,10 @@ namespace MeowDeep
         public const float Scale = 1.7f;
         // The handle in the visual's own axes: the club prefab is centred, the handle points down (-y).
         public static readonly Vector3 Grip = new Vector3(0f, -.135f, 0f);
-        // Where the paw holds the grip, in view space, and how the club rests in it: the head leans
-        // to the crosshair and a little back towards the eyes.
-        public static readonly Vector3 RestGrip = new Vector3(.3f, -.43f, .53f);
-        public static readonly Vector3 RestTurn = new Vector3(-10f, -14f, 30f);
+        // Where the paw holds the grip, in view space, just below the frame, and how the club rests in it: upright,
+        // the head leaning away from the eyes and a little outwards, so it never covers the crosshair.
+        public static readonly Vector3 RestGrip = new Vector3(.43f, -.42f, .58f);
+        public static readonly Vector3 RestTurn = new Vector3(35f, 0f, -13f);
         // The whole swing lasts this long, well inside the club's recovery.
         public const float Length = .56f;
 
@@ -28,12 +29,12 @@ namespace MeowDeep
         static readonly Key[] Keys =
         {
             new Key(0f, Vector3.zero, Vector3.zero),
-            // Wind-up: the paw lifts the club over the right shoulder.
-            new Key(.08f, new Vector3(.05f, .12f, .03f), new Vector3(-4f, 4f, -24f)),
+            // Wind-up: the paw pulls the head back over the right shoulder.
+            new Key(.08f, new Vector3(.04f, .1f, -.03f), new Vector3(-40f, 0f, -15f)),
             // The blow: down and across through the crosshair, where ClubReach finds the enemy.
-            new Key(.16f, new Vector3(-.08f, .06f, .17f), new Vector3(62f, -10f, 36f)),
+            new Key(.15f, new Vector3(-.12f, .08f, .14f), new Vector3(26f, -4f, 48f)),
             // Follow-through: the weight of the head carries it on to the lower left.
-            new Key(.24f, new Vector3(-.13f, -.04f, .15f), new Vector3(88f, -16f, 48f)),
+            new Key(.24f, new Vector3(-.2f, -.04f, .1f), new Vector3(62f, -10f, 82f)),
             new Key(Length, Vector3.zero, Vector3.zero),
         };
 

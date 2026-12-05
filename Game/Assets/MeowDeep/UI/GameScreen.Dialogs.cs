@@ -49,6 +49,7 @@ namespace MeowDeep
                 case ScreenPage.Shop: Shop(); break;
                 case ScreenPage.Settings: SettingsPanel(); break;
                 case ScreenPage.Setup: SetupPanel(); break;
+                case ScreenPage.Report: ReportPanel(); break;
                 case ScreenPage.Quit:
                     Panel("Выйти из игры?",207);
                     ActionRow("cancel","Остаться",Back);
