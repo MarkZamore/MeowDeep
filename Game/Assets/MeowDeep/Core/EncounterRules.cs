@@ -5,24 +5,22 @@ namespace MeowDeep
 {
     public static class EncounterRules
     {
+        // One enemy on each floor, each floor its own kind: the rat on the first, the blind rat in the Library, the
+        // golem on the third, the mimic in one of the chests of the fourth and the rat king in the Barracks.
         static readonly EnemyKind[][] pools =
         {
             Array.Empty<EnemyKind>(),
             new[] { EnemyKind.Possessed },
-            new[] { EnemyKind.Blind, EnemyKind.Mimic },
-            new[] { EnemyKind.Blind, EnemyKind.Mimic, EnemyKind.Possessed },
-            new[] { EnemyKind.Blind, EnemyKind.Mimic, EnemyKind.Possessed, EnemyKind.Golem },
-            new[] { EnemyKind.Blind, EnemyKind.Mimic, EnemyKind.Possessed, EnemyKind.Golem, EnemyKind.RatKing }
+            new[] { EnemyKind.Blind },
+            new[] { EnemyKind.Golem },
+            new[] { EnemyKind.Mimic },
+            new[] { EnemyKind.RatKing }
         };
 
-        internal static int Limit(int floor, bool finalArtifactTaken) => floor switch
-        {
-            1 => 1,
-            2 or 3 => 2,
-            4 => 3,
-            5 => finalArtifactTaken ? 4 : 3,
-            _ => 0
-        };
+        internal static EnemyKind? KindOf(int floor) =>
+            floor >= 1 && floor < pools.Length ? pools[floor][0] : (EnemyKind?)null;
+
+        internal static int Limit(int floor) => floor is >= 1 and <= 5 ? 1 : 0;
 
         // Tests of the descent itself set this so random enemies cannot end a scripted walk.
         // Enemy behaviour has its own tests.
@@ -41,7 +39,7 @@ namespace MeowDeep
                 return;
             }
             var roster = world.watchers ?? Array.Empty<WatcherState>();
-            int limit = Limit(world.floor, world.finalArtifactTaken);
+            int limit = Limit(world.floor);
             if (roster.Length >= limit) return;
             if (roster.Length == 0) world.mimicChestIndex = -1;
             // String.GetHashCode may change across Player processes. Checkpoint resumes
@@ -57,8 +55,6 @@ namespace MeowDeep
             var slots = new List<WatcherState>(roster);
             while (slots.Count < limit)
             {
-                // All real and disguised chests are visible from the start of the floor.
-                if (world.floor == 5 && slots.Count == 3) candidates.Remove(EnemyKind.Mimic);
                 if (candidates.Count == 0) break;
                 int choice = random.Next(candidates.Count);
                 var kind = candidates[choice];
@@ -80,7 +76,7 @@ namespace MeowDeep
             var slots = world.watchers;
             // Old checkpoints only stored the primary watcher and its presentation.
             if (slots == null || slots.Length == 0) return true;
-            if (slots.Length > Limit(world.floor, world.finalArtifactTaken)) return false;
+            if (slots.Length > Limit(world.floor)) return false;
             int kinds = 0;
             for (int i = 0; i < slots.Length; ++i)
             {

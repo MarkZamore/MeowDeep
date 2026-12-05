@@ -116,7 +116,7 @@ namespace MeowDeep
             {
                 var old = world.watcher;
                 old.id = 1;
-                old.kind = world.floor == 2 ? EnemyKind.Blind : EnemyKind.Possessed;
+                old.kind = EncounterRules.KindOf(world.floor) ?? EnemyKind.Possessed;
                 old.position = world.enemyPosition;
                 old.yaw = world.enemyYaw;
                 old.mode = world.enemyMode;
@@ -237,7 +237,10 @@ namespace MeowDeep
                 point = map.chestSpots[index];
                 return AwayFromFloodedStart(point);
             }
-            if (slot.kind == EnemyKind.Golem && TryPoints(map.guardPatrol, world.crew, out point)) return true;
+            // The enemy appears on its patrol, in the rooms the cats are heading for, out of their sight. While the
+            // cats stand near every point of it, it waits for one to clear.
+            var territory = EnemyTerritory.For(map);
+            if (territory.Length > 0) return TryPoints(territory, world.crew, out point);
             if (TryPoints(map.enemySpawns, world.crew, out point)) return true;
             if (SafePoint(map.enemy, world.crew, out point)) return true;
             return TryPoints(map.patrol, world.crew, out point);

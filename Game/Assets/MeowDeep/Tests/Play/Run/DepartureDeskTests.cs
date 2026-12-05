@@ -276,9 +276,10 @@ namespace MeowDeep.Tests
 
         [UnityTest] public IEnumerator AnOpenedMimicLeavesTheChestPosition()
         {
+            // The mimic is the fourth floor's enemy.
             Session.Leave();
             yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
-            yield return SceneManager.LoadSceneAsync("Floor2");
+            yield return SceneManager.LoadSceneAsync("Floor4");
             yield return Until(() => !Session.State.transitioning && WorldMap.Current);
             WatcherBrain Mimic() => Array.Find(UnityEngine.Object.FindObjectsByType<WatcherBrain>(FindObjectsSortMode.None),
                 brain => brain.Kind == EnemyKind.Mimic);

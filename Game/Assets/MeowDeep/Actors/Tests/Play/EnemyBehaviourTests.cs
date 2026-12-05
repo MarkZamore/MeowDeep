@@ -25,14 +25,14 @@ namespace MeowDeep.Tests
 
             ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
             ground.transform.position = Field + Vector3.down * .2f;
-            ground.transform.localScale = new Vector3(46f, .4f, 32f);
+            ground.transform.localScale = new Vector3(90f, .4f, 32f);
             var sources = new List<NavMeshBuildSource>
             {
                 new NavMeshBuildSource { shape = NavMeshBuildSourceShape.Box, size = ground.transform.localScale,
                     transform = Matrix4x4.Translate(Vector3.down * .2f) }
             };
             data = NavMeshBuilder.BuildNavMeshData(NavMesh.GetSettingsByIndex(0), sources,
-                new Bounds(Vector3.zero, new Vector3(50f, 5f, 36f)), Vector3.zero, Quaternion.identity);
+                new Bounds(Vector3.zero, new Vector3(94f, 5f, 36f)), Vector3.zero, Quaternion.identity);
             surface = NavMesh.AddNavMeshData(data, Field, Quaternion.identity);
             Physics.SyncTransforms();
             Assert.True(NavMesh.SamplePosition(Field, out _, .4f, NavMesh.AllAreas));
@@ -48,12 +48,12 @@ namespace MeowDeep.Tests
             if (previousMap) { previousMap.enabled = false; previousMap.enabled = true; }
         }
 
-        WatcherBrain Add(EnemyKind kind)
+        WatcherBrain Add(EnemyKind kind, Vector3? at = null)
         {
             var body = new GameObject(kind.ToString());
             body.transform.SetParent(root.transform);
             var brain = body.AddComponent<WatcherBrain>();
-            brain.Configure(1, kind, Field, kind == EnemyKind.Mimic);
+            brain.Configure(1, kind, at ?? Field, kind == EnemyKind.Mimic);
             Physics.SyncTransforms();
             return brain;
         }
@@ -92,10 +92,10 @@ namespace MeowDeep.Tests
         public void ClubOnlyStunsAnEnemyInReachAndCarriesTheTimerThroughAHostChange()
         {
             var brain = Add(EnemyKind.Blind);
-            var actor = new CrewMember { id = "guard", position = Field + Vector3.back * 3f };
+            var actor = new CrewMember { id = "guard", position = Field + Vector3.back * 4.2f };
             var state = new WorldState { crew = new[] { actor } };
             WatcherBrain.StunInFrontOf(actor);
-            Assert.AreEqual("Patrol", brain.Mode);
+            Assert.AreEqual("Patrol", brain.Mode, "Out of the club's reach.");
 
             actor.position = Field + Vector3.back * 1.55f;
             var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -177,40 +177,60 @@ namespace MeowDeep.Tests
         }
 
         [Test]
-        public void AnEnemyLetsAStruckCatStandUpAndPausesBeforeTheNextStrike()
+        public void AnEnemyNeverStrikesACatOnTheGroundAndGivesItsGraceToRunAfterItStands()
         {
             var brain = Add(EnemyKind.Possessed);
             var actor = new CrewMember { id = "struck", position = Field + Vector3.forward * .72f };
             var state = new WorldState { crew = new[] { actor } };
+            var profile = ActorTuning.Enemy(EnemyKind.Possessed);
             int Steps(float seconds) => Mathf.RoundToInt(seconds / .02f);
+            // The host keeps a cat on the ground protected, and counts its grace down once it stands.
+            void Tick(float seconds)
+            {
+                for (int i = 0; i < Steps(seconds); i++)
+                {
+                    if (actor.KnockedDown) actor.biteProtection = Mathf.Max(actor.biteProtection, ActorTuning.GetUpGrace);
+                    else actor.biteProtection = Mathf.Max(0f, actor.biteProtection - .02f);
+                    bool striking = brain.Mode == "Attack";
+                    brain.Step(state, .02f);
+                    Assert.False(!striking && brain.Mode == "Attack" && (actor.KnockedDown || actor.biteProtection > 0f),
+                        $"Struck while {actor.reaction} with {actor.biteProtection:0.00} s of grace");
+                }
+            }
 
             // A cat already lying in reach is not bitten.
             actor.reaction = CrewReaction.Ragdoll;
-            for (int i = 0; i < Steps(1f); i++) brain.Step(state, .02f);
-            Assert.AreNotEqual("Attack", brain.Mode);
-
+            Tick(1f);
             actor.reaction = CrewReaction.Normal;
-            brain.Step(state, .02f);
-            Assert.AreEqual("Attack", brain.Mode);
-            for (int i = 0; i < Steps(ActorTuning.AttackWindup) + 1; i++) brain.Step(state, .02f);
+            Tick(ActorTuning.GetUpGrace + .1f);
+            Assert.AreEqual("Attack", brain.Mode, "A standing cat without grace is struck.");
+            Tick(profile.windup + .04f);
 
-            // The bite knocks the cat down: the enemy waits while it lies and gets up...
+            // The blow knocks the cat down: the enemy pauses over it, leaves it alone while it lies and gets up...
             actor.reaction = CrewReaction.Ragdoll;
-            for (int i = 0; i < Steps(3f); i++) brain.Step(state, .02f);
-            Assert.AreNotEqual("Attack", brain.Mode);
+            Tick(3f);
             actor.reaction = CrewReaction.GetUp;
-            for (int i = 0; i < Steps(1f); i++) brain.Step(state, .02f);
-            Assert.AreNotEqual("Attack", brain.Mode);
-
-            // ...and for the cooldown after it stands.
+            Tick(1f);
+            // ...and for the grace after it stands.
             actor.reaction = CrewReaction.Normal;
-            for (int i = 0; i < Steps(ActorTuning.AttackCooldown) - 2; i++)
-            {
-                brain.Step(state, .02f);
-                Assert.AreNotEqual("Attack", brain.Mode, $"Struck again {i * .02f:0.00} s after standing up");
-            }
-            for (int i = 0; i < 4 && brain.Mode != "Attack"; i++) brain.Step(state, .02f);
+            Tick(ActorTuning.GetUpGrace - .1f);
+            Assert.AreNotEqual("Attack", brain.Mode);
+            Tick(.4f);
             Assert.AreEqual("Attack", brain.Mode);
+        }
+
+        [Test]
+        public void ABiteSparesACatOnTheGroundOrWithinItsGrace()
+        {
+            var actor = new CrewMember { id = "cat", reaction = CrewReaction.Ragdoll };
+            Assert.True(actor.KnockedDown);
+            actor.reaction = CrewReaction.GetUp;
+            Assert.True(actor.KnockedDown);
+            actor.reaction = CrewReaction.Hit;
+            Assert.False(actor.KnockedDown, "A stagger on the feet is no knock-down.");
+            actor.hp = 0;
+            actor.reaction = CrewReaction.Ragdoll;
+            Assert.False(actor.KnockedDown);
         }
 
         [Test]
@@ -228,12 +248,12 @@ namespace MeowDeep.Tests
         }
 
         [Test]
-        public void GolemPatrolsGuardPointsAndHearsDistantNoiseOnlyDuringEscape()
+        public void GolemPatrolsTheFloorsPointsAndHearsDistantNoiseOnlyDuringEscape()
         {
             var brain = Add(EnemyKind.Golem);
             var state = new WorldState();
             for (int i = 0; i < 130; ++i) brain.Step(state, .04f);
-            Assert.That(brain.transform.position.x, Is.GreaterThan(Field.x + .4f));
+            Assert.That(brain.transform.position.x, Is.LessThan(Field.x - .4f), "No longer posted by the way out.");
             var source = brain.transform.position + Vector3.forward * 5.5f;
             brain.Hear(source, 4f, false);
             Assert.AreEqual("Patrol", brain.Mode);
@@ -268,6 +288,154 @@ namespace MeowDeep.Tests
             state.crew = System.Array.Empty<CrewMember>();
             brain.Step(state, .02f);
             Assert.AreEqual("Investigate", brain.Mode);
+        }
+
+        // Runs a cat straight away from the enemy at `speed` and returns the seconds until the enemy strikes, or
+        // infinity if it never does within `limit` seconds.
+        static float ChaseOnFoot(WatcherBrain brain, CrewMember actor, WorldState state, Vector3 heading, float speed,
+            float limit)
+        {
+            for (float time = 0f; time < limit; time += .02f)
+            {
+                actor.position += heading * speed * .02f;
+                actor.yaw = Quaternion.LookRotation(heading).eulerAngles.y;
+                brain.Step(state, .02f);
+                if (brain.Mode == "Attack") return time;
+            }
+            return float.PositiveInfinity;
+        }
+
+        // A lane of patrol points along the floor, so that the leash does not end a chase that runs along it.
+        static Vector3[] Lane()
+        {
+            var points = new Vector3[9];
+            for (int i = 0; i < points.Length; i++) points[i] = Field + Vector3.right * (-38f + i * 10f);
+            return points;
+        }
+
+        WatcherBrain Chaser(EnemyKind kind, CrewMember actor, WorldState state, Vector3? at = null)
+        {
+            var brain = Add(kind, at);
+            if (kind == EnemyKind.Mimic) { brain.WakeMimic(actor.id); brain.Step(state, .6f); }
+            // The cat stands in plain sight long enough to be recognised, out of reach.
+            brain.transform.rotation = Quaternion.LookRotation(ActorTuning.Horizontal(actor.position - brain.transform.position));
+            for (int i = 0; i < 100 && brain.Mode != "Chase"; i++) brain.Step(state, .02f);
+            Assert.AreEqual("Chase", brain.Mode, kind.ToString());
+            return brain;
+        }
+
+        [TestCase(EnemyKind.Possessed)]
+        [TestCase(EnemyKind.Golem)]
+        [TestCase(EnemyKind.RatKing)]
+        public void AWalkingCatOutpacesASlowEnemy(EnemyKind kind)
+        {
+            map.patrol = Lane();
+            var start = Field + Vector3.left * 38f;
+            var actor = new CrewMember { id = "runner", position = start + Vector3.right * 3.2f };
+            var state = new WorldState { crew = new[] { actor } };
+            var brain = Chaser(kind, actor, state, start);
+            float gap = Vector3.Distance(actor.position, brain.transform.position);
+            Assert.That(ChaseOnFoot(brain, actor, state, Vector3.right, ActorTuning.WalkSpeed, 11f), Is.EqualTo(float.PositiveInfinity));
+            Assert.Greater(Vector3.Distance(actor.position, brain.transform.position), gap + 1f, "The enemy falls behind.");
+        }
+
+        [Test]
+        public void AMimicRunsDownAWalkingCatButPantsAfterItsBurst()
+        {
+            map.patrol = Lane();
+            var start = Field + Vector3.left * 38f;
+            var actor = new CrewMember { id = "walker", position = start + Vector3.right * 3.2f };
+            var state = new WorldState { crew = new[] { actor } };
+            var brain = Chaser(EnemyKind.Mimic, actor, state, start);
+            Assert.That(ChaseOnFoot(brain, actor, state, Vector3.right, ActorTuning.WalkSpeed, 4f), Is.LessThan(4f),
+                "From a mimic a walk is no escape.");
+
+            var profile = ActorTuning.Enemy(EnemyKind.Mimic);
+            Assert.Greater(profile.pursuit, ActorTuning.WalkSpeed);
+            Assert.Less(profile.pursuit, ActorTuning.SprintSpeed);
+            Assert.Less(profile.windedSpeed, ActorTuning.WalkSpeed);
+            var other = start + Vector3.forward * 6f;
+            var runner = new CrewMember { id = "runner", position = other + Vector3.right * 3f };
+            var open = new WorldState { crew = new[] { runner } };
+            var second = Chaser(EnemyKind.Mimic, runner, open, other);
+            for (float time = 0f; time < profile.burst + .2f && !second.Winded; time += .02f)
+            {
+                runner.position = second.transform.position + Vector3.right * 3f;
+                second.Step(open, .02f);
+            }
+            Assert.True(second.Winded, "A mimic runs out of breath after its burst.");
+        }
+
+        [Test]
+        public void AChaseThatLeavesThePatrolBehindIsGivenUpAndTheEnemyWalksBackCalm()
+        {
+            var actor = new CrewMember { id = "bait", position = Field + Vector3.right * 3.2f };
+            var state = new WorldState { crew = new[] { actor } };
+            var brain = Chaser(EnemyKind.Possessed, actor, state);
+            var leash = ActorTuning.Enemy(EnemyKind.Possessed).leash;
+            // The cat stays just ahead and in sight, leading the rat away from its points on the left.
+            for (float time = 0f; time < 12f && brain.Mode == "Chase"; time += .02f)
+            {
+                actor.position = brain.transform.position + Vector3.right * 2.4f;
+                brain.Step(state, .02f);
+            }
+            Assert.AreEqual("Patrol", brain.Mode);
+            Assert.True(brain.Calm);
+            Assert.That(brain.transform.position.x - (Field.x - 4f), Is.InRange(leash - .5f, leash + .5f));
+            brain.Hear(brain.transform.position, 20f, false);
+            Assert.AreEqual("Patrol", brain.Mode, "Deaf while it walks back.");
+            actor.position = brain.transform.position + Vector3.right * 2.4f;
+            for (int i = 0; i < 75; i++) brain.Step(state, .02f);
+            Assert.AreEqual("Patrol", brain.Mode, "Blind beyond arm's length while it walks back.");
+            Assert.Less(brain.transform.position.x, Field.x - 4f + leash, "Back towards its rooms.");
+        }
+
+        [Test]
+        public void ANoiseOutsideThePatrolDoesNotDrawTheEnemyOut()
+        {
+            var brain = Add(EnemyKind.Blind);
+            brain.Hear(Field + Vector3.right * 9f, 30f, false);
+            Assert.AreEqual("Patrol", brain.Mode);
+            brain.Hear(Field + Vector3.left * 9f, 30f, false);
+            Assert.AreEqual("Investigate", brain.Mode);
+        }
+
+        [Test]
+        public void TheKingForgetsARatReportAfterItsMarkTime()
+        {
+            var brain = Add(EnemyKind.RatKing);
+            var follower = brain.Capture().ratPositions[2];
+            var actor = new CrewMember { id = "intruder", position = follower };
+            var state = new WorldState { crew = new[] { actor } };
+            brain.Step(state, .02f);
+            Assert.AreEqual(actor.id, brain.Capture().markedPlayer);
+            // Out of sight and out of the rats' reach.
+            actor.position = Field + Vector3.right * 40f + Vector3.up * 30f;
+            for (float time = 0f; time < ActorTuning.KingMarkTime - 1f; time += .1f) brain.Step(state, .1f);
+            Assert.AreEqual(actor.id, brain.Capture().markedPlayer);
+            for (float time = 0f; time < 1.5f; time += .1f) brain.Step(state, .1f);
+            Assert.IsEmpty(brain.Capture().markedPlayer);
+        }
+
+        [Test]
+        public void TheClubReachesAMimicBelowTheSwingButNotThroughAWall()
+        {
+            var brain = Add(EnemyKind.Mimic);
+            var actor = new CrewMember { id = "swinger", position = Field + Vector3.back * 2.6f };
+            var state = new WorldState { crew = new[] { actor } };
+            brain.WakeMimic("opener");
+            brain.Step(state, .6f);
+            Assert.False(brain.Disguised);
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wall.transform.SetParent(root.transform);
+            wall.transform.position = Field + new Vector3(0f, .7f, -1.2f);
+            wall.transform.localScale = new Vector3(3f, 3f, .1f);
+            Physics.SyncTransforms();
+            Assert.False(WatcherBrain.StunInFrontOf(actor), "Not through a wall.");
+            wall.SetActive(false);
+            Physics.SyncTransforms();
+            Assert.True(WatcherBrain.StunInFrontOf(actor), "The swing passes over the small body but still lands.");
+            Assert.AreEqual("Stunned", brain.Mode);
         }
     }
 }

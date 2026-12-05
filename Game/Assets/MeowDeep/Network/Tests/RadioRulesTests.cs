@@ -52,7 +52,7 @@ namespace MeowDeep.Tests
             state.entry = RunCheckpoint.AtEntry(5, 1, 15, state.crew);
             state.runId = state.entry.runId;
             state.finalArtifactTaken = true;
-            state.mimicChestIndex = 1;
+            state.mimicChestIndex = -1;   // The mimic lives on the fourth floor.
             state.openedChests = 3;
             state.keyChests = 3;
             state.gateOpen = true;
@@ -62,7 +62,8 @@ namespace MeowDeep.Tests
             state.doorAngles = new float[FloorDoor.MaxDoors];
             for (int i = 0; i < state.doorAngles.Length; i++) state.doorAngles[i] = Mathf.Round(Sample() * 500f) / 1000f;
             state.doorDebris = new[] { new DoorDebris { index = 1, position = Vector(), rotation = Quaternion.Euler(Vector() * 90) } };
-            var kinds = new[] { EnemyKind.RatKing, EnemyKind.Mimic, EnemyKind.Golem, EnemyKind.Blind };
+            // The Barracks keep one enemy, the king with his three rats.
+            var kinds = new[] { EnemyKind.RatKing };
             state.watchers = new WatcherState[kinds.Length];
             for (int i = 0; i < kinds.Length; i++)
             {
@@ -88,7 +89,7 @@ namespace MeowDeep.Tests
             var copy=RadioLink.UnpackWorld(packet.data);
             Assert.AreEqual(JsonUtility.ToJson(state),JsonUtility.ToJson(copy));
             Assert.True(RadioLink.ValidSnapshot(copy, state.crew[0].id));
-            TestContext.WriteLine("6 crew / 6 relics / 4 enemies + 3 rats, packed bytes: "+packet.data.Length);
+            TestContext.WriteLine("6 crew / 6 relics / the king + 3 rats, packed bytes: "+packet.data.Length);
         }
         [TestCase(false,false,true)]
         [TestCase(false,true,true)]

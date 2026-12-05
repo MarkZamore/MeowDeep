@@ -15,7 +15,7 @@ namespace MeowDeep
         internal static WatcherBrain StrikingNear(Vector3 point)
         {
             WatcherBrain nearest = null;
-            float best = (ActorTuning.AttackRange + 1f) * (ActorTuning.AttackRange + 1f);
+            float best = (ActorTuning.MaxAttackRange + 1f) * (ActorTuning.MaxAttackRange + 1f);
             foreach (var enemy in instances)
             {
                 if (!enemy || enemy.mode != Attack) continue;
@@ -67,9 +67,19 @@ namespace MeowDeep
         // (ActorTuning.AttackCooldown).
         string bitten = "";
         float rest;
+        // Host only: how this kind moves and strikes, the pause after a strike that landed, the calm after a chase
+        // given up beyond the leash, how long a short-winded chaser has run and pants, and the age of a rat report.
+        ActorTuning.EnemyProfile profile = ActorTuning.Enemy(EnemyKind.Possessed);
+        float respite, calm, chaseTime, winded, markedAge;
+        bool landed;
+        internal ActorTuning.EnemyProfile Profile => profile;
+        internal bool Calm => calm > 0f;
+        internal bool Winded => winded > 0f;
+        // Host diagnostics: patrol legs abandoned because the enemy stopped getting anywhere.
+        internal int PatrolStalls { get; private set; }
+        internal int PatrolNode => node;
         Vector3 scale = Vector3.one;
-        Vector3[] PatrolPoints => !map ? Array.Empty<Vector3>()
-            : Kind == EnemyKind.Golem && map.guardPatrol.Length > 0 ? map.guardPatrol : map.patrol;
+        Vector3[] PatrolPoints => EnemyTerritory.For(map);
         int corner, node = -1;
         float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, pursuitRetry, stunRemaining;
         bool struck, deployed, inspectedCover, forcefulStrike;
@@ -118,6 +128,7 @@ namespace MeowDeep
             Id = id;
             Kind = kind;
             Disguised = kind == EnemyKind.Mimic && disguised;
+            profile = ActorTuning.Enemy(kind);
             scale = ActorTuning.VisualScale(kind);
             if (kind == EnemyKind.Mimic)
             {
@@ -260,6 +271,8 @@ namespace MeowDeep
             victim = "";
             pause = 4f;
             stunRemaining = revealIn = 0;
+            respite = calm = chaseTime = winded = markedAge = 0;
+            landed = false;
             lastVisualMode = null;
             ReleaseDoor();
             doorStuck = 0;
@@ -268,12 +281,34 @@ namespace MeowDeep
             ResetProgress();
         }
 
+        // A club swing: the first body along the view within reach, or else the nearest enemy within ClubAim degrees
+        // of the view and that reach with nothing solid between, such as a mimic below the swing.
         internal static bool StunInFrontOf(CrewMember actor)
         {
+            var eyes = CrewMotion.Eyes(actor);
             var direction = CrewMotion.Look(actor) * Vector3.forward;
-            return Physics.SphereCast(CrewMotion.Eyes(actor), .16f, direction, out var hit, 1.65f,
-                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore) &&
-                hit.collider.TryGetComponent<WatcherBrain>(out var watcher) && watcher.Stun(actor.position);
+            int scenery = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew");
+            if (Physics.SphereCast(eyes, ActorTuning.ClubRadius, direction, out var hit, ActorTuning.ClubReach, scenery,
+                    QueryTriggerInteraction.Ignore) && hit.collider.TryGetComponent<WatcherBrain>(out var watcher) &&
+                watcher.Stun(actor.position)) return true;
+            var heading = ActorTuning.Horizontal(direction);
+            if (heading.sqrMagnitude < .0001f) heading = Quaternion.Euler(0, actor.yaw, 0) * Vector3.forward;
+            WatcherBrain struck = null;
+            float nearest = float.PositiveInfinity;
+            foreach (var enemy in instances)
+            {
+                if (!enemy || !enemy.Solid || enemy.stunRemaining > 0 || enemy.revealIn > 0f ||
+                    Mathf.Abs(enemy.transform.position.y - actor.position.y) > 1.2f) continue;
+                var offset = ActorTuning.Horizontal(enemy.transform.position - eyes);
+                float reach = offset.magnitude - enemy.capsule.radius;
+                if (reach > ActorTuning.ClubReach || reach >= nearest ||
+                    offset.sqrMagnitude > .01f && Vector3.Angle(heading, offset) > ActorTuning.ClubAim) continue;
+                var body = enemy.transform.position + Vector3.up * Mathf.Min(.6f, enemy.capsule.height * .5f);
+                if (!enemy.Clear(eyes, body, actor.id)) continue;
+                struck = enemy;
+                nearest = reach;
+            }
+            return struck && struck.Stun(actor.position);
         }
 
         bool Stun(Vector3 source)
@@ -315,7 +350,11 @@ namespace MeowDeep
             if (Kind == EnemyKind.RatKing && !state.transitioning)
             {
                 string touched = rats.Tick(state.crew, dt);
-                if (!string.IsNullOrEmpty(touched)) markedPlayer = touched;
+                if (!string.IsNullOrEmpty(touched))
+                {
+                    markedPlayer = touched;
+                    markedAge = 0f;
+                }
             }
         }
 
@@ -457,23 +496,28 @@ namespace MeowDeep
         {
             CrewMember close = null, seen = null;
             var marked = string.IsNullOrEmpty(markedPlayer) ? null : state.Find(markedPlayer);
-            if (marked == null || marked.hp <= 0)
+            // A rat report fades: the king has to see the cat again to keep after it.
+            markedAge += dt;
+            if (marked == null || marked.hp <= 0 || markedAge > ActorTuning.KingMarkTime)
             {
                 marked = null;
                 markedPlayer = "";
             }
+            calm = Mathf.Max(0f, calm - dt);
             float nearestClose = float.PositiveInfinity, nearestSeen = float.PositiveInfinity;
             // The struck cat is left alone while it lies or gets up, and for the cooldown after it stands.
             rest = Mathf.Max(0, rest - dt);
             var struckCat = string.IsNullOrEmpty(bitten) ? null : state.Find(bitten);
-            if (struckCat != null && struckCat.hp > 0 && !struckCat.CanAct) rest = Mathf.Max(rest, ActorTuning.AttackCooldown);
+            if (struckCat != null && struckCat.hp > 0 && !struckCat.CanAct) rest = Mathf.Max(rest, profile.cooldown);
             else if (rest <= 0) bitten = "";
             foreach (var actor in state.crew)
             {
                 if (actor.hp <= 0) { attention.Remove(actor.id); continue; }
                 float distance = FlatDistance(actor.position, transform.position);
                 var sight = Inspect(actor);
-                float accumulated = ActorTuning.Attention(AttentionFor(actor.id), sight.sees || sight.nearby, sight.field.recognition, sight.sheltered, dt);
+                // An enemy walking back from a chase it gave up notices only a cat that comes within arm's length.
+                bool noticing = (sight.sees || sight.nearby) && (calm <= 0f || distance <= sight.field.proximity);
+                float accumulated = ActorTuning.Attention(AttentionFor(actor.id), noticing, sight.field.recognition, sight.sheltered, dt);
                 attention[actor.id] = accumulated;
                 if (sight.sees)
                 {
@@ -485,13 +529,14 @@ namespace MeowDeep
                         markedPlayer = "";
                     }
                 }
-                if ((sight.sees || sight.nearby) && accumulated >= 1f && distance < nearestSeen)
+                if (noticing && accumulated >= 1f && distance < nearestSeen)
                 {
                     seen = actor;
                     nearestSeen = distance;
                 }
-                if (distance <= ActorTuning.AttackRange && actor.CanAct && !sight.sheltered && distance < nearestClose &&
-                    InReach(actor, false))
+                // A knocked-down cat is never struck, nor one still within its grace after it got up.
+                if (distance <= profile.range && actor.CanAct && actor.biteProtection <= 0f && !sight.sheltered &&
+                    distance < nearestClose && InReach(actor, false))
                 {
                     close = actor;
                     nearestClose = distance;
@@ -500,22 +545,41 @@ namespace MeowDeep
             if (mode == Attack)
             {
                 strikeTime += dt;
-                if (!struck && strikeTime >= ActorTuning.AttackWindup)
+                if (!struck && strikeTime >= profile.windup)
                 {
                     struck = true;
                     var target = state.Find(victim);
-                    if (target != null && target.hp > 0 && InReach(target, true))
+                    if (target != null && target.hp > 0 && target.biteProtection <= 0f && InReach(target, true))
                     {
-                        float force = forcefulStrike ? ActorTuning.LungingBiteForce : ActorTuning.BiteForce;
-                        Expedition.I?.Damage(target.id, ActorTuning.BiteDamage, target.position - transform.position, force);
+                        float force = forcefulStrike ? profile.lunge : profile.force;
+                        Expedition.I?.Bite(target.id, profile.damage, target.position - transform.position, force);
                         bitten = target.id;
+                        landed = true;
                     }
                 }
-                if (strikeTime >= ActorTuning.AttackDuration)
+                if (strikeTime >= profile.duration)
                 {
-                    rest = ActorTuning.AttackCooldown;
-                    InvestigateClue(clue);
+                    rest = profile.cooldown;
+                    if (landed)
+                    {
+                        // The enemy stands over its blow for a moment before it goes after anyone again.
+                        landed = false;
+                        respite = profile.respite;
+                        mode = Search;
+                        remainingSearch = profile.search;
+                        pathRefresh = 0;
+                        ResetProgress();
+                    }
+                    else InvestigateClue(clue);
                 }
+                return;
+            }
+            if (respite > 0f)
+            {
+                respite = Mathf.Max(0f, respite - dt);
+                ResetChase(dt);
+                var lying = state.Find(bitten);
+                if (lying != null) Face(lying.position - transform.position, 240f * dt);
                 return;
             }
             if (close != null && rest <= 0 && (marked == null || close == marked))
@@ -525,8 +589,14 @@ namespace MeowDeep
                 mode = Attack;
                 victim = close.id;
                 clue = close.position;
-                struck = false;
+                struck = landed = false;
                 strikeTime = 0;
+                return;
+            }
+            // Never beyond the leash: a chase or a search that draws the enemy that far from its patrol is given up.
+            if (mode != Patrol && !EnemyTerritory.Within(map, transform.position, profile.leash))
+            {
+                GiveUp();
                 return;
             }
             var targetActor = marked ?? seen;
@@ -536,16 +606,57 @@ namespace MeowDeep
                 mode = Chase;
                 victim = targetActor.id;
                 clue = targetActor.position;
-                if (!Travel(clue, ActorTuning.PursuitSpeed, dt))
+                if (!Travel(clue, ChaseSpeed(dt), dt))
                 {
                     pursuitRetry = Time.time + 1.1f;
                     InvestigateClue(clue);
                 }
                 return;
             }
+            ResetChase(dt);
             if (mode == Chase) InvestigateClue(clue);
             if (mode == Patrol) PatrolStep(dt);
             else SearchStep(dt);
+        }
+
+        // A short-winded chaser runs at full speed for `burst` seconds, then pants at a walk for `winded` seconds.
+        float ChaseSpeed(float dt)
+        {
+            if (profile.burst <= 0f) return profile.pursuit;
+            if (winded > 0f)
+            {
+                winded = Mathf.Max(0f, winded - dt);
+                if (winded <= 0f) chaseTime = 0f;
+                return profile.windedSpeed;
+            }
+            chaseTime += dt;
+            if (chaseTime >= profile.burst) winded = profile.winded;
+            return profile.pursuit;
+        }
+
+        void ResetChase(float dt)
+        {
+            if (winded > 0f)
+            {
+                winded = Mathf.Max(0f, winded - dt);
+                if (winded <= 0f) chaseTime = 0f;
+            }
+            else chaseTime = Mathf.Max(0f, chaseTime - dt);
+        }
+
+        // Lost: the enemy turns back to the nearest point of its patrol and, while it walks there, neither hears
+        // noise nor notices a cat beyond arm's length.
+        void GiveUp()
+        {
+            mode = Patrol;
+            victim = markedPlayer = "";
+            calm = ActorTuning.EnemyCalmTime;
+            foreach (var id in new List<string>(attention.Keys)) attention[id] = 0f;
+            node = NearestPatrol();
+            corners = Array.Empty<Vector3>();
+            pause = .4f;
+            pathRefresh = 0;
+            ResetProgress();
         }
 
         void Heard(Vector3 source, float radius)
@@ -558,9 +669,12 @@ namespace MeowDeep
 
         internal void Hear(Vector3 source, float radius, bool escaping)
         {
-            if (!deployed || Disguised || revealIn > 0f || stunRemaining > 0 || mode == Chase || mode == Attack) return;
+            if (!deployed || Disguised || revealIn > 0f || stunRemaining > 0 || mode == Chase || mode == Attack ||
+                calm > 0f || respite > 0f) return;
             radius *= ActorTuning.HearingMultiplier(Kind, escaping);
-            if (FlatDistance(transform.position, source) <= radius) InvestigateClue(source);
+            // A noise beyond the enemy's rooms does not draw it out of them.
+            if (FlatDistance(transform.position, source) <= radius && EnemyTerritory.Within(map, source, profile.leash))
+                InvestigateClue(source);
         }
 
         void InvestigateClue(Vector3 position)
@@ -579,7 +693,7 @@ namespace MeowDeep
             if (mode == Investigate)
             {
                 if (FlatDistance(transform.position, destination) > ActorTuning.ArrivalDistance &&
-                    Travel(destination, ActorTuning.PursuitSpeed, dt)) return;
+                    Travel(destination, profile.investigate, dt)) return;
                 if (!inspectedCover)
                 {
                     inspectedCover = true;
@@ -607,7 +721,7 @@ namespace MeowDeep
                     }
                 }
                 mode = Search;
-                remainingSearch = ActorTuning.SearchTime;
+                remainingSearch = profile.search;
             }
             remainingSearch -= dt;
             if (remainingSearch <= 0)
@@ -645,8 +759,9 @@ namespace MeowDeep
                 pathRefresh = 0;
                 ResetProgress();
             }
-            if (!Travel(destination, ActorTuning.PatrolSpeed, dt))
+            if (!Travel(destination, calm > 0f ? profile.patrol * 1.25f : profile.patrol, dt))
             {
+                PatrolStalls++;
                 visited[node] = Time.time;
                 node = NearestPatrol();
                 corners = Array.Empty<Vector3>();
@@ -654,35 +769,38 @@ namespace MeowDeep
             }
         }
 
+        // The next patrol point: the one visited longest ago, and of those never visited the closest along the floor.
+        // Every point is considered, not only those in sight, so the enemy moves on from room to room instead of
+        // pacing one, and makes the same round of its rooms again and again.
         int SelectNeighbor()
         {
-            int choice = -1;
-            float oldest = float.PositiveInfinity, shortest = float.PositiveInfinity;
+            var points = PatrolPoints;
             if (!NavMesh.SamplePosition(transform.position, out var from, 1f, NavMesh.AllAreas)) return -1;
-            for (int i = 0; i < PatrolPoints.Length; i++)
+            int choice = -1;
+            float oldest = 0f, shortest = 0f;
+            for (int i = 0; i < points.Length; i++)
             {
-                if (i == node && PatrolPoints.Length > 1) continue;
-                var target = PatrolPoints[i];
-                if (!NavMesh.SamplePosition(target, out var to, 1f, NavMesh.AllAreas) ||
-                    NavMesh.Raycast(from.position, to.position, out _, NavMesh.AllAreas)) continue;
-                float time = visited.TryGetValue(i, out float timestamp) ? timestamp : float.NegativeInfinity;
-                float distance = (target - transform.position).sqrMagnitude;
-                if (time < oldest || time == oldest && distance < shortest)
+                if (i == node && points.Length > 1) continue;
+                if (!NavMesh.SamplePosition(points[i], out var to, 1.2f, NavMesh.AllAreas) ||
+                    !NavMesh.CalculatePath(from.position, to.position, NavMesh.AllAreas, route) ||
+                    route.status != NavMeshPathStatus.PathComplete) continue;
+                float time = visited.TryGetValue(i, out float stamp) ? stamp : float.NegativeInfinity;
+                float length = Length(route.corners);
+                if (choice < 0 || time < oldest || time == oldest && length < shortest)
                 {
-                    oldest = time;
-                    shortest = distance;
                     choice = i;
+                    oldest = time;
+                    shortest = length;
                 }
             }
-            if (choice >= 0) return choice;
-            // Curved corridors may not see another patrol node along a straight NavMesh ray.
-            for (int i = 0; i < PatrolPoints.Length; i++)
-            {
-                if (i == node || !PathTo(PatrolPoints[i])) continue;
-                float time = visited.TryGetValue(i, out float stamp) ? stamp : float.NegativeInfinity;
-                if (choice < 0 || time < oldest) { choice = i; oldest = time; }
-            }
             return choice;
+        }
+
+        static float Length(Vector3[] corners)
+        {
+            float length = 0f;
+            for (int i = 1; i < corners.Length; i++) length += Vector3.Distance(corners[i - 1], corners[i]);
+            return length;
         }
 
         bool PathTo(Vector3 goal)
@@ -706,7 +824,16 @@ namespace MeowDeep
                 if (!PathTo(goal)) return false;
             }
             while (corner < corners.Length && FlatDistance(transform.position, corners[corner]) < .14f) corner++;
-            if (corner >= corners.Length) return FlatDistance(transform.position, goal) < .35f;
+            if (corner >= corners.Length)
+            {
+                if (FlatDistance(transform.position, goal) < .35f) return true;
+                // A quick enemy reaches the end of a path planned for where its quarry was: plan on from here at once
+                // instead of breaking off the chase.
+                pathRefresh = .32f;
+                if (!PathTo(goal)) return false;
+                while (corner < corners.Length && FlatDistance(transform.position, corners[corner]) < .14f) corner++;
+                if (corner >= corners.Length) return FlatDistance(transform.position, goal) < .35f;
+            }
             var direction = ActorTuning.Horizontal(corners[corner] - transform.position).normalized;
             var forward = Bypass(direction);
             if (forward.sqrMagnitude > 0)
@@ -718,7 +845,9 @@ namespace MeowDeep
             // leaf that keeps bouncing off its stop no longer keeps the enemy rubbing against it for ever.
             if (FlatDistance(lastProgress, transform.position) >= .25f) ResetProgress();
             progressTime += dt;
-            return progressTime < (Time.time - shovedAt < .4f ? 2f : 1.1f);
+            // At a door the enemy keeps trying until it shoves the leaf aside and walks through (WatchDoors).
+            float patience = doorStuck > 0f ? ActorTuning.EnemyDoorUnstuckTime + .6f : Time.time - shovedAt < .4f ? 2f : 1.1f;
+            return progressTime < patience;
         }
 
         // Walking into a door leaf shoves it away along the stride; it never swings back into the enemy, so the
@@ -746,6 +875,8 @@ namespace MeowDeep
             }
             else passing = null;
             var door = FloorDoor.Nearest(gameObject.scene, feet, ActorTuning.EnemyDoorReach);
+            // The key gate holds until the cats open it: no enemy walks through its bars.
+            if (door && door.gate) door = null;
             if (!door || door == passing || FlatDistance(doorStuckFrom, feet) >= ActorTuning.EnemyDoorProgress)
             {
                 doorStuck = 0;
@@ -819,7 +950,7 @@ namespace MeowDeep
             var hand = transform.position + Vector3.up * .58f;
             var target = actor.position + Vector3.up * .44f;
             Vector3 difference = target - hand;
-            return difference.sqrMagnitude <= ActorTuning.AttackRange * ActorTuning.AttackRange &&
+            return difference.sqrMagnitude <= profile.range * profile.range &&
                 (!checkFront || Vector3.Dot(transform.forward, difference) >= 0f) && Clear(hand, target, actor.id);
         }
 
@@ -863,7 +994,10 @@ namespace MeowDeep
             if (lastVisualMode != displayed)
             {
                 if (displayed == Stunned) animator.ResetTrigger("Attack");
-                animator.speed = displayed == Stunned ? 0f : 1f;
+                // A quicker kind plays its walk and run faster, so that its feet keep up with the ground.
+                var pace = ActorTuning.Enemy(Kind);
+                animator.speed = displayed == Stunned ? 0f : displayed == Chase ? pace.pursuit / ActorTuning.PursuitSpeed
+                    : displayed == Patrol ? pace.patrol / ActorTuning.PatrolSpeed : 1f;
                 // The sting marks a fresh sighting: not a chase resumed after a bite, and not again within the cooldown.
                 if (displayed == Chase && lastVisualMode != Attack && Time.time >= alertAfter)
                 {

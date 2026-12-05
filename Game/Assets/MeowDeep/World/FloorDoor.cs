@@ -35,6 +35,14 @@ namespace MeowDeep
 
         internal bool StoryLock => name == BarracksFinale.RedDoor && gameObject.scene.name == "Floor5";
 
+        // The key gate of a floor, if it has one.
+        internal static FloorDoor Gate(UnityEngine.SceneManagement.Scene scene)
+        {
+            foreach (var door in live)
+                if (door && door.gate && door.gameObject.scene == scene) return door;
+            return null;
+        }
+
         internal static FloorDoor BarracksDoor(UnityEngine.SceneManagement.Scene scene)
         {
             if (scene.name != "Floor5") return null;

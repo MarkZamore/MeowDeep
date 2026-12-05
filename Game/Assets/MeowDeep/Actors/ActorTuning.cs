@@ -133,6 +133,7 @@ namespace MeowDeep
 
         public const float EnemyRadius = .5f;
         public const float EnemyEye = 1.90f;
+        // The ordinary rat's pace. Each kind has its own in Enemy(kind); these stay the reference for the animations.
         public const float PatrolSpeed = 1.6f;
         public const float PursuitSpeed = 3f;
         public const float EnemyStride = 1.4f;          // Metres per footstep sound: about one a second on patrol, two in a chase.
@@ -145,13 +146,89 @@ namespace MeowDeep
         // After a strike the enemy waits this long before the next one. A knocked-down cat is never bitten: the pause
         // starts again once it is back on its feet, so it always gets the chance to stand and run.
         public const float AttackCooldown = .5f;
+        // The club: a swing reaches ClubReach metres ahead of the eyes, and an enemy within ClubAim degrees of the view
+        // and that reach counts as hit even when the swing passes over a small body such as the mimic.
         public const float ClubStun = 2.5f, ClubRecovery = 3.5f, ClubSwing = .28f;
+        public const float ClubReach = 2.4f, ClubRadius = .32f, ClubAim = 32f;
         public const float HitProtection = 1.25f;
+        // A knocked-down cat is never bitten while it lies, and for this long after it stands up. It also gets up with
+        // full stamina, so that it can always run from the enemy that threw it.
+        public const float GetUpGrace = 2.5f;
         public const int BiteDamage = 25;
         public const float AlertSoundCooldown = 8f;     // Seconds before the same enemy plays its alarm sting again.
         public const float BiteForce = 1.2f;          // About 3.5 m of flight and a 0.6 m peak.
         public const float LungingBiteForce = 1.75f;  // A strike out of a chase: about 6.5 m and a 1.2 m peak.
         public const float HideMargin = .35f;
+        // An enemy keeps to the rooms of its patrol: a chase or a noise that draws it further than its leash from every
+        // patrol point is given up, and for EnemyCalmTime it walks back deaf to noise and blind beyond arm's length.
+        public const float EnemyCalmTime = 4f;
+        // The rat king knows where a cat its rats touched is for this long, then needs to see it again.
+        public const float KingMarkTime = 8f;
+
+        // How one kind of enemy moves and strikes. Each floor has one kind: the rat on the first, the blind rat in the
+        // Library, the golem on the third, the mimic on the fourth and the rat king in the Barracks.
+        public readonly struct EnemyProfile
+        {
+            public readonly float patrol, pursuit, investigate;    // m/s on patrol, in a chase, towards a noise.
+            public readonly float range, windup, duration, cooldown; // Reach and timing of a strike, s.
+            public readonly int damage;
+            public readonly float force, lunge;                    // Knock-back of a strike, standing or out of a chase.
+            public readonly float respite;                         // s the enemy stands after a strike that landed.
+            public readonly float hearing, search, leash;          // Noise radius multiplier, s of searching, m.
+            public readonly float burst, winded, windedSpeed;      // A short-winded chaser runs out after `burst` s.
+
+            public EnemyProfile(float patrol, float pursuit, float investigate, float range, float windup, float duration,
+                float cooldown, int damage, float force, float lunge, float respite, float hearing, float search,
+                float leash, float burst = 0f, float winded = 0f, float windedSpeed = 0f)
+            {
+                this.patrol = patrol;
+                this.pursuit = pursuit;
+                this.investigate = investigate;
+                this.range = range;
+                this.windup = windup;
+                this.duration = duration;
+                this.cooldown = cooldown;
+                this.damage = damage;
+                this.force = force;
+                this.lunge = lunge;
+                this.respite = respite;
+                this.hearing = hearing;
+                this.search = search;
+                this.leash = leash;
+                this.burst = burst;
+                this.winded = winded;
+                this.windedSpeed = windedSpeed;
+            }
+        }
+
+        // A walking cat (3.4 m/s) outpaces the rat, the blind rat and the golem; a running one (5.8 m/s) outpaces the
+        // mimic too, but only while its stamina lasts, so a mimic is escaped by breaking its sight or while it pants.
+        static readonly EnemyProfile rat = new EnemyProfile(1.7f, 3f, 2.6f, AttackRange, AttackWindup, AttackDuration,
+            AttackCooldown, BiteDamage, BiteForce, LungingBiteForce, 1.4f, 1f, SearchTime, 9f);
+        // Blind: it shuffles, hears far, and rushes at what it hears or bumps into.
+        static readonly EnemyProfile blind = new EnemyProfile(1.4f, 3.3f, 3.3f, AttackRange, .3f, AttackDuration,
+            .6f, BiteDamage, BiteForce, LungingBiteForce, 1.4f, 1.5f, 4.5f, 9f);
+        // Golem: slow and heavy. Its swing is long, telegraphed and throws a cat far.
+        static readonly EnemyProfile golem = new EnemyProfile(1.3f, 2.7f, 2.2f, 1.25f, .42f, 1f,
+            1f, 34, 1.55f, 2f, 1.8f, 1.25f, 5f, 10f);
+        // Mimic: small and quick. It bites lightly but often and runs a cat down unless it hides or the mimic tires.
+        static readonly EnemyProfile mimic = new EnemyProfile(2.4f, 5f, 3.6f, .8f, .18f, .5f,
+            .45f, 20, 1.1f, 1.35f, .7f, 1f, 3f, 12f, 6f, 2.5f, 2f);
+        // Rat king: a little faster than the rat and harder hitting; its rats report a cat they touch.
+        static readonly EnemyProfile king = new EnemyProfile(1.6f, 3.1f, 2.8f, 1f, .3f, .8f,
+            .7f, 30, 1.35f, 1.85f, 1.4f, 1.1f, 4f, 10f);
+
+        public static EnemyProfile Enemy(EnemyKind kind) => kind switch
+        {
+            EnemyKind.Blind => blind,
+            EnemyKind.Golem => golem,
+            EnemyKind.Mimic => mimic,
+            EnemyKind.RatKing => king,
+            _ => rat
+        };
+
+        // The longest reach of any enemy: presentation looks this far for a strike on show near a cat.
+        public const float MaxAttackRange = 1.25f;
 
         // Items. A tap of the drop key drops the item; held past TossHoldDelay it charges a throw.
         public const float TossHoldDelay = .22f;
@@ -249,8 +326,9 @@ namespace MeowDeep
         }
 
         public const float BlindProximity = 2.2f;
+        // The golem listens harder still once the way out is open.
         public static float HearingMultiplier(EnemyKind kind, bool exitOpen)
-            => kind == EnemyKind.Golem && exitOpen ? 1.5f : 1f;
+            => Enemy(kind).hearing * (kind == EnemyKind.Golem && exitOpen ? 1.25f : 1f);
 
         public static Color EnemyColor(EnemyKind kind) => kind switch
         {

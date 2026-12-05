@@ -405,6 +405,15 @@ namespace MeowDeep
 
         public void Damage(string id, int amount) => Damage(id, amount, Vector3.zero, 0f);
 
+        // An enemy's strike. A cat that was just bitten, lies knocked down or got up within GetUpGrace is spared.
+        public void Bite(string id, int amount, Vector3 hitDirection, float force)
+        {
+            var actor = State.Find(id);
+            if (!IsHost || actor == null || actor.hp == 0 || actor.biteProtection > 0 || !actor.CanAct) return;
+            actor.biteProtection = ActorTuning.HitProtection;
+            Damage(id, amount, hitDirection, force);
+        }
+
         public void Damage(string id, int amount, Vector3 hitDirection, float force)
         {
             if (!IsHost || !RadioLink.CanAdvance || State.transitioning || BarracksFinale.Playing(State) ||
@@ -413,11 +422,6 @@ namespace MeowDeep
                 State.phase != "Dungeon") return;
             var actor = State.Find(id);
             if (actor == null || actor.hp == 0 || actor.DamageImmune) return;
-            if (amount == 25)
-            {
-                if (actor.biteProtection > 0) return;
-                actor.biteProtection = ActorTuning.HitProtection;
-            }
             bool wasControllable = actor.CanAct;
             var horizontal = ActorTuning.Horizontal(hitDirection).normalized;
             force = Mathf.Clamp(force, 0f, ActorTuning.MaxKnockbackForce);

@@ -514,6 +514,12 @@ namespace MeowDeep
                     ActorStage.Body(actor)?.AdvanceReaction(actor, dt);
                 if (!actor.CanAct) ActorStage.Body(actor)?.Arms?.Release(actor);
                 if (actor.hp <= 0) { TickRebirth(actor, dt); continue; }
+                if (actor.KnockedDown)
+                {
+                    // No enemy strikes a cat on the ground, and it rises with GetUpGrace left and its breath back.
+                    actor.biteProtection = Mathf.Max(actor.biteProtection, ActorTuning.GetUpGrace);
+                    actor.stamina = ActorTuning.StaminaCapacity;
+                }
                 if (!actor.CanAct)
                 {
                     CrewMotion.Step(actor, default, dt);

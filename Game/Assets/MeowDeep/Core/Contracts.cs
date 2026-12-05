@@ -78,6 +78,8 @@ namespace MeowDeep
         public Vector3 rebirthPoint;
         public float rebirthYaw, rebirthIn;
         public bool CanAct => hp > 0 && reaction == CrewReaction.Normal;
+        // Thrown off its feet: falling, lying as a ragdoll or getting up.
+        public bool KnockedDown => hp > 0 && reaction is CrewReaction.Fall or CrewReaction.Ragdoll or CrewReaction.GetUp;
 
         static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
         static bool Finite(Vector3 v) => Finite(v.x) && Finite(v.y) && Finite(v.z);
