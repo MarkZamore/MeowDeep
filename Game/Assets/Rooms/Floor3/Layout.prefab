@@ -1339,7 +1339,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 400001, guid: 151fd87eb4bd49dd84487d17ab602379, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -12.660344
+      value: -13.17024
       objectReference: {fileID: 0}
     - target: {fileID: 400001, guid: 151fd87eb4bd49dd84487d17ab602379, type: 3}
       propertyPath: m_LocalPosition.y
@@ -2395,12 +2395,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4239982514055260004, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3095876737945592400}
-    - targetCorrespondingSourceObject: {fileID: 2209866302298942040, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 3549378844111049013}
-    - targetCorrespondingSourceObject: {fileID: 2209866302298942040, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1129884454104174741}
   m_SourcePrefab: {fileID: 100100000, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
 --- !u!1 &895632440709384512 stripped
 GameObject:
@@ -2518,46 +2512,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 477472eedddd5214d875c2cd1d5fe364, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Meowdeep.LevelAssets.LocationMotion
---- !u!1 &2887256949669184636 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 2209866302298942040, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
-  m_PrefabInstance: {fileID: 3943637409730473508}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &3549378844111049013
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2887256949669184636}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8c14f767eca89a445b645992b53076a3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MeowDeep::MeowDeep.Station
-  kind: 1
-  index: 0
---- !u!65 &1129884454104174741
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2887256949669184636}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.4455447, y: 0.49315062, z: 0.96250004}
-  m_Center: {x: -0.000000059014504, y: 0.64383584, z: 1.2509415}
 --- !u!65 &2954940232384201596 stripped
 BoxCollider:
   m_CorrespondingSourceObject: {fileID: 2285738611740011864, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}
@@ -6119,6 +6073,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 2100000, guid: 16d7b62d3cfe40d18acc290b63dc35b7, type: 2}
     - target: {fileID: 2577244539760287887, guid: 3825cd78768deb142a6978f7fd3d7c30, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2577244539760287887, guid: 3825cd78768deb142a6978f7fd3d7c30, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 4
       objectReference: {fileID: 0}
@@ -7985,6 +7943,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4482597363208375768, guid: 3825cd78768deb142a6978f7fd3d7c30, type: 3}
       insertIndex: -1
       addedObject: {fileID: 864146018234492018}
+    - targetCorrespondingSourceObject: {fileID: 4482597363208375768, guid: 3825cd78768deb142a6978f7fd3d7c30, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2361974701192160409}
+    - targetCorrespondingSourceObject: {fileID: 4482597363208375768, guid: 3825cd78768deb142a6978f7fd3d7c30, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3939512474414825141}
     - targetCorrespondingSourceObject: {fileID: -132701325031768732, guid: 3825cd78768deb142a6978f7fd3d7c30, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2621783464768970430}
@@ -8805,6 +8769,41 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -4533591214098798759, guid: 3825cd78768deb142a6978f7fd3d7c30, type: 3}
+--- !u!114 &2361974701192160409
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5696169554086468678}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c14f767eca89a445b645992b53076a3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MeowDeep::MeowDeep.Station
+  kind: 1
+  index: 0
+--- !u!65 &3939512474414825141
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5696169554086468678}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.71999997, y: 1.001, z: 0.90000015}
+  m_Center: {x: -13.010241, y: 1.274, z: -5.3751197}
 --- !u!1 &5801751136419886455 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -6793034205348633367, guid: 3825cd78768deb142a6978f7fd3d7c30, type: 3}

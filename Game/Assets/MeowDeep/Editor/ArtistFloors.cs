@@ -60,13 +60,6 @@ namespace MeowDeep.EditorTools
                 if (floor == 5) AltarAssets.PlaceInLayout(root.transform, art.transform);
                 if (floor <= 4) PlaceElevatorReceiver(root.transform, floor);
                 else PlaceFinalReceiver(root.transform, art.GetComponent<DungeonFloor>());
-                if (floor == 1)
-                {
-                    // Two floor tiles stop short of one another under the seventh doorway.
-                    var gap = anchors.Single(a => a.id == "F01_door_0448").GetComponent<Collider>().bounds;
-                    JamAssets.Shape("Stone threshold", PrimitiveType.Cube, root.transform,
-                        new Vector3(gap.center.x, -.05f, gap.center.z), new Vector3(2.1f, .10f, .65f), "Slate");
-                }
                 foreach (var component in art.GetComponentsInChildren<Component>(true))
                     if (component) PrefabUtility.RecordPrefabInstancePropertyModifications(component);
                 return PrefabUtility.SaveAsPrefabAsset(root, $"Assets/Rooms/Floor{floor}/Layout.prefab");
@@ -90,12 +83,11 @@ namespace MeowDeep.EditorTools
             }
 
             HidePanelPart(art.anchors.Single(a => a.role == "elevator_button").gameObject);
-            var gate = art.GetComponentsInChildren<Transform>(true)
-                .Single(t => t.name == "F05_static_0189");
+            PlacePortalSurface(layout, art.transform);
             var ring = art.anchors.Single(a => a.id == "F05_ritual_visual_0180");
             var light = art.GetComponentsInChildren<Light>(true)
                 .Single(l => l.name == "F05_light_0942");
-            var portal = new[] { gate.gameObject, ring.gameObject, light.gameObject };
+            var portal = new[] { ring.gameObject, light.gameObject };
             foreach (var effect in portal) HidePanelPart(effect);
 
             var receiver = JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab",
@@ -106,6 +98,16 @@ namespace MeowDeep.EditorTools
             var panel = Vector3.Lerp(controls[2].transform.position, controls[3].transform.position, .5f);
             receiver.AddComponent<FinalReceiver>().Bind(controls, new Vector3(panel.x - 1.3f, .04f, panel.z), glow, portal);
             PrefabUtility.RecordPrefabInstancePropertyModifications(glow);
+        }
+
+        static void PlacePortalSurface(Transform layout, Transform art)
+        {
+            var curtain = art.Find("Geometry/F05_static_0189").gameObject;
+            curtain.SetActive(true);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(curtain);
+            // Seal the full wall bay behind the sculpted malachite face, including the arch and sill.
+            JamAssets.Shape("Portal backing", PrimitiveType.Cube, layout,
+                new Vector3(47.54f, 2.05f, 16.97f), new Vector3(5.70f, 4.46f, .22f), "Slate");
         }
 
         static Vector3 ReceiverPoint(Transform layout) =>
@@ -215,55 +217,54 @@ namespace MeowDeep.EditorTools
                 2 => (new Vector3(29.313f, 0, 3.58f), 270f),
                 3 => (new Vector3(23.772f, 0, -10.80f), 270f),
                 4 => (new Vector3(31.30f, 0, -23.60f), 0f),
-                5 => (new Vector3(37.3f, 0, -4.85f), 0f),
+                5 => (new Vector3(33.35075f, 0, -4.25242f), 0f),
                 _ => throw new ArgumentOutOfRangeException(nameof(floor))
             };
             var capsule = JamAssets.Place("Assets/Environment/Incubator/Resources/MeowDeep/Incubator.prefab",
                 position, layout);
             capsule.transform.localRotation = Quaternion.Euler(0, yaw, 0);
             PrefabUtility.RecordPrefabInstancePropertyModifications(capsule.transform);
-            if (floor <= 4)
+            var shell = capsule.transform.Find("Incubator");
+            if (floor != 4)
+                HidePanelPart(shell.gameObject); // This floor already includes the artist's capsule.
+            else
             {
-                var shell = capsule.transform.Find("Incubator");
-                if (floor <= 3)
-                    HidePanelPart(shell.gameObject); // This floor already includes the artist's capsule.
-                else
-                {
-                    shell.localScale = Vector3.one;
-                    shell.localRotation *= Quaternion.Euler(0, 180f, 0);
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(shell);
-                }
-                var box = capsule.GetComponent<BoxCollider>();
-                box.size = floor switch
-                {
-                    1 => new Vector3(2.573f, 1f, 1.15f),
-                    2 => new Vector3(2.0355f, .9f, 1.9833f),
-                    3 => new Vector3(2.2833f, 3.9757f, 2.2248f),
-                    _ => new Vector3(2.573f, 4.48f, 2.507f)
-                };
-                box.center = Vector3.up * (box.size.y * .5f);
-                if (floor == 1)
-                {
-                    // Leave the corners of the rounded plinth clear of the adjacent shelf.
-                    var plinth = capsule.AddComponent<BoxCollider>();
-                    plinth.center = box.center;
-                    plinth.size = new Vector3(2.10f, 1f, 2.507f);
-                }
-                if (floor <= 2)
-                {
-                    // The canopy is narrower than the plinth. Keep the space around it clear.
-                    var canopy = capsule.AddComponent<BoxCollider>();
-                    canopy.center = floor == 1 ? new Vector3(0, 2.74f, -.3772f) : new Vector3(0, 2.2221f, -.2982f);
-                    canopy.size = floor == 1 ? new Vector3(2.2983f, 3.48f, 1.1247f) : new Vector3(1.8183f, 2.6442f, .8897f);
-                }
-                var station = capsule.GetComponent<Incubator>();
-                float approach = floor switch { 2 => 1.50f, 3 => 1.62f, _ => 1.90f };
-                station.cradle = new Vector3(0, .035f, approach);
-                station.glow.transform.localPosition = station.cradle + Vector3.up * 1.05f;
-                PrefabUtility.RecordPrefabInstancePropertyModifications(box);
-                PrefabUtility.RecordPrefabInstancePropertyModifications(station);
-                PrefabUtility.RecordPrefabInstancePropertyModifications(station.glow.transform);
+                shell.localScale = Vector3.one;
+                shell.localRotation *= Quaternion.Euler(0, 180f, 0);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(shell);
             }
+            var box = capsule.GetComponent<BoxCollider>();
+            box.size = floor switch
+            {
+                1 => new Vector3(2.573f, 1f, 1.15f),
+                2 => new Vector3(2.0355f, .9f, 1.9833f),
+                3 => new Vector3(2.2833f, 3.9757f, 2.2248f),
+                5 => new Vector3(2.64f, 4.48f, 2.64f),
+                _ => new Vector3(2.573f, 4.48f, 2.507f)
+            };
+            if (floor == 5) box.isTrigger = true; // The visible capsule already has solid mesh colliders.
+            box.center = Vector3.up * (box.size.y * .5f);
+            if (floor == 1)
+            {
+                // Leave the corners of the rounded plinth clear of the adjacent shelf.
+                var plinth = capsule.AddComponent<BoxCollider>();
+                plinth.center = box.center;
+                plinth.size = new Vector3(2.10f, 1f, 2.507f);
+            }
+            if (floor <= 2)
+            {
+                // The canopy is narrower than the plinth. Keep the space around it clear.
+                var canopy = capsule.AddComponent<BoxCollider>();
+                canopy.center = floor == 1 ? new Vector3(0, 2.74f, -.3772f) : new Vector3(0, 2.2221f, -.2982f);
+                canopy.size = floor == 1 ? new Vector3(2.2983f, 3.48f, 1.1247f) : new Vector3(1.8183f, 2.6442f, .8897f);
+            }
+            var station = capsule.GetComponent<Incubator>();
+            float approach = floor switch { 2 => 1.50f, 3 => 1.62f, _ => 1.90f };
+            station.cradle = new Vector3(0, .035f, approach);
+            station.glow.transform.localPosition = station.cradle + Vector3.up * 1.05f;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(box);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(station);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(station.glow.transform);
         }
 
         static Station StationAt(LocationAnchor anchor, StationKind kind, int index)

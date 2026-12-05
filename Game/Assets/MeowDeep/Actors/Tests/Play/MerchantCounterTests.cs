@@ -19,8 +19,8 @@ namespace MeowDeep.Tests
         const string MerchantFolder = "Assets/MeowdeepMerchants/";
         // Standing positions on the customer side of the four artist-authored counters.
         static readonly Vector3[] FloorApproaches = {
-            new Vector3(48.38f, 0, -20.742f), new Vector3(-15.865f, 0, -2.899f),
-            new Vector3(-10.268f, 0, -5.375f), new Vector3(5.524f, 0, 4.704f)
+            new Vector3(49.11f, 0, -20.742f), new Vector3(-16.608f, 0, -2.899f),
+            new Vector3(-11.033f, 0, -5.375f), new Vector3(5.524f, 0, 3.768f)
         };
         Keyboard keyboard, previousKeyboard;
         InputSettings.BackgroundBehavior background;
@@ -63,6 +63,7 @@ namespace MeowDeep.Tests
             Session.Solo();
             yield return Ready("Lobby");
             Assert.True(Session.IsSolo);
+            Assert.True(Session.SelectSlot(1, 1, false, false), Session.Message);
         }
 
         [UnityTearDown]
@@ -134,14 +135,15 @@ namespace MeowDeep.Tests
                 Assert.AreEqual("Shop", GameScreen.CurrentPage);
                 if (floor == 0)
                 {
-                    Assert.True(Session.SelectSlot(1, 1, false, false), Session.Message);
                     Assert.True(Session.Depart(), Session.Message);
                 }
                 else
                 {
                     Session.State.delivered = (1 << floor) - 1;
                     Session.State.exitOpen = true;
-                    Buyer.position = map.exit;
+                    var deck = map.LiftDeck;
+                    Assert.True(deck.Raycast(new Ray(deck.bounds.center + Vector3.up * 2f, Vector3.down), out var hit, 4f));
+                    Buyer.position = hit.point + Vector3.up * .015f;
                     Buyer.velocity = Vector3.zero;
                 }
                 yield return Ready("Floor" + (floor + 1));
