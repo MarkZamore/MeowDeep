@@ -628,6 +628,7 @@ class Acceptance:
         assert self.at(reborn, host_id)["coins"] == balance
         if after_pickup:
             host.command("place-artifact-in-hands", index=5, target=identity)
+            host.command("barracks-leave-lift")
             guest.until(lambda s: full(s, 4) and s["finalArtifactTaken"], "fourth enemy after touching local artifact")
         host.command("touch-rat", target=identity, index=2)
         def has_sighting(state):
@@ -654,6 +655,7 @@ class Acceptance:
                     "successor still auto-revives at the paid checkpoint")
         if not after_pickup:
             guest.command("place-artifact-in-hands", index=5, target=identity)
+            guest.command("barracks-leave-lift")
             guest.until(lambda s: full(s, 4), "successor unlocks the fourth place")
         guest.command("drop")
         guest.until(lambda s: self.at(s, identity)["held"] == 0, "release local artifact")
