@@ -338,6 +338,22 @@ namespace MeowDeep
             _ => Color.white
         };
 
+        // The rats' snouts reach out past the body capsule (EnemyRadius), so a door leaf ahead stops the head and does
+        // not swing into it, and a club may land on it. Centre in the enemy's own space (forward +Z) and radius, from the
+        // authored standing poses with a little room for the stride. The golem's and the mimic's heads stay inside the
+        // capsule and need none.
+        public static bool EnemyHead(EnemyKind kind, out Vector3 centre, out float radius)
+        {
+            (centre, radius) = kind switch
+            {
+                EnemyKind.Possessed => (new Vector3(0f, 1.38f, .54f), .24f),
+                EnemyKind.Blind => (new Vector3(0f, 1.14f, .88f), .26f),
+                EnemyKind.RatKing => (new Vector3(.1f, 1.5f, .52f), .26f),
+                _ => (Vector3.zero, 0f)
+            };
+            return radius > 0f;
+        }
+
         // The king is broader through the shoulders. Its ears still clear the 3 m ceiling.
         public static Vector3 VisualScale(EnemyKind kind) => kind == EnemyKind.RatKing
             ? new Vector3(1.36f, 1.11f, 1.28f) : Vector3.one;

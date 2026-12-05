@@ -320,6 +320,14 @@ namespace MeowDeep
             !StoryLock && measured && !broken && Movable(Expedition.I?.State) &&
             (Touches(feet, reach) || DoorRules.Depth(shape, hinge, feet, reach, angle) > 0f);
 
+        // Host: an enemy's head at `centre` would cut deeper into the leaf as it is turned now after moving by `stride`.
+        internal bool HeadMeets(Vector3 centre, Vector3 stride, float radius)
+        {
+            if (!measured || broken || centre.y > doorway.max.y + radius || centre.y < doorway.min.y - radius) return false;
+            float after = DoorRules.Depth(shape, hinge, centre + stride, radius + Skin, angle);
+            return after > 0f && after > DoorRules.Depth(shape, hinge, centre, radius + Skin, angle);
+        }
+
         // The leaf as it is turned now cuts into a round body standing at `feet`.
         internal bool Overlaps(Vector3 feet, float radius) =>
             measured && !broken && DoorRules.Depth(shape, hinge, feet, radius, angle) > 0f;
@@ -398,7 +406,8 @@ namespace MeowDeep
                         Strikes(actor.position, ActorTuning.CapsuleRadius + Skin, from, to)) return true;
             foreach (var enemy in WatcherBrain.All)
                 if (enemy && enemy.Solid && enemy.gameObject.scene == gameObject.scene &&
-                    Strikes(enemy.transform.position, ActorTuning.EnemyRadius + Skin, from, to)) return true;
+                    (Strikes(enemy.transform.position, ActorTuning.EnemyRadius + Skin, from, to) ||
+                     enemy.Head(out var head, out float radius) && Strikes(head, radius + Skin, from, to))) return true;
             return Mathf.Abs(to) < Mathf.Abs(from) && Mathf.Abs(to) < .3f && LooseBodyInDoorway();
         }
 

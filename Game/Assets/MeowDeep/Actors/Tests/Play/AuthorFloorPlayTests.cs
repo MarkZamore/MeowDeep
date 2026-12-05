@@ -453,6 +453,59 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator ARatHeadMeetsAShutLeafWithoutPokingThroughIt()
+        {
+            while (!Expedition.I) yield return null;
+            var game = Expedition.I;
+            game.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor1");
+            yield return null;
+            var source = WorldMap.Current.GetComponentsInChildren<FloorDoor>().First(door => !door.gate);
+            var isolated = new GameObject("Isolated head door fixture");
+            isolated.transform.SetPositionAndRotation(new Vector3(-250f, 50f, 250f), source.transform.parent.rotation);
+            var doorObject = Object.Instantiate(source.gameObject, isolated.transform, false);
+            var body = new GameObject("Rat walking into the door");
+            try
+            {
+                var door = doorObject.GetComponent<FloorDoor>();
+                door.index = Enumerable.Range(0, FloorDoor.MaxDoors).Reverse()
+                    .First(index => WorldMap.Current.GetComponentsInChildren<FloorDoor>().All(other => other.index != index));
+                var closed = door.leaf.bounds;
+                var through = door.Forward;
+                var start = closed.center - through * 1.6f;
+                start.y = closed.min.y + .05f;
+                var brain = body.AddComponent<WatcherBrain>();
+                brain.Configure(0, EnemyKind.Possessed, start, false);
+                body.transform.rotation = Quaternion.LookRotation(through);
+                Physics.SyncTransforms();
+                Assert.True(brain.Head(out _, out float radius), "The rat's snout has a hitbox.");
+                Assert.That(ActorTuning.EnemyHead(EnemyKind.Possessed, out var local, out _) ? local.z + radius : 0f,
+                    Is.GreaterThan(ActorTuning.EnemyRadius), "The snout reaches out past the body.");
+
+                int pokes = 0;
+                float highest = 0f;
+                for (float time = 0f; time < 3.5f; time += Time.deltaTime)
+                {
+                    brain.Stride(through, 1.6f, Time.deltaTime);
+                    if (brain.Head(out var head, out radius) && door.Overlaps(head, radius - .04f)) pokes++;
+                    highest = Mathf.Max(highest, Mathf.Abs(door.Angle));
+                    yield return null;
+                }
+                Assert.That(pokes, Is.Zero, "The snout never cuts into the leaf.");
+                Assert.That(highest, Is.GreaterThan(.4f), "The head shoves the leaf open.");
+                Assert.That(Vector3.Dot(body.transform.position - closed.center, through), Is.GreaterThan(.6f),
+                    "The rat still walks through the doorway.");
+            }
+            finally
+            {
+                Object.Destroy(isolated);
+                Object.Destroy(body);
+                game.Leave();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator WatcherStuckAtADoorWalksThroughItAndCollidesWithItAgainAfterwards()
         {
             while (!Expedition.I) yield return null;

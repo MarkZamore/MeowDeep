@@ -143,6 +143,7 @@ namespace MeowDeep
         {
             Current = this;
             FloodWater.Prepare(this);
+            if (gameObject.scene.name == "Lobby") LobbyControlBoard.Install(this);
         }
         private void OnDisable() { if (Current == this) Current = null; }
     }

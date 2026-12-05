@@ -85,6 +85,7 @@ namespace MeowDeep
             if (charcoal) Destroy(charcoal);
             if (signalGrain) Destroy(signalGrain);
             DisposeNavigation();
+            if (worldStopped) { worldStopped = false; Time.timeScale = 1f; AudioListener.pause = false; }
             if (instance==this) instance=null;
         }
         void Entered(Scene loaded, LoadSceneMode _)
@@ -151,8 +152,22 @@ namespace MeowDeep
 
         void LateUpdate() => performers?.Aim(page == ScreenPage.Main && !ScreenCinema.BlocksInput);
 
+        // Alone, the pause menu and the pages opened from it stop the world: simulation, physics, animation and sound.
+        // A crew keeps playing, because the other cats are still in the dungeon.
+        static bool worldStopped;
+        void SyncSoloPause()
+        {
+            var session = Expedition.I;
+            bool stop = scene != "Menu" && WorldMap.Current && session && session.IsSolo &&
+                page is ScreenPage.Pause or ScreenPage.RestartFloor or ScreenPage.Settings or ScreenPage.Quit or ScreenPage.Leave;
+            if (stop == worldStopped) return;
+            worldStopped = stop;
+            Time.timeScale = stop ? 0f : 1f;
+            AudioListener.pause = stop;
+        }
         void Update()
         {
+            SyncSoloPause();
             UpdateMerchant();
             UpdateBarracksThought();
             TickSetup();

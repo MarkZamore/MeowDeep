@@ -27,6 +27,14 @@ namespace MeowDeep
         // A body that stands in the world: door leaves stop short of it.
         internal bool Solid => deployed && !Disguised && capsule && capsule.enabled;
         internal Collider Body => capsule;
+        // The head hitbox: a sphere round the snout where it reaches out past the body (ActorTuning.EnemyHead).
+        internal bool Head(out Vector3 centre, out float radius)
+        {
+            centre = default;
+            if (!ActorTuning.EnemyHead(Kind, out var local, out radius) || !Solid) return false;
+            centre = transform.position + transform.rotation * local;
+            return true;
+        }
         public int Id { get; private set; }
         public EnemyKind Kind { get; private set; }
         public bool Disguised { get; private set; }
@@ -317,16 +325,28 @@ namespace MeowDeep
             {
                 if (!enemy || !enemy.Solid || enemy.stunRemaining > 0 || enemy.revealIn > 0f ||
                     Mathf.Abs(enemy.transform.position.y - actor.position.y) > 1.2f) continue;
-                var offset = ActorTuning.Horizontal(enemy.transform.position - eyes);
-                float reach = offset.magnitude - enemy.capsule.radius;
-                if (reach > ActorTuning.ClubReach || reach >= nearest ||
-                    offset.sqrMagnitude > .01f && Vector3.Angle(heading, offset) > ActorTuning.ClubAim) continue;
                 var body = enemy.transform.position + Vector3.up * Mathf.Min(.6f, enemy.capsule.height * .5f);
-                if (!enemy.Clear(eyes, body, actor.id)) continue;
+                float reach = Struck(enemy, eyes, heading, enemy.transform.position, enemy.capsule.radius, body, actor.id);
+                // The head counts as well: it reaches out past the body, towards the cat.
+                if (enemy.Head(out var head, out float headRadius))
+                    reach = Mathf.Min(reach, Struck(enemy, eyes, heading, head, headRadius, head, actor.id));
+                if (reach > ActorTuning.ClubReach || reach >= nearest) continue;
                 struck = enemy;
                 nearest = reach;
             }
             return struck && struck.Stun(actor.position);
+        }
+
+        // How far the swing from `eyes` must reach to land on a round part of the enemy at `centre`: infinite when the
+        // part lies outside ClubAim of the view or behind something solid.
+        static float Struck(WatcherBrain enemy, Vector3 eyes, Vector3 heading, Vector3 centre, float radius, Vector3 aim,
+            string actorId)
+        {
+            var offset = ActorTuning.Horizontal(centre - eyes);
+            float reach = offset.magnitude - radius;
+            if (offset.sqrMagnitude > .01f && Vector3.Angle(heading, offset) > ActorTuning.ClubAim ||
+                !enemy.Clear(eyes, aim, actorId)) return float.PositiveInfinity;
+            return reach;
         }
 
         bool Stun(Vector3 source)
@@ -857,7 +877,7 @@ namespace MeowDeep
             {
                 Face(forward, 420 * dt);
                 var before = transform.position;
-                capsule.Move((forward * speed + Vector3.down * 1.5f) * dt);
+                Stride(forward, speed, dt);
                 if (FlatDistance(before, transform.position) > dt * .12f)
                     moveAnimation = mode == Chase ? 2f : 1f;
             }
@@ -878,6 +898,25 @@ namespace MeowDeep
             var door = hit.collider.GetComponentInParent<FloorDoor>();
             if (!door || door.Broken || !door.IsLeaf(hit.collider)) return;
             if (door.Shove(this, hit.point, stride)) shovedAt = Time.time;
+        }
+
+        // One step of walking along `forward`, held back where the head meets a door leaf.
+        internal void Stride(Vector3 forward, float speed, float dt)
+        {
+            var stride = forward * (speed * dt);
+            if (HeadMeetsLeaf(stride)) stride = Vector3.zero;
+            capsule.Move(stride + Vector3.down * (1.5f * dt));
+        }
+
+        // The head reaches the leaf before the body does: the enemy shoves the leaf with it, or breaks the door, and
+        // waits for the leaf to give way instead of pushing its snout through. A leaf it is passing never stops it.
+        bool HeadMeetsLeaf(Vector3 stride)
+        {
+            if (stride.sqrMagnitude < 1e-8f || !Head(out var centre, out float radius)) return false;
+            var door = FloorDoor.Nearest(gameObject.scene, transform.position, ActorTuning.EnemyDoorReach);
+            if (!door || door == passing || !door.HeadMeets(centre, stride, radius)) return false;
+            if (door.Shove(this, centre + stride.normalized * radius, stride.normalized)) shovedAt = Time.time;
+            return !door.Broken;
         }
 
         // Host: an enemy that has tried to walk on beside a door for EnemyDoorUnstuckTime without covering

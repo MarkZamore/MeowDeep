@@ -43,6 +43,7 @@ namespace MeowDeep
             depths = Source("Нижние ярусы", "music/dungeon-loop", musicGroup);
             room = Source("Воздух", "ambience/room-tone", worldGroup);
             buttons = Source("Пульт", null, interfaceGroup);
+            buttons.ignoreListenerPause = true; // The pause menu still clicks while the solo world is silent.
             liftRide = Source("Лифт", "sfx/lift-ride", worldGroup);
             liftCue = Source("Лифт: старт и остановка", null, worldGroup);
             reverb = new GameObject("Акустика этажа").AddComponent<AudioReverbZone>();

@@ -59,7 +59,8 @@ namespace MeowDeep.Tests
             Physics.SyncTransforms();
             var map = WorldMap.Current;
             actor.position = kind == StationKind.Shop ? map.shop :
-                kind == StationKind.Departure ? map.exit : map.slots;
+                kind == StationKind.Departure ? map.exit :
+                kind == StationKind.Incubator ? target.GetComponentInParent<Incubator>().Cradle : map.slots;
             var axis = CrewMotion.Eyes(actor);
             var forward = ActorTuning.Horizontal(collider.bounds.center - axis).normalized;
             var origin = ActorView.FaceEye(axis, axis + forward * ActorTuning.FaceDistance(actor.height));
@@ -260,6 +261,82 @@ namespace MeowDeep.Tests
                 Assert.That(Vector3.Angle(Quaternion.Euler(0, host.yaw, 0) * Vector3.forward, map.LiftDoorway), Is.LessThan(1f),
                     $"{map.name} host faces the doorway");
             }
+        }
+
+        // The pause menu opens through the screen's own page switch, as Esc does.
+        static void OpenPage(string name)
+        {
+            var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static |
+                System.Reflection.BindingFlags.Instance;
+            var screen = typeof(GameScreen).GetField("instance", flags).GetValue(null);
+            var pages = typeof(GameScreen).GetNestedType("ScreenPage", flags);
+            typeof(GameScreen).GetMethod("Show", flags).Invoke(screen, new[] { Enum.Parse(pages, name) });
+        }
+
+        [UnityTest] public IEnumerator PauseStopsTheWorldOnlyForASoloCat([Values(false, true)] bool solo)
+        {
+            if (solo)
+            {
+                Session.Leave();
+                yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
+                Session.TestMode = true;
+                Session.Solo();
+                yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" &&
+                    !Session.State.transitioning && !ScreenCinema.BlocksInput);
+            }
+            try
+            {
+                OpenPage("Pause");
+                yield return null;
+                yield return null;
+                float physics = Time.fixedTime;
+                for (int frame = 0; frame < 10; frame++) yield return null;
+                Assert.AreEqual(solo ? 0f : 1f, Time.timeScale);
+                Assert.AreEqual(solo, AudioListener.pause);
+                Assert.AreEqual(solo, Time.fixedTime == physics, "Physics and the host simulation stop only when alone.");
+                OpenPage("Settings");
+                yield return null;
+                Assert.AreEqual(solo ? 0f : 1f, Time.timeScale, "Settings opened from the pause keep the world still.");
+                OpenPage("Play");
+                yield return null;
+                Assert.AreEqual(1f, Time.timeScale);
+                Assert.False(AudioListener.pause);
+            }
+            finally
+            {
+                OpenPage("Play");
+            }
+            yield return null;
+            Assert.AreEqual(1f, Time.timeScale);
+        }
+
+        [UnityTest] public IEnumerator AnIncubatorStaysOffWithoutCoins([Values(false, true)] bool solo)
+        {
+            if (solo)
+            {
+                Session.Leave();
+                yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
+                Session.TestMode = true;
+                Session.Solo();
+                yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" &&
+                    !Session.State.transitioning && !ScreenCinema.BlocksInput);
+            }
+            Local.coins = 0;
+            Assert.True(Session.SelectSlot(1, 1, false, false));
+            Assert.True(Session.Depart());
+            yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
+                !Session.State.transitioning && !ScreenCinema.BlocksInput);
+            Assert.AreEqual(0, Local.coins, "The run starts with an empty purse.");
+            Assert.False(Session.State.incubatorActive, "A fresh floor starts with the incubator off.");
+            Assert.True(AimAt(StationKind.Incubator));
+            Session.Interact(Session.LocalId);
+            for (int frame = 0; frame < 5; frame++) yield return new WaitForFixedUpdate();
+            Assert.False(Session.State.incubatorActive, "The interact key must not activate it for free.");
+            Assert.False(Local.rebirthPaid);
+            Session.Damage(Local.id, 100);
+            for (int frame = 0; frame < 120; frame++) yield return new WaitForFixedUpdate();
+            Assert.False(Session.State.incubatorActive);
+            Assert.That(Local.rebirthIn, Is.EqualTo(0f), "An unpaid incubator must not bring the cat back.");
         }
 
         [UnityTest] public IEnumerator APrepaidSoloIncubatorReturnsToItsFloorAndStaysActive()
