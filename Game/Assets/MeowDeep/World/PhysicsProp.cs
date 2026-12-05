@@ -84,6 +84,7 @@ namespace MeowDeep
 
         void FixedUpdate()
         {
+            if (FloorCutscene.Playing(Expedition.I?.State)) return;
             bool host = Simulated;
             bool kinematic = !host || authoredKinematic;
             if (Body.isKinematic != kinematic)
@@ -128,7 +129,7 @@ namespace MeowDeep
         {
             if (Simulated) return;
             var state = Expedition.I.State;
-            if (state.scene != gameObject.scene.name) return;
+            if (state.scene != gameObject.scene.name || FloorCutscene.Playing(state)) return;
             Ensure(gameObject.scene);
             PropState pose = null;
             foreach (var entry in state.props)

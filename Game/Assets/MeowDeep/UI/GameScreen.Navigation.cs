@@ -47,19 +47,6 @@ namespace MeowDeep
                 ink, TextAnchor.MiddleCenter, true);
         }
 
-        void DrawNavigationThought()
-        {
-            string thought = navigation.Thought;
-            if (page != ScreenPage.Play || string.IsNullOrEmpty(thought) || BarracksSubtitle != null ||
-                Event.current.type != EventType.Repaint) return;
-            float width = Mathf.Min(700f, canvas.width - 72f);
-            var panel = new Rect(canvas.center.x - width * .5f, QuickSlotCaptionTop(canvas.height) - 69f, width, 56f);
-            float opacity = navigation.ThoughtAlpha;
-            Box(panel, new Color(.025f, .022f, .02f, .80f * opacity));
-            Text(new Rect(panel.x + 18, panel.y, panel.width - 36, panel.height), thought, 22,
-                new Color(Paper.r, Paper.g, Paper.b, opacity), TextAnchor.MiddleCenter, false, true);
-        }
-
         void DisposeNavigation()
         {
             navigation.Dispose();

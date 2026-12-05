@@ -161,6 +161,8 @@ MonoBehaviour:
   - {fileID: 2122808938}
   - {fileID: 2122808937}
   - {fileID: 2122808936}
+  liftRoute: []
+  liftWallFacing: {x: 0, y: 0, z: 0}
 --- !u!320 &510465688
 PlayableDirector:
   m_ObjectHideFlags: 0
@@ -2325,6 +2327,7 @@ GameObject:
   - component: {fileID: 1207465229}
   - component: {fileID: 1207465228}
   - component: {fileID: 1207465227}
+  - component: {fileID: 1207465232}
   m_Layer: 0
   m_Name: Floor5 interior
   m_TagString: Untagged
@@ -2479,6 +2482,7 @@ MonoBehaviour:
   shop: {x: 0, y: 0, z: 0}
   lobbySpawnYaw: 0
   lobbyDoor: {fileID: 0}
+  scratchPost: {fileID: 0}
   finalReceiver: {fileID: 864120028}
 --- !u!4 &1207465231
 Transform:
@@ -2506,6 +2510,22 @@ Transform:
   - {fileID: 1346034361}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1207465232
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1207465226}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 384f7a80cf7d47d8bae622b33dede218, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: MeowDeep::MeowDeep.FloorAtmosphere
+  useGroundMist: 1
+  fogDensity: 0.11
+  mistHeight: 0.68
+  mistColor: {r: 0.43, g: 0.4, b: 0.4, a: 1}
 --- !u!1001 &1346034359
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -3069,7 +3089,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
   m_RenderShadows: 1
-  m_RequiresDepthTextureOption: 2
+  m_RequiresDepthTextureOption: 1
   m_RequiresOpaqueTextureOption: 2
   m_CameraType: 0
   m_Cameras: []

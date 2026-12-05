@@ -7,7 +7,8 @@ namespace MeowDeep
     public sealed class RatKingShotClip : PlayableAsset
     {
         public ExposedReference<RatKingShot> shot;
-        public override double duration => RatKingShot.Duration;
+        public float seconds = RatKingShot.Duration;
+        public override double duration => seconds;
 
         public override Playable CreatePlayable(PlayableGraph graph, GameObject owner)
         {

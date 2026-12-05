@@ -280,11 +280,11 @@ namespace MeowDeep
         public WatcherState watcher;
         public WatcherState[] watchers = Array.Empty<WatcherState>();
         public bool finalArtifactTaken;
-        public BarracksScene barracksScene;
-        public string barracksWitness = "";
-        public float barracksTime;
-        public string[] barracksReturning = Array.Empty<string>(), barracksVotes = Array.Empty<string>();
-        public bool barracksSkipped;
+        public FloorCutscenePhase cutscenePhase;
+        public string cutsceneWitness = "";
+        public float cutsceneTime;
+        public string[] cutsceneReturning = Array.Empty<string>(), cutsceneVotes = Array.Empty<string>();
+        public bool cutsceneSkipped;
         public int keyChests, openDoors, reversedDoors;
         // Door leaves by FloorDoor.index: the angle as a share of the authored open turn, signed by the side it is open
         // to, and the doors broken off their hinges with the poses of their leaves. openDoors and reversedDoors follow
@@ -335,7 +335,7 @@ namespace MeowDeep
                 incubatorActive && phase != "Dungeon") return false;
             if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || !ChestRules.Valid(this) || !RitualRules.Valid(this) ||
                 winners == null || winners.Length > 6) return false;
-            if (!BarracksFinale.Valid(this) || items == null || Array.Exists(items, item => item == null || !item.ValidMotion()))
+            if (!FloorCutscene.Valid(this) || items == null || Array.Exists(items, item => item == null || !item.ValidMotion()))
                 return false;
             if (elevatorVisitors == null || elevatorVisitors.Length > 256 ||
                 Array.Exists(elevatorVisitors, id => string.IsNullOrEmpty(id) || id.Length > 128)) return false;

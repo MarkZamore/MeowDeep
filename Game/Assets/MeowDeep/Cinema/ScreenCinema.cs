@@ -43,7 +43,7 @@ namespace MeowDeep
             ("Хранители понимали, что сами выпустили крыс. Теперь они взяли на себя защиту города. С артефактом, добытым в подземелье, они отправились к стенам, чтобы встретить крыс.", 21.5),
         };
         public static bool BlocksInput => (instance && instance.active) || consumedFrame == Time.frameCount ||
-            BarracksFinale.Playing(Expedition.I?.State);
+            FloorCutscene.Playing(Expedition.I?.State);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Boot()
@@ -58,7 +58,8 @@ namespace MeowDeep
         }
         void OnDestroy()
         {
-            ReleaseBarracks();
+            ReleaseFloorFilm();
+            FloorCutscenePause.Resume();
             SceneManager.sceneLoaded -= Loaded;
             if (instance == this) instance = null;
         }
@@ -68,7 +69,7 @@ namespace MeowDeep
         }
         void Update()
         {
-            UpdateBarracks();
+            UpdateFloorFilm();
             if (active && canSkip && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             {
                 skip = true;
@@ -373,7 +374,7 @@ namespace MeowDeep
 
         void OnGUI()
         {
-            if (DrawBarracks()) return;
+            if (DrawFloorFilm()) return;
             if (!active)
             {
                 if (cardFloor > 0)

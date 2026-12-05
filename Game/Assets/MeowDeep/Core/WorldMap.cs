@@ -50,6 +50,15 @@ namespace MeowDeep
         // Horizontal direction from the middle of the lift cabin out through its doorway.
         internal Vector3 LiftDoorway => LiftDeck ? liftDoorway : Vector3.zero;
 
+        FloorDoor[] liftReturnDoors;
+        internal FloorDoor[] LiftReturnDoors => liftReturnDoors ??= Array.FindAll(
+            GetComponentsInChildren<FloorDoor>(true), door => floor switch
+            {
+                1 => door.name == "F01_door_0442",
+                3 => door.name is "F03_door_0462" or "F03_door_0463",
+                _ => false
+            });
+
         // Where a cat arrives on floors 2-5: on the lift deck, three abreast in two rows, facing the open doorway.
         internal const float LiftPadSpacing = 1.05f;
         internal bool LiftPad(int index, out Vector3 feet, out float yaw)

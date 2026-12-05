@@ -209,7 +209,6 @@ namespace MeowDeep
             if(local.hp>0)
             {
                 QuickSlots(w,h,pad);
-                DrawNavigationThought();
             }
             DrawMessages(page==ScreenPage.Chat ? 8 : 3);
             if(local.flash>0) Box(canvas,Color.white);

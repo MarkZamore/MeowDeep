@@ -45,7 +45,7 @@ class Player:
                    "-meowLanProbe", str(self.directory), name, "-logFile", str(self.directory / "player.log")]
         if suite.mode == "internet":
             command.append("-meowInternetProbe")
-        visual_guest = (suite.check_group == "navigation" or suite.check_group.startswith("barracks")) and name == "Guest"
+        visual_guest = (suite.check_group == "navigation" or suite.check_group.startswith(("barracks", "lift-film"))) and name == "Guest"
         if visual_guest:
             command.remove("-batchmode")
             command.remove("-nographics")
@@ -378,8 +378,9 @@ class Acceptance:
         assert not host.state()["navigationThought"] and host.state()["navigationCharge"] == 1
         guest.command("align-navigation")
         guest.command("navigation-screenshot", text="navigation-dungeon")
-        host.command("take-navigation-keys", target=host.state()["id"])
-        guest.until(lambda s: s["keyChests"] == 3 and not s["navigationThought"] and s["navigationPrints"] == 0,
+        expected_keys = 1 if first["difficulty"] <= 1 else 3
+        host.command("take-navigation-keys", target=self_id)
+        guest.until(lambda s: s["keyChests"] == expected_keys and not s["navigationThought"] and s["navigationPrints"] == 0,
                     "guest clears the obtained key goal")
         guest.until(lambda s: s["navigationCharge"] == 1, "guest navigation recharged")
         guest.command("navigation")
@@ -477,7 +478,85 @@ class Acceptance:
                     players=2, witness=guest_id, videoFrame=first_video["barracksVideoFrame"],
                     before=guest_position, after=self.at(final, guest_id)["position"], migrated=migrate, skipped=skip)
 
+    def lift_film(self, floor, vote=False, leave=False, migrate=False):
+        host, guest = self.launch("Host"), self.launch("Guest")
+        for player in (host, guest):
+            opened = player.until(lambda s: s["scene"] in ("Intro", "Menu"), "game startup", 90)
+            if opened["scene"] == "Intro":
+                player.command("close-wardrobe")
+        host.menu(160)
+        host.command("host")
+        host_id = host.roster(1)["id"]
+        guest.menu(160)
+        guest.command("join")
+        guest_id = guest.roster(2)["id"]
+        if vote:
+            for player in (host, guest):
+                player.command("lift-film-prior-viewing", index=floor)
+        host.command("lift-film-checkpoint", index=floor)
+        for player in (host, guest):
+            player.until(lambda s: s["scene"] == f"Floor{floor}" and not s["cinema"] and not s["movingMap"],
+                         f"Floor{floor}", 90)
+        host.command("protect-migration-actors")
+        host.command("lift-film-start-position", target=guest_id)
+        host.until(lambda s: abs(s["liftDoor"]) > .8, "room doorway opens")
+        outside = self.at(host.state(), guest_id)["position"]
+        guest.command("lift-film-walk")
+        host.until(lambda s: distance(self.at(s, guest_id)["position"], outside) > .67,
+                   "player crosses without an artifact")
+        assert host.state()["barracksScene"] == 0
+        host.command("lift-film-start-position", target=guest_id, value=1)
+        guest.command("lift-film-walk")
+        active = guest.until(lambda s: s["barracksScene"] == 2 and s["barracksVideoFrame"] >= 3,
+                             "guest sees the lift film")
+        shared = host.until(lambda s: s["barracksScene"] == 2, "host sees the same lift film")
+        assert active["barracksWitness"] == guest_id
+        assert active["cutscenePhysicsPaused"] and shared["cutscenePhysicsPaused"]
+        guest_position, host_position = self.at(active, guest_id)["position"], self.at(shared, host_id)["position"]
+        if leave:
+            host.until(lambda s: s["barracksCanVote"], "everyone can vote")
+            host.command("barracks-vote")
+            guest.until(lambda s: s["barracksVotes"] == 1, "one of two votes")
+            guest.command("leave")
+            final = host.until(lambda s: s["barracksSkipped"] and not s["cinema"], "remaining vote passes")
+            assert not final["liftThought"] and not final["cutscenePhysicsPaused"]
+            self.record("Lift film vote completes after a guest leaves", players=2, floor=floor)
+            return
+        if vote:
+            guest.until(lambda s: s["barracksCanVote"], "both players can vote")
+            guest.command("barracks-vote")
+            host.until(lambda s: s["barracksVotes"] == 1 and s["barracksScene"] == 2, "one of two votes")
+            guest.until(lambda s: s["barracksVotes"] == 1, "guest sees one vote")
+            if migrate:
+                host.proc.kill()
+                host.proc.wait(8)
+                guest.until(lambda s: s["host"] and s["hostEpoch"] > active["hostEpoch"], "guest succeeds host", 75)
+            else:
+                assert distance(self.at(host.state(), host_id)["position"], host_position) < .05
+                host.command("barracks-vote")
+        else:
+            assert not shared["barracksCanVote"]
+            guest.command("barracks-vote")
+        line = {1: "Куда он делся?", 3: "Может он спускается в подземелье вместе со мной?"}[floor]
+        final = guest.until(lambda s: s["barracksScene"] == 3 and s["liftThought"] == line and not s["cinema"],
+                            "only the carrier sees the post-film line", 38)
+        assert final["barracksSkipped"] == vote and not final["cutscenePhysicsPaused"]
+        assert self.at(final, guest_id)["held"] == floor
+        resumed = self.at(final, guest_id)["position"]
+        assert distance(resumed, guest_position) < .16, (guest_position, resumed)
+        if not migrate:
+            assert not host.state()["liftThought"]
+            assert distance(self.at(host.state(), host_id)["position"], host_position) < .05
+            host.command("lift-film-offer", target=guest_id)
+            guest.until(lambda s: s["exitOpen"] and self.at(s, guest_id)["held"] == 0, "can hand in after the film")
+        self.record("Lift film, squad pause and personal reaction", floor=floor, players=2, skipped=vote, migrated=migrate)
+
     def run(self):
+        if self.check_group.startswith("lift-film"):
+            self.lift_film(1 if self.check_group.endswith(("1", "migration")) else 3,
+                           vote=self.check_group not in ("lift-film-1", "lift-film-3"),
+                           leave=self.check_group.endswith("leave"), migrate=self.check_group.endswith("migration"))
+            return
         if self.check_group.startswith("barracks"):
             self.barracks(migrate=self.check_group.endswith("-migration"), skip="-skip" in self.check_group,
                          disconnect=self.check_group.endswith("-leave"))
@@ -1103,6 +1182,7 @@ def main():
     parser.add_argument("--checks", default="network", choices=(
         "network", "admission", "migration", "voice", "encounters", "cats", "lobby", "compatibility",
         "navigation", "barracks", "barracks-migration", "barracks-skip", "barracks-skip-migration", "barracks-skip-leave",
+        "lift-film-1", "lift-film-3", "lift-film-skip", "lift-film-leave", "lift-film-migration",
     ))
     parser.add_argument("--lan-ip",default="127.0.0.1",help="IPv4 for addressed LAN lookup, e.g. the host Radmin address")
     parser.add_argument("--full-route",action="store_true",help="also run the complete five-floor legacy gameplay route")

@@ -16,6 +16,10 @@ namespace MeowDeep
         public AnimationClip walk, idle;
         public LocationMotion entrance, outside;
         public LocationMotion[] handles;
+        public Vector3[] liftRoute;
+        public Vector3 liftWallFacing;
+        public float Length => liftRoute is { Length: > 1 } ? FloorCutscene.LiftDuration : Duration;
+        bool IsLift => liftRoute is { Length: > 1 };
 
         static readonly Vector3 Start = new Vector3(47.55f, .035f, 1.32f);
         static readonly Vector3 One = new Vector3(48.54f, .035f, 6.52f);
@@ -59,6 +63,11 @@ namespace MeowDeep
 
         public void Sample(float elapsed)
         {
+            if (IsLift)
+            {
+                SampleLift(elapsed);
+                return;
+            }
             float t = Mathf.Clamp(elapsed, 0f, Duration);
             Vector3 feet = Start;
             float travelled = 0f, stride = 0f;
@@ -80,8 +89,7 @@ namespace MeowDeep
             Bow(chest, 15f * sadness);
             Bow(neck, 14f * sadness);
             Bow(head, 25f * sadness);
-            // The display mesh inherits the renderer transform, including its scale.
-            foreach (var part in bakedSkins) part.skin.BakeMesh(part.mesh, useScale: true);
+            BakeSkins();
 
             Door(entrance, 1f);
             Door(outside, Ease(19.94f, 20.66f, t) - Ease(22.03f, 22.83f, t));
@@ -95,6 +103,7 @@ namespace MeowDeep
 
         public void FrameView(float t)
         {
+            if (IsLift) return;
             cameraView.transform.SetPositionAndRotation(Eye, Quaternion.LookRotation(Gaze - Eye, Vector3.up));
             cameraView.fieldOfView = 70f - 22f * (Ease(2f, 3.92f, t) - Ease(15.45f, 17.4f, t));
         }
@@ -124,7 +133,7 @@ namespace MeowDeep
                 poseGraph.Play();
                 PrepareRenderers();
             }
-            walking.SetTime(Mathf.Repeat(travelled / 1.8f * walk.length, walk.length));
+            walking.SetTime(Mathf.Repeat(travelled / (IsLift ? 2.5f : 1.8f) * walk.length, walk.length));
             resting.SetTime(Mathf.Repeat(t, idle.length));
             mixer.SetInputWeight(0, 1f - stride);
             mixer.SetInputWeight(1, stride);
@@ -135,6 +144,41 @@ namespace MeowDeep
 
         void Bow(Transform bone, float degrees) =>
             bone.rotation = Quaternion.AngleAxis(degrees, king.right) * bone.rotation;
+
+        void BakeSkins()
+        {
+            // The display mesh inherits the renderer transform, including its scale.
+            foreach (var part in bakedSkins) part.skin.BakeMesh(part.mesh, useScale: true);
+        }
+
+        void SampleLift(float t)
+        {
+            const float start = .24f, end = 3.34f;
+            float total = 0f;
+            for (int i = 1; i < liftRoute.Length; i++) total += Vector3.Distance(liftRoute[i - 1], liftRoute[i]);
+            float time = Mathf.InverseLerp(start, end, t);
+            float travelled = total * Mathf.Lerp(time, Mathf.SmoothStep(0f, 1f, time), .45f);
+            Vector3 feet = LiftPoint(travelled);
+            Vector3 direction = LiftPoint(Mathf.Min(total, travelled + .35f)) - LiftPoint(Mathf.Max(0f, travelled - .35f));
+            direction.y = 0f;
+            var heading = Quaternion.LookRotation(direction, Vector3.up);
+            var settled = Quaternion.LookRotation(liftWallFacing, Vector3.up);
+            king.SetPositionAndRotation(feet, Quaternion.Slerp(heading, settled, Ease(3.03f, 3.58f, t)));
+            float weight = Ease(start, start + .2f, t) * (1f - Ease(end - .4f, end, t));
+            Pose(t, travelled, weight);
+            BakeSkins();
+        }
+
+        Vector3 LiftPoint(float distance)
+        {
+            for (int i = 1; i < liftRoute.Length; i++)
+            {
+                float segment = Vector3.Distance(liftRoute[i - 1], liftRoute[i]);
+                if (distance <= segment) return Vector3.Lerp(liftRoute[i - 1], liftRoute[i], distance / Mathf.Max(segment, .001f));
+                distance -= segment;
+            }
+            return liftRoute[liftRoute.Length - 1];
+        }
 
         void PrepareRenderers()
         {
@@ -176,7 +220,9 @@ namespace MeowDeep
             }
         }
 
-        void OnDisable()
+        void OnDisable() => ReleasePose();
+
+        public void ReleasePose()
         {
             if (poseGraph.IsValid()) poseGraph.Destroy();
             if (portalSurface) portalSurface.SetPropertyBlock(portalProperties);

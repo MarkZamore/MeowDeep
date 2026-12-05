@@ -157,6 +157,7 @@ namespace MeowDeep
             // An artifact on the pedestal of an unsolved puzzle stays under its cover.
             if (PuzzlePedestal.Locks(item) || !RelicRules.Take(actor, item)) return;
             if (State.floor == 5 && id == 5) State.finalArtifactTaken = true;
+            FloorCutscene.ArmLift(State, id);
             if (BarracksFinale.BeginPickup(State, id))
                 EncounterDirector.For(WorldMap.Current)?.RetireKing(State);
             actor.carryElapsed = 0;
@@ -419,7 +420,7 @@ namespace MeowDeep
 
         public void Interact(string id)
         {
-            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || BarracksFinale.Playing(State)) return;
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || FloorCutscene.Playing(State)) return;
             var actor = State.Find(id);
             if (actor == null || !actor.CanAct) return;
             var target = CrewMotion.Aim(actor);

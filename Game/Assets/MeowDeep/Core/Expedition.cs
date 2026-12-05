@@ -5,6 +5,7 @@ using UnityEngine.SceneManagement;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MeowDeep.RunTests")]
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MeowDeep.RunPlayTests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("MeowDeep.Editor")]
 
 namespace MeowDeep
 {
@@ -200,9 +201,9 @@ namespace MeowDeep
             var crew = new List<CrewMember>(State.crew);
             crew.RemoveAll(actor => actor.id == id);
             State.crew = crew.ToArray();
-            BarracksFinale.RemoveViewer(State, id);
+            FloorCutscene.RemoveViewer(State, id);
             controls.Remove(id);
-            if (State.phase == "Dungeon" && !waitingForMap && !State.transitioning)
+            if (State.phase == "Dungeon" && !waitingForMap && !State.transitioning && !FloorCutscene.Playing(State))
             {
                 if (NoSurvivors()) BeginDefeat();
                 else CheckExit();
@@ -263,7 +264,7 @@ namespace MeowDeep
             State.watcher = null;
             State.watchers = Array.Empty<WatcherState>();
             State.finalArtifactTaken = false;
-            BarracksFinale.Reset(State);
+            FloorCutscene.Reset(State);
             State.mimicChestIndex = -1;
             State.openedChests = State.keyChests = State.openDoors = State.reversedDoors = State.voiceSwitches = 0;
             State.brokenDoors = 0;
@@ -391,7 +392,7 @@ namespace MeowDeep
                 (incoming.hostEpoch == State.hostEpoch && (incoming.snapshot <= lastSnapshot || incoming.sceneEpoch < State.sceneEpoch))) return;
             bool changedScene = incoming.sceneEpoch != State.sceneEpoch;
             if (changedScene || incoming.hostEpoch != State.hostEpoch ||
-                BarracksFinale.Playing(incoming) != BarracksFinale.Playing(State)) ClearLocalActions();
+                FloorCutscene.Playing(incoming) != FloorCutscene.Playing(State)) ClearLocalActions();
             bool finale = lastSnapshot >= 0 && incoming.victory > State.victory && incoming.scene == "Lobby";
             if (!waitingForMap && incoming.sceneEpoch == State.sceneEpoch)
             {
@@ -415,7 +416,7 @@ namespace MeowDeep
 
         public void Submit(PilotInput input)
         {
-            if (!active || LocalId == "" || waitingForMap || State.transitioning || BarracksFinale.Playing(State)) return;
+            if (!active || LocalId == "" || waitingForMap || State.transitioning || FloorCutscene.Playing(State)) return;
             if (input.sequence <= 0) input.sequence = ++localSequence;
             else localSequence = input.sequence;
             input.sceneEpoch = State.sceneEpoch;
@@ -456,7 +457,7 @@ namespace MeowDeep
 
         public void HostInput(string id, PilotInput input)
         {
-            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || BarracksFinale.Playing(State) ||
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || FloorCutscene.Playing(State) ||
                 input.sceneEpoch != State.sceneEpoch || input.hostEpoch != State.hostEpoch ||
                 input.sequence <= 0 ||
                 !Finite(input.move.x) || !Finite(input.move.y) || !Finite(input.yaw) || !Finite(input.pitch) || !Finite(input.toss) ||
@@ -492,7 +493,7 @@ namespace MeowDeep
 
         void Simulate(WorldMap map, float dt)
         {
-            if (SimulateBarracksScreen(map, dt)) return;
+            if (SimulateCutscene(map, dt)) return;
             if (State.phase == "Dungeon" && NoSurvivors()) BeginDefeat();
             if (State.defeatRemaining == 0)
             {
@@ -538,6 +539,7 @@ namespace MeowDeep
                 if (input.quickSlot != 0) Hotbar.Toggle(actor, input.quickSlot);
                 var feet = actor.position;
                 CrewMotion.Step(actor, input, dt);
+                if (TryStartLiftCutscene(map, actor, feet)) return;
                 ActorStage.Body(actor)?.Arms?.Simulate(actor, input, dt, feet);
                 ActorStage.Body(actor)?.NoteFooting(actor);
                 if (input.emote is >= 1 and <= 4) { actor.emote = input.emote - 1; actor.emoteTime = 1.5f; }
@@ -585,7 +587,8 @@ namespace MeowDeep
             if (IsSolo || now < nextBroadcast) return;
             State.snapshot++;
             var map = WorldMap.Current;
-            if (!waitingForMap && !State.transitioning && map && map.gameObject.scene.name == State.scene)
+            if (!waitingForMap && !State.transitioning && !FloorCutscene.Playing(State) &&
+                map && map.gameObject.scene.name == State.scene)
                 EncounterDirector.For(map)?.Capture(State);
             RadioLink.Broadcast(State);
             const double interval = 1d / 15;

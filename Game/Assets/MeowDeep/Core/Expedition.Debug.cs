@@ -9,7 +9,7 @@ namespace MeowDeep
         {
             if (floor is < 1 or > 5 || !IsHost || !State.test || !RadioLink.CanAdvance || State.transitioning ||
                 waitingForMap || State.Find(LocalId)?.dev != true || State.phase is not ("Lobby" or "Dungeon") ||
-                BarracksFinale.Playing(State)) return false;
+                FloorCutscene.Playing(State)) return false;
             if (restart && RestartFloor()) return true;
 
             var crew = new List<CrewMember>(State.crew);

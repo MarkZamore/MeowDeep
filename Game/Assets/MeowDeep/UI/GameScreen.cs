@@ -399,7 +399,7 @@ namespace MeowDeep
                 }
                 else if (scene == "Menu") MenuDialog();
                 else Dialog();
-                DrawMerchantSubtitle();
+                DrawDialogueSubtitle();
                 if (pendingField!=null && Event.current.type==EventType.Repaint)
                 {
                     GUI.FocusControl(pendingField); pendingField=null;

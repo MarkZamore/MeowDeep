@@ -41,6 +41,9 @@ namespace MeowDeep.Acceptance
             public bool barracksCanVote, barracksSkipped;
             public float barracksDoor;
             public long barracksVideoFrame;
+            public string liftThought;
+            public float liftDoor;
+            public bool cutscenePhysicsPaused;
             public float navigationCharge;
             public int navigationPrints;
             public ChatLine[] chat;
@@ -118,7 +121,8 @@ namespace MeowDeep.Acceptance
 
         void Update()
         {
-            if (down.HasValue && Time.realtimeSinceStartup>=stopKeys)
+            if (down.HasValue && (Time.realtimeSinceStartup>=stopKeys ||
+                down == Key.W && Expedition.I && FloorCutscene.Playing(Expedition.I.State)))
             {
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState()); down=null;
             }
@@ -303,6 +307,48 @@ namespace MeowDeep.Acceptance
                     GameSettings.RememberBarracksViewing(Guid.NewGuid().ToString("N"));
                     break;
                 case "barracks-vote": Tap(Key.Escape); break;
+                case "lift-film-checkpoint":
+                    RequireHost();
+                    if (!FloorCutscene.IsLift(c.index) || session.State.phase != "Lobby")
+                        throw new InvalidOperationException("Expected a lift floor and a lobby");
+                    var liftStore = new RunStore(GameSettings.UserData, session.State.test);
+                    liftStore.Save(liftStore.Read(1), RunCheckpoint.AtEntry(c.index, 1, (1 << (c.index - 1)) - 1, session.State.crew));
+                    if (!session.SelectSlot(1, 1, true, false) || !session.Depart()) throw new InvalidOperationException(session.Message);
+                    break;
+                case "lift-film-start-position":
+                    RequireHost();
+                    var map = WorldMap.Current;
+                    var doorway = map.LiftReturnDoors[c.index];
+                    var opening = doorway.NavigationOpening;
+                    var inbound = FloorCutscene.Inward(opening, map.handIn);
+                    var carrier = session.State.Find(c.target);
+                    carrier.position = new Vector3(opening.center.x, opening.min.y, opening.center.z) - inbound * .54f;
+                    carrier.velocity = Vector3.zero;
+                    carrier.grounded = true;
+                    doorway.Obey(session.State, VoiceCommand.Open, carrier);
+                    if (c.value > 0f)
+                    {
+                        var artifact = Array.Find(session.State.items, item => item.id == map.floor);
+                        if (!RelicRules.Take(carrier, artifact)) throw new InvalidOperationException("Expected the floor artifact");
+                        FloorCutscene.ArmLift(session.State, map.floor);
+                    }
+                    session.BroadcastSoon();
+                    break;
+                case "lift-film-walk":
+                    var liftMap = WorldMap.Current;
+                    var direction = FloorCutscene.Inward(liftMap.LiftReturnDoors[c.index].NavigationOpening, liftMap.handIn);
+                    ActorStage.Face(Quaternion.LookRotation(direction).eulerAngles.y);
+                    Tap(Key.W, .85f);
+                    break;
+                case "lift-film-prior-viewing":
+                    GameSettings.RememberCutsceneViewing(c.index, Guid.NewGuid().ToString("N"));
+                    break;
+                case "lift-film-offer":
+                    RequireHost();
+                    session.State.keyChestsOpen = session.State.keyChests = session.State.gateKeys = KeyRules.Both;
+                    session.State.gateOpen = true;
+                    UseStation(StationKind.HandIn, 0, c.target, true);
+                    break;
                 case "touch-rat":
                     RequireHost();
                     var king = session.State.watchers.Single(e => e.kind == EnemyKind.RatKing);
@@ -434,17 +480,20 @@ namespace MeowDeep.Acceptance
             var navigation = Navigation();
             var map = WorldMap.Current;
             var barracksDoor = map ? FloorDoor.BarracksDoor(map.gameObject.scene) : null;
+            var liftDoor = map ? map.LiftReturnDoors.FirstOrDefault() : null;
             var film = FindObjectsByType<UnityEngine.Video.VideoPlayer>(FindObjectsSortMode.None)
-                .FirstOrDefault(player => player.clip && player.clip.name == "RatKing");
+                .FirstOrDefault(player => player.clip && player.clip.name.StartsWith("RatKing", StringComparison.Ordinal));
             var trail = GameObject.Find("Navigation Trail");
             int prints = trail ? trail.GetComponent<MeshFilter>().sharedMesh.vertexCount / 4 : 0;
             var reading=new Reading{command=done,scene=SceneManager.GetActiveScene().name,phase=state.phase,id=game.LocalId,
                 navigationThought=navigation?.Thought, navigationCharge=navigation?.Charge ?? 0f, navigationPrints=prints,
-                barracksThought=GameScreen.BarracksSubtitle, barracksScene=(int)state.barracksScene,
-                barracksWitness=state.barracksWitness, barracksDoor=barracksDoor ? barracksDoor.Angle : 0f,
+                barracksThought=GameScreen.BarracksSubtitle, barracksScene=(int)state.cutscenePhase,
+                barracksWitness=state.cutsceneWitness, barracksDoor=barracksDoor ? barracksDoor.Angle : 0f,
                 barracksVideoFrame=film ? film.frame : -1,
-                barracksVotes=BarracksFinale.CountVotes(state), barracksCanVote=BarracksFinale.CanVote(state),
-                barracksSkipped=state.barracksSkipped,
+                barracksVotes=FloorCutscene.CountVotes(state), barracksCanVote=FloorCutscene.CanVote(state),
+                barracksSkipped=state.cutsceneSkipped,
+                liftThought=GameScreen.LiftSubtitle, liftDoor=liftDoor ? liftDoor.Angle : 0f,
+                cutscenePhysicsPaused=Physics.simulationMode == SimulationMode.Script,
                 host=game.IsHost,solo=game.IsSolo,connected=RadioLink.IsConnected,busy=RadioLink.Busy,test=state.test,
                 status=RadioLink.Status,message=game.Message,error=error,movingMap=state.transitioning,cinema=ScreenCinema.BlocksInput,
                 transport=net && net.TransportManager.Transport ? net.TransportManager.Transport.GetType().Name :
