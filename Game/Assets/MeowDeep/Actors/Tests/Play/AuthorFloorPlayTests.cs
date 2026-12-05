@@ -41,6 +41,67 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
+        public IEnumerator CatsSlideAlongBothSpawnWallsAndWalkThroughTheArch()
+        {
+            while (!Expedition.I) yield return null;
+            var game = Expedition.I;
+            game.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor1");
+            yield return null;
+            var cat = game.State.Find(game.LocalId);
+
+            void Walk(Vector3 direction, int ticks, bool crouched = false)
+            {
+                var input = new PilotInput { yaw = Quaternion.LookRotation(direction).eulerAngles.y,
+                    move = Vector2.up, crouch = crouched };
+                for (int i = 0; i < ticks; i++) CrewMotion.Step(cat, input, .02f);
+            }
+
+            void Place(float x, float z)
+            {
+                cat.position = new Vector3(x, .05f, z);
+                cat.velocity = Vector3.zero;
+                for (int i = 0; i < 16; i++) CrewMotion.Step(cat, default, .02f);
+            }
+
+            // Keep pushing into the masonry while crossing its joints, then back away.
+            foreach (bool crouched in new[] { false, true })
+            foreach (var (x, face, normal, along) in new[] {
+                (6.15f, -58.30f, Vector3.forward, Vector3.right),
+                (10.70f, -58.30f, Vector3.forward, Vector3.left),
+                (6.25f, -63.32f, Vector3.back, Vector3.right),
+                (10.65f, -63.32f, Vector3.back, Vector3.left) })
+            {
+                Place(x, face - normal.z * 1.15f);
+                Walk(normal, 75, crouched);
+                float clearance = (face - cat.position.z) * normal.z;
+                Assert.That(clearance, Is.InRange(ActorTuning.CapsuleRadius - .045f,
+                    ActorTuning.CapsuleRadius + .08f), $"Wall at x={x}, crouched={crouched}");
+                CrewMotion.Step(cat, new PilotInput { yaw = Quaternion.LookRotation(normal).eulerAngles.y,
+                    move = Vector2.up, jump = true, crouch = crouched }, .02f);
+                Walk(normal, 32, crouched);
+                Assert.True(cat.grounded, "Land at the foot of the wall");
+                Assert.That(cat.position.y, Is.LessThan(.10f), "The masonry must not catch the cat above the floor");
+                float contactX = cat.position.x;
+                Walk(along + normal * .6f, 24, crouched);
+                Assert.That((cat.position.x - contactX) * along.x, Is.GreaterThan(.48f), "Slide along the wall");
+                float contactZ = cat.position.z;
+                Walk(-normal, 35, crouched);
+                Assert.That((contactZ - cat.position.z) * normal.z, Is.GreaterThan(.65f), "Leave the wall");
+            }
+
+            foreach (float x in new[] { 7.85f, 8.45f, 9.04f })
+            {
+                Place(x, -59.3f);
+                Walk(Vector3.forward, 65);
+                Assert.That(cat.position.z, Is.GreaterThan(-57f), "Exit the spawn room through the arch");
+                Walk(Vector3.back, 100);
+                Assert.That(cat.position.z, Is.LessThan(-58.8f), "Return through the arch");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator KeysOnlyUnlockTheGateAndPitDeathUsesTheIncubator()
         {
             while (!Expedition.I) yield return null;
