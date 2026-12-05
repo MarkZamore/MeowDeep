@@ -120,6 +120,7 @@ namespace MeowDeep.Tests
                 {
                     actor.sprinting = actor.grounded = true;
                     actor.velocity = Vector3.forward * ActorTuning.WalkSpeed * ActorTuning.SprintMultiplier;
+                    actor.position += actor.velocity * Time.deltaTime;
                     view.Present(actor, true, true);
                     yield return null;
                     float angle = Mathf.DeltaAngle(0, shin.localEulerAngles.x);
@@ -218,6 +219,16 @@ namespace MeowDeep.Tests
             actor.sprinting = false;
             actor.crouched = true;
             Check("CrouchWalk");
+            // The crouch clip advances on its own clock even with the standing gait phase held fixed.
+            var shin = view.GetComponentInChildren<ActorRagdollRig>().left.shin;
+            var first = shin.localRotation;
+            animator.SetFloat("GaitPhase", .25f);
+            animator.Update(.18f);
+            Assert.Greater(Quaternion.Angle(first, shin.localRotation), 1f);
+            var timedPose = shin.localRotation;
+            animator.SetFloat("GaitPhase", .75f);
+            animator.Update(0);
+            Assert.Less(Quaternion.Angle(timedPose, shin.localRotation), .1f);
             actor.velocity = Vector3.zero;
             Check("Crouch");
             Assert.That(animator.GetCurrentAnimatorStateInfo(0).normalizedTime, Is.EqualTo(.5f).Within(.01f));
