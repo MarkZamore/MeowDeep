@@ -89,9 +89,15 @@ namespace MeowDeep.EditorTools
             var layout = Place($"Assets/Rooms/Floor{n}/Layout.prefab",Vector3.zero,root.transform);
             ArtistFloors.Configure(map,layout);
             root.AddComponent<DungeonLighting>();
+            var atmosphere = root.AddComponent<FloorAtmosphere>();
             Volume fog = null;
             if (n == 1)
             {
+                atmosphere.fogDensity = .064f;
+                var atmosphereSettings = new SerializedObject(atmosphere);
+                atmosphereSettings.FindProperty("mistHeight").floatValue = 1.1f;
+                atmosphereSettings.FindProperty("mistColor").colorValue = new Color(.242991269f, .298993558f, .3160377f);
+                atmosphereSettings.ApplyModifiedPropertiesWithoutUndo();
                 var fogProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Floor1Fog.asset");
                 if (!fogProfile) throw new System.IO.FileNotFoundException("Missing the Floor1 fog profile.");
                 fog = new GameObject("Floor1 Fog").AddComponent<Volume>();
