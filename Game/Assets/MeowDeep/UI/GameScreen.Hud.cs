@@ -208,7 +208,7 @@ namespace MeowDeep
             Hotbar.Sync(local);
             if(local.hp>0)
             {
-                QuickSlots(w,h,pad);
+                QuickSlots();
                 DrawNavigationThought();
             }
             DrawMessages(page==ScreenPage.Chat ? 8 : 3);
@@ -293,11 +293,12 @@ namespace MeowDeep
         const float HotbarPadding = 28, SlotSide = 64;
         static float QuickSlotCaptionTop(float height) => height - HotbarPadding - SlotSide - 30;
 
-        void QuickSlots(float w,float h,float pad)
+        void QuickSlots()
         {
             const float side=SlotSide, gap=12;
-            float total=Hotbar.Size*side+(Hotbar.Size-1)*gap;
-            float x=canvas.center.x-total/2, y=h-pad-side;
+            float abilityOffset=Hotbar.Size*(side+gap);
+            float rowWidth=abilityOffset+side;
+            float x=canvas.center.x-rowWidth/2, y=canvas.yMax-HotbarPadding-side;
             for(int slot=1;slot<=Hotbar.Size;slot++)
             {
                 var cell=new Rect(x+(slot-1)*(side+gap),y,side,side);
@@ -333,11 +334,11 @@ namespace MeowDeep
                         Gauge(new Rect(cell.x+6,cell.yMax-9,cell.width-12,3),remaining/(float)maximum,Brass);
                 }
             }
-            DrawNavigation(new Rect(x+total+gap,y,side,side));
+            DrawNavigation(new Rect(x+abilityOffset,y,side,side));
             string selected=Hotbar.Item(Hotbar.Selected);
             string caption=Time.unscaledTime<notifyUntil&&!string.IsNullOrEmpty(notice)?notice:
                 Hotbar.Selected==Hotbar.Hands?"Руки":string.IsNullOrEmpty(selected)?"Пусто":LootKinds.Label(selected);
-            Text(new Rect(canvas.center.x-200,QuickSlotCaptionTop(h),400,26),caption,16,Muted,TextAnchor.MiddleCenter);
+            Text(new Rect(canvas.center.x-200,QuickSlotCaptionTop(canvas.height),400,26),caption,16,Muted,TextAnchor.MiddleCenter);
         }
         // A small brass key: a ring on the left, the shaft and two teeth on the right.
         static void KeyIcon(Rect r)
