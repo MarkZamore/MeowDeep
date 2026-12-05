@@ -181,8 +181,7 @@ namespace MeowDeep.EditorTools
 
         static void ConfigureFloorEnvironment(int floor, Camera camera)
         {
-            const string folder = "Assets/MeowArt/Skyboxes/";
-            RenderSettings.skybox = Asset<Material>(folder + "Moonless Golf.mat");
+            RenderSettings.skybox = null;
             RenderSettings.customReflectionTexture = null;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
             RenderSettings.ambientMode = AmbientMode.Skybox;
@@ -198,7 +197,8 @@ namespace MeowDeep.EditorTools
                     _ => new Color(.13f, .20f, .115f)
                 };
             }
-            camera.clearFlags = CameraClearFlags.Skybox;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(.025f, .03f, .04f);
             RenderSettings.fog = floor > 1;
             if (RenderSettings.fog)
             {
