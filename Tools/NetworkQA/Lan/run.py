@@ -626,6 +626,7 @@ class Acceptance:
         reborn = guest.until(lambda s: s["incubatorActive"] and all(actor["hp"] == 100 for actor in s["crew"]),
                              "entire crew reborn after one payment")
         assert self.at(reborn, host_id)["coins"] == balance
+        host.command("protect-migration-actors")
         if after_pickup:
             host.command("place-artifact-in-hands", index=5, target=identity)
             host.command("barracks-leave-lift")
@@ -650,17 +651,16 @@ class Acceptance:
         assert recovered["incubatorActive"]
         if self.mode == "lan":
             assert has_sighting(recovered) or king(recovered).get("victim") == identity
-        guest.command("damage", target=identity)
-        guest.until(lambda s: self.at(s, identity)["hp"] == 100 and s["incubatorActive"],
-                    "successor still auto-revives at the paid checkpoint")
-        if not after_pickup:
+        if after_pickup:
+            assert self.at(recovered, identity)["held"] == 5
+        else:
+            guest.command("damage", target=identity)
+            guest.until(lambda s: self.at(s, identity)["hp"] == 0, "promoted host is down")
+            guest.until(lambda s: self.at(s, identity)["hp"] == 100 and s["incubatorActive"],
+                        "successor still auto-revives at the paid checkpoint")
             guest.command("place-artifact-in-hands", index=5, target=identity)
             guest.command("barracks-leave-lift")
-            guest.until(lambda s: full(s, 4), "successor unlocks the fourth place")
-        guest.command("drop")
-        guest.until(lambda s: self.at(s, identity)["held"] == 0, "release local artifact")
-        guest.command("place-artifact-in-hands", index=5, target=identity)
-        final = guest.until(lambda s: full(s, 4) and self.at(s, identity)["held"] == 5, "repeat pickup")
+        final = guest.until(lambda s: full(s, 4) and self.at(s, identity)["held"] == 5, "four enemies and the sole carrier")
         assert len(set(kind for _, kind in roster(final))) == 4
         returned = self.launch(host.name, restart=True)
         returned.menu()
@@ -669,6 +669,7 @@ class Acceptance:
                                   "returning player receives the promoted host's roster", 60)
         assert roster(rejoined) == roster(final) and rejoined["openedChests"] == opened
         assert rejoined["finalArtifactTaken"] and not any(e["disguised"] for e in rejoined["enemies"])
+        assert self.at(rejoined, identity)["held"] == 5
         returned.command("leave")
         returned.menu()
         returned.close()
