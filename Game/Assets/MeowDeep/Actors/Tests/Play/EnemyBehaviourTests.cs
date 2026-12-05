@@ -58,6 +58,40 @@ namespace MeowDeep.Tests
             return brain;
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CrewMovementStopsAtReplicatedEnemies(bool scout)
+        {
+            var brain = Add(scout ? EnemyKind.RatKing : EnemyKind.Possessed);
+            var snapshot = brain.Capture();
+            var obstacle = snapshot.position;
+            if (scout)
+            {
+                obstacle = Field + Vector3.right * 5f;
+                snapshot.ratPositions[0] = obstacle;
+            }
+            brain.RenderReplica(snapshot);
+            var actor = new CrewMember { id = "enemy-collision", position = obstacle + Vector3.back * 2f + Vector3.up * .02f };
+            var view = ActorStage.Body(actor);
+            Physics.SyncTransforms();
+            try
+            {
+                for (int i = 0; i < 60; ++i)
+                    CrewMotion.Integrate(actor, new PilotInput { move = Vector2.up }, .02f, view);
+                Assert.That(actor.position.z, Is.LessThan(obstacle.z - .1f));
+            }
+            finally { Object.DestroyImmediate(view.gameObject); }
+        }
+
+        [Test]
+        public void MeleeAttackStartsAtTheExtendedRange()
+        {
+            var brain = Add(EnemyKind.Possessed);
+            var actor = new CrewMember { id = "near-edge", position = brain.transform.position + Vector3.forward * .92f };
+            brain.Step(new WorldState { crew = new[] { actor } }, .02f);
+            Assert.AreEqual("Attack", brain.Mode);
+        }
+
         [TestCase(EnemyKind.Possessed, "stupid_rat")]
         [TestCase(EnemyKind.Blind, "blind_rat")]
         [TestCase(EnemyKind.Golem, "warden")]

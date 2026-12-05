@@ -91,6 +91,33 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void ABriefTugPastFullReachDoesNotDropTheProp()
+        {
+            var actor = Cat("tug", 0, Field, 38f);
+            Expedition.I.State.crew = new[] { actor };
+            var arms = Arms(actor);
+            var crate = Crate(Field + new Vector3(0f, .3f, .85f), 6f);
+            PhysicsProp.Collect(crate.gameObject.scene);
+            var reach = new PilotInput { reachRight = true };
+            Run(arms, actor, reach, 12);
+            Assert.AreEqual(ArmGrip.Prop, arms.Holding(false));
+
+            var heldAt = crate.Body.position;
+            var settings = arms.Settings;
+            var shoulder = ArmRules.Shoulder(ArmFrame.Of(actor), false, settings);
+            var tugged = shoulder + Vector3.forward * (settings.length * (settings.stretchLimit + .2f));
+            crate.Body.position += tugged - GripOn(actor.rightArm, crate);
+            Assert.True(ArmRules.Overstretched(shoulder, GripOn(actor.rightArm, crate), settings));
+            Run(arms, actor, reach, 1);
+            Assert.AreEqual(ArmGrip.Prop, arms.Holding(false), "A short physics impulse should not release the paw.");
+
+            crate.Body.position = heldAt;
+            crate.Body.linearVelocity = Vector3.zero;
+            Run(arms, actor, reach, 2);
+            Assert.AreEqual(ArmGrip.Prop, arms.Holding(false));
+        }
+
+        [Test]
         public void OnePawLiftsALightCrateButOnlyDragsAHeavyOne()
         {
             float Lift(float weight)

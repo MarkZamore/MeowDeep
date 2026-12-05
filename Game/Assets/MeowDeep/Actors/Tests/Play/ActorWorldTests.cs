@@ -106,6 +106,56 @@ namespace MeowDeep.Tests
             }
         }
 
+        [TestCase(0f)]
+        [TestCase(.31f)]
+        public void ARunningJumpLandsOnAStepCrate(float sideways)
+        {
+            var previousMap = WorldMap.Current;
+            var room = new GameObject("Crate jump fixture");
+            room.AddComponent<WorldMap>();
+            var ground = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ground.transform.SetParent(room.transform);
+            ground.transform.position = Field + Vector3.down * .1f;
+            ground.transform.localScale = new Vector3(8f, .2f, 8f);
+            var crate = new GameObject("Step crate");
+            crate.transform.SetParent(room.transform);
+            crate.transform.position = Field;
+            var box = crate.AddComponent<BoxCollider>();
+            box.size = new Vector3(.65f, .56f, .56f);
+            box.center = Vector3.up * .28f;
+            var prop = crate.AddComponent<PhysicsProp>();
+            prop.Body.constraints = RigidbodyConstraints.FreezeAll;
+            var actor = new CrewMember { id = "crate-jump", position = Field + new Vector3(sideways, .02f, -1.4f) };
+            var view = ActorStage.Body(actor);
+            Physics.SyncTransforms();
+            try
+            {
+                var forward = new PilotInput { move = Vector2.up };
+                for (int i = 0; i < 10; ++i) CrewMotion.Integrate(actor, forward, .02f, view);
+                Assert.True(actor.grounded);
+                forward.jump = true;
+                CrewMotion.Integrate(actor, forward, .02f, view);
+                forward.jump = false;
+                float apex = actor.position.y;
+                for (int i = 0; i < 40; ++i)
+                {
+                    // Brake over the crate instead of running off the far side.
+                    if (actor.position.z >= Field.z - .2f) forward.move = Vector2.zero;
+                    CrewMotion.Integrate(actor, forward, .02f, view);
+                    apex = Mathf.Max(apex, actor.position.y);
+                    if (actor.grounded && actor.position.y > Field.y + .5f) break;
+                }
+                Assert.That(actor.position.y, Is.GreaterThan(Field.y + .5f),
+                    $"The jump peaked at {apex - Field.y:0.000} m and ended {actor.position.z - Field.z:0.000} m from the centre.");
+                Assert.True(actor.grounded);
+            }
+            finally
+            {
+                Object.DestroyImmediate(room);
+                if (previousMap) { previousMap.enabled = false; previousMap.enabled = true; }
+            }
+        }
+
         [Test]
         public void JumpWithCrouchedPartnerReachesTheHigherLedge()
         {

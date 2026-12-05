@@ -107,7 +107,7 @@ namespace MeowDeep
             float vertical = actor.grounded && actor.velocity.y < 0 ? -1f : actor.velocity.y;
             if (input.jump && actor.grounded && ActorTuning.CanJump(actor.stamina))
             {
-                vertical = JumpSpeed(actor);
+                vertical = JumpSpeed(actor, direction);
                 ActorTuning.Spend(ref actor.stamina, ActorTuning.JumpCost);
             }
             float nextVertical = vertical - ActorTuning.Gravity * dt;
@@ -169,13 +169,40 @@ namespace MeowDeep
             return prop ? prop.Weight : 6f;
         }
 
-        static float JumpSpeed(CrewMember actor)
+        static float JumpSpeed(CrewMember actor, Vector3 direction)
         {
             if (HasBoost(actor)) return ActorTuning.JumpSpeed(true);
             var post = WorldMap.Current.scratchPost;
             bool parkour = post && ActorTuning.Horizontal(actor.position - post.position).sqrMagnitude <=
                 ActorTuning.ScratchPostApproach * ActorTuning.ScratchPostApproach;
-            return parkour ? Mathf.Sqrt(2f * ActorTuning.Gravity * ActorTuning.ScratchPostJumpHeight) : ActorTuning.JumpSpeed(false);
+            float height = parkour ? ActorTuning.ScratchPostJumpHeight : CrateJumpHeight(actor, direction);
+            return Mathf.Sqrt(2f * ActorTuning.Gravity * height);
+        }
+
+        // A step crate is taller than the normal jump. Give the cat clearance when it jumps towards a crate
+        // within climbing height, including when approaching the next crate from the top of the first one.
+        static float CrateJumpHeight(CrewMember actor, Vector3 direction)
+        {
+            if (direction == Vector3.zero) return ActorTuning.JumpHeight;
+            var start = actor.position + Vector3.up * ActorTuning.JumpHeight;
+            int count = Physics.SphereCastNonAlloc(start, .12f, direction.normalized, hits, 1.05f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            RaycastHit nearest = default;
+            float distance = float.PositiveInfinity;
+            for (int i = 0; i < count; ++i)
+            {
+                var hit = hits[i];
+                if (hit.distance <= 0f || hit.distance >= distance || IsActor(hit.collider, actor.id)) continue;
+                nearest = hit;
+                distance = hit.distance;
+            }
+            if (nearest.collider is BoxCollider box && nearest.rigidbody &&
+                nearest.rigidbody.TryGetComponent<PhysicsProp>(out var prop) && prop.Loose && !prop.Beam)
+            {
+                float rise = box.bounds.max.y - actor.position.y;
+                if (rise > ActorTuning.JumpHeight && rise <= ActorTuning.ClimbHeight) return rise + .08f;
+            }
+            return ActorTuning.JumpHeight;
         }
 
         static bool HasBoost(CrewMember actor)
