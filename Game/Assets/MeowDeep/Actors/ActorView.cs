@@ -459,12 +459,8 @@ namespace MeowDeep
                 string state = jumping ? "Jump" : actor.crouched ? moving ? "CrouchWalk" : "Crouch" :
                     moving ? actor.sprinting ? "Run" : "Walk" : "Idle";
                 int hash = Animator.StringToHash(state);
-                animator.speed = state == "Crouch" ? 0f : 1f;
                 if (hash != lastAnimation && animator.HasState(0, hash))
-                {
-                    if (state == "Crouch") animator.Play(hash, 0, .5f);
-                    else animator.CrossFadeInFixedTime(hash, .10f);
-                }
+                    animator.CrossFadeInFixedTime(hash, .12f);
                 lastAnimation = hash;
                 if (plantFeet)
                 {

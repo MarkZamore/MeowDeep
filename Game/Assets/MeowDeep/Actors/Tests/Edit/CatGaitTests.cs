@@ -125,9 +125,9 @@ namespace MeowDeep.Tests
             Assert.AreEqual(stopped, gait.ClipPhase, "Settling at rest must not advance the clip.");
         }
 
-        [TestCase(false, false, .42f)]
-        [TestCase(true, false, .52f)]
-        [TestCase(false, true, .28f)]
+        [TestCase(false, false, .60f)]
+        [TestCase(true, false, .88f)]
+        [TestCase(false, true, .40f)]
         public void FeetArmsAndTailShareOneLongerCycle(bool sprint, bool crouch, float step)
         {
             var tail = rig.hips.GetComponentsInChildren<Transform>().First(t => t.name == "Tail.04");
@@ -137,11 +137,11 @@ namespace MeowDeep.Tests
             var tailRoot = rig.hips.GetComponentsInChildren<Transform>().First(t => t.name == "Tail.01");
             Quaternion initialTail = tail.localRotation, initialShoulder = rig.left.upperArm.localRotation;
             int footfalls = 0;
+            Transform lastSupport = Support;
             for (int i = 0; i < 64; i++)
             {
-                var support = Support;
                 Tick(Vector3.forward * (2 * step / 64), 0, 1f / 60, sprint, crouch);
-                if (Support != support) footfalls++;
+                if (Support && Support != lastSupport) { footfalls++; lastSupport = Support; }
                 float expected = Mathf.Repeat(phase + (i + 1) / 64f, 1f);
                 Assert.Less(Mathf.Abs(Mathf.DeltaAngle(expected * 360, gait.ClipPhase * 360)), .02f);
                 var shoulderPose = rig.left.upperArm.localRotation;
@@ -160,8 +160,71 @@ namespace MeowDeep.Tests
             Assert.AreEqual(2, footfalls);
             Assert.Greater(maxShoulderAngle, 3f);
             Assert.Greater(maxTailAngle, 1f);
-            Assert.That(maxShoulderAccent, Is.InRange(1f, 11.1f));
-            Assert.That(maxTailAccent, Is.InRange(.5f, 6.1f));
+            Assert.That(maxShoulderAccent, Is.InRange(1f, 13.1f));
+            Assert.That(maxTailAccent, Is.InRange(.5f, 7.2f));
+        }
+
+        [Test]
+        public void BootSolesClearTheFloorInAllThreeGaits()
+        {
+            var skins = rig.GetComponentsInChildren<SkinnedMeshRenderer>();
+            var samples = new System.Collections.Generic.List<(SkinnedMeshRenderer skin, int[] vertices)>();
+            foreach (var skin in skins)
+            {
+                var bones = skin.bones;
+                var weights = skin.sharedMesh.boneWeights;
+                var indices = Enumerable.Range(0, weights.Length).Where(i =>
+                    weights[i].weight0 > .5f && (bones[weights[i].boneIndex0] == rig.left.foot ||
+                    bones[weights[i].boneIndex0] == rig.right.foot)).ToArray();
+                if (indices.Length != 0) samples.Add((skin, indices));
+            }
+            Assert.IsNotEmpty(samples);
+            var mesh = new Mesh();
+            try
+            {
+                float lowest = 1f;
+                for (int i = 0; i < 125; i++)
+                {
+                    Tick(Vector3.forward * .051f, 0, 1f / 60f, i >= 45 && i < 85, i >= 85);
+                    foreach (var (skin, vertices) in samples)
+                    {
+                        skin.BakeMesh(mesh);
+                        var points = mesh.vertices;
+                        foreach (int v in vertices)
+                            lowest = Mathf.Min(lowest, skin.transform.TransformPoint(points[v]).y - origin.y);
+                    }
+                }
+                Assert.That(lowest, Is.GreaterThan(-.001f), "lowest boot vertex relative to the floor");
+            }
+            finally { Object.DestroyImmediate(mesh); }
+        }
+
+        [TestCase(false, false, ActorTuning.WalkSpeed)]
+        [TestCase(true, false, ActorTuning.SprintSpeed)]
+        [TestCase(false, true, ActorTuning.WalkSpeed * ActorTuning.CrouchMultiplier)]
+        public void TorsoMovesSmoothlyAcrossSuccessiveFootfalls(bool sprint, bool crouch, float speed)
+        {
+            const float dt = 1f / 60f;
+            Vector3 previous = rig.hips.position, lastDelta = Vector3.zero;
+            float heightChange = 0f, horizontalChange = 0f;
+            bool flight = false;
+            for (int i = 0; i < 100; i++)
+            {
+                Tick(Vector3.forward * (speed * dt), 0, dt, sprint, crouch);
+                Vector3 delta = rig.hips.position - previous;
+                if (i > 30)
+                {
+                    heightChange = Mathf.Max(heightChange, Mathf.Abs(delta.y));
+                    float change = ActorTuning.Horizontal(delta - lastDelta).magnitude;
+                    horizontalChange = Mathf.Max(horizontalChange, change);
+                    flight |= !Support;
+                }
+                previous = rig.hips.position;
+                lastDelta = delta;
+            }
+            Assert.AreEqual(sprint, flight);
+            Assert.Less(heightChange, .004f, "vertical pelvis movement per frame at 60 Hz");
+            Assert.Less(horizontalChange, .006f, "change in horizontal pelvis displacement across adjacent frames");
         }
 
         [TestCase(30)]
@@ -178,9 +241,9 @@ namespace MeowDeep.Tests
                     t < 1.25f ? Vector3.back * ActorTuning.WalkSpeed : t < 1.9f ? Vector3.right * 1.6f : Vector3.zero;
                 float yaw = 155f * Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.4f, 2.4f, t));
                 Transform support = Support;
-                Vector3 anchor = support.position, left = rig.left.foot.position, right = rig.right.foot.position;
+                Vector3 anchor = support ? support.position : Vector3.zero, left = rig.left.foot.position, right = rig.right.foot.position;
                 Tick(velocity * dt, yaw, dt, t < .7f);
-                if (support == Support) drift = Mathf.Max(drift, Vector3.Distance(anchor, support.position));
+                if (support && support == Support) drift = Mathf.Max(drift, Vector3.Distance(anchor, support.position));
                 lowest = Mathf.Min(lowest, Mathf.Min(rig.left.foot.position.y, rig.right.foot.position.y) - origin.y - ankleHeight);
                 if (t > 3f)
                     restMotion = Mathf.Max(restMotion, Vector3.Distance(left, rig.left.foot.position),
