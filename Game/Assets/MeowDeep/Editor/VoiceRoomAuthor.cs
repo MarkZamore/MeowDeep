@@ -96,7 +96,9 @@ namespace MeowDeep.EditorTools
             map.enemySpawns = map.patrol;
             map.enemy = new Vector3(11, .05f, 1.5f);
             WorldAuthor.Bake(root, VoiceRoom.Scene);
-            JamProject.CameraAt(map.spawns[0] + Vector3.up * 1.1f, new Vector3(HallEast, 1.2f, 0));
+            var camera = JamProject.CameraAt(map.spawns[0] + Vector3.up * 1.1f, new Vector3(HallEast, 1.2f, 0));
+            GameplayLighting.Configure(group, camera, ambientMultiplier: GameplayLighting.VoiceRoomAmbientMultiplier);
+            GameplayLighting.ConfigurePointLights(group);
         }
 
         // West of the hall, through an arch: the altar of the fifth floor, always awake, waiting for "старт".
