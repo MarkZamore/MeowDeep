@@ -132,7 +132,8 @@ namespace MeowDeep.Tests
                 var raised = Snapshot(2, .25f);
                 var actor = raised.crew[1];
                 actor.quickSlots[0] = LootKinds.Slot(LootKinds.Club, "");
-                actor.clubRecovery = ActorTuning.ClubRecovery - ActorTuning.ClubSwing * .5f;
+                // A fifth of a second in, the blow has crossed the view and follows through.
+                actor.clubRecovery = ActorTuning.ClubRecovery - .2f;
                 game.ApplySnapshot(raised);
                 yield return null;
                 yield return null;
@@ -140,7 +141,7 @@ namespace MeowDeep.Tests
                 Assert.Less(draw.position.x, actor.position.x - .02f, "carrier is between snapshots");
                 var carried = new Vector3(.21f, ActorTuning.StandingEye - .24f, ActorTuning.FaceAhead + .52f);
                 Assert.Less(Vector3.Distance(club.position, draw.position + carried), .002f);
-                Assert.Greater(Quaternion.Angle(club.rotation, restingRotation), 75f, "club reaches the middle of its swing");
+                Assert.Greater(Quaternion.Angle(club.rotation, restingRotation), 75f, "club reaches the follow-through of its blow");
 
                 wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 wall.transform.position = actor.position + new Vector3(0, ActorTuning.StandingEye, .55f);

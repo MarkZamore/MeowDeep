@@ -15,6 +15,12 @@ namespace MeowDeep
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         float menuTarget, depthsTarget, liftTarget;
         float nextDiscovery;
+        // Sources already adopted or left alone, so discovery only looks at new ones.
+        readonly HashSet<int> known = new HashSet<int>();
+        // One-shot world sounds reuse their emitters instead of creating three components for every footstep.
+        readonly Stack<AudioSource> idleShots = new Stack<AudioSource>();
+        readonly List<AudioSource> playingShots = new List<AudioSource>();
+        Transform shots;
         public static AudioMixerGroup VoiceGroup { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -44,6 +50,8 @@ namespace MeowDeep
             reverb.minDistance = 1f;
             reverb.maxDistance = 2f;
             reverb.reverbPreset = AudioReverbPreset.Off;
+            shots = new GameObject("Короткие звуки мира").transform;
+            shots.SetParent(transform, false);
             SceneManager.sceneLoaded += Change;
         }
         void Start() { ApplyLevels(); }
@@ -119,6 +127,9 @@ namespace MeowDeep
                 _ => 0
             };
             if (room.volume > 0 && room.clip) room.Play();
+            // Sounds of the previous scene end with it, as they did when they belonged to that scene.
+            for (int i = playingShots.Count - 1; i >= 0; i--) ReleaseShot(i);
+            known.Clear();
             DiscoverSources(FindObjectsInactive.Include);
         }
         // Leaving the menu lets its theme die away over about three seconds instead of cutting it.
@@ -139,13 +150,27 @@ namespace MeowDeep
             reverb.enabled = listener && reverb.reverbPreset != AudioReverbPreset.Off;
             if (reverb.enabled) reverb.transform.position = listener.transform.position;
             if (Time.unscaledTime >= nextDiscovery) DiscoverSources();
+            for (int i = playingShots.Count - 1; i >= 0; i--)
+                if (!playingShots[i] || !playingShots[i].isPlaying) ReleaseShot(i);
+        }
+
+        void ReleaseShot(int index)
+        {
+            var source = playingShots[index];
+            playingShots.RemoveAt(index);
+            if (!source) return;
+            source.Stop();
+            source.clip = null;
+            source.gameObject.SetActive(false);
+            idleShots.Push(source);
         }
 
         void DiscoverSources(FindObjectsInactive inactive = FindObjectsInactive.Exclude)
         {
-            nextDiscovery = Time.unscaledTime + .2f;
+            nextDiscovery = Time.unscaledTime + .25f;
             foreach (var source in FindObjectsByType<AudioSource>(inactive, FindObjectsSortMode.None))
             {
+                if (!known.Add(source.GetInstanceID())) continue;
                 var scene = source.gameObject.scene.name;
                 if (scene != "Lobby" && !scene.StartsWith("Floor", System.StringComparison.Ordinal)) continue;
                 AdoptSource(source);
@@ -197,14 +222,30 @@ namespace MeowDeep
             if (!clip) return;
             var listener = SpeakerRoute.Listener;
             if (listener && (listener.transform.position - pos).sqrMagnitude >= far * far) return;
-            var obj = new GameObject(path);
-            obj.transform.position = pos;
-            var source = obj.AddComponent<AudioSource>();
+            instance.Shot(path, pos, clip, gain, near, far, pitch);
+        }
+
+        void Shot(string path, Vector3 pos, AudioClip clip, float gain, float near, float far, float pitch)
+        {
+            AudioSource source = null;
+            while (idleShots.Count > 0 && !source) source = idleShots.Pop();
+            if (!source)
+            {
+                var obj = new GameObject("Звук");
+                obj.transform.SetParent(shots, false);
+                source = obj.AddComponent<AudioSource>();
+                known.Add(source.GetInstanceID());
+            }
+            var shot = source.gameObject;
+            shot.name = path;
+            shot.transform.position = pos;
+            shot.SetActive(true);
+            source.volume = gain;
             ConfigureWorld(source, gain, near, far);
             source.pitch = pitch;
             source.clip = clip;
             source.Play();
-            Destroy(obj, clip.length / pitch + .15f);
+            playingShots.Add(source);
         }
 
         public static void Hover() { if (instance) instance.Blip("hover"); }

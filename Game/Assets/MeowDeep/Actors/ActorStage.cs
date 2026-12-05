@@ -531,8 +531,10 @@ namespace MeowDeep
                 velocity = target.velocity, yaw = yaw, pitch = pitch,
                 grounded = target.grounded, crouched = target.crouched, steady = local.CanAct
             }, Time.deltaTime);
-            playerCamera.transform.SetPositionAndRotation(eye + recoil + Quaternion.Euler(0, yaw, 0) * sway.Offset,
-                aim * sway.Tilt);
+            // Without the head bob the sway still runs: the footsteps keep its rhythm and the item in the paws its swing.
+            bool bob = GameSettings.Data.cameraSway;
+            playerCamera.transform.SetPositionAndRotation(eye + recoil + (bob ? Quaternion.Euler(0, yaw, 0) * sway.Offset : Vector3.zero),
+                bob ? aim * sway.Tilt : aim);
             playerCamera.fieldOfView = sway.FieldOfView;
         }
 

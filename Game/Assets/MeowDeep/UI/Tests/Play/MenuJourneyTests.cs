@@ -20,7 +20,7 @@ namespace MeowDeep.Tests
         {
             testDirectory=Path.Combine(Application.temporaryCachePath,"MeowDeep-Menu-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(testDirectory);
-            File.WriteAllText(Path.Combine(testDirectory,"settings.json"),"{\"playerName\":\"Рысь\"}");
+            File.WriteAllText(Path.Combine(testDirectory,"settings.json"),"{\"playerName\":\"Рысь\",\"setupVersion\":"+GameScreen.SetupVersion+"}");
             GameSettings.UseTestDirectory(testDirectory);
             original=Keyboard.current;
             keys=InputSystem.AddDevice<Keyboard>();
@@ -228,6 +228,44 @@ namespace MeowDeep.Tests
             yield return AwaitPage("Main");
             Assert.AreEqual("Рысь",GameSettings.Data.playerName);
             Assert.IsTrue(GameSettings.Data.nameConfirmed);
+        }
+        [UnityTest]
+        public IEnumerator FirstRunSetupFollowsTheNameAndOpensOnlyOnce()
+        {
+            File.WriteAllText(Path.Combine(testDirectory,"settings.json"),"{\"playerName\":\"Рысь\"}");
+            GameSettings.UseTestDirectory(testDirectory);
+            yield return Tap(Key.Escape);
+            yield return AwaitPage("Name");
+            yield return Tap(Key.Enter);
+            yield return Tap(Key.Enter);
+            yield return AwaitPage("Setup");
+            Assert.AreEqual(MachineCheck.SuggestMist,GameSettings.Data.groundMist);
+            Assert.AreEqual("setup/mist",GameScreen.CurrentFocus);
+            yield return Tap(Key.Enter);
+            Assert.AreEqual(!MachineCheck.SuggestMist,GameSettings.Data.groundMist,"Enter switches the mist");
+            // Up from the first row wraps round to "Далее".
+            yield return Tap(Key.UpArrow);
+            Assert.AreEqual("setup/next",GameScreen.CurrentFocus);
+            yield return Tap(Key.Enter);
+            yield return null;
+            Assert.AreEqual("setup/microphone",GameScreen.CurrentFocus,"the microphone check");
+            yield return Tap(Key.DownArrow);
+            yield return Tap(Key.Enter);
+            yield return null;
+            Assert.AreEqual("setup/sway",GameScreen.CurrentFocus,"the camera sway");
+            yield return Tap(Key.Enter);
+            Assert.IsFalse(GameSettings.Data.cameraSway);
+            yield return Tap(Key.DownArrow);
+            Assert.AreEqual("setup/done",GameScreen.CurrentFocus);
+            yield return Tap(Key.Enter);
+            yield return AwaitPage("Main");
+            Assert.AreEqual(GameScreen.SetupVersion,GameSettings.Data.setupVersion);
+            StringAssert.Contains("\"setupVersion\": "+GameScreen.SetupVersion,File.ReadAllText(Path.Combine(testDirectory,"settings.json")));
+            GameSettings.UseTestDirectory(testDirectory);
+            yield return SceneManager.LoadSceneAsync("Menu");
+            yield return AwaitPage("Main");
+            Assert.AreEqual(!MachineCheck.SuggestMist,GameSettings.Data.groundMist);
+            Assert.IsFalse(GameSettings.Data.cameraSway);
         }
         [UnityTest]
         public IEnumerator PlayerCanOpenBothCreationFormsAndReturnToMain()

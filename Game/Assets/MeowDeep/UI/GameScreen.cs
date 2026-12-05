@@ -9,7 +9,7 @@ namespace MeowDeep
     [DefaultExecutionOrder(-400)]
     public sealed partial class GameScreen : MonoBehaviour
     {
-        enum ScreenPage { Play, Name, Main, Transport, Create, Catalog, Password, Connecting, Settings, Pause, RestartFloor, Peers, Addresses, Slots, Run, Recovered, Overwrite, Colors, Shop, Quit, Leave, Chat, Emotes }
+        enum ScreenPage { Play, Name, Main, Transport, Create, Catalog, Password, Connecting, Settings, Pause, RestartFloor, Peers, Addresses, Slots, Run, Recovered, Overwrite, Colors, Shop, Quit, Leave, Chat, Emotes, Setup }
         struct Control
         {
             public string id;
@@ -81,6 +81,7 @@ namespace MeowDeep
         {
             SceneManager.sceneLoaded-=Entered;
             Expedition.PanelRequested-=RequestPanel;
+            micCheck.Stop();
             if (charcoal) Destroy(charcoal);
             if (signalGrain) Destroy(signalGrain);
             DisposeNavigation();
@@ -93,6 +94,7 @@ namespace MeowDeep
             roomPassword = "";
             selectedRoom = null;
             if (scene == "Menu" && !GameSettings.Data.nameConfirmed) OpenName();
+            else if (scene == "Menu" && NeedsSetup) OpenSetup(true);
             else Show(scene == "Menu" ? ScreenPage.Main : ScreenPage.Play);
             performers = scene == "Menu" ? MenuPerformers.Locate() : null;
             if (page==ScreenPage.Main && !string.IsNullOrWhiteSpace(RadioLink.Status)) Notify(RadioLink.Status);
@@ -153,6 +155,7 @@ namespace MeowDeep
         {
             UpdateMerchant();
             UpdateBarracksThought();
+            TickSetup();
             if (page == ScreenPage.Shop && (Local?.CanAct != true || !Expedition.I.CanBuyFromShop))
                 Show(ScreenPage.Play);
             // The fur panel belongs to the rug: it shows while the cat stands on the rug, also after a dialog or a
@@ -316,6 +319,10 @@ namespace MeowDeep
                     else { quitFrom=page; Show(ScreenPage.Quit); }
                     break;
                 case ScreenPage.Main: quitFrom=page; Show(ScreenPage.Quit); break;
+                case ScreenPage.Setup:
+                    if (setupStep > 0) SetupStep(setupStep - 1);
+                    else { quitFrom=page; Show(ScreenPage.Quit); }
+                    break;
                 case ScreenPage.Play: if (WorldMap.Current) Show(ScreenPage.Pause); break;
                 case ScreenPage.Transport: Show(ScreenPage.Main); break;
                 case ScreenPage.Create: case ScreenPage.Catalog:
@@ -570,6 +577,7 @@ namespace MeowDeep
                 inMenuColumn = false;
                 GUI.EndScrollView();
             }
+            if (page == ScreenPage.Setup) SetupPictures();
         }
 
         void Panel(string caption,float height,float maxWidth=680)

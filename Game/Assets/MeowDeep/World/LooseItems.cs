@@ -34,6 +34,10 @@ namespace MeowDeep
         readonly Dictionary<int, GameObject> lootViews = new Dictionary<int, GameObject>();
         readonly Dictionary<string, GameObject> pawViews = new Dictionary<string, GameObject>();
         readonly Dictionary<string, string> pawKinds = new Dictionary<string, string>();
+        readonly Dictionary<string, Vector3> pawScales = new Dictionary<string, Vector3>();
+        // When each cat's last club swing began on this screen, so snapshots do not make it stutter.
+        readonly Dictionary<string, float> swingStarts = new Dictionary<string, float>();
+        readonly Dictionary<string, float> clubRecoveries = new Dictionary<string, float>();
         readonly HashSet<int> seen = new HashSet<int>();
         readonly HashSet<string> seenPaws = new HashSet<string>();
         readonly List<int> stale = new List<int>();
@@ -331,24 +335,35 @@ namespace MeowDeep
                     RemoveView(view);
                     pawViews[actor.id] = view = Visual(kind, false);
                     pawKinds[actor.id] = kind;
+                    pawScales[actor.id] = view.transform.localScale;
                 }
                 var held = LootKinds.Find(kind);
                 var tilt = Quaternion.Euler(held.heldPitch, 0, 0) * Quaternion.Euler(0, held.heldYaw, 0);
-                if (kind == LootKinds.Club && actor.clubRecovery > ActorTuning.ClubRecovery - ActorTuning.ClubSwing)
-                {
-                    float progress = (ActorTuning.ClubRecovery - actor.clubRecovery) / ActorTuning.ClubSwing;
-                    float swing = Mathf.Sin(Mathf.PI * progress);
-                    tilt *= Quaternion.Euler(82f * swing, 0f, -35f * swing);
-                }
+                bool club = kind == LootKinds.Club;
+                float swingTime = club ? SwingTime(actor) : -1f;
+                bool firstPerson = actor.id == game.LocalId && camera && !ActorStage.DirectorActive;
+                // The club in the own paws is drawn larger than the other items, which stay small near the eyes.
+                var scale = pawScales[actor.id] * (club && firstPerson ? ClubView.Scale : 1f);
+                if (view.transform.localScale != scale) view.transform.localScale = scale;
                 Vector3 eyes;
-                if (actor.id == game.LocalId && camera && !ActorStage.DirectorActive)
+                if (firstPerson)
                 {
                     eyes = camera.transform.position;
                     // The item bobs with the steps and trails the turning view a little.
-                    ActorStage.HoldInView(view.transform, new Vector3(.2f, -.21f, .52f), tilt);
+                    if (club)
+                    {
+                        ClubView.Pose(swingTime, view.transform.lossyScale, out var local, out var pose);
+                        ActorStage.HoldInView(view.transform, local, pose);
+                    }
+                    else ActorStage.HoldInView(view.transform, new Vector3(.2f, -.21f, .52f), tilt);
                 }
                 else
                 {
+                    if (club)
+                    {
+                        ClubView.Swing(swingTime, out _, out var turn);
+                        tilt *= turn;
+                    }
                     eyes = ActorStage.DrawCarried(view.transform, actor, tilt);
                 }
                 if (kind == LootKinds.Lantern)
@@ -367,7 +382,24 @@ namespace MeowDeep
                 RemoveView(pawViews[id]);
                 pawViews.Remove(id);
                 pawKinds.Remove(id);
+                pawScales.Remove(id);
             }
+        }
+
+        // Seconds since the cat's current club swing began, or -1. The host restarts the recovery with each swing;
+        // the start is kept on this screen so the swing plays smoothly between snapshots.
+        float SwingTime(CrewMember actor)
+        {
+            float recovery = actor.clubRecovery;
+            clubRecoveries.TryGetValue(actor.id, out float last);
+            clubRecoveries[actor.id] = recovery;
+            float since = ActorTuning.ClubRecovery - recovery;
+            if (recovery > last + .25f && since < ClubView.Length) swingStarts[actor.id] = Time.time - since;
+            if (!swingStarts.TryGetValue(actor.id, out float start)) return -1f;
+            float elapsed = Time.time - start;
+            if (elapsed < ClubView.Length) return elapsed;
+            swingStarts.Remove(actor.id);
+            return -1f;
         }
 
         void HideAll()
@@ -377,6 +409,7 @@ namespace MeowDeep
             lootViews.Clear();
             pawViews.Clear();
             pawKinds.Clear();
+            pawScales.Clear();
         }
 
         void RemoveView(GameObject view)

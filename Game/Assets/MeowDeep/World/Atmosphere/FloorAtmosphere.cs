@@ -14,6 +14,18 @@ namespace MeowDeep
         [SerializeField, Tooltip("Tint of the ground mist.")] Color mistColor = Air[0];
         Material mist;
         GameObject volume;
+        MeshRenderer mistRenderer;
+        static readonly System.Collections.Generic.List<FloorAtmosphere> live = new System.Collections.Generic.List<FloorAtmosphere>();
+
+        // The player's choice from the settings: the layer is built either way, so turning it back on is instant.
+        internal static bool MistWanted => GameSettings.Data.groundMist;
+
+        // Shows or hides the mist of the loaded floors after the setting changes.
+        internal static void ApplySetting()
+        {
+            foreach (var atmosphere in live)
+                if (atmosphere && atmosphere.mistRenderer) atmosphere.mistRenderer.enabled = MistWanted;
+        }
 
         static readonly Color[] Air = {
             new Color(.36f,.45f,.48f), new Color(.42f,.40f,.47f),
@@ -41,7 +53,9 @@ namespace MeowDeep
             volume.transform.SetParent(transform,true);
             volume.transform.position=bounds.center;
             volume.transform.localScale=bounds.size;
-            var renderer=volume.GetComponent<MeshRenderer>();
+            var renderer=mistRenderer=volume.GetComponent<MeshRenderer>();
+            renderer.enabled=MistWanted;
+            live.Add(this);
             renderer.sharedMaterial=mist;
             renderer.shadowCastingMode=ShadowCastingMode.Off;
             renderer.receiveShadows=false;
@@ -150,7 +164,7 @@ namespace MeowDeep
 
         void RequestDepth(ScriptableRenderContext context,Camera camera)
         {
-            if(camera.cameraType==CameraType.Game && camera.gameObject.scene == gameObject.scene &&
+            if(MistWanted && camera.cameraType==CameraType.Game && camera.gameObject.scene == gameObject.scene &&
                 camera.TryGetComponent<UniversalAdditionalCameraData>(out var data) &&
                 data.requiresDepthOption!=CameraOverrideOption.On)
                 data.requiresDepthOption=CameraOverrideOption.On;
@@ -158,6 +172,7 @@ namespace MeowDeep
         void OnDestroy()
         {
             RenderPipelineManager.beginCameraRendering-=RequestDepth;
+            live.Remove(this);
             if (volume) Destroy(volume);
             if (mist) Destroy(mist);
         }
