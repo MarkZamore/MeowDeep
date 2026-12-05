@@ -370,7 +370,7 @@ namespace MeowDeep.Tests
                     yield return Use(StationKind.Chest, chest, () => ChestRules.Opened(Session.State, chest));
                     yield return Use(StationKind.Chest, chest, () => KeyRules.Taken(Session.State, key));
                 }
-                yield return Use(StationKind.Gate, 0, () => Session.State.gateOpen);
+                yield return Use(StationKind.Gate, 0, () => KeyRules.Unlocked(Session.State));
                 if (floor < 5)
                 {
                     // The room puzzles have their own tests: open the pedestal and wait for its cage to sink.

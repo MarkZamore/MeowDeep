@@ -42,7 +42,6 @@ namespace MeowDeep
             if (state.exitOpen)
             {
                 goals.Add(new TrailGoal(TrailTarget.Exit, state.floor, map.exit));
-                if (gate && !state.gateOpen) AddGate(gate, goals, 1, true);
                 return;
             }
 
@@ -51,7 +50,7 @@ namespace MeowDeep
                 int carried = KeyRules.Carried(local);
                 if (gate && carried + KeyRules.Count(state.gateKeys) >= KeyRules.Required(state))
                 {
-                    AddGate(gate, goals, 0, false);
+                    AddGate(gate, goals, 0);
                     return;
                 }
                 int outstanding = (KeyRules.Required(state) == 1 ? 1 : KeyRules.Both) & ~state.gateKeys;
@@ -76,15 +75,9 @@ namespace MeowDeep
                             thought: first ? 0 : 1, fixture: chest));
                     }
                 }
-                if (gate && carried > 0) AddGate(gate, goals, 1, false);
+                if (gate && carried > 0) AddGate(gate, goals, 1);
                 return;
             }
-            if (gate && !state.gateOpen)
-            {
-                AddGate(gate, goals, 0, true);
-                return;
-            }
-
             if (state.barracksScene == BarracksScene.Ready &&
                 FloorDoor.BarracksDoor(map.gameObject.scene) is { } entrance)
             {
@@ -118,12 +111,16 @@ namespace MeowDeep
             if (string.IsNullOrEmpty(item.owner)) AddPickup(map, item, goals);
             else if (state.floor == 5 && map.finalReceiver && !map.finalReceiver.Active)
                 goals.Add(new TrailGoal(TrailTarget.FinalLevers, 0, map.finalReceiver.LeverPanel));
-            else goals.Add(new TrailGoal(TrailTarget.HandIn, finalRelic, map.handIn));
+            else
+            {
+                var receiver = Array.Find(map.GetComponentsInChildren<Station>(), station => station.kind == StationKind.HandIn);
+                goals.Add(new TrailGoal(TrailTarget.HandIn, finalRelic, map.handIn, fixture: receiver ? receiver.transform : null,
+                    lift: receiver ? map.handIn.y - receiver.transform.position.y : TrailGoal.ItemLift));
+            }
         }
 
-        static void AddGate(FloorDoor gate, List<TrailGoal> goals, int priority, bool unlocked) =>
-            goals.Add(new TrailGoal(TrailTarget.Gate, 0, gate.NavigationOpening.center, priority, unlocked ? 1 : 0,
-                gate.transform));
+        static void AddGate(FloorDoor gate, List<TrailGoal> goals, int priority) =>
+            goals.Add(new TrailGoal(TrailTarget.Gate, 0, gate.NavigationOpening.center, priority, fixture: gate.transform));
 
         static void AddSockets(WorldMap map, WorldState state, List<TrailGoal> goals)
         {

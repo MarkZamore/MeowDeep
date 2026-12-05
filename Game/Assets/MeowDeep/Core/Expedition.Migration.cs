@@ -7,11 +7,11 @@ namespace MeowDeep
     public sealed partial class Expedition
     {
         SlotInfo SaveEntry(SlotInfo slot, RunCheckpoint checkpoint) =>
-            transferred ? runDisk.SaveTransferred(slot, checkpoint) : runDisk.Save(slot, checkpoint);
+            transferred ? runDisk.SaveTransferred(slot, checkpoint, runDisk == Disk) : runDisk.Save(slot, checkpoint);
 
         public RunCheckpoint[] RecoveredRuns()
         {
-            try { return Disk.Recovered(); }
+            try { return Array.FindAll(Disk.Recovered(), entry => !Disk.HasVictory(entry.runId)); }
             catch (Exception error) when (StorageFailure(error))
             {
                 StorageMessage(error);
@@ -24,6 +24,7 @@ namespace MeowDeep
             if (!Guid.TryParseExact(runId, "N", out _)) return false;
             try
             {
+                if (Disk.HasVictory(runId)) return false;
                 var source = Disk.Recovery(runId).Read(1);
                 return source.status == SlotCondition.Active && source.RunId == runId &&
                     Prepare(slot, source.difficulty, false, replace, source);
@@ -51,7 +52,7 @@ namespace MeowDeep
                     State.slot = number;
                     return existing;
                 }
-                if (available == null && existing.status == SlotCondition.Empty) available = existing;
+                if (available == null && existing.Available) available = existing;
             }
             if (available != null)
             {
@@ -66,6 +67,7 @@ namespace MeowDeep
         void RebindRun()
         {
             if (State.slot is < 1 or > 3 || !Guid.TryParseExact(State.runId, "N", out _)) return;
+            if (Disk.HasVictory(State.runId)) return;
             transferred = true;
             var slot = MigrationSlot();
             if (State.phase == "Dungeon" && State.entry != null && State.entry.Valid())

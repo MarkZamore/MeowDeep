@@ -53,7 +53,7 @@ namespace MeowDeep.Tests
             Assert.False(KeyRules.Taken(state, 0));
         }
 
-        [Test] public void BothKeysPutIntoTheGateOpenIt()
+        [Test] public void BothInsertedKeysReleaseTheLock()
         {
             var state = Floor();
             var first = new CrewMember { id = "first" };
@@ -73,19 +73,19 @@ namespace MeowDeep.Tests
 
             Assert.AreEqual(1, KeyRules.Insert(state, second));
             Assert.True(KeyRules.Unlocked(state));
-            Assert.True(state.gateOpen);
+            Assert.False(state.gateOpen, "The key does not move the leaf.");
         }
 
         [TestCase(0)]
         [TestCase(1)]
-        public void EitherKeyOpensTheGateOnDifficultyOne(int chest)
+        public void EitherKeyReleasesTheLockOnDifficultyOne(int chest)
         {
             var state = Floor(1);
             var cat = new CrewMember { id = "cat" };
             Assert.True(KeyRules.Take(state, cat, chest, false));
             Assert.AreEqual(1, KeyRules.Insert(state, cat));
             Assert.True(KeyRules.Unlocked(state));
-            Assert.True(state.gateOpen);
+            Assert.False(state.gateOpen, "The key does not move the leaf.");
         }
 
         [Test] public void OneCatCanCarryBothKeys()
@@ -99,7 +99,7 @@ namespace MeowDeep.Tests
             }
             Assert.AreEqual(2, KeyRules.Carried(cat));
             Assert.AreEqual(2, KeyRules.Insert(state, cat));
-            Assert.True(state.gateOpen);
+            Assert.False(state.gateOpen, "The key does not move the leaf.");
             Assert.AreEqual(0, KeyRules.Carried(cat));
         }
 

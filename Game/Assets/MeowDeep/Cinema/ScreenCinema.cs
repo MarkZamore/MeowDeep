@@ -95,7 +95,10 @@ namespace MeowDeep
             arrival = shot;
             shot.Begin();
             tone = Color.black;
-            yield return Animate(shot.Duration, t => veil = shot.Sample(t * shot.Duration));
+            canSkip = true;
+            yield return Animate(shot.Duration, t => veil = shot.Sample(t * shot.Duration), skippable: true);
+            canSkip = false;
+            veil = 1f;
             yield return SceneManager.LoadSceneAsync("Lobby");
             // ActorStage positions the player's camera in LateUpdate after the map has placed the crew.
             while (!ActorStage.PlayerCamera || Expedition.I.State.transitioning) yield return null;
@@ -404,10 +407,13 @@ namespace MeowDeep
                 var box = new Rect((rect.width - width) / 2, rect.height * .95f - height - pad, width, height);
                 DrawStoryLabel(box, line, subtitleStyle);
 
-                skipStyle ??= new GUIStyle(subtitleStyle) { alignment = TextAnchor.UpperRight, wordWrap = false };
-                skipStyle.fontSize = Mathf.Max(12, subtitleStyle.fontSize * 3 / 4);
-                var corner = new Rect(0, pad, rect.width - pad * 2, skipStyle.lineHeight + pad);
-                DrawStoryLabel(corner, "Нажмите ESC, чтобы пропустить", skipStyle);
+                if (showingFinale)
+                {
+                    skipStyle ??= new GUIStyle(subtitleStyle) { alignment = TextAnchor.UpperRight, wordWrap = false };
+                    skipStyle.fontSize = Mathf.Max(12, subtitleStyle.fontSize * 3 / 4);
+                    var corner = new Rect(0, pad, rect.width - pad * 2, skipStyle.lineHeight + pad);
+                    DrawStoryLabel(corner, "Нажмите ESC, чтобы пропустить", skipStyle);
+                }
             }
             if (veil > 0)
             {

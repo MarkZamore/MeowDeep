@@ -44,7 +44,7 @@ namespace MeowDeep
         public void React(int focus)
         {
             if (!leadAnimator) return;
-            string state = focus == 0 || focus == 2 || focus == 3 ? "Joy" : focus == 5 ? "Sad" : "Idle";
+            string state = focus == 0 || focus == 2 ? "Joy" : focus == 4 ? "Sad" : "Idle";
             leadAnimator.CrossFadeInFixedTime(state, .12f, 0, 0f);
         }
         public void Tick()

@@ -2430,7 +2430,7 @@ MonoBehaviour:
   motion: {fileID: 5391123121761903168}
   leaf: {fileID: 2954940232384201596}
   gate: 1
-  index: 0
+  index: 31
 --- !u!1 &1768997642718881164 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 3329884913551674280, guid: 934cb31f14158b84da9b85a3fc1cf577, type: 3}

@@ -156,6 +156,7 @@ namespace MeowDeep.Tests
             var slot = disk.Save(disk.Read(1), RunCheckpoint.AtEntry(5, 3, 15, crew));
             var result = disk.Complete(slot);
             Assert.AreEqual(SlotCondition.Finished, result.status);
+            Assert.True(result.Available);
             Assert.AreEqual(4, disk.Unlocked);
             Assert.AreEqual(SlotCondition.Finished, disk.Complete(disk.Read(1)).status);
             var easier = disk.Save(disk.Read(2), RunCheckpoint.AtEntry(5, 1, 15, crew));

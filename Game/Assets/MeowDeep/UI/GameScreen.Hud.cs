@@ -34,7 +34,7 @@ namespace MeowDeep
                 case StationKind.Vane:
                     var vane=target.GetComponentInParent<WeatherVane>();
                     return vane?"Повернуть флюгер (сейчас: "+WeatherVane.Name(vane.Heading)+")":"";
-                case StationKind.HandIn: return !KeyRules.Unlocked(Expedition.I.State)?"Сначала откройте решётку":
+                case StationKind.HandIn: return !KeyRules.Unlocked(Expedition.I.State)?"Сначала снимите замок с решётки":
                     !FinalReceiver.Allows(target, Expedition.I.State)?"Выставьте рычаги у портала":
                     local.held>0?"Передать предмет":"Узел передачи";
                 case StationKind.FinalLever: return "Переключить рычаг №" + target.index;
@@ -60,8 +60,7 @@ namespace MeowDeep
         static string GateHint(CrewMember local)
         {
             var state=Expedition.I.State;
-            if (state.gateOpen) return "";
-            if (KeyRules.Unlocked(state)) return "Открыть решётку";
+            if (KeyRules.Unlocked(state)) return DoorHint();
             int carried=KeyRules.Carried(local);
             int needed=KeyRules.Required(state)-KeyRules.Count(state.gateKeys);
             if (carried>0) return carried<needed?"Вставить ключ (нужен ещё один)":needed==1?"Вставить ключ":"Вставить ключи";
@@ -77,20 +76,10 @@ namespace MeowDeep
         static string IncubatorHint(Incubator incubator,CrewMember local)
         {
             if (!incubator) return "";
-            var game=Expedition.I;
+            if (Expedition.I.State.incubatorActive) return "Инкубатор активирован";
             int price=incubator.Price;
             string cost=price+" "+ShopCatalog.Currency;
-            if (game.IsSolo)
-            {
-                if (local.rebirthPaid) return "Следующее возрождение оплачено";
-                return local.coins>=price?"Оплатить возрождение: "+cost:"Возрождение стоит "+cost;
-            }
-            string slot=LootKinds.InPaws(local);
-            if (!LootKinds.IsSoul(slot,out _)) return "Возьмите в лапы душу павшего кота";
-            var fallen=game.SoulInPaws(local);
-            if (fallen==null) return "Этого кота нет в отряде";
-            if (fallen.hp>0) return fallen.name+" уже в строю";
-            return local.coins>=price?"Возродить "+fallen.name+": "+cost:"Нужно "+cost+" для возрождения";
+            return local.coins>=price?"Активировать инкубатор: "+cost:"Для активации нужно "+cost;
         }
         void Hud()
         {
@@ -199,8 +188,8 @@ namespace MeowDeep
                 Text(new Rect(item.x,item.yMax-34,item.width,28),"["+CrewControls.Label("drop")+"] уронить    [держать "+
                     CrewControls.Label("drop")+"] бросить",15,Muted,TextAnchor.MiddleCenter);
             }
-            if(game.IsSolo && local.rebirthPaid && local.hp>0)
-                Text(new Rect(meter.x,meter.y-30,meter.width,26),"Инкубатор оплачен",15,Brass,TextAnchor.MiddleLeft,true);
+            if(state.incubatorActive && local.hp>0)
+                Text(new Rect(meter.x,meter.y-30,meter.width,26),"Инкубатор активен",15,Brass,TextAnchor.MiddleLeft,true);
             if (RadioLink.Migrating)
             {
                 var rect=new Rect(canvas.center.x-200,24,400,54);
@@ -316,12 +305,30 @@ namespace MeowDeep
                 Theme.Control(cell, chosen ? Theme.slotSelected : Theme.slot, chosen, inset: true);
                 Text(new Rect(cell.x+6,cell.y+3,20,18),slot.ToString(),14,chosen?Brass:Muted,TextAnchor.UpperLeft,true);
                 string item=Hotbar.Item(slot);
-                if(!string.IsNullOrEmpty(item))
+                if(LootKinds.Parse(item,out var kind,out _))
                 {
-                    bool soul=LootKinds.IsSoul(item,out _);
-                    if(soul) Box(new Rect(cell.center.x-9,cell.y+8,18,18),new Color(.55f,.9f,1f,.55f+.25f*Mathf.Sin(Time.unscaledTime*3)));
-                    else if(KeyRules.IsKey(item,out _)) KeyIcon(new Rect(cell.center.x-13,cell.y+9,26,12));
-                    Text(new Rect(cell.x+4,cell.y+18,cell.width-8,cell.height-20),LootKinds.Label(item),13,Paper,TextAnchor.MiddleCenter,false,true);
+                    var iconRect=new Rect(cell.x+16,cell.y+13,38,38);
+                    switch(kind)
+                    {
+                        case LootKinds.Soul:
+                            Box(new Rect(iconRect.center.x-10,iconRect.center.y-10,20,20),
+                                new Color(.55f,.9f,1f,.55f+.25f*Mathf.Sin(Time.unscaledTime*3)));
+                            break;
+                        case LootKinds.GateKey:
+                            KeyIcon(new Rect(iconRect.center.x-15,iconRect.center.y-7,30,14));
+                            break;
+                        case LootKinds.TestCube:
+                            var face=new Rect(iconRect.center.x-10,iconRect.center.y-7,18,18);
+                            Frame(new Rect(face.x+4,face.y-5,face.width,face.height),2,Muted);
+                            Box(face,Brass);
+                            Frame(face,2,Paper);
+                            break;
+                        default:
+                            var icon=ItemIcon(kind);
+                            if(icon) GUI.DrawTexture(iconRect,icon,ScaleMode.ScaleToFit,true);
+                            else Text(iconRect,LootKinds.Label(item),12,Paper,TextAnchor.MiddleCenter,false,true);
+                            break;
+                    }
                     if(LootKinds.TryDurability(item,out int remaining,out int maximum))
                         Gauge(new Rect(cell.x+6,cell.yMax-9,cell.width-12,3),remaining/(float)maximum,Brass);
                 }

@@ -103,7 +103,8 @@ namespace MeowDeep.Tests
             yield return WaitFor("Lobby");
             Assert.AreEqual(1, game.State.victory);
             Assert.AreEqual(2, game.Unlocked);
-            Assert.That(game.Slot(1).status, Is.EqualTo(SlotCondition.Finished));
+            Assert.True(game.Slot(1).Available, "Victory frees the slot immediately.");
+            Assert.True(game.SelectSlot(1, 2, false, false), game.Message);
         }
 
         static bool Aim(CrewMember cat, Station station)

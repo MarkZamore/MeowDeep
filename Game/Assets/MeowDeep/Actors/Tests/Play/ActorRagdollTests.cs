@@ -320,8 +320,8 @@ namespace MeowDeep.Tests
             Physics.SyncTransforms();
             yield return WaitFor(CrewReaction.GetUp);
             Assert.False(actor.CanAct);
-            actor.rebirthPaid = true;
-            actor.rebirthPoint = Start;
+            session.State.incubatorActive = true;
+            session.State.incubatorPoint = Start;
             session.Damage(actor.id, 100, Vector3.back, 1.45f);
             Assert.AreEqual(CrewReaction.Ragdoll, actor.reaction);
             Assert.AreEqual(0, actor.hp);

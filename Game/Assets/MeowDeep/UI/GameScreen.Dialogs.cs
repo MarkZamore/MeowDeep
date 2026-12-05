@@ -60,13 +60,18 @@ namespace MeowDeep
         }
         int shownShopReceipt;
         bool rugDismissed;
-        Texture2D[] shopIcons;
+        readonly System.Collections.Generic.Dictionary<string, Texture2D> itemIcons = new();
+
+        Texture2D ItemIcon(string kind)
+        {
+            if (!itemIcons.TryGetValue(kind, out var icon))
+                itemIcons[kind] = icon = Resources.Load<Texture2D>("MeowDeep/" + LootKinds.Find(kind).visual + "Icon");
+            return icon;
+        }
 
         void Shop()
         {
             var goods=ShopCatalog.Items;
-            if (shopIcons==null)
-                shopIcons=System.Array.ConvertAll(goods,item=>Resources.Load<Texture2D>("MeowDeep/"+LootKinds.Find(item.kind).visual+"Icon"));
             var local=Local;
             if (local!=null && local.shopReceipt!=shownShopReceipt)
             {
@@ -89,7 +94,7 @@ namespace MeowDeep
                 var item=goods[i];
                 int order=i+1;
                 Button(Row(62),"item"+i,item.Name+"     "+item.price+" монета",()=>Expedition.I.OrderFromShop(order),
-                    icon:shopIcons[i],detail:item.description);
+                    icon:ItemIcon(item.kind),detail:item.description);
             }
             Note(Time.unscaledTime<notifyUntil?notice:ShopCatalog.Coins==0?"Монеты можно найти в сундуках на этажах.":"",46);
             ActionRow("back","Закрыть",Back);
@@ -196,11 +201,10 @@ namespace MeowDeep
 
         static string Describe(SlotInfo slot)
         {
-            if (slot.status==SlotCondition.Empty) return "Свободен";
+            if (slot.Available) return "Свободен";
             if (slot.status==SlotCondition.Corrupt) return "Повреждён";
             string date=DateTimeOffset.TryParse(slot.savedUtc,out var time)?time.ToLocalTime().ToString("dd.MM.yy  HH:mm",CultureInfo.InvariantCulture):"";
-            string condition=slot.status==SlotCondition.Active?"Активен":"Завершён";
-            return condition+"  /  "+GameIdentity.Floors[slot.floor]+"  /  Сл. "+slot.difficulty+"  /  "+date;
+            return "Активен  /  "+GameIdentity.Floors[slot.floor]+"  /  Сл. "+slot.difficulty+"  /  "+date;
         }
         void Slots()
         {
@@ -225,7 +229,7 @@ namespace MeowDeep
             if (slot.status==SlotCondition.Active) ActionRow("continue","Продолжить забег",()=>Pick(true,false));
             int limit=unlocked;
             difficulty=Mathf.Clamp(difficulty,1,limit);
-            Note(difficulty == 1 ? "Один ключ открывает решётку." : "Для решётки нужны два ключа.", 42);
+            Note(difficulty == 1 ? "Один ключ снимает замок с решётки." : "Для решётки нужны два ключа.", 42);
             if (limit == 1) Note("Сложность 2 откроется после прохождения сложности 1.", 48);
             var line=Row();
             float third=line.width/4;
@@ -236,7 +240,7 @@ namespace MeowDeep
                 ActionRow("recover","Продолжить переданный хостом забег",()=>Show(ScreenPage.Recovered));
             ActionRow("new","Новый забег",()=>{
                 recoveredId=null;
-                if(slot.status==SlotCondition.Empty) Pick(false,false);
+                if(slot.Available) Pick(false,false);
                 else Show(ScreenPage.Overwrite);
             });
             ActionRow("back","Назад",Back);
@@ -259,7 +263,7 @@ namespace MeowDeep
                 string date=DateTimeOffset.TryParse(entry.savedUtc,out var utc)?utc.ToLocalTime().ToString("dd.MM.yy HH:mm"):"";
                 ActionRow("restore/"+entry.runId,GameIdentity.Floors[entry.floor]+"  /  Сл. "+entry.difficulty+"  /  "+date,()=>{
                     recoveredId=entry.runId;
-                    if (Expedition.I.Slot(selectedSlot).status==SlotCondition.Empty) PickRecovered(false);
+                    if (Expedition.I.Slot(selectedSlot).Available) PickRecovered(false);
                     else Show(ScreenPage.Overwrite);
                 });
             }

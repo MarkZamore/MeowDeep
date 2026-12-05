@@ -30,7 +30,7 @@ namespace MeowDeep.Tests
                 var state = game.State;
                 var actor = state.Find(game.LocalId);
                 state.difficulty = 2;
-                ChestRules.Layout(state, world.chests.Length);
+                ChestRules.Layout(state, world);
                 var gate = world.GetComponentsInChildren<FloorDoor>().Single(door => door.gate);
                 var bridge = world.GetComponentInChildren<PuzzleBridge>();
 
@@ -66,8 +66,6 @@ namespace MeowDeep.Tests
                 if (floor == 1)
                     foreach (var spawn in world.spawns) Find(TrailTarget.Gate, spawn);
                 state.gateKeys = KeyRules.Both;
-                Find(TrailTarget.Gate, approach);
-                state.gateOpen = true;
                 yield return new WaitForSeconds(.65f);
 
                 if (floor < 5)
@@ -110,6 +108,8 @@ namespace MeowDeep.Tests
                 }
 
                 int relic = floor == 5 ? 6 : floor;
+                var finishFrom = world.spawns[0];
+                actor.held = relic;
                 state.items.Single(i => i.id == relic).owner = actor.id;
                 if (floor == 3)
                 {
@@ -133,14 +133,23 @@ namespace MeowDeep.Tests
                 }
                 if (floor == 5)
                 {
-                    Find(TrailTarget.FinalLevers, world.spawns[0]);
+                    Assert.True(BarracksFinale.BeginPickup(state, relic));
+                    Find(TrailTarget.BarracksDoor, world.spawns[0]);
+                    state.barracksWitness = actor.id;
+                    state.barracksScene = BarracksScene.Seen;
+                    yield return new WaitForSeconds(.75f);
+                    Assert.True(BarracksFinale.FindLanding(FloorDoor.BarracksDoor(world.gameObject.scene), world, out finishFrom));
+                    Find(TrailTarget.FinalLevers, finishFrom);
                     foreach (var lever in world.GetComponentsInChildren<FinalLever>())
                         if (lever.GetComponent<Station>().index is 1 or 4 or 5) lever.Toggle();
                     Mechanism.Simulate(state, world.gameObject.scene, Time.fixedDeltaTime);
                 }
-                Find(TrailTarget.HandIn, world.spawns[0]);
-                state.exitOpen = true;
-                Find(TrailTarget.Exit, world.spawns[0]);
+                Find(TrailTarget.HandIn, finishFrom);
+                if (floor < 5)
+                {
+                    state.exitOpen = true;
+                    Find(TrailTarget.Exit, finishFrom);
+                }
 
                 void Find(TrailTarget expected, Vector3 from)
                 {
@@ -156,17 +165,13 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
-        public IEnumerator LobbyAndVoiceRoomCannotActivateTheTrail()
+        public IEnumerator TheLobbyCannotActivateTheTrail()
         {
-            foreach (string scene in new[] { "Lobby", VoiceRoom.Scene })
-            {
-                Expedition.I.Leave();
-                yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
-                yield return SceneManager.LoadSceneAsync(scene);
-                yield return null;
-                var session = Expedition.I;
-                Assert.False(NavigationTrail.Available(WorldMap.Current, session.State));
-            }
+            Expedition.I.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Lobby");
+            yield return null;
+            Assert.False(NavigationTrail.Available(WorldMap.Current, Expedition.I.State));
         }
 
         [UnityTearDown]

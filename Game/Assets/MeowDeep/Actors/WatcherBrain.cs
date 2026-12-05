@@ -63,6 +63,9 @@ namespace MeowDeep
         Material sparkMaterial;
         ParticleSystem.Particle[] stunStars;
         string markedPlayer = "";
+        bool ratReportPending;
+        Vector3 ratReportPoint;
+        float moveAnimation;
         // Host only: the cat this enemy struck last and the time left before it may strike again
         // (ActorTuning.AttackCooldown).
         string bitten = "";
@@ -74,9 +77,10 @@ namespace MeowDeep
         float pause, remainingSearch, strikeTime, pathRefresh, progressTime, spawnRetry, pursuitRetry, stunRemaining;
         bool struck, deployed, inspectedCover, forcefulStrike;
         // Host only: the door this enemy walks through after it got stuck there, and how long it has been stuck.
-        FloorDoor passing;
-        Vector3 doorStuckFrom;
+        FloorDoor passing, approachedDoor;
+        Vector3 doorStuckFrom, doorApproach, travelDirection;
         float passingSince, doorStuck, shovedAt = float.NegativeInfinity;
+        int doorwayDetour = -1;
         bool striding;
         internal FloorDoor Passing => passing;
 
@@ -128,7 +132,7 @@ namespace MeowDeep
                 capsule.stepOffset = Mathf.Min(.2f, height * .25f);
                 scale *= height / 1.98f;
             }
-            if (kind == EnemyKind.RatKing && rats == null) rats = new RatSwarm(transform);
+            if (kind == EnemyKind.RatKing && rats == null) rats = new RatSwarm(transform, PatrolPoints);
             Place(spawn);
         }
 
@@ -249,6 +253,9 @@ namespace MeowDeep
             capsule.enabled = !Disguised;
             skin.gameObject.SetActive(!Disguised);
             markedPlayer = "";
+            ratReportPending = false;
+            ratReportPoint = default;
+            moveAnimation = 0f;
             if (Kind == EnemyKind.RatKing) rats.Place();
             rats?.SetVisible(Kind == EnemyKind.RatKing);
             attention.Clear();
@@ -262,8 +269,8 @@ namespace MeowDeep
             stunRemaining = revealIn = 0;
             lastVisualMode = null;
             ReleaseDoor();
-            doorStuck = 0;
-            doorStuckFrom = transform.position;
+            TrackDoor(null, transform.position);
+            travelDirection = Vector3.zero;
             shovedAt = float.NegativeInfinity;
             ResetProgress();
         }
@@ -271,9 +278,17 @@ namespace MeowDeep
         internal static bool StunInFrontOf(CrewMember actor)
         {
             var direction = CrewMotion.Look(actor) * Vector3.forward;
-            return Physics.SphereCast(CrewMotion.Eyes(actor), .16f, direction, out var hit, 1.65f,
-                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore) &&
-                hit.collider.TryGetComponent<WatcherBrain>(out var watcher) && watcher.Stun(actor.position);
+            var hits = Physics.SphereCastAll(CrewMotion.Eyes(actor), .16f, direction, 1.65f,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Collide);
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var hit in hits)
+            {
+                if (hit.collider.TryGetComponent<WatcherBrain>(out var watcher)) return watcher.Stun(actor.position);
+                if (!hit.collider.isTrigger) return false;
+                var king = hit.collider.GetComponentInParent<WatcherBrain>();
+                if (king && king.rats?.TryStun(hit.collider) == true) return true;
+            }
+            return false;
         }
 
         bool Stun(Vector3 source)
@@ -294,6 +309,7 @@ namespace MeowDeep
 
         internal void Step(WorldState state, float dt)
         {
+            moveAnimation = 0f;
             if (!deployed || Disguised) return;
             if (revealIn > 0f)
             {
@@ -305,6 +321,16 @@ namespace MeowDeep
             }
             WatchDoors(dt, striding);
             striding = false;
+            if (rats != null && !state.transitioning)
+            {
+                string witness = rats.Tick(state.crew, dt, out var sighting);
+                if (!string.IsNullOrEmpty(witness))
+                {
+                    markedPlayer = witness;
+                    ratReportPoint = sighting;
+                    ratReportPending = true;
+                }
+            }
             if (stunRemaining > 0)
             {
                 stunRemaining = Mathf.Max(0, stunRemaining - dt);
@@ -312,11 +338,6 @@ namespace MeowDeep
                 return;
             }
             Decide(state, dt);
-            if (Kind == EnemyKind.RatKing && !state.transitioning)
-            {
-                string touched = rats.Tick(state.crew, dt);
-                if (!string.IsNullOrEmpty(touched)) markedPlayer = touched;
-            }
         }
 
         internal void CopyPresentationTo(WatcherState state)
@@ -333,13 +354,10 @@ namespace MeowDeep
             state.stunRemaining = stunRemaining;
             state.revealIn = revealIn;
             state.markedPlayer = markedPlayer;
-            if (Kind == EnemyKind.RatKing)
-            {
-                if (state.ratPositions == null || state.ratPositions.Length != RatSwarm.Count)
-                    state.ratPositions = new Vector3[RatSwarm.Count];
-                rats.CopyPositionsTo(state.ratPositions);
-            }
-            else state.ratPositions = Array.Empty<Vector3>();
+            state.ratReportPending = ratReportPending;
+            state.ratReportPoint = ratReportPoint;
+            state.moveAnimation = moveAnimation;
+            if (rats != null) rats.Capture(state);
         }
 
         internal WatcherState Capture()
@@ -399,9 +417,12 @@ namespace MeowDeep
             strikeTime = saved.strikeTime;
             stunRemaining = saved.stunRemaining;
             markedPlayer = saved.markedPlayer ?? "";
-            if (Kind == EnemyKind.RatKing)
+            ratReportPoint = saved.ratReportPoint;
+            ratReportPending = saved.ratReportPending;
+            moveAnimation = saved.moveAnimation;
+            if (rats != null)
             {
-                rats.SetPositions(saved.ratPositions);
+                rats.Apply(saved, false);
                 rats.SetVisible(deployed);
             }
         }
@@ -423,10 +444,10 @@ namespace MeowDeep
         {
             if (saved == null || !saved.Valid()) return;
             ReleaseDoor();
-            doorStuck = 0;
             RenderReplica(saved);
-            doorStuckFrom = transform.position;
-            if (Kind == EnemyKind.RatKing && Expedition.I) rats.PrimeContacts(Expedition.I.State.crew);
+            TrackDoor(null, transform.position);
+            travelDirection = Vector3.zero;
+            rats?.Apply(saved, true);
             victim = saved.victim;
             clue = saved.clue;
             destination = saved.destination;
@@ -456,12 +477,6 @@ namespace MeowDeep
         void Decide(WorldState state, float dt)
         {
             CrewMember close = null, seen = null;
-            var marked = string.IsNullOrEmpty(markedPlayer) ? null : state.Find(markedPlayer);
-            if (marked == null || marked.hp <= 0)
-            {
-                marked = null;
-                markedPlayer = "";
-            }
             float nearestClose = float.PositiveInfinity, nearestSeen = float.PositiveInfinity;
             // The struck cat is left alone while it lies or gets up, and for the cooldown after it stands.
             rest = Mathf.Max(0, rest - dt);
@@ -479,11 +494,6 @@ namespace MeowDeep
                 {
                     foreach (var table in Hideout.Active)
                         if (FlatDistance(table.transform.position, actor.position) <= 1.8f) remembered.Add(table);
-                    if (actor == marked && accumulated >= 1f)
-                    {
-                        marked = null;
-                        markedPlayer = "";
-                    }
                 }
                 if ((sight.sees || sight.nearby) && accumulated >= 1f && distance < nearestSeen)
                 {
@@ -518,7 +528,7 @@ namespace MeowDeep
                 }
                 return;
             }
-            if (close != null && rest <= 0 && (marked == null || close == marked))
+            if (close != null && rest <= 0f)
             {
                 Face(close.position - transform.position, 360);
                 forcefulStrike = mode == Chase;
@@ -529,7 +539,7 @@ namespace MeowDeep
                 strikeTime = 0;
                 return;
             }
-            var targetActor = marked ?? seen;
+            var targetActor = seen;
             if (targetActor != null && Time.time >= pursuitRetry)
             {
                 if (mode != Chase || victim != targetActor.id) { ResetProgress(); pathRefresh = 0; }
@@ -543,7 +553,12 @@ namespace MeowDeep
                 }
                 return;
             }
-            if (mode == Chase) InvestigateClue(clue);
+            if (ratReportPending)
+            {
+                ratReportPending = false;
+                InvestigateClue(ratReportPoint);
+            }
+            else if (mode == Chase) InvestigateClue(clue);
             if (mode == Patrol) PatrolStep(dt);
             else SearchStep(dt);
         }
@@ -613,6 +628,7 @@ namespace MeowDeep
             if (remainingSearch <= 0)
             {
                 mode = Patrol;
+                markedPlayer = "";
                 node = NearestPatrol();
                 corners = Array.Empty<Vector3>();
                 pause = .2f;
@@ -708,17 +724,22 @@ namespace MeowDeep
             while (corner < corners.Length && FlatDistance(transform.position, corners[corner]) < .14f) corner++;
             if (corner >= corners.Length) return FlatDistance(transform.position, goal) < .35f;
             var direction = ActorTuning.Horizontal(corners[corner] - transform.position).normalized;
+            travelDirection = direction;
             var forward = Bypass(direction);
             if (forward.sqrMagnitude > 0)
             {
                 Face(forward, 420 * dt);
+                var before = transform.position;
                 capsule.Move((forward * speed + Vector3.down * 1.5f) * dt);
+                if (FlatDistance(before, transform.position) > dt * .12f)
+                    moveAnimation = mode == Chase ? 2f : 1f;
             }
             // Only real ground covered counts as progress. Shoving a leaf that turns gives a little more time, but a
             // leaf that keeps bouncing off its stop no longer keeps the enemy rubbing against it for ever.
             if (FlatDistance(lastProgress, transform.position) >= .25f) ResetProgress();
             progressTime += dt;
-            return progressTime < (Time.time - shovedAt < .4f ? 2f : 1.1f);
+            bool crossing = approachedDoor && !passing || passing && Time.time - passingSince < ActorTuning.EnemyDoorPassTime;
+            return crossing || progressTime < (Time.time - shovedAt < .4f ? 2f : 1.1f);
         }
 
         // Walking into a door leaf shoves it away along the stride; it never swings back into the enemy, so the
@@ -728,7 +749,7 @@ namespace MeowDeep
             var stride = ActorTuning.Horizontal(hit.moveDirection);
             if (stride.sqrMagnitude < .04f) return;
             var door = hit.collider.GetComponentInParent<FloorDoor>();
-            if (!door || door.Broken || hit.collider != door.leaf) return;
+            if (!door || door.Broken || !door.IsLeaf(hit.collider)) return;
             if (door.Shove(this, hit.point, stride)) shovedAt = Time.time;
         }
 
@@ -746,11 +767,14 @@ namespace MeowDeep
             }
             else passing = null;
             var door = FloorDoor.Nearest(gameObject.scene, feet, ActorTuning.EnemyDoorReach);
-            if (!door || door == passing || FlatDistance(doorStuckFrom, feet) >= ActorTuning.EnemyDoorProgress)
+            if (door != approachedDoor) TrackDoor(door, feet);
+            if (!door || door == passing) return;
+            float progress = doorApproach.sqrMagnitude > .1f ? Vector3.Dot(feet - doorStuckFrom, doorApproach) :
+                FlatDistance(doorStuckFrom, feet);
+            if (!trying || progress >= ActorTuning.EnemyDoorProgress)
             {
-                doorStuck = 0;
+                doorStuck = 0f;
                 doorStuckFrom = feet;
-                if (!door || door == passing) return;
             }
             if (trying) doorStuck += dt;
             if (doorStuck < ActorTuning.EnemyDoorUnstuckTime) return;
@@ -758,11 +782,21 @@ namespace MeowDeep
             doorStuckFrom = feet;
             ReleaseDoor();
             passing = door;
+            doorwayDetour = -1;
             passingSince = Time.time;
             door.Pass(capsule, true);
             door.SwingAwayFrom(feet);
             pathRefresh = 0;
             ResetProgress();
+        }
+
+        void TrackDoor(FloorDoor door, Vector3 feet)
+        {
+            approachedDoor = door;
+            doorApproach = travelDirection;
+            doorStuckFrom = feet;
+            doorStuck = 0f;
+            doorwayDetour = -1;
         }
 
         void ReleaseDoor()
@@ -775,19 +809,23 @@ namespace MeowDeep
         {
             if (!NavMesh.SamplePosition(transform.position, out var footing, .4f, NavMesh.AllAreas))
                 return Vector3.zero;
-            foreach (float angle in detours)
+            int first = doorwayDetour >= 0 ? doorwayDetour : 0;
+            int last = doorwayDetour >= 0 ? first + 1 : detours.Length;
+            for (int i = first; i < last; i++)
             {
-                var ray = Quaternion.AngleAxis(angle, Vector3.up) * direction;
+                var ray = Quaternion.AngleAxis(detours[i], Vector3.up) * direction;
                 // Look ahead along the body instead of rejecting the floor the capsule rests on.
                 var offset = Vector3.up * Mathf.Min(.55f, capsule.height * .5f);
                 float radius = Mathf.Max(.04f, capsule.radius - .06f);
                 int n = Physics.SphereCastNonAlloc(transform.position + offset, radius,
                     ray, hits, .65f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 bool blocked = false;
-                for (int i = 0; i < n; i++)
-                    if (hits[i].collider != capsule && hits[i].normal.y < .6f && !Gives(hits[i], ray) &&
-                        !(mode == Chase && CrewMotion.IsActor(hits[i].collider, victim))) { blocked = true; break; }
-                if (!blocked && !NavMesh.Raycast(footing.position, footing.position + ray * .35f, out _, NavMesh.AllAreas)) return ray;
+                for (int j = 0; j < n; j++)
+                    if (hits[j].collider != capsule && hits[j].normal.y < .6f && !Gives(hits[j], ray) &&
+                        !(mode == Chase && CrewMotion.IsActor(hits[j].collider, victim))) { blocked = true; break; }
+                if (blocked || NavMesh.Raycast(footing.position, footing.position + ray * .35f, out _, NavMesh.AllAreas)) continue;
+                if (approachedDoor && !passing) doorwayDetour = i;
+                return ray;
             }
             return Vector3.zero;
         }
@@ -795,9 +833,8 @@ namespace MeowDeep
         // A door leaf ahead is no obstacle while a shove along the way would still turn it, and a broken leaf never is.
         bool Gives(RaycastHit hit, Vector3 ray)
         {
-            if (!(hit.collider.GetComponentInParent<FloorDoor>() is FloorDoor door) || door.gate) return false;
-            if (door.Broken || door == passing) return door.IsLeaf(hit.collider);
-            if (hit.collider != door.leaf) return false;
+            if (!(hit.collider.GetComponentInParent<FloorDoor>() is FloorDoor door) || !door.IsLeaf(hit.collider)) return false;
+            if (door.Broken || door == passing) return true;
             var point = hit.distance > 0f ? hit.point : hit.collider.ClosestPoint(transform.position + Vector3.up * .55f);
             return door.Yields(point, ray, transform.position);
         }
@@ -870,11 +907,24 @@ namespace MeowDeep
                     Soundscape.Alert(transform.position);
                     alertAfter = Time.time + ActorTuning.AlertSoundCooldown;
                 }
-                if (displayed == Attack) animator.SetTrigger("Attack");
                 if (displayed == Search) animator.SetTrigger("LookAround");
+                else
+                {
+                    animator.ResetTrigger("LookAround");
+                    bool interrupt = displayed != Stunned && (lastVisualMode == Search ||
+                        animator.GetCurrentAnimatorStateInfo(0).IsName("LookAround") ||
+                        animator.GetNextAnimatorStateInfo(0).IsName("LookAround"));
+                    if (interrupt)
+                    {
+                        var clip = displayed == Attack ? "Attack" : moveAnimation > 1.5f ? "Run" :
+                            moveAnimation > 0f ? "Walk" : "Idle";
+                        animator.Play("Base Layer." + clip, 0, 0f);
+                    }
+                    else if (displayed == Attack) animator.SetTrigger("Attack");
+                }
                 lastVisualMode = displayed;
             }
-            float speed = displayed == Chase ? 2f : displayed == Investigate || displayed == Patrol && pause <= 0 ? 1f : 0f;
+            float speed = displayed is Patrol or Chase or Investigate ? moveAnimation : 0f;
             animator.SetFloat("Speed", speed);
             Vector3 position = transform.position;
             float moved = FlatDistance(position, lastFootPosition);

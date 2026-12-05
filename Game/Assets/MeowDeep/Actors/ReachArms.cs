@@ -409,7 +409,7 @@ namespace MeowDeep
         internal static FloorDoor DoorLeaf(Collider shape)
         {
             var door = shape.GetComponentInParent<FloorDoor>();
-            return door && !door.gate && !door.StoryLock && door.leaf == shape ? door : null;
+            return door && door.Grabbable(shape) ? door : null;
         }
 
         // The grip point is where the paw touches the surface. Draw pulls the drawn paw back out of it.

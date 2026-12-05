@@ -3,35 +3,14 @@ using UnityEngine;
 
 namespace MeowDeep
 {
-    // Incubators return fallen cats. In a crew, a fallen cat leaves its soul behind: a teammate carries the
-    // soul in the paws to an incubator and pays its price. Alone, the cat pays the incubator in advance on the
-    // floor. Its next death returns it to the capsule on that floor or to the saved entry from a later floor.
+    // The floor's incubator stays active for the entire crew after a single payment.
     public sealed partial class Expedition
     {
         // Runs for every death on the host after the body has gone limp.
         void Fallen(CrewMember actor, Vector3 launch)
         {
-            if (IsSolo)
-            {
-                if (!actor.rebirthPaid) return;
-                var entry = State.entry;
-                if (!string.IsNullOrEmpty(entry?.soloIncubatorEntry))
-                {
-                    string previous = entry.soloIncubatorEntry;
-                    entry.soloIncubatorEntry = null;
-                    try { if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, entry); }
-                    catch (Exception error) when (StorageFailure(error))
-                    {
-                        entry.soloIncubatorEntry = previous;
-                        StorageMessage(error);
-                        return;
-                    }
-                }
-                actor.rebirthPaid = false;
-                actor.rebirthIn = ActorTuning.RebirthDelay;
-                return;
-            }
-            SpillLoot(actor, launch);
+            if (!IsSolo) SpillLoot(actor, launch);
+            if (ScheduleRebirth(actor) || IsSolo) return;
             RemoveSouls(actor.id);
             var soul = SpawnLoot(LootKinds.Soul, actor.id);
             if (soul == null) return;
@@ -95,6 +74,9 @@ namespace MeowDeep
         {
             State.loot = Array.Empty<Loot>();
             State.nextLoot = 0;
+            State.incubatorActive = false;
+            State.incubatorPoint = Vector3.zero;
+            State.incubatorYaw = 0f;
             foreach (var member in State.crew) ResetRebirth(member);
             foreach (var member in State.absent) ResetRebirth(member);
 
@@ -102,7 +84,8 @@ namespace MeowDeep
             {
                 ClearSlots(member, item => LootKinds.IsSoul(item, out _) || LootKinds.FloorOnly(item));
                 member.rebirthPaid = false;
-                member.rebirthIn = 0;
+                member.rebirthPoint = Vector3.zero;
+                member.rebirthYaw = member.rebirthIn = 0f;
             }
         }
 
@@ -123,10 +106,13 @@ namespace MeowDeep
             if (State.entry == null) return true;
             var entry = JsonUtility.FromJson<RunCheckpoint>(JsonUtility.ToJson(State.entry));
             var saved = Array.Find(entry.health, member => member.id == actor.id);
-            if (saved == null) return false;
-            saved.coins = actor.coins - price;
-            entry.soloIncubatorEntry = null;
-            entry.soloIncubatorEntry = JsonUtility.ToJson(entry);
+            if (saved != null) saved.coins = actor.coins - price;
+            entry.incubatorActive = true;
+            if (IsSolo)
+            {
+                entry.soloIncubatorEntry = null;
+                entry.soloIncubatorEntry = JsonUtility.ToJson(entry);
+            }
             try { if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, entry); }
             catch (Exception error) when (StorageFailure(error))
             {
@@ -139,43 +125,42 @@ namespace MeowDeep
 
         void RestoreIncubator(WorldMap map)
         {
-            if (ReadIncubatorEntry()?.floor != map.floor) return;
+            if (State.entry?.incubatorActive != true && ReadIncubatorEntry()?.floor != map.floor) return;
             var incubator = map.GetComponentInChildren<Incubator>();
-            var actor = State.Find(LocalId);
-            if (!incubator || actor == null || actor.hp <= 0) return;
-            actor.rebirthPaid = true;
-            actor.rebirthPoint = incubator.Cradle;
-            actor.rebirthYaw = incubator.Facing;
+            if (incubator) ActivateIncubator(incubator);
         }
 
         void UseIncubator(CrewMember actor, Incubator incubator)
         {
-            if (!incubator || actor == null || !actor.CanAct) return;
-            int price = incubator.Price;
-            if (IsSolo)
-            {
-                if (actor.rebirthPaid || actor.coins < price) return;
-                if (!RememberIncubator(actor, price)) return;
-                actor.SetCoins(actor.coins - price);
-                actor.rebirthPaid = true;
-                actor.rebirthPoint = incubator.Cradle;
-                actor.rebirthYaw = incubator.Facing;
-                Soundscape.Pickup(incubator.Cradle);
-                BroadcastSoon();
-                return;
-            }
-            var fallen = SoulInPaws(actor);
-            if (fallen == null || fallen.hp > 0 || actor.coins < price) return;
-            actor.SetCoins(actor.coins - price);
-            actor.quickSlots[actor.selectedSlot - 1] = null;
-            actor.selectedSlot = Hotbar.Hands;
-            Revive(fallen, incubator.Cradle, incubator.Facing);
+            if (!incubator || actor?.CanAct != true || State.incubatorActive || actor.coins < incubator.Price ||
+                !RememberIncubator(actor, incubator.Price)) return;
+            actor.SetCoins(actor.coins - incubator.Price);
+            ActivateIncubator(incubator);
+            Soundscape.Pickup(incubator.Cradle);
+            BroadcastSoon();
         }
 
-        // The crew member whose soul the cat holds in its paws, if that cat is still in the crew.
-        internal CrewMember SoulInPaws(CrewMember actor)
+        void ActivateIncubator(Incubator incubator)
         {
-            return LootKinds.IsSoul(LootKinds.InPaws(actor), out var crewId) ? State.Find(crewId) : null;
+            State.incubatorActive = true;
+            State.incubatorPoint = incubator.Cradle;
+            State.incubatorYaw = incubator.Facing;
+            foreach (var member in State.crew)
+            {
+                member.rebirthPaid = true;
+                if (member.hp <= 0 && member.participated) ScheduleRebirth(member);
+            }
+        }
+
+        bool ScheduleRebirth(CrewMember actor)
+        {
+            if (!State.incubatorActive) return false;
+            actor.rebirthPaid = true;
+            actor.rebirthPoint = State.incubatorPoint;
+            actor.rebirthYaw = State.incubatorYaw;
+            if (actor.rebirthIn <= 0f) actor.rebirthIn = ActorTuning.RebirthDelay;
+            State.defeatRemaining = -1;
+            return true;
         }
 
         void Revive(CrewMember member, Vector3 point, float yaw)
@@ -207,7 +192,34 @@ namespace MeowDeep
         {
             if (member.hp > 0 || member.rebirthIn <= 0) return;
             member.rebirthIn = Mathf.Max(0, member.rebirthIn - dt);
-            if (member.rebirthIn == 0) Revive(member, member.rebirthPoint, member.rebirthYaw);
+            if (member.rebirthIn > 0f) return;
+            if (TryIncubatorSpot(member.rebirthPoint, member.rebirthYaw, out var point)) Revive(member, point, member.rebirthYaw);
+            else member.rebirthIn = .2f;
+        }
+
+        bool TryIncubatorSpot(Vector3 cradle, float yaw, out Vector3 point)
+        {
+            var map = WorldMap.Current;
+            const float radius = ActorTuning.CapsuleRadius;
+            const float height = ActorTuning.StandingHeight;
+            int scenery = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew");
+            for (int ring = 0; ring <= 5; ring++)
+            for (int side = 0; side < (ring == 0 ? 1 : 8); side++)
+            {
+                var candidate = cradle + Quaternion.Euler(0f, yaw + side * 45f, 0f) * Vector3.forward * (.65f * ring);
+                if (!Physics.Raycast(candidate + Vector3.up * .5f, Vector3.down, out var floor, 1.1f, scenery,
+                    QueryTriggerInteraction.Ignore) || floor.normal.y < .65f) continue;
+                var feet = floor.point + Vector3.up * .025f;
+                if (map.InPit(feet) || Array.Exists(State.crew, member => member.hp > 0 &&
+                    Mathf.Abs(feet.y - member.position.y) < height &&
+                    ActorTuning.Horizontal(feet - member.position).sqrMagnitude < .55f * .55f)) continue;
+                if (Physics.CheckCapsule(feet + Vector3.up * radius, feet + Vector3.up * (height - radius), radius,
+                    scenery, QueryTriggerInteraction.Ignore)) continue;
+                point = feet;
+                return true;
+            }
+            point = default;
+            return false;
         }
 
         bool DeveloperInWorld(string playerId, out CrewMember actor)

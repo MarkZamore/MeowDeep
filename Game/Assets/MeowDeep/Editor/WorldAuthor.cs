@@ -58,9 +58,66 @@ namespace MeowDeep.EditorTools
             zone.center = Vector3.up * .55f;
             wardrobe.gameObject.AddComponent<Station>().kind = StationKind.Color;
             ConfigureMirror(art, root.transform);
+            PlaceLobbyParkour(map, art);
             Bake(root, "Lobby");
             var camera = JamProject.CameraAt(map.spawns[0] + Vector3.up, map.exit + Vector3.up);
             GameplayLighting.Configure(root.transform, camera);
+        }
+
+        // Patch the saved guild hall in place so the lobby's authored overrides keep their file IDs.
+        public static void InstallLobbyParkour()
+        {
+            var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(JamProject.ScenePath("Lobby"));
+            var map = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<WorldMap>()).Single();
+            PlaceLobbyParkour(map, map.lobbyDoor.parent);
+            Bake(map.gameObject, "Lobby");
+            if (!UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene))
+                throw new InvalidOperationException("Could not save the lobby parkour.");
+        }
+
+        static void PlaceLobbyParkour(WorldMap map, Transform art)
+        {
+            var stand = art.Find("Colliders/ScratchPostBase");
+            if (!stand) throw new InvalidOperationException("The guild hall is missing the scratch post base.");
+            map.scratchPost = stand;
+            var baseBox = stand.GetComponent<BoxCollider>();
+            baseBox.center = Vector3.down * .05f;
+            baseBox.size = new Vector3(baseBox.size.x, .18f, baseBox.size.z);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(baseBox);
+
+            // Top and underside of each circular cushion in SM_Play, from the artist's exported mesh.
+            var tiers = new[]
+            {
+                (x: -3.968f, z: 1.804f, under: .769f, top: .961f, diameter: .85f),
+                (x: -4.453f, z: 2.768f, under: 1.209f, top: 1.401f, diameter: .91f),
+                (x: -5.152f, z: 1.965f, under: 1.849f, top: 2.041f, diameter: 1.05f)
+            };
+            var previous = map.transform.Find("Scratch post collision");
+            if (previous) UnityEngine.Object.DestroyImmediate(previous.gameObject);
+            var physics = new GameObject("Scratch post collision").transform;
+            physics.SetParent(map.transform, false);
+            for (int i = 0; i < tiers.Length; i++)
+            {
+                var tier = tiers[i];
+                var board = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                board.name = "Scratch post tier " + (i + 1);
+                board.transform.SetParent(physics, false);
+                board.transform.position = new Vector3(tier.x, (tier.under + tier.top) * .5f, tier.z);
+                board.transform.localScale = new Vector3(tier.diameter, (tier.top - tier.under) * .5f, tier.diameter);
+                var filter = board.GetComponent<MeshFilter>();
+                var surface = filter.sharedMesh;
+                UnityEngine.Object.DestroyImmediate(board.GetComponent<Collider>());
+                UnityEngine.Object.DestroyImmediate(board.GetComponent<MeshRenderer>());
+                UnityEngine.Object.DestroyImmediate(filter);
+                board.AddComponent<MeshCollider>().sharedMesh = surface;
+
+                var post = new GameObject("Scratch post support " + (i + 1));
+                post.transform.SetParent(physics, false);
+                post.transform.position = new Vector3(tier.x, (tier.under + .18f) * .5f, tier.z);
+                var stem = post.AddComponent<CapsuleCollider>();
+                stem.radius = .18f;
+                stem.height = tier.under - .18f;
+            }
         }
 
         static void ConfigureMirror(Transform art, Transform parent)

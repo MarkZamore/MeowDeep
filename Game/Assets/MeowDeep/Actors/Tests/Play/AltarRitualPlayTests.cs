@@ -191,67 +191,6 @@ namespace MeowDeep.Tests
 
         // The speech test room carries the same altar for practice: awake from the start, with its own five artifacts,
         // and ready to begin again after the ritual.
-        [UnityTest]
-        public IEnumerator TheSpeechRoomHasAPracticeAltarThatBeginsAgain()
-        {
-            while (!Expedition.I) yield return null;
-            var game = Expedition.I;
-            game.Leave();
-            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
-            game.EnterVoiceRoom();
-            float limit = Time.realtimeSinceStartup + 20;
-            while ((SceneManager.GetActiveScene().name != VoiceRoom.Scene || game.State.transitioning) && Time.realtimeSinceStartup < limit)
-                yield return null;
-            Assert.AreEqual(VoiceRoom.Scene, SceneManager.GetActiveScene().name);
-            var state = game.State;
-            var map = WorldMap.Current;
-            var altar = Object.FindAnyObjectByType<AltarRitual>();
-            Assert.NotNull(altar, "The speech room has the altar of the fifth floor.");
-            Assert.True(RitualRules.Practice(state));
-            Assert.True(RitualRules.Awake(state));
-            Assert.That(Vector3.Distance(Expedition.Home(map, 6), altar.ArtifactSpot), Is.LessThan(.01f));
-            Assert.AreEqual(5, altar.seats.Length);
-            Assert.True(altar.seats.All(seat => seat && seat.GetComponentInChildren<Renderer>()), "Five artifacts sit in its sockets.");
-            Assert.False(altar.seats.Any(seat => seat.GetComponentInChildren<Collider>() || seat.GetComponentInChildren<Station>()),
-                "They are only for show.");
-            // The cats start in the hall, out of the altar's hearing.
-            foreach (var spawn in map.spawns) Assert.False(RitualRules.Hears(spawn, altar.ArtifactSpot), $"Spawn {spawn}");
-            yield return new WaitForSeconds(3f);
-            Assert.That(altar.Hints.Count, Is.InRange(2, 4));
-            Assert.True(altar.Hints.All(hint => hint.gameObject.activeSelf), "The walls show how to begin.");
-            var column = altar.transform.Find("Light column").gameObject;
-            Assert.True(column.activeSelf);
-            string start = VoiceLexicon.RitualCaption(-1, GameSettings.Language);
-            Assert.AreEqual(VoiceCommand.None, VoiceEar.Simulate(start), "In the hall the start word is talk.");
-
-            var actor = state.Find(game.LocalId);
-            Assert.True(NavMesh.SamplePosition(altar.transform.position + Vector3.right * 3.5f - Vector3.up * altar.floorBelow,
-                out var near, 2f, NavMesh.AllAreas));
-            actor.position = near.position;
-            yield return new WaitForSeconds(.2f);
-            Assert.AreEqual(VoiceCommand.Begin, VoiceEar.Simulate(start));
-            yield return Until(() => state.ritual == RitualRules.Chanting);
-            Assert.AreEqual(VoiceCommand.Stumble, VoiceEar.Simulate("кошка"));
-            yield return Until(() => state.ritualMisses == 1);
-            for (int i = 0; i < RitualRules.Needed; i++)
-            {
-                int pulse = state.ritualPulse;
-                Assert.AreEqual(VoiceCommand.Word1 + state.ritualWord,
-                    VoiceEar.Simulate(VoiceLexicon.RitualCaption(state.ritualWord, GameSettings.Language)));
-                yield return Until(() => state.ritualPulse > pulse);
-            }
-            Assert.AreEqual(RitualRules.Done, state.ritual);
-            yield return new WaitForSeconds(1.5f);
-            Assert.False(altar.seats.Any(seat => seat.gameObject.activeSelf), "The artifacts merged into the last one.");
-            Assert.True(column.activeSelf, "The practice altar keeps shining.");
-            yield return new WaitForSeconds(2.2f);
-            Assert.True(altar.seats.All(seat => seat.gameObject.activeSelf), "They come back for the next practice.");
-            Assert.True(altar.Hints.All(hint => hint.gameObject.activeSelf));
-            Assert.AreEqual(VoiceCommand.Begin, VoiceEar.Simulate(start));
-            yield return Until(() => state.ritual == RitualRules.Chanting);
-            Assert.AreEqual(0, state.ritualCount);
-        }
-
         static IEnumerator Until(System.Func<bool> condition)
         {
             float limit = Time.realtimeSinceStartup + 3f;

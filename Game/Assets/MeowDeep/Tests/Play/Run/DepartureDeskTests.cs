@@ -77,6 +77,74 @@ namespace MeowDeep.Tests
             return hit.point + Vector3.up * .015f;
         }
 
+        [UnityTest] public IEnumerator AStandingCatCanJumpAcrossAllThreeScratchPostTiers()
+        {
+            var map = WorldMap.Current;
+            Assert.NotNull(map.scratchPost);
+            var tiers = map.transform.Find("Scratch post collision").GetComponentsInChildren<MeshCollider>();
+            Assert.That(tiers, Has.Length.EqualTo(3));
+            System.Array.Sort(tiers, (first, second) => first.bounds.max.y.CompareTo(second.bounds.max.y));
+            var firstTier = tiers[0].bounds.center;
+            Local.position = new Vector3(firstTier.x + .92f, .025f, firstTier.z);
+            Local.grounded = true;
+            Local.velocity = Vector3.zero;
+            Local.stamina = ActorTuning.StaminaCapacity;
+            yield return null;
+            for (int frame = 0; frame < 12 && !Local.grounded; frame++) CrewMotion.Step(Local, default, .02f);
+            Assert.True(Local.grounded, "The cat must start the parkour on solid floor.");
+            for (int i = 0; i < tiers.Length; i++)
+            {
+                var tier = tiers[i];
+                bool landed = false;
+                float highest = Local.position.y;
+                for (int frame = 0; frame < 60; frame++)
+                {
+                    var delta = ActorTuning.Horizontal(tier.bounds.center - Local.position);
+                    var look = delta.sqrMagnitude > .0001f ? Quaternion.LookRotation(delta).eulerAngles.y : Local.yaw;
+                    CrewMotion.Step(Local, new PilotInput
+                    {
+                        yaw = look,
+                        jump = frame == 0,
+                        move = Vector2.up * Mathf.Clamp01(delta.magnitude * 2.7f)
+                    }, .02f);
+                    highest = Mathf.Max(highest, Local.position.y);
+                    if (frame > 4 && Local.grounded && Mathf.Abs(Local.position.y - tier.bounds.max.y) < .08f &&
+                        delta.sqrMagnitude < .22f * .22f)
+                    {
+                        landed = true;
+                        break;
+                    }
+                }
+                Assert.True(landed, $"Tier {i + 1}: cat at {Local.position}, apex {highest}, deck {tier.bounds}.");
+            }
+        }
+
+        [UnityTest] public IEnumerator TheDescentPlacardMovesWithTheLobbyDoor()
+        {
+            var map = WorldMap.Current;
+            var door = map.lobbyDoor;
+            var leaf = door.Find("SM_Door");
+            Assert.NotNull(leaf);
+            var mesh = leaf.GetComponent<MeshFilter>().sharedMesh;
+            Assert.True(mesh.isReadable);
+            // The plate lettering is the thin raised mesh near the upper centre, on the hall side.
+            var vertices = mesh.vertices;
+            int letter = Array.FindIndex(vertices, point =>
+            {
+                var world = leaf.TransformPoint(point);
+                return Mathf.Abs(world.x) < .24f && world.y is > 2.43f and < 2.53f && world.z is > -5.08f and < -5.05f;
+            });
+            Assert.GreaterOrEqual(letter, 0, "The letters must be mounted in the moving mesh.");
+            var local = door.InverseTransformPoint(leaf.TransformPoint(vertices[letter]));
+            var original = leaf.TransformPoint(vertices[letter]);
+            Assert.True(Session.SelectSlot(1, 1, false, false), Session.Message);
+            Assert.True(Session.Depart(), Session.Message);
+            yield return Until(() => door && Quaternion.Angle(door.localRotation, Quaternion.identity) > 60f, "lobby door swing");
+            var moving = leaf.TransformPoint(vertices[letter]);
+            Assert.That(Vector3.Distance(original, moving), Is.GreaterThan(.5f));
+            Assert.That(Vector3.Distance(moving, door.TransformPoint(local)), Is.LessThan(.001f));
+        }
+
         [UnityTest] public IEnumerator WalletSurvivesASeparateSessionAndIgnoresAnOldSlotBalance()
         {
             Local.SetCoins(12);
@@ -194,7 +262,7 @@ namespace MeowDeep.Tests
             }
         }
 
-        [UnityTest] public IEnumerator APrepaidSoloIncubatorReturnsToItsFloorOnce()
+        [UnityTest] public IEnumerator APrepaidSoloIncubatorReturnsToItsFloorAndStaysActive()
         {
             Session.Leave();
             yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
@@ -223,9 +291,123 @@ namespace MeowDeep.Tests
             yield return Until(() => SceneManager.GetActiveScene().name == "Floor1" &&
                 !Session.State.transitioning && !ScreenCinema.BlocksInput, "the earlier incubator floor");
             Assert.That(Local.hp, Is.EqualTo(100));
-            Assert.False(Local.rebirthPaid);
+            Assert.True(Local.rebirthPaid);
+            int balance = Local.coins;
+            Session.Damage(Local.id, 100);
+            yield return Until(() => Local.hp == 100, "repeat revival at the same capsule");
+            Assert.AreEqual(balance, Local.coins);
             Assert.That(Local.coins, Is.LessThan(30));
             Assert.That(disk.Read(1).floor, Is.EqualTo(1));
+        }
+
+        [UnityTest] public IEnumerator OneIncubatorPaymentBringsBackTheEntireCrewOnEveryFloor()
+        {
+            const string guestId = "incubator-guest";
+            var previousEncounters = EncounterRules.TestDisabled;
+            EncounterRules.TestDisabled = true;
+            try
+            {
+                for (int floor = 1; floor <= 5; floor++)
+                {
+                    if (floor != 1)
+                    {
+                        Session.Leave();
+                        yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
+                        Session.TestMode = true;
+                        Session.HostReady("test-host", "Рысь");
+                        yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" && !Session.State.transitioning &&
+                            !ScreenCinema.BlocksInput);
+                    }
+                    Assert.True(Session.Admit(guestId, "Барс", out _));
+                    var entry = RunCheckpoint.AtEntry(floor, 1, (1 << (floor - 1)) - 1, Session.State.crew);
+                    disk.Save(disk.Read(floor == 5 ? 3 : 1), entry);
+                    int slot = floor == 5 ? 3 : 1;
+                    Assert.True(Session.SelectSlot(slot, 1, true, false), Session.Message);
+                    Assert.True(Session.Depart(), Session.Message);
+                    yield return Until(() => SceneManager.GetActiveScene().name == "Floor" + floor &&
+                        !Session.State.transitioning && !ScreenCinema.BlocksInput, "incubator floor " + floor);
+                    var map = WorldMap.Current;
+                    var incubator = map.GetComponentInChildren<Incubator>();
+                    Assert.NotNull(incubator);
+                    var guest = Session.State.Find(guestId);
+                    Local.SetCoins(10);
+                    var use = typeof(Expedition).GetMethod("UseIncubator",
+                        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    use.Invoke(Session, new object[] { Local, incubator });
+                    use.Invoke(Session, new object[] { Local, incubator });
+                    Assert.True(disk.Read(slot).checkpoint.incubatorActive, "Activation is saved.");
+                    int balance = Local.coins;
+                    Assert.AreEqual(10 - incubator.Price, balance);
+                    for (int attempt = 0; attempt < 2; attempt++)
+                    {
+                        Session.Damage(Local.id, 100);
+                        if (attempt == 0) Session.Damage(guest.id, 100);
+                        else Session.FallIntoPit(guest, map.spawns[0]);
+                        Assert.Zero(Local.hp);
+                        Assert.Zero(guest.hp);
+                        yield return Until(() => Local.hp == 100 && guest.hp == 100, "two revivals at floor " + floor);
+                        Assert.Less(Vector3.Distance(Local.position, incubator.Cradle), 3.5f);
+                        Assert.Less(Vector3.Distance(guest.position, incubator.Cradle), 3.5f);
+                        Assert.Greater(Vector3.Distance(Local.position, guest.position), .51f);
+                        Assert.AreEqual(balance, Local.coins);
+                        Local.biteProtection = guest.biteProtection = 0f;
+                    }
+                }
+            }
+            finally { EncounterRules.TestDisabled = previousEncounters; }
+        }
+
+        [UnityTest] public IEnumerator TheMainDrainHasAFloorAndTheBankIsOneNormalJumpAway()
+        {
+            Session.Leave();
+            yield return Until(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Floor4");
+            yield return Until(() => !Session.State.transitioning && WorldMap.Current);
+            var map = WorldMap.Current;
+            var mesh = Array.Find(map.GetComponentsInChildren<MeshFilter>(), part => part.name == FloodWater.MainDrainSurface);
+            Assert.NotNull(mesh);
+            var bottom = mesh.transform.Find(FloodWater.MainDrainFloor).GetComponent<MeshCollider>();
+            var bounds = bottom.bounds;
+            bool eastWest = bounds.size.x > bounds.size.z;
+            var along = eastWest ? Vector3.right : Vector3.forward;
+            var across = eastWest ? Vector3.forward : Vector3.right;
+            float length = eastWest ? bounds.size.x : bounds.size.z;
+            float width = eastWest ? bounds.size.z : bounds.size.x;
+
+            Physics.SyncTransforms();
+            for (int section = -1; section <= 1; section++)
+                Assert.True(bottom.Raycast(new Ray(bounds.center + along * (section * length * .30f) + Vector3.up, Vector3.down),
+                    out _, 2f), "The channel needs a solid bottom along its whole course.");
+
+            Local.position = bounds.center + Vector3.up * 1.05f;
+            Local.grounded = false;
+            Local.velocity = Vector3.zero;
+            for (int tick = 0; tick < 80 && !Local.grounded; tick++) CrewMotion.Step(Local, default, .02f);
+            Assert.True(Local.grounded, $"The cat fell through the main channel to {Local.position}.");
+            Assert.That(Local.position.y, Is.EqualTo(bounds.max.y).Within(.08f));
+            Local.hp = 100;
+            Local.waterTime = 0;
+            FloodWater.Tick(Session, 1f);
+            Assert.AreEqual(95, Local.hp);
+            FloodWater.Tick(Session, 1f);
+            Assert.AreEqual(90, Local.hp);
+
+            var shore = bounds.center + across * (width * .5f + .23f);
+            Assert.True(Physics.Raycast(shore + Vector3.up * .7f, Vector3.down, out var bank, .9f,
+                Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew"), QueryTriggerInteraction.Ignore));
+            Assert.That(bank.point.y - bounds.max.y, Is.InRange(.14f, ActorTuning.JumpHeight));
+            float yaw = Quaternion.LookRotation(across).eulerAngles.y;
+            for (int tick = 0; tick < 42; tick++)
+            {
+                float remaining = Vector3.Dot(shore + across * .22f - Local.position, across);
+                CrewMotion.Step(Local, new PilotInput { yaw = yaw, jump = tick == 0,
+                    move = Vector2.up * Mathf.Clamp01(remaining * 3f) }, .02f);
+                if (tick > 4 && Local.grounded && Local.position.y >= bank.point.y - .06f) break;
+            }
+            Assert.True(Local.grounded);
+            Assert.That(Local.position.y, Is.GreaterThanOrEqualTo(bank.point.y - .06f), "One jump reaches the bank.");
+            FloodWater.Tick(Session, 1f);
+            Assert.AreEqual(90, Local.hp, "The bank is dry.");
         }
 
         [UnityTest] public IEnumerator WaterSupportsTheCatAndCostsFiveHealthPerSecond()
@@ -803,17 +985,10 @@ namespace MeowDeep.Tests
 
             // Recover a stale copy left by an interrupted copy or a backup restore.
             File.WriteAllText(recovery, beforeFinale);
-            Assert.False(Session.SelectRecovered(2, source.runId, false));
-            Assert.True(Session.SelectRecovered(2, source.runId, true));
-            Assert.True(Session.Depart(), Session.Message);
-            Session.Depart("late-viewer");
-            yield return Until(() => SceneManager.GetActiveScene().name == "Floor5" && !Session.State.transitioning);
             Assert.AreEqual(0, Session.RecoveredRuns().Length);
-            Session.State.exitOpen = true;
-            Local.position = WorldMap.Current.exit;
-            yield return Until(() => SceneManager.GetActiveScene().name == "Lobby" && !Session.State.transitioning);
+            Assert.False(Session.SelectRecovered(2, source.runId, true));
             Assert.AreEqual(1, other.Victories);
-            Assert.AreEqual(SlotCondition.Finished, other.Read(2).status);
+            Assert.True(occupied[1].SameVersion(other.Read(2)));
             Assert.AreEqual(SlotCondition.Active, disk.Read(1).status);
         }
     }

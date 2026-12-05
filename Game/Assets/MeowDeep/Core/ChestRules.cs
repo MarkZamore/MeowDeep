@@ -7,6 +7,7 @@ namespace MeowDeep
     public static class ChestRules
     {
         public const int PerFloor = 4;
+        internal const float KeyGateDistance = 8f;
         const int GearChance = 10; // Percent of real chests. Coins fill the other reward slots.
 
         static Random Roll(WorldState state, int salt)
@@ -16,20 +17,31 @@ namespace MeowDeep
             return new Random(seed);
         }
 
-        internal static void Layout(WorldState state, int count)
+        internal static void Layout(WorldState state, WorldMap map)
+        {
+            var gate = FloorDoor.KeyGate(map);
+            int candidates = 0;
+            for (int i = 0; i < map.chests.Length; i++)
+                if (map.chests[i] && (!gate || ActorTuning.Horizontal(map.chests[i].transform.position -
+                    gate.transform.position).sqrMagnitude >= KeyGateDistance * KeyGateDistance))
+                    candidates |= 1 << i;
+            Layout(state, map.chests.Length, candidates);
+        }
+
+        internal static void Layout(WorldState state, int count, int candidates = (1 << PerFloor) - 1)
         {
             count = Math.Clamp(count, 0, PerFloor);
             state.chestGear = new ChestGear[count];
             state.keyChestMask = 0;
             if (count == 0) return;
-            bool hasMimic = state.mimicChestIndex >= 0 && state.mimicChestIndex < count;
-            var choices = new int[count - (hasMimic ? 1 : 0)];
-            for (int index = 0, next = 0; index < count; index++)
-                if (index != state.mimicChestIndex) choices[next++] = index;
+            var choices = new int[count];
+            int eligible = 0;
+            for (int index = 0; index < count; index++)
+                if (index != state.mimicChestIndex && (candidates & (1 << index)) != 0) choices[eligible++] = index;
             var random = Roll(state, 24679);
-            for (int i = 0; i < Math.Min(KeyRules.Required(state), choices.Length); i++)
+            for (int i = 0; i < Math.Min(KeyRules.Required(state), eligible); i++)
             {
-                int pick = random.Next(i, choices.Length);
+                int pick = random.Next(i, eligible);
                 (choices[i], choices[pick]) = (choices[pick], choices[i]);
                 state.keyChestMask |= 1 << choices[i];
             }

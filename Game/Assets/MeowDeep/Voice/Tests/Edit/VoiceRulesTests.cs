@@ -250,7 +250,7 @@ namespace MeowDeep.Tests
         }
 
         [Test]
-        public void TheFloorGateRisesByVoiceOnlyOnceBothKeysAreInIt()
+        public void TheFloorGateAnswersVoiceOnlyOnceBothKeysAreInIt()
         {
             var body = new GameObject("Gate");
             try
@@ -266,16 +266,10 @@ namespace MeowDeep.Tests
                 floor.gateKeys = KeyRules.Both;
                 Assert.IsTrue(gate.Accepts(floor, VoiceCommand.Raise));
                 Assert.IsFalse(gate.Accepts(floor, VoiceCommand.Light));
-                var room = new WorldState { phase = VoiceRoom.Phase };
-                Assert.IsTrue(gate.Accepts(room, VoiceCommand.Open));
-                gate.Obey(room, VoiceCommand.Open, null);
-                Assert.IsTrue(room.gateOpen);
-                Assert.IsFalse(gate.Accepts(room, VoiceCommand.Raise));
-
                 var door = body.AddComponent<FloorDoor>();
                 door.index = 4;
-                Assert.IsTrue(door.Accepts(room, VoiceCommand.Open));
-                Assert.IsFalse(door.Accepts(room, VoiceCommand.Raise));
+                Assert.IsTrue(door.Accepts(floor, VoiceCommand.Open));
+                Assert.IsFalse(door.Accepts(floor, VoiceCommand.Raise));
             }
             finally { Object.DestroyImmediate(body); }
         }
