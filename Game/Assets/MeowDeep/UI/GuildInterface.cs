@@ -75,6 +75,12 @@ namespace MeowDeep
 
         readonly Dictionary<Texture2D, Texture2D> backings = new Dictionary<Texture2D, Texture2D>();
 
+        const float DialogSideCut = .175f, DialogCrestCut = .075f, DialogVerticalCut = .22f;
+        float DialogAspect => dialogFrame ? (float)dialogFrame.width / dialogFrame.height : 1f;
+
+        public float DialogBand(Rect bounds) =>
+            Mathf.Min(64f, Mathf.Min(bounds.height, bounds.width / DialogAspect) * DialogVerticalCut);
+
         public void Panel(Rect bounds, bool hud = false, float opacity = 1)
         {
             if (Event.current.type != EventType.Repaint) return;
@@ -84,9 +90,55 @@ namespace MeowDeep
                 Plate(bounds, hud ? glass : panel);
                 return;
             }
-            bool textured = !hud && dialogFill;
-            FillFrame(bounds, frame, textured ? Color.white : hud ? glass : panel, textured ? dialogFill : null, opacity);
-            Draw(bounds, frame, opacity: opacity);
+            if (hud)
+            {
+                FillFrame(bounds, frame, glass, opacity);
+                Draw(bounds, frame, opacity: opacity);
+                return;
+            }
+
+            float band = DialogBand(bounds);
+            float pixelsPerUv = band * DialogAspect / DialogVerticalCut;
+            float side = pixelsPerUv * DialogSideCut;
+            float crest = pixelsPerUv * DialogCrestCut;
+            // Stretch the straight runs between the corners and the central crest.
+            ReadOnlySpan<float> u = stackalloc float[] { 0, DialogSideCut, .5f - DialogCrestCut,
+                .5f + DialogCrestCut, 1 - DialogSideCut, 1 };
+            ReadOnlySpan<float> v = stackalloc float[] { 0, DialogVerticalCut, 1 - DialogVerticalCut, 1 };
+            ReadOnlySpan<float> x = stackalloc float[] { bounds.x, bounds.x + side, bounds.center.x - crest,
+                bounds.center.x + crest, bounds.xMax - side, bounds.xMax };
+            ReadOnlySpan<float> y = stackalloc float[] { bounds.y, bounds.y + band, bounds.yMax - band, bounds.yMax };
+            var tint = GUI.color;
+            GUI.color = (dialogFill ? Color.white : panel) * new Color(1, 1, 1, opacity);
+            DrawSlices(Backing(frame, dialogFill), u, v, x, y);
+            GUI.color = tint * new Color(1, 1, 1, opacity);
+            DrawSlices(frame, u, v, x, y);
+            GUI.color = tint;
+        }
+
+        static void DrawSlices(Texture2D image, ReadOnlySpan<float> u, ReadOnlySpan<float> v,
+            ReadOnlySpan<float> x, ReadOnlySpan<float> y)
+        {
+            for (int row = 0; row < y.Length - 1; row++)
+                for (int column = 0; column < x.Length - 1; column++)
+                {
+                    var slice = Rect.MinMaxRect(x[column], y[row], x[column + 1], y[row + 1]);
+                    slice = GUIUtility.AlignRectToDevice(slice, out int widthInPixels, out int heightInPixels);
+                    if (widthInPixels <= 0 || heightInPixels <= 0) continue;
+                    var uv = Rect.MinMaxRect(u[column], 1 - v[row + 1], u[column + 1], 1 - v[row]);
+                    // Adjacent quads share a device pixel so filtering cannot reveal the scene through a seam.
+                    if (column < x.Length - 2)
+                    {
+                        slice.width += slice.width / widthInPixels;
+                        uv.width += uv.width / widthInPixels;
+                    }
+                    if (row < y.Length - 2)
+                    {
+                        slice.height += slice.height / heightInPixels;
+                        uv.yMin -= uv.height / heightInPixels;
+                    }
+                    GUI.DrawTextureWithTexCoords(slice, image, uv);
+                }
         }
 
         public void Control(Rect bounds, Texture2D image, bool active, bool inset = false)
@@ -110,14 +162,19 @@ namespace MeowDeep
             else Plate(bounds, button, active);
         }
 
-        void FillFrame(Rect bounds, Texture2D frame, Color color, Texture2D fill = null, float opacity = 1f)
+        Texture2D Backing(Texture2D frame, Texture2D fill = null)
         {
-            if (Event.current.type != EventType.Repaint) return;
             if (!backings.TryGetValue(frame, out var backing))
                 backings.Add(frame, backing = CreateBacking(frame, fill));
+            return backing;
+        }
+
+        void FillFrame(Rect bounds, Texture2D frame, Color color, float opacity = 1f)
+        {
+            if (Event.current.type != EventType.Repaint) return;
             var previous = GUI.color;
             GUI.color = color;
-            Draw(bounds, backing, opacity: opacity);
+            Draw(bounds, Backing(frame), opacity: opacity);
             GUI.color = previous;
         }
 

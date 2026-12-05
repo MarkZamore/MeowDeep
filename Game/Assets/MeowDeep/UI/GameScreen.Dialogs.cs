@@ -125,7 +125,8 @@ namespace MeowDeep
         {
             bool connected=RadioLink.IsConnected;
             bool canRestart = Expedition.I.CanRestartFloor;
-            Panel("Пауза",(connected?405:306) + (canRestart ? 48 : 0));
+            float height = (connected ? 405 : 306) + (canRestart ? 48 : 0);
+            Panel("Пауза", height, maxWidth: Mathf.Min(500, height * 1.32f));
             if (canRestart) ActionRow("restart-floor","Перезапустить локацию",()=>Show(ScreenPage.RestartFloor));
             ActionRow("resume","Вернуться в игру",()=>Show(ScreenPage.Play));
             ActionRow("settings","Настройки",OpenSettings);

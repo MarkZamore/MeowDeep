@@ -478,7 +478,7 @@ namespace MeowDeep
                 var markerBounds = new Rect(rect.x + rect.width * .077f - marker * .5f,
                     rect.center.y - marker / 2, marker, marker);
                 if (active) GuildInterface.Draw(markerBounds, Theme.focusMarker, ScaleMode.ScaleToFit);
-                inside.xMin = Mathf.Max(inside.xMin, markerBounds.xMax + 14f);
+                inside.xMin = rect.x + rect.width * .18f;
                 inside.xMax -= rect.width * .04f;
             }
             if (detail!=null)
@@ -510,6 +510,16 @@ namespace MeowDeep
             GUI.DrawTextureWithTexCoords(column,charcoal,new Rect(0,0,2,4));
             var title = Theme.titleBounds;
             var button = Theme.firstButton;
+            var mainArt = Theme.mainButton ? Theme.mainButton : Theme.mainButtonFocused;
+            float rowHeight = button.height * h;
+            float buttonWidth = button.width * w, buttonHeight = rowHeight;
+            if (mainArt)
+            {
+                float aspect = (float)mainArt.width / mainArt.height;
+                float heightLimit = Mathf.Max(rowHeight, h * (Theme.buttonSpacing - .007f));
+                buttonHeight = Mathf.Min(heightLimit, buttonWidth / aspect);
+                buttonWidth = buttonHeight * aspect;
+            }
             float x = title.x*w, width = title.width*w;
             int size=Mathf.RoundToInt(h*.111f);
             bold.fontSize=size;
@@ -521,7 +531,8 @@ namespace MeowDeep
             for(int i=0;i<Homes.Length;i++)
             {
                 int index=i;
-                Button(new Rect(button.x*w,h*(button.y+i*Theme.buttonSpacing),button.width*w,h*button.height),"home"+i,Homes[i],()=>Home(index),true);
+                float y = h * (button.y + i * Theme.buttonSpacing) + (rowHeight - buttonHeight) * .5f;
+                Button(new Rect(button.x*w,y,buttonWidth,buttonHeight),"home"+i,Homes[i],()=>Home(index),true);
             }
             if (Time.unscaledTime<notifyUntil)
                 Text(new Rect(x,.85f*h,width,.13f*h),notice,16,Paper,TextAnchor.UpperLeft,false,true);
@@ -559,11 +570,11 @@ namespace MeowDeep
             }
         }
 
-        void Panel(string caption,float height)
+        void Panel(string caption,float height,float maxWidth=680)
         {
             if (!inMenuColumn)
             {
-                float width = Mathf.Min(680, canvas.width - 32);
+                float width = Mathf.Min(maxWidth, canvas.width - 32);
                 Panel(caption, height, canvas.center.x - width * .5f, width);
                 return;
             }
@@ -574,7 +585,7 @@ namespace MeowDeep
             float top = Mathf.Max(8, (menuViewport.height - height) * .35f);
             var heading = new Rect(0, top, panel.width, titleHeight);
             Theme.Adjust("panel/" + page, ref heading, ref caption);
-            Text(heading, caption, 32, Paper, TextAnchor.MiddleLeft, true, true);
+            Text(heading, caption, 32, Paper, TextAnchor.MiddleCenter, true, true);
             GuildInterface.Draw(new Rect(heading.x, heading.yMax, heading.width, 12), Theme.titleDivider);
             pen = heading.yMax + 16;
         }
@@ -585,10 +596,10 @@ namespace MeowDeep
             panel=new Rect(x,top,width,height);
             Theme.Adjust("panel/" + page, ref panel, ref caption);
             Theme.Panel(panel);
-            float titleInset = Mathf.Max(19f, panel.height * .115f);
+            float titleInset = Mathf.Max(19f, Theme.DialogBand(panel) * .58f);
             float pad = PanelPadding;
             Text(new Rect(panel.x + pad, panel.y + titleInset, panel.width - 2 * pad, 38),
-                caption, 32, Paper, TextAnchor.MiddleLeft, true);
+                caption, 32, Paper, TextAnchor.MiddleCenter, true);
             pen = panel.y + titleInset + 44f;
         }
         float PanelPadding => inMenuColumn ? 0f : Mathf.Max(32f, panel.width * .075f);

@@ -163,15 +163,16 @@ namespace MeowDeep
             }
             const float pad=HotbarPadding;
             var meter=new Rect(pad,h-pad-80,282,80);
-            Theme.Panel(meter, hud: true); Box(new Rect(meter.x,meter.y,3,meter.height),Brass);
-            float left=meter.x+14, right=meter.xMax-14;
-            Text(new Rect(left,meter.y+4,141,32),local.hp>0?"Здоровье":"Наблюдение",19,Paper,TextAnchor.MiddleLeft,true);
+            Theme.Panel(meter, hud: true);
+            const float meterInset=25;
+            float left=meter.x+meterInset, right=meter.xMax-meterInset;
+            Text(new Rect(left,meter.y+12,127,23),local.hp>0?"Здоровье":"Наблюдение",18,Paper,TextAnchor.MiddleLeft,true);
             if(local.hp>0)
             {
-                Text(new Rect(right-108,meter.y+4,108,32),local.hp+" / 100",19,Paper,TextAnchor.MiddleRight,true);
-                Gauge(new Rect(left,meter.y+37,right-left,6),local.hp/100f,new Color(.78f,.35f,.27f));
-                Text(new Rect(left,meter.y+44,145,26),"Выносливость",15,Muted);
-                Gauge(new Rect(left+151,meter.y+56,right-left-151,5),local.stamina/4,new Color(.63f,.77f,.68f));
+                Text(new Rect(right-105,meter.y+12,105,23),local.hp+" / "+CrewMember.MaxHealth,18,Paper,TextAnchor.MiddleRight,true);
+                Gauge(new Rect(left,meter.y+36,right-left,6),local.hp/(float)CrewMember.MaxHealth,new Color(.78f,.35f,.27f));
+                Text(new Rect(left,meter.y+47,130,19),"Выносливость",15,Muted);
+                Gauge(new Rect(left+136,meter.y+54,right-left-136,5),local.stamina/4,new Color(.63f,.77f,.68f));
             }
             else
             {
@@ -179,7 +180,7 @@ namespace MeowDeep
                     state.phase=="Dungeon" && !local.participated
                     ? (state.floor<5 ? "Вы войдёте в игру на следующем этаже." : "Вы войдёте в игру после возврата в лобби.")
                     : "Вы наблюдаете за отрядом.";
-                Text(new Rect(left,meter.y+34,right-left,41),spectator,16,Muted,TextAnchor.MiddleLeft,false,true);
+                Text(new Rect(left,meter.y+35,right-left,33),spectator,16,Muted,TextAnchor.MiddleLeft,false,true);
             }
             string loot=LootKinds.InPaws(local);
             string paws=local.held>0 && local.held<Relics.Length ? Relics[local.held] : loot==null ? null : LootKinds.Label(loot);
