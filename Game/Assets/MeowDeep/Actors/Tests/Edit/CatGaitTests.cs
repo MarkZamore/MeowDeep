@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -8,6 +9,10 @@ namespace MeowDeep.Tests
         GameObject frame, floor;
         ActorRagdollRig rig;
         CatGait gait;
+        Animator animator;
+        AnimationClip walk, run, crouchWalk;
+        Quaternion sampledShoulder, sampledForearm, sampledChest;
+        float sampledLift;
         Vector3 origin;
         float ankleHeight;
 
@@ -25,6 +30,11 @@ namespace MeowDeep.Tests
             rig = cat.GetComponent<ActorRagdollRig>();
             ankleHeight = rig.left.foot.position.y - origin.y;
             gait = new CatGait(frame.transform, rig);
+            animator = cat.GetComponentInChildren<Animator>();
+            var clips = animator.runtimeAnimatorController.animationClips;
+            walk = clips.First(c => c.name == "Walk");
+            run = clips.First(c => c.name == "Run");
+            crouchWalk = clips.First(c => c.name == "CrouchWalk");
             Physics.SyncTransforms();
             Tick(Vector3.zero, 0, 1f / 60);
         }
@@ -36,15 +46,21 @@ namespace MeowDeep.Tests
             Object.DestroyImmediate(floor);
         }
 
-        void Tick(Vector3 movement, float yaw, float dt, bool sprint = false)
+        void Tick(Vector3 movement, float yaw, float dt, bool sprint = false, bool crouch = false)
         {
             frame.transform.position += movement;
             frame.transform.rotation = Quaternion.Euler(0, yaw, 0);
-            gait.Advance(dt, 0, sprint);
-            gait.Pose(0, true);
+            gait.Advance(dt, crouch ? 1 : 0, sprint);
+            var clip = crouch ? crouchWalk : sprint ? run : walk;
+            clip.SampleAnimation(animator.gameObject, clip.length * gait.ClipPhase);
+            sampledShoulder = rig.left.upperArm.localRotation;
+            sampledForearm = rig.left.forearm.localRotation;
+            sampledChest = rig.chest.localRotation;
+            sampledLift = rig.left.foot.position.y - origin.y - ankleHeight;
+            gait.ApplyContacts();
         }
 
-        Transform Support => gait.ClipPhase < .5f ? rig.left.foot : rig.right.foot;
+        Transform Support => gait.SupportFoot;
 
         [Test]
         public void PhaseDependsOnTravelAtDifferentFrameRatesAndSpeeds()
@@ -62,24 +78,51 @@ namespace MeowDeep.Tests
         }
 
         [Test]
-        public void ShouldersCounterSwingAndHipsRemainSmoothAtGameplaySpeeds()
+        public void RestartAtTheEndOfSwingUsesOnlyTheNewDistance()
         {
-            const float dt = 1f / 60;
-            float worstRise = 0, largestSameSideSwing = 0;
-            for (int i = 0; i < 270; i++)
+            Tick(Vector3.forward * .087f, 0, 1f / 60);
+            float paused = gait.ClipPhase;
+            for (int i = 0; i < 60; i++) Tick(Vector3.zero, 0, 1f / 60);
+            var left = rig.left.foot.position;
+            var right = rig.right.foot.position;
+            Tick(Vector3.forward * .002f, 0, 1f / 60);
+            Assert.That(gait.ClipPhase, Is.EqualTo(paused + .002f / .36f).Within(.0001f));
+            Assert.That(Vector3.Distance(left, rig.left.foot.position), Is.LessThan(.015f));
+            Assert.That(Vector3.Distance(right, rig.right.foot.position), Is.LessThan(.015f));
+        }
+
+        [Test]
+        public void BacktrackingReadsTheAuthoredCycleInReverse()
+        {
+            Tick(Vector3.forward * .04f, 0, 1f / 60);
+            float before = gait.ClipPhase;
+            Tick(Vector3.forward * .023f, 0, 1f / 60);
+            Tick(Vector3.back * .023f, 0, 1f / 60);
+            Assert.That(gait.ClipPhase, Is.EqualTo(before).Within(.0001f));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void ContactCorrectionKeepsTheOriginalClipPoseAndSwingHeight(bool sprint, bool crouch)
+        {
+            float highest = 0, heightError = 0;
+            for (int i = 0; i < 160; i++)
             {
-                float t = i * dt;
-                float speed = Mathf.Lerp(0, ActorTuning.SprintSpeed, Mathf.SmoothStep(0, 1, t * .55f));
-                float oldHeight = rig.hips.position.y;
-                Tick(Vector3.forward * (dt * speed), 0, dt, speed > ActorTuning.WalkSpeed);
-                worstRise = Mathf.Max(worstRise, Mathf.Abs(rig.hips.position.y - oldHeight));
-                float hands = (rig.left.hand.position - rig.left.upperArm.position).z -
-                    (rig.right.hand.position - rig.right.upperArm.position).z;
-                float feet = rig.left.foot.position.z - rig.right.foot.position.z;
-                largestSameSideSwing = Mathf.Max(largestSameSideSwing, feet * hands);
+                Tick(Vector3.forward * .012f, 0, 1f / 60, sprint, crouch);
+                Assert.AreEqual(sampledShoulder, rig.left.upperArm.localRotation);
+                Assert.AreEqual(sampledForearm, rig.left.forearm.localRotation);
+                Assert.AreEqual(sampledChest, rig.chest.localRotation);
+                if (gait.ClipPhase < .68f || gait.ClipPhase > .82f) continue;
+                highest = Mathf.Max(highest, sampledLift);
+                float lift = rig.left.foot.position.y - origin.y - ankleHeight;
+                heightError = Mathf.Max(heightError, Mathf.Abs(lift - sampledLift));
             }
-            Assert.That(worstRise, Is.LessThan(.035f), "maximum vertical pelvis movement per 60 Hz frame");
-            Assert.That(largestSameSideSwing, Is.LessThan(.0001f), "forward foot accompanies opposite hand");
+            Assert.That(highest, Is.GreaterThan(.015f), "The locomotion clip lifts the paw.");
+            Assert.That(heightError, Is.LessThan(.001f), "Height of the airborne paw at mid-swing");
+            float stopped = gait.ClipPhase;
+            for (int i = 0; i < 60; i++) Tick(Vector3.zero, 0, 1f / 60, sprint, crouch);
+            Assert.AreEqual(stopped, gait.ClipPhase, "Settling at rest must not advance the clip.");
         }
 
         [TestCase(30)]

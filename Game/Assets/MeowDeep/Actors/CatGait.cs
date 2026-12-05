@@ -7,16 +7,21 @@ namespace MeowDeep
     {
         readonly Transform frame, pelvis;
         readonly Leg[] legs;
-        readonly float reach, standingHeight;
+        // Metres travelled during the planted half of the original FBX cycles at CatScale.
+        // Measured from the lead ankle at heel strike to the same ankle at toe-off.
+        const float WalkStep = .18f, RunStep = .30f, CrouchStep = .105f;
         readonly int groundMask = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew");
         Vector3 previousPosition;
         Quaternion previousRotation;
-        float progress, span, stillTime, settleTime, runBlend, hipHeight, smoothing;
+        float progress, releasePhase, stillTime, settleTime;
+        Vector3 swingDirection;
         int swing;
-        bool initialized, stepping, settling, atRest;
+        bool initialized, stepping, settling, atRest, backward;
         Contact from, destination;
 
-        internal float ClipPhase => Mathf.Repeat((swing == 0 ? .5f : 0f) + progress * .5f, 1f);
+        internal float ClipPhase { get; private set; }
+        internal bool Traveling { get; private set; }
+        internal Transform SupportFoot => legs[1 - swing].bones.foot;
 
         struct Contact
         {
@@ -29,7 +34,7 @@ namespace MeowDeep
             public readonly ActorRagdollRig.Limbs bones;
             public readonly Vector3 home, kneePole;
             public readonly float sole, upper, lower;
-            public readonly Quaternion footRest, armRest;
+            public readonly Quaternion footRest;
             public Contact contact;
 
             public Leg(Transform root, ActorRagdollRig.Limbs limb)
@@ -39,7 +44,6 @@ namespace MeowDeep
                 home = ActorTuning.Horizontal(ankle);
                 sole = ankle.y;
                 footRest = Quaternion.Inverse(root.rotation) * limb.foot.rotation;
-                armRest = limb.upperArm.localRotation;
                 upper = Vector3.Distance(limb.thigh.position, limb.shin.position);
                 lower = Vector3.Distance(limb.shin.position, limb.foot.position);
                 var axis = limb.foot.position - limb.thigh.position;
@@ -58,7 +62,11 @@ namespace MeowDeep
                 float d = Mathf.Clamp(delta.magnitude, Mathf.Abs(upper - lower) + .0001f, upper + lower - .0001f);
                 float along = (upper * upper - lower * lower + d * d) / (2 * d);
                 float bend = Mathf.Sqrt(Mathf.Max(0, upper * upper - along * along));
-                var pole = Vector3.ProjectOnPlane(root.TransformDirection(kneePole), axis).normalized;
+                // Retain the bend plane of the evaluated clip. The reference pose is only a pole for a straight leg.
+                var animatedAxis = ankle.position - thigh.position;
+                var animatedPole = Vector3.ProjectOnPlane(shin.position - thigh.position, animatedAxis);
+                var pole = Vector3.ProjectOnPlane(animatedPole.sqrMagnitude > .000001f ?
+                    animatedPole.normalized : root.TransformDirection(kneePole), axis).normalized;
                 var knee = thigh.position + along * axis + bend * pole;
                 thigh.rotation = Quaternion.FromToRotation(shin.position - thigh.position, knee - thigh.position) * thigh.rotation;
                 shin.rotation = Quaternion.FromToRotation(ankle.position - shin.position, Ankle - shin.position) * shin.rotation;
@@ -71,8 +79,6 @@ namespace MeowDeep
             this.frame = frame;
             pelvis = rig.hips;
             legs = new[] { new Leg(frame, rig.left), new Leg(frame, rig.right) };
-            reach = legs[0].upper + legs[0].lower;
-            standingHeight = pelvis.position.y - frame.position.y;
         }
 
         public void Reset() => initialized = false;
@@ -103,10 +109,10 @@ namespace MeowDeep
                 initialized = true;
                 stepping = settling = false;
                 atRest = true;
-                runBlend = 0;
-                hipHeight = position.y + standingHeight;
-                smoothing = 1;
-                swing = 0;
+                backward = false;
+                ClipPhase = .25f;
+                Traveling = false;
+                swing = 1;
                 progress = stillTime = 0;
                 return;
             }
@@ -117,13 +123,12 @@ namespace MeowDeep
                 distance = Mathf.Max(distance, ActorTuning.Horizontal(Home(leg, position, rotation) -
                     Home(leg, previousPosition, previousRotation)).magnitude);
 
-            smoothing = 1f - Mathf.Exp(-14f * dt);
-            runBlend = Mathf.Lerp(runBlend, sprint ? 1f : 0f, smoothing);
-            if (distance > .00001f)
+            Traveling = distance > .00001f;
+            if (Traveling)
             {
                 stillTime = 0;
                 atRest = false;
-                Walk(position, rotation, distance, crouch);
+                Walk(position, rotation, distance, Mathf.Lerp(sprint ? RunStep : WalkStep, CrouchStep, crouch));
             }
             else if (!atRest && (stillTime += dt) > .05f)
                 Settle(dt);
@@ -131,48 +136,62 @@ namespace MeowDeep
             previousRotation = rotation;
         }
 
-        void Walk(Vector3 position, Quaternion rotation, float distance, float crouch)
+        void Walk(Vector3 position, Quaternion rotation, float distance, float step)
         {
-            float step = reach * Mathf.Lerp(1.04f + .24f * runBlend, .75f, crouch);
+            // A half-cycle is one stride from heel strike to the opposite heel strike.
+            // Split at exact contacts even if a frame crosses one or more of them.
+            Vector3 travelDirection = ActorTuning.Horizontal(position - previousPosition).normalized;
+            float forward = Vector3.Dot(rotation * Vector3.forward, travelDirection);
+            bool reverse = forward < -.35f || backward && forward < .35f;
+            if (reverse != backward) stepping = false;
+            backward = reverse;
+            // Read the same keys in reverse on a backstep. Mirroring about midstance keeps the
+            // current clip pose continuous when direction changes partway through the stride.
+            float cycle = backward ? Mathf.Repeat(.5f - ClipPhase, 1f) : ClipPhase;
+            int clipSwing = cycle < .5f ? 1 : 0;
+            float phase = Mathf.Repeat(cycle * 2f, 1f);
             float used = 0;
             while (used < distance)
             {
-                var start = Vector3.Lerp(previousPosition, position, used / distance);
-                var heading = Quaternion.Slerp(previousRotation, rotation, used / distance);
-                var support = legs[1 - swing];
-                Vector3 supportTravel = Home(support, position, rotation) - Home(support, previousPosition, previousRotation);
-                float lead = Vector3.Dot(support.contact.point - Home(support, start, heading),
-                    ActorTuning.Horizontal(supportTravel).normalized);
-                float available = Mathf.Max(step * .15f, step * .5f + lead);
-                bool beginning = !stepping || settling;
+                var leg = legs[clipSwing];
+                bool beginning = !stepping || settling || swing != clipSwing;
                 if (beginning)
                 {
-                    span = Mathf.Min(step, available);
-                    from = legs[swing].contact;
-                    progress = 0;
+                    swing = clipSwing;
+                    from = leg.contact;
+                    releasePhase = phase;
                     stepping = true;
                     settling = false;
                 }
-                // A reversal can put the supporting foot behind the hip much earlier than first predicted.
-                span = Mathf.Min(span, available / (1f - progress));
-                float moved = Mathf.Min(distance - used, (1f - progress) * span);
+                float moved = Mathf.Min(distance - used, (1f - phase) * step);
                 used += moved;
-                progress = Mathf.Min(1f, progress + moved / span);
+                phase = Mathf.Min(1f, phase + moved / step);
+                progress = Mathf.InverseLerp(releasePhase, 1f, phase);
                 var at = Vector3.Lerp(previousPosition, position, used / distance);
-                heading = Quaternion.Slerp(previousRotation, rotation, used / distance);
-                var leg = legs[swing];
+                var heading = Quaternion.Slerp(previousRotation, rotation, used / distance);
                 var travel = ActorTuning.Horizontal(Home(leg, position, rotation) - Home(leg, previousPosition, previousRotation));
-                var aim = Home(leg, at, heading) + travel / distance * ((1f - progress) * span + step * .5f);
-                var next = Ground(aim, heading);
+                swingDirection = travel.normalized;
+                var aim = Home(leg, at, heading) + travel / distance * ((1f - phase) * step + step * .5f);
+                // A restart very near heel strike has only a fraction of the usual swing distance left.
+                float remainingSpan = 3f * (1f - releasePhase) * step;
+                var offset = Vector3.ClampMagnitude(ActorTuning.Horizontal(aim - from.point), remainingSpan);
+                var next = Ground(new Vector3(from.point.x + offset.x, aim.y, from.point.z + offset.z), heading);
                 if (beginning) destination = next;
                 else
                 {
                     destination.point = Vector3.MoveTowards(destination.point, next.point, moved * 3f);
                     destination.rotation = Quaternion.RotateTowards(destination.rotation, next.rotation, moved * 600f);
                 }
-                Swing(progress, reach * Mathf.Lerp(.23f + .12f * runBlend, .14f, crouch));
-                if (progress >= .99999f) Land();
+                Swing(progress, 0);
+                if (phase >= .999999f)
+                {
+                    Land();
+                    clipSwing = swing;
+                    phase = 0;
+                }
             }
+            cycle = (clipSwing == 0 ? .5f : 0f) + phase * .5f;
+            ClipPhase = backward ? Mathf.Repeat(.5f - cycle, 1f) : cycle;
         }
 
         void Land()
@@ -184,14 +203,9 @@ namespace MeowDeep
 
         void Settle(float dt)
         {
-            // Finish an interrupted transfer, then gather the trailing paw. Walking phase never free-runs at rest.
+            // Lower the moving paw while the other keeps its exact contact and the clip holds its phase.
             if (!settling)
             {
-                if (!stepping && AtHome(legs[swing]))
-                {
-                    if (AtHome(legs[1 - swing])) { atRest = true; return; }
-                    swing = 1 - swing;
-                }
                 from = legs[swing].contact;
                 destination = Ground(frame.TransformPoint(legs[swing].home), frame.rotation);
                 settleTime = 0;
@@ -199,11 +213,12 @@ namespace MeowDeep
             }
             settleTime = Mathf.Min(1, settleTime + dt / .16f);
             Swing(settleTime, Mathf.Min(.055f, Vector3.Distance(from.point, destination.point) * .28f));
-            if (settleTime >= 1) Land();
+            if (settleTime >= 1)
+            {
+                atRest = true;
+                settling = stepping = false;
+            }
         }
-
-        bool AtHome(Leg leg) => ActorTuning.Horizontal(leg.contact.point - frame.TransformPoint(leg.home)).sqrMagnitude < .000016f
-            && Quaternion.Angle(leg.contact.rotation, Ground(frame.TransformPoint(leg.home), frame.rotation).rotation) < 1f;
 
         void Swing(float t, float lift)
         {
@@ -217,39 +232,46 @@ namespace MeowDeep
             legs[swing].contact = new Contact { point = p, rotation = Quaternion.Slerp(from.rotation, destination.rotation, blend) };
         }
 
-        public void Pose(float crouch, bool swingArms)
+        // Called after Animator has evaluated Walk, Run or CrouchWalk at ClipPhase.
+        public void ApplyContacts()
         {
-            var support = legs[1 - swing];
-            // Keep the standing silhouette at midstance and lower the hips as the support leg extends sideways.
-            float extension = ActorTuning.Horizontal(support.Ankle - support.bones.thigh.position).magnitude;
-            float compression = atRest ? 0f : reach * (.13f + .15f * runBlend) + .065f * extension;
-            float height = support.contact.point.y + standingHeight - Mathf.Lerp(compression, .20f, crouch);
-            // Anticipate extension at speed and filter the rise after toe-off. Both legs still impose a hard reach limit.
-            height = Mathf.Lerp(hipHeight, height, smoothing);
-            foreach (var leg in legs)
+            var leg = legs[swing];
+            Quaternion animatedFoot = leg.bones.foot.rotation;
+            float swingWeight = 0f;
+            if (Traveling && stepping && !settling)
             {
-                Vector3 hip = leg.bones.thigh.position;
-                Vector3 ankle = leg.Ankle;
-                float length = (leg.upper + leg.lower) * .99f;
-                float vertical = Mathf.Sqrt(Mathf.Max(.001f, length * length - ActorTuning.Horizontal(hip - ankle).sqrMagnitude));
+                Vector3 sample = frame.InverseTransformPoint(leg.bones.foot.position);
+                var relative = ActorTuning.Horizontal(sample) - leg.home;
+                Quaternion heading = swingDirection.sqrMagnitude > .001f ?
+                    Quaternion.LookRotation(backward ? -swingDirection : swingDirection) : frame.rotation;
+                var authored = frame.TransformPoint(leg.home) + heading * relative;
+                // Release the previous contact smoothly at toe-off and meet the new one at heel strike.
+                float free = 4f * progress * (1f - progress);
+                // The idle paw can start from home near the end of the clip. Fade in only the
+                // portion of the authored swing that can still fit before the next contact.
+                swingWeight = free * free * Mathf.SmoothStep(0f, 1f, 2f * (1f - releasePhase));
+                var point = Vector3.Lerp(leg.contact.point, authored, swingWeight);
+                var surface = Ground(new Vector3(point.x, frame.position.y, point.z), frame.rotation);
+                point.y = Mathf.Max(surface.point.y, leg.contact.point.y) +
+                    Mathf.Max(0f, sample.y - leg.sole) * Mathf.SmoothStep(0, 1, Mathf.Min(free * 3f, 1f));
+                leg.contact.point = point;
+            }
+
+            // Translate the animated pelvis onto the support surface, lowering it only if the leg cannot reach.
+            var support = legs[1 - swing];
+            float height = pelvis.position.y + support.contact.point.y - frame.position.y;
+            foreach (var limb in legs)
+            {
+                var hip = limb.bones.thigh.position;
+                var ankle = limb.Ankle;
+                float length = (limb.upper + limb.lower) * .999f;
+                float vertical = Mathf.Sqrt(Mathf.Max(.0001f, length * length - ActorTuning.Horizontal(hip - ankle).sqrMagnitude));
                 height = Mathf.Min(height, ankle.y + vertical - (hip.y - pelvis.position.y));
             }
-            hipHeight = height;
             pelvis.position += Vector3.up * (height - pelvis.position.y);
-            foreach (var leg in legs) leg.Solve(frame);
-            if (swingArms && !atRest)
-            {
-                var spread = ActorTuning.Horizontal(legs[0].contact.point - legs[1].contact.point -
-                    frame.TransformVector(legs[0].home - legs[1].home));
-                var axis = Vector3.Cross(Vector3.up, spread);
-                float angle = Mathf.Min(38f, spread.magnitude / reach * 34f);
-                for (int i = 0; i < legs.Length; i++)
-                {
-                    var arm = legs[i].bones.upperArm;
-                    arm.localRotation = legs[i].armRest;
-                    arm.rotation = Quaternion.AngleAxis(i == 0 ? angle : -angle, axis) * arm.rotation;
-                }
-            }
+            foreach (var limb in legs) limb.Solve(frame);
+            if (swingWeight > 0)
+                leg.bones.foot.rotation = Quaternion.Slerp(leg.bones.foot.rotation, animatedFoot, swingWeight);
         }
     }
 }

@@ -65,8 +65,8 @@ namespace MeowDeep
             }
             ragdoll = new ActorRagdoll(transform, visual, animator);
             var rig = visual.GetComponent<ActorRagdollRig>();
-            if (rig && rig.hips && rig.left.thigh && rig.left.shin && rig.left.foot && rig.left.upperArm &&
-                rig.right.thigh && rig.right.shin && rig.right.foot && rig.right.upperArm)
+            if (rig && rig.hips && rig.left.thigh && rig.left.shin && rig.left.foot &&
+                rig.right.thigh && rig.right.shin && rig.right.foot)
                 gait = new CatGait(DrawRoot, rig);
             head = ragdoll.Head;
             eyeAnchor = head ? head : visual;
@@ -394,9 +394,10 @@ namespace MeowDeep
             if (ragdoll.Active && (!simulated || actor.reaction != CrewReaction.Ragdoll)) ragdoll.End();
             bool observer = actor.hp <= 0 && !actor.participated && actor.reaction == CrewReaction.Normal;
             if (visual.gameObject.activeSelf == observer) visual.gameObject.SetActive(!observer);
-            bool plantFeet = gait != null && actor.grounded && !actor.noclip && !observer && actor.hp > 0 &&
-                actor.reaction == CrewReaction.Normal && actor.emoteTime <= 0;
-            if (!plantFeet) gait?.Reset();
+            bool trackGait = gait != null && actor.grounded && !actor.noclip && !observer && actor.hp > 0 &&
+                actor.reaction == CrewReaction.Normal;
+            bool plantFeet = trackGait && actor.emoteTime <= 0;
+            if (!trackGait) gait?.Reset();
             if (observer) { Controller.enabled = false; return; }
             if (wasHidden != firstPerson)
             {
@@ -448,15 +449,15 @@ namespace MeowDeep
             }
 
             float crouch = Mathf.InverseLerp(ActorTuning.StandingHeight, ActorTuning.CrouchHeight, DrawnPose.height);
-            if (plantFeet) gait.Advance(Time.deltaTime, crouch, actor.sprinting);
+            if (trackGait) gait.Advance(Time.deltaTime, crouch, actor.sprinting);
             if (animator && animator.runtimeAnimatorController)
             {
                 animator.enabled = true;
-                if (plantFeet) animator.SetFloat(GaitPhase, gait.ClipPhase);
-                bool moving = ActorTuning.Horizontal(actor.velocity).sqrMagnitude > .12f;
+                if (trackGait) animator.SetFloat(GaitPhase, gait.ClipPhase);
+                bool moving = ActorTuning.Horizontal(actor.velocity).sqrMagnitude > .12f || trackGait && gait.Traveling;
                 bool jumping = !actor.grounded && (actor.velocity.y > .1f || lastAnimation == JumpState);
                 string state = jumping ? "Jump" : actor.crouched ? moving ? "CrouchWalk" : "Crouch" :
-                    actor.sprinting ? "Run" : moving ? "Walk" : "Idle";
+                    moving ? actor.sprinting ? "Run" : "Walk" : "Idle";
                 int hash = Animator.StringToHash(state);
                 animator.speed = state == "Crouch" ? 0f : 1f;
                 if (hash != lastAnimation && animator.HasState(0, hash))
@@ -465,10 +466,11 @@ namespace MeowDeep
                     else animator.CrossFadeInFixedTime(hash, .10f);
                 }
                 lastAnimation = hash;
+                if (plantFeet) animator.Update(0f);
             }
             if (head && animator) head.localRotation = headRest * Quaternion.AngleAxis(DrawnPose.pitch * .37f, Vector3.right);
             Pose(actor);
-            if (plantFeet) gait.Pose(crouch, actor.held <= 0);
+            if (plantFeet) gait.ApplyContacts();
             float distance = ActorTuning.Horizontal(actor.position - previousVisual).magnitude;
             previousVisual = actor.position;
             // A cat that leaves the ground going up has jumped; one of its footsteps marks the leap.
