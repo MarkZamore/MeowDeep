@@ -46,7 +46,7 @@ namespace MeowDeep.Tests
             Assert.AreSame(saved, successor.watchers);
             Assert.True(EncounterRules.Valid(successor));
 
-            var armed = new WorldState { floor = 5, runId = world.runId, barracksScene = BarracksScene.Ready };
+            var armed = new WorldState { floor = 5, runId = world.runId, cutscenePhase = FloorCutscenePhase.Ready };
             EncounterRules.Fill(armed, 4);
             Assert.IsEmpty(armed.watchers);
             Assert.True(EncounterRules.Valid(armed));
