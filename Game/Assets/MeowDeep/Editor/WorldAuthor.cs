@@ -6,7 +6,6 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
 using static MeowDeep.EditorTools.JamAssets;
 
 namespace MeowDeep.EditorTools
@@ -60,7 +59,8 @@ namespace MeowDeep.EditorTools
             wardrobe.gameObject.AddComponent<Station>().kind = StationKind.Color;
             ConfigureMirror(art, root.transform);
             Bake(root, "Lobby");
-            JamProject.CameraAt(map.spawns[0] + Vector3.up, map.exit + Vector3.up);
+            var camera = JamProject.CameraAt(map.spawns[0] + Vector3.up, map.exit + Vector3.up);
+            GameplayLighting.Configure(root.transform, camera);
         }
 
         static void ConfigureMirror(Transform art, Transform parent)
@@ -89,11 +89,12 @@ namespace MeowDeep.EditorTools
             var layout = Place($"Assets/Rooms/Floor{n}/Layout.prefab",Vector3.zero,root.transform);
             ArtistFloors.Configure(map,layout);
             root.AddComponent<DungeonLighting>();
+            Volume fog = null;
             if (n == 1)
             {
                 var fogProfile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/Floor1Fog.asset");
                 if (!fogProfile) throw new System.IO.FileNotFoundException("Missing the Floor1 fog profile.");
-                var fog = new GameObject("Floor1 Fog").AddComponent<Volume>();
+                fog = new GameObject("Floor1 Fog").AddComponent<Volume>();
                 fog.transform.SetParent(root.transform, false);
                 fog.isGlobal = true;
                 fog.sharedProfile = fogProfile;
@@ -108,11 +109,11 @@ namespace MeowDeep.EditorTools
             }
             var camera = JamProject.CameraAt(map.spawns[0]+Vector3.up,map.parts[Math.Min(4,n-1)]);
             ConfigureFloorEnvironment(n, camera);
+            GameplayLighting.Configure(root.transform, camera, fog, GameplayLighting.FloorAmbientMultiplier(n),
+                GameplayLighting.DungeonProfilePath);
+            GameplayLighting.ConfigurePointLights(root.transform, bluePalette: n == 3);
             if (n == 1)
-            {
-                camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
                 AddFloor1Spotlight(root.transform, camera.transform);
-            }
         }
 
         static void ConfigureFloorEnvironment(int floor, Camera camera)
@@ -122,8 +123,6 @@ namespace MeowDeep.EditorTools
             RenderSettings.customReflectionTexture = null;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Skybox;
             RenderSettings.ambientMode = AmbientMode.Skybox;
-            RenderSettings.ambientIntensity = 1f;
-            RenderSettings.reflectionIntensity = 1f;
             if (floor >= 1 && floor <= 5)
             {
                 RenderSettings.ambientMode = AmbientMode.Flat;
@@ -131,10 +130,10 @@ namespace MeowDeep.EditorTools
                 {
                     1 => new Color(.37f, .275f, .194f),
                     2 => new Color(.325f, .247f, .17f),
+                    3 => new Color(.13f, .18f, .28f),
                     5 => new Color(.19f, .135f, .095f),
                     _ => new Color(.13f, .20f, .115f)
                 };
-                RenderSettings.reflectionIntensity = floor <= 4 ? .36f : .22f;
             }
             camera.clearFlags = CameraClearFlags.Skybox;
             RenderSettings.fog = floor > 1;
