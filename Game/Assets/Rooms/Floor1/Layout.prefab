@@ -3706,7 +3706,7 @@ MonoBehaviour:
   motion: {fileID: 7559115951729900579}
   leaf: {fileID: 5352954931886459797}
   gate: 1
-  index: 0
+  index: 31
 --- !u!114 &2100278258315466999 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 1279449916667739493, guid: 5c58f9768076e634bbc5418213db0342, type: 3}

@@ -159,6 +159,8 @@ namespace MeowDeep
                 if (slot.kind != EnemyKind.RatKing) continue;
                 slot.deployed = false;
                 slot.ratPositions = Array.Empty<Vector3>();
+                slot.ratScouts = Array.Empty<RatScoutState>();
+                slot.ratReportPending = false;
                 slot.mode = slot.victim = slot.markedPlayer = "";
             }
             for (int i = brains.Count - 1; i >= 0; --i)

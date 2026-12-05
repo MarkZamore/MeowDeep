@@ -19,7 +19,7 @@ from PIL import Image, ImageChops, ImageStat
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "Build" / "Checks" / "PlayerQA"
 PROBE = WORK / "WindowProbe.exe"
-MENU = ("Создать игру", "Присоединиться к игре", "Играть одному", "Проверка голоса", "Настройки", "Выход")
+MENU = ("Создать игру", "Присоединиться к игре", "Играть одному", "Настройки", "Выход")
 KEYS = {"esc": 27, "enter": 13, "f10": 121, "down": 40, "up": 38,
         "tab": 9, "shift": 16, "e": 69, "w": 87, "a": 65, "s": 83, "d": 68}
 

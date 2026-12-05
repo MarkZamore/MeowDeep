@@ -41,7 +41,7 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
-        public IEnumerator BothKeyChestsUnlockTheGateAndPitDeathOverridesSoloRebirth()
+        public IEnumerator KeysOnlyUnlockTheGateAndPitDeathUsesTheIncubator()
         {
             while (!Expedition.I) yield return null;
             var game = Expedition.I;
@@ -54,14 +54,19 @@ namespace MeowDeep.Tests
             Assert.NotNull(actor);
             var fixtures = map.GetComponentsInChildren<Station>();
             var gate = fixtures.Single(s => s.kind == StationKind.Gate);
+            var gateLeaf = gate.GetComponent<FloorDoor>();
+            game.State.difficulty = 2;
+            ChestRules.Layout(game.State, map);
             Assert.AreEqual(ChestRules.PerFloor, map.chests.Length);
             var chests = fixtures.Where(s => s.kind == StationKind.Chest && ChestRules.KeyAt(game.State, s.index) >= 0)
                 .OrderBy(s => ChestRules.KeyAt(game.State, s.index)).ToArray();
             Assert.AreEqual(KeyRules.Chests, chests.Length);
+            Assert.True(chests.All(chest => ActorTuning.Horizontal(chest.transform.position - gate.transform.position).magnitude >=
+                ChestRules.KeyGateDistance));
 
             void Use(Station target)
             {
-                var bounds = target.GetComponentInChildren<Collider>().bounds;
+                var bounds = target == gate ? gateLeaf.NavigationOpening : target.GetComponentInChildren<Collider>().bounds;
                 for (int i=0; i<24; i++)
                 {
                     var radial = Quaternion.Euler(0,i*15,0) * Vector3.forward;
@@ -146,23 +151,39 @@ namespace MeowDeep.Tests
             Use(chests[1]);
             Assert.AreEqual(1,KeyRules.Carried(actor));
             Use(gate);
-            Assert.True(game.State.gateOpen);
+            Assert.True(KeyRules.Unlocked(game.State));
+            Assert.False(game.State.gateOpen);
+            Assert.Zero(gateLeaf.Angle);
+            var centre = gateLeaf.NavigationOpening.center;
+            var paw = centre + Vector3.up * .05f;
+            actor.position = new Vector3(centre.x, gateLeaf.NavigationOpening.min.y, centre.z) - gateLeaf.Forward;
+            gateLeaf.Drive(paw, actor.position, 12f, .02f);
+            gateLeaf.Step(game.State, .02f);
+            Assert.That(Mathf.Abs(gateLeaf.Angle), Is.GreaterThan(0f));
             var carried = game.State.items[0];
             Assert.True(RelicRules.Take(actor, carried));
             var view = ActorStage.Body(actor);
             actor.position = map.spawns[0];
             actor.grounded = true;
             view.NoteFooting(actor);
-            actor.rebirthPaid = true;
+            var capsule = map.GetComponentInChildren<Incubator>();
+            actor.coins = 4;
+            Use(capsule.GetComponent<Station>());
+            Assert.True(game.State.incubatorActive);
+            int balance = actor.coins;
             actor.position = map.pits[0].bounds.center;
             actor.grounded = false;
             view.NoteFooting(actor);
             Assert.Zero(actor.hp);
-            Assert.Zero(actor.rebirthIn);
-            Assert.False(actor.rebirthPaid);
-            Assert.Zero(game.State.defeatRemaining);
+            Assert.That(actor.rebirthIn, Is.GreaterThan(0));
+            Assert.True(game.State.incubatorActive);
+            Assert.Less(game.State.defeatRemaining, 0f);
             Assert.That(carried.owner, Is.Empty);
             Assert.False(map.InPit(carried.position));
+            float revivedBy = Time.realtimeSinceStartup + 7f;
+            while (actor.hp == 0 && Time.realtimeSinceStartup < revivedBy) yield return null;
+            Assert.AreEqual(100, actor.hp);
+            Assert.AreEqual(balance, actor.coins);
         }
 
         [UnityTest]

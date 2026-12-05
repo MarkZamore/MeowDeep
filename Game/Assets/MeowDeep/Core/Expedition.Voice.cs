@@ -11,14 +11,6 @@ namespace MeowDeep
         readonly Dictionary<string, float> voiceHeardAt = new Dictionary<string, float>();
         static readonly RaycastHit[] voiceHits = new RaycastHit[24];
 
-        // The solo test room for speech: a door, a gate, a lamp and a blind guard that only hears.
-        public void EnterVoiceRoom()
-        {
-            RadioLink.Stop();
-            StartHost(RadioLink.InstallationId, GameSettings.Data.playerName, true);
-            MoveTo(VoiceRoom.Scene);
-        }
-
         // Sent with the next input. A newer command replaces one the host has not received yet.
         public bool QueueVoiceCommand(VoiceCommand command)
         {

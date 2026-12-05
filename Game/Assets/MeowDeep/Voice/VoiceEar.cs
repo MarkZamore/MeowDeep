@@ -338,7 +338,7 @@ namespace MeowDeep
             var game = Expedition.I;
             var state = game ? game.State : null;
             var map = WorldMap.Current;
-            if (!map || !RitualRules.Awake(state) || state.ritual == RitualRules.Done && !RitualRules.Practice(state)) return AltarEar.Deaf;
+            if (!map || !RitualRules.Awake(state) || state.ritual == RitualRules.Done) return AltarEar.Deaf;
             var actor = state.Find(game.LocalId);
             if (actor == null || !RitualRules.Hears(actor.position, Expedition.Home(map, 6))) return AltarEar.Deaf;
             return state.ritual == RitualRules.Chanting ? AltarEar.Words : AltarEar.Start;

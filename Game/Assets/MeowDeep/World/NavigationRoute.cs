@@ -26,8 +26,8 @@ namespace MeowDeep
             map = world;
             gate = door;
             bridge = crossing;
-            avoidGate = gate && (!state.gateOpen || !gate.NavigationOpen);
-            if (avoidGate) closedGate = gate.NavigationOpening;
+            avoidGate = gate && !KeyRules.Unlocked(state);
+            if (gate) closedGate = gate.NavigationOpening;
             destination = default;
             route = null;
             UsedBridge = false;
@@ -35,7 +35,8 @@ namespace MeowDeep
             if (map.InPit(actor.position)) return false;
             Vector3 start = actor.position;
             bool onMesh = Sample(start, .85f, .60f, out var feet) &&
-                ClearLine(start + Vector3.up * .42f, feet + Vector3.up * .42f, .08f);
+                ClearLine(start + Vector3.up * .42f, feet + Vector3.up * .42f, .08f) &&
+                (Vector3.Distance(start, feet) < .24f || Supported(start, feet, bridge ? bridge.Deck : null));
             if (onMesh) start = feet;
 
             int priority = int.MaxValue;
@@ -53,14 +54,18 @@ namespace MeowDeep
 
             // The moving bridge is excluded from the enemy bake. An island without a connected deck
             // still has a shore from which the cat can wait for the next crossing.
-            if (bridge)
+            if (bridge && goals.Count > 0)
             {
+                var banks = new List<Vector3>();
                 foreach (var plate in bridge.transform.parent.GetComponentsInChildren<PressurePlate>())
                 {
-                    Vector3 towardsPivot = Vector3.ProjectOnPlane(bridge.transform.position - plate.transform.position,
-                        Vector3.up).normalized;
+                    Vector3 towardsPivot = ActorTuning.Horizontal(bridge.transform.position - plate.transform.position).normalized;
                     var shore = plate.transform.position + towardsPivot * .8f;
-                    if (!Sample(shore, .65f, .45f, out var end)) end = shore;
+                    if (Sample(shore, .65f, .45f, out var end)) banks.Add(end);
+                }
+                foreach (var end in banks)
+                {
+                    if (!banks.Exists(far => (far - end).sqrMagnitude > 1f && LeadsToGoal(far, goals))) continue;
                     Vector3[] candidate;
                     float length;
                     if (!onMesh || !OnMesh(start, end, out candidate, out length))
@@ -70,7 +75,7 @@ namespace MeowDeep
                         length = Vector3.Distance(start, end);
                     }
                     if (length >= shortest) continue;
-                    (route, shortest, destination) = (candidate, length, new TrailGoal(TrailTarget.BridgeBank, 0, shore));
+                    (route, shortest, destination) = (candidate, length, new TrailGoal(TrailTarget.BridgeBank, 0, end));
                 }
             }
             if (route != null || !onMesh) return route != null;
@@ -96,14 +101,15 @@ namespace MeowDeep
                         // The two step crates on floor 3 start on the near side. The return route uses the pit plank.
                         if (map.floor == 3 && side > 0) continue;
                         if (!Sample(middle + across * (1.5f * side), .7f, .5f, out var lip) ||
-                            !OnMesh(start, lip, out route, out _)) continue;
+                            !Sample(middle - across * (1.5f * side), .7f, .5f, out var landing) ||
+                            !LeadsToGoal(landing, goals) || !OnMesh(start, lip, out route, out _)) continue;
                         destination = new TrailGoal(TrailTarget.Climb, map.floor, lip);
                         return true;
                     }
                 }
             }
             var plank = FindPlank();
-            if (plank)
+            if (plank && PlankLeadsToGoal(start, goals))
             {
                 var box = plank.GetComponentInChildren<BoxCollider>();
                 if (!box) return false;
@@ -112,6 +118,36 @@ namespace MeowDeep
                 {
                     destination = goal;
                     return true;
+                }
+            }
+            return false;
+        }
+
+        bool LeadsToGoal(Vector3 from, List<TrailGoal> goals)
+        {
+            foreach (var goal in goals)
+                if (FindApproach(from, true, goal, out _, out _, out _, out _, crossings: false)) return true;
+            return false;
+        }
+
+        bool PlankLeadsToGoal(Vector3 from, List<TrailGoal> goals)
+        {
+            foreach (var pit in map.pits)
+            {
+                var bounds = pit.bounds;
+                bool spanX = bounds.size.x <= bounds.size.z;
+                var span = spanX ? Vector3.right : Vector3.forward;
+                var bank = spanX ? Vector3.forward : Vector3.right;
+                float halfSpan = spanX ? bounds.extents.x : bounds.extents.z;
+                float halfBank = spanX ? bounds.extents.z : bounds.extents.x;
+                var middle = new Vector3(bounds.center.x, from.y, bounds.center.z);
+                for (int section = -2; section <= 2; section++)
+                {
+                    var at = middle + bank * (halfBank * section * .4f);
+                    var across = span * (halfSpan + .65f);
+                    if (!Sample(at - across, .75f, .65f, out var first) || !Sample(at + across, .75f, .65f, out var second)) continue;
+                    if (OnMesh(from, first, out _, out _) && LeadsToGoal(second, goals) ||
+                        OnMesh(from, second, out _, out _) && LeadsToGoal(first, goals)) return true;
                 }
             }
             return false;
@@ -146,16 +182,14 @@ namespace MeowDeep
                     !Sample(center - offset, .88f, .45f, out var to) ||
                     !Supported(from, firstTip, beam.transform) || !Supported(firstTip, lastTip, beam.transform) ||
                     !Supported(lastTip, to, beam.transform) ||
-                    !OnMesh(to, end, out var second, out var secondLength)) continue;
-                float lastStretch = Vector3.Distance(lastTip, to) + secondLength;
-                if (onMesh && OnMesh(start, from, out var first, out var firstLength))
+                    !OnMesh(to, end, out var second, out _)) continue;
+                if (onMesh && OnMesh(start, from, out var first, out _))
                 {
                     var along = new List<Vector3>(first) { firstTip, lastTip };
-                    Join(along, second, firstLength + Vector3.Distance(from, firstTip) +
-                        Vector3.Distance(firstTip, lastTip) + lastStretch, ref route, ref length);
+                    Join(along, second, ref route, ref length);
                 }
                 else if ((start - center).sqrMagnitude < tip.sqrMagnitude && Supported(start, lastTip, beam.transform))
-                    Join(new[] { start, lastTip }, second, Vector3.Distance(start, lastTip) + lastStretch, ref route, ref length);
+                    Join(new[] { start, lastTip }, second, ref route, ref length);
                 else continue;
                 plank = beam.transform;
             }
@@ -163,7 +197,7 @@ namespace MeowDeep
         }
 
         bool FindApproach(Vector3 start, bool onMesh, TrailGoal goal, out Vector3[] route,
-            out float length, out bool usedBridge, out Transform usedPlank)
+            out float length, out bool usedBridge, out Transform usedPlank, bool crossings = true)
         {
             route = null;
             length = float.PositiveInfinity;
@@ -172,18 +206,19 @@ namespace MeowDeep
             float standHeight = goal.point.y - (goal.target == TrailTarget.Gate ? gate.NavigationOpening.extents.y - .08f : goal.lift);
             Vector3 ground = new Vector3(goal.point.x, standHeight, goal.point.z);
             int count = goal.target is TrailTarget.Exit or TrailTarget.BarracksDoor ? 1 : goal.target == TrailTarget.Puzzle ? 25 : 17;
-            for (int i = 0; i < count; i++)
+            for (int i = goal.target == TrailTarget.Chest ? -1 : 0; i < count; i++)
             {
                 float radius = i == 0 ? 0 : i <= 8 ? 1.1f : i <= 16 ? 1.75f : 2.6f;
-                Vector3 radial = Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * radius;
+                Vector3 radial = i < 0 && goal.fixture ? -goal.fixture.forward * 1.36f :
+                    Quaternion.Euler(0f, i * 45f, 0f) * Vector3.forward * radius;
                 if (!Sample(ground + radial, i == 0 ? 1.45f : .95f, 1.2f, out var end) || !ApproachVisible(goal, end)) continue;
                 if (onMesh && OnMesh(start, end, out var candidate, out var distance))
                 {
                     if (distance < length) (route, length, usedBridge, usedPlank) = (candidate, distance, false, null);
                 }
-                else if (AcrossBridge(start, onMesh, end, out candidate, out distance) && distance < length)
+                else if (crossings && AcrossBridge(start, onMesh, end, out candidate, out distance) && distance < length)
                     (route, length, usedBridge, usedPlank) = (candidate, distance, true, null);
-                else if (goal.target != TrailTarget.Plank &&
+                else if (crossings && goal.target != TrailTarget.Plank &&
                     AcrossPlank(start, onMesh, end, out candidate, out distance, out var plank) && distance < length)
                     (route, length, usedBridge, usedPlank) = (candidate, distance, false, plank);
             }
@@ -199,7 +234,14 @@ namespace MeowDeep
             if (goal.target == TrailTarget.Gate && closedGate.Contains(feet + Vector3.up * .4f)) return false;
             float tolerance = goal.target == TrailTarget.Gate ? gate.NavigationOpening.extents.magnitude * .6f : .46f;
             Vector3 look = goal.target == TrailTarget.Gate ? gate.NavigationOpening.ClosestPoint(feet + Vector3.up * 1.05f) : goal.point;
-            var eye = feet + Vector3.up * 1.05f;
+            var eye = feet + Vector3.up * ActorTuning.StandingEye;
+            if (goal.fixture && goal.target is TrailTarget.Chest or TrailTarget.HandIn)
+            {
+                var direction = look - eye;
+                var actor = new CrewMember { position = feet, height = ActorTuning.StandingHeight };
+                return goal.fixture.TryGetComponent<Station>(out var station) &&
+                    CrewMotion.Aim(actor, direction.normalized) == station;
+            }
             float reach = goal.target == TrailTarget.Puzzle ? 3.5f : 2.15f;
             return (look - eye).sqrMagnitude <= reach * reach && ClearLine(eye, look, tolerance, goal.fixture);
         }
@@ -284,29 +326,34 @@ namespace MeowDeep
             }
             foreach (var last in docks)
             {
-                if (!OnMesh(last, end, out var leaving, out float leavingLength)) continue;
+                if (!OnMesh(last, end, out var leaving, out _)) continue;
                 if ((start - pivot).sqrMagnitude < 6.25f * 6.25f && Supported(start, pivot, deck))
-                    Join(new[] { start, pivot }, leaving,
-                        Vector3.Distance(start, pivot) + leavingLength + Vector3.Distance(pivot, last), ref corners, ref length);
+                    Join(new[] { start, pivot }, leaving, ref corners, ref length);
                 if (!onMesh) continue;
                 foreach (var first in docks)
                 {
-                    if (first == last || !OnMesh(start, first, out var arriving, out float arrivingLength)) continue;
+                    if (first == last || !OnMesh(start, first, out var arriving, out _)) continue;
                     var through = new List<Vector3>(arriving) { pivot };
-                    Join(through, leaving, arrivingLength + leavingLength + Vector3.Distance(first, pivot) +
-                        Vector3.Distance(pivot, last), ref corners, ref length);
+                    Join(through, leaving, ref corners, ref length);
                 }
             }
             return corners != null;
         }
 
-        static void Join(IEnumerable<Vector3> first, Vector3[] second, float distance, ref Vector3[] route, ref float length)
+        static void Join(IEnumerable<Vector3> first, Vector3[] second, ref Vector3[] route, ref float length)
         {
-            if (distance >= length) return;
             var result = new List<Vector3>(first);
-            result.AddRange(second);
+            foreach (var point in second)
+            {
+                int previous = result.FindLastIndex(corner => (corner - point).sqrMagnitude < .0016f);
+                if (previous < 0) result.Add(point);
+                else if (previous + 1 < result.Count) result.RemoveRange(previous + 1, result.Count - previous - 1);
+            }
+            float measured = 0f;
+            for (int i = 1; i < result.Count; i++) measured += Vector3.Distance(result[i - 1], result[i]);
+            if (result.Count < 2 || measured >= length) return;
             route = result.ToArray();
-            length = distance;
+            length = measured;
         }
 
         bool Supported(Vector3 start, Vector3 end, Transform deck)
@@ -328,7 +375,7 @@ namespace MeowDeep
                     var hit = hits[hitIndex];
                     if (hit.normal.y < .65f || map.InPit(hit.point + Vector3.up * .02f) ||
                         hit.collider is CharacterController ||
-                        (hit.rigidbody && !hit.transform.IsChildOf(deck))) continue;
+                        (hit.rigidbody && (!deck || !hit.transform.IsChildOf(deck)))) continue;
                     solid = true;
                     break;
                 }

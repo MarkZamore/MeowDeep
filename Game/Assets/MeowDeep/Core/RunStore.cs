@@ -34,7 +34,7 @@ namespace MeowDeep
     {
         public int version, floor, difficulty, delivered;
         public string savedUtc, runId, soloIncubatorEntry;
-        public bool finished, chestGearFound;
+        public bool finished, chestGearFound, incubatorActive;
         public EntryHealth[] health;
 
         public int HealthFor(string id)
@@ -89,6 +89,7 @@ namespace MeowDeep
     {
         public int number { get; }
         public SlotCondition status { get; }
+        public bool Available => status is SlotCondition.Empty or SlotCondition.Finished;
         public int floor => checkpoint?.floor ?? 0;
         public int difficulty => checkpoint?.difficulty ?? 0;
         public string savedUtc => checkpoint?.savedUtc ?? "";
@@ -258,6 +259,7 @@ namespace MeowDeep
 
         public int Unlocked => ReadProgress().unlocked;
         public int Victories => ReadProgress().wins.Length;
+        internal bool HasVictory(string runId) => Array.IndexOf(ReadProgress().wins, runId) >= 0;
 
         static void AtomicWrite(string path, string value)
         {
@@ -326,11 +328,13 @@ namespace MeowDeep
             return Change(expected, () => AtomicWrite(SlotPath(expected.number), JsonUtility.ToJson(entry, true)));
         }
 
-        internal SlotInfo SaveTransferred(SlotInfo expected, RunCheckpoint entry)
+        internal SlotInfo SaveTransferred(SlotInfo expected, RunCheckpoint entry, bool reuseFinished = false)
         {
-            if (expected.status == SlotCondition.Empty) return Save(expected, entry);
             if (expected.RunId != entry.runId)
+            {
+                if (expected.status == SlotCondition.Empty || reuseFinished && expected.Available) return Save(expected, entry);
                 throw new IOException("Файл для переданного забега уже занят.");
+            }
             if (expected.status == SlotCondition.Active && expected.floor <= entry.floor)
                 return Save(expected, entry);
             // The successor can have a newer disk entry than the last snapshot committed by the network.

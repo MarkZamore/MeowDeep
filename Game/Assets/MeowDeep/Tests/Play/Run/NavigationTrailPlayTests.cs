@@ -30,7 +30,7 @@ namespace MeowDeep.Tests
                 var state = game.State;
                 var actor = state.Find(game.LocalId);
                 state.difficulty = 2;
-                ChestRules.Layout(state, world.chests.Length);
+                ChestRules.Layout(state, world);
                 var gate = world.GetComponentsInChildren<FloorDoor>().Single(door => door.gate);
                 var bridge = world.GetComponentInChildren<PuzzleBridge>();
 
@@ -66,8 +66,6 @@ namespace MeowDeep.Tests
                 if (floor == 1)
                     foreach (var spawn in world.spawns) Find(TrailTarget.Gate, spawn);
                 state.gateKeys = KeyRules.Both;
-                Find(TrailTarget.Gate, approach);
-                state.gateOpen = true;
                 yield return new WaitForSeconds(.65f);
 
                 if (floor < 5)
@@ -156,17 +154,13 @@ namespace MeowDeep.Tests
         }
 
         [UnityTest]
-        public IEnumerator LobbyAndVoiceRoomCannotActivateTheTrail()
+        public IEnumerator TheLobbyCannotActivateTheTrail()
         {
-            foreach (string scene in new[] { "Lobby", VoiceRoom.Scene })
-            {
-                Expedition.I.Leave();
-                yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
-                yield return SceneManager.LoadSceneAsync(scene);
-                yield return null;
-                var session = Expedition.I;
-                Assert.False(NavigationTrail.Available(WorldMap.Current, session.State));
-            }
+            Expedition.I.Leave();
+            yield return new WaitUntil(() => SceneManager.GetActiveScene().name == "Menu");
+            yield return SceneManager.LoadSceneAsync("Lobby");
+            yield return null;
+            Assert.False(NavigationTrail.Available(WorldMap.Current, Expedition.I.State));
         }
 
         [UnityTearDown]

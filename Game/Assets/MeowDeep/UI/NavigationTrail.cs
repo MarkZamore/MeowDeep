@@ -33,7 +33,8 @@ namespace MeowDeep
         Texture2D mask;
         float readyAt, started, subtitleUntil, nextValidate, length, bridgePose;
         int sceneEpoch;
-        bool usesBridge, gateWasOpen;
+        bool usesBridge;
+        int insertedKeys;
         string thought;
 
         readonly struct Stamp
@@ -69,14 +70,8 @@ namespace MeowDeep
                 lastLines.Clear();
                 map = world;
                 sceneEpoch = state?.sceneEpoch ?? 0;
-                gate = null;
-                bridge = null;
-                if (map)
-                {
-                    foreach (var door in map.GetComponentsInChildren<FloorDoor>())
-                        if (door.gate) { gate = door; break; }
-                    bridge = map.GetComponentInChildren<PuzzleBridge>();
-                }
+                gate = FloorDoor.KeyGate(map);
+                bridge = map ? map.GetComponentInChildren<PuzzleBridge>() : null;
             }
 
             if (!Available(world, state) || !(actor?.hp > 0))
@@ -97,7 +92,7 @@ namespace MeowDeep
                 bool movingPlank = plank && ((plank.position - plankPosition).sqrMagnitude > .04f ||
                     Quaternion.Angle(plank.rotation, plankRotation) > 5f);
                 bool lostPlank = active.target == TrailTarget.Plank && !active.fixture;
-                if (state.gateOpen != gateWasOpen || (!traversal && !goals.Exists(goal => active.StillMatches(goal))) ||
+                if (state.gateKeys != insertedKeys || (!traversal && !goals.Exists(goal => active.StillMatches(goal))) ||
                     ((usesBridge || bank) && bridge && Mathf.Abs(bridge.Progress - bridgePose) > .001f) ||
                     movingPlank || lostPlank)
                 {
@@ -118,7 +113,7 @@ namespace MeowDeep
             active = goal;
             bridgePose = bridge ? bridge.Progress : 0f;
             usesBridge = planner.UsedBridge;
-            gateWasOpen = state.gateOpen;
+            insertedKeys = state.gateKeys;
             plank = planner.UsedPlank ? planner.UsedPlank : active.target == TrailTarget.Plank ? active.fixture : null;
             if (plank)
             {

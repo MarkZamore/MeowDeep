@@ -50,29 +50,12 @@ namespace MeowDeep.Tests
         }
 
         [Test]
-        public void ThePracticeAltarOfTheSpeechRoomIsAlwaysAwakeAndBeginsAgain()
+        public void TheAltarWakesOnlyInTheBarracks()
         {
-            var world = new WorldState { phase = VoiceRoom.Phase, scene = VoiceRoom.Scene, floor = 0, items = new Relic[0] };
-            Assert.True(RitualRules.Practice(world));
-            Assert.True(RitualRules.Awake(world), "No artifacts to bring.");
-            Assert.AreEqual(RitualRules.Answer.Began, RitualRules.Begin(world, count => 0));
-            for (int i = 0; i < RitualRules.Needed - 1; i++)
-                Assert.AreEqual(RitualRules.Answer.Correct, RitualRules.Hear(world, world.ritualWord, count => 0));
-            Assert.AreEqual(RitualRules.Answer.Completed, RitualRules.Hear(world, world.ritualWord, count => 0));
-            Assert.AreEqual(RitualRules.Done, world.ritual);
-            Assert.True(RitualRules.Valid(world));
-            Assert.AreEqual(RitualRules.Answer.Began, RitualRules.Begin(world, count => 1), "The start word begins the practice again.");
-            Assert.AreEqual(0, world.ritualCount);
-            Assert.True(RitualRules.Valid(world));
-
             var lobby = new WorldState { phase = "Lobby", scene = "Lobby", floor = 0, ritual = RitualRules.Chanting };
             Assert.False(RitualRules.Awake(lobby));
             Assert.False(RitualRules.Valid(lobby));
-            var floor5 = AwakeAltar();
-            Assert.False(RitualRules.Practice(floor5));
-            RitualRules.Begin(floor5, count => 0);
-            RitualRules.Complete(floor5);
-            Assert.AreEqual(RitualRules.Answer.Ignored, RitualRules.Begin(floor5, count => 0), "The altar of the fifth floor works once.");
+            Assert.AreEqual(RitualRules.Answer.Ignored, RitualRules.Begin(lobby, count => 0));
         }
 
         [Test]

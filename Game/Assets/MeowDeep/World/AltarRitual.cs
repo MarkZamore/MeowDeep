@@ -10,7 +10,6 @@ namespace MeowDeep
     // During the ritual the word to name hangs over the pedestal, turned to the viewer, with three marks under it
     // for the words named in a row. Each player reads the words in the language of their voice commands. A wrong word
     // turns red and shakes before the next word appears.
-    // The practice altar of the speech test room (Editor/VoiceRoomAuthor.cs) carries its own five artifacts in seats.
     // Everything here follows WorldState; the host judges the words in RitualRules.
     [DefaultExecutionOrder(200)]
     public sealed class AltarRitual : MonoBehaviour
@@ -23,8 +22,6 @@ namespace MeowDeep
         public float floorBelow = 1.27f;
         [Tooltip("Height of the centre of the wall hints above the hall floor.")]
         public float hintHeight = 1.9f;
-        [Tooltip("Practice altar only: the artifacts in its sockets, each with its pivot at the foot of the artifact.")]
-        public Transform[] seats = System.Array.Empty<Transform>();
 
         public Vector3 ArtifactSpot => transform.position + Vector3.up * artifactLift;
 
@@ -41,8 +38,6 @@ namespace MeowDeep
         const float WordAppear = .45f, WordLeave = .7f, NextWordDelay = .35f;
         // A wrong word stays red for MissHold seconds, is gone after MissLeave, and then the next word appears.
         const float MissHold = .55f, MissLeave = .9f;
-        // The practice altar brings its artifacts back this long after the ritual, ready to begin again.
-        const float PracticeReturn = 2.5f;
         // After the ritual the five artifacts fly into the hub over the central pedestal; the light goes out once
         // the last artifact has been taken from it.
         const float MergeTime = 1.1f, DimTime = 1.6f, HubHeight = .55f;
@@ -60,8 +55,6 @@ namespace MeowDeep
         Transform column, rays, wordRoot;
         Material columnMaterial, rayMaterial, threadMaterial, haloMaterial;
         readonly Transform[] threads = new Transform[5];
-        Vector3[] seatFeet = System.Array.Empty<Vector3>(), seatScales = System.Array.Empty<Vector3>();
-        Quaternion[] seatTurns = System.Array.Empty<Quaternion>();
         readonly Material[] markMaterials = new Material[RitualRules.Needed];
         readonly Transform[] marks = new Transform[RitualRules.Needed];
         Light glow;
@@ -100,11 +93,6 @@ namespace MeowDeep
         void Start()
         {
             if (!quad) quad = BuildQuad();
-            seatFeet = new Vector3[seats.Length];
-            seatScales = new Vector3[seats.Length];
-            seatTurns = new Quaternion[seats.Length];
-            for (int i = 0; i < seats.Length; i++)
-                if (seats[i]) (seatFeet[i], seatTurns[i], seatScales[i]) = (seats[i].position, seats[i].rotation, seats[i].localScale);
             if (Physics.Raycast(transform.position + Vector3.up * .3f, Vector3.up, out var roof, 6f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 ceiling = Mathf.Clamp(roof.distance + .3f, 1.4f, 4f);
@@ -170,12 +158,8 @@ namespace MeowDeep
             if (LabelsStale()) Relabel();
             Observe(state, awake, now);
 
-            bool practice = RitualRules.Practice(state);
             float rise = awake ? Mathf.Clamp01((now - awakeAt) / RiseTime) : 0;
-            // The hints show while the altar waits for the start word; the practice altar waits for it again.
-            bool waiting = state.ritual == RitualRules.Idle || practice && state.ritual == RitualRules.Done;
-            float hintsFrom = state.ritual == RitualRules.Idle ? awakeAt + 1f : doneTime + PracticeReturn;
-            float hintsShown = awake && waiting ? Mathf.Clamp01((now - hintsFrom) / 1.5f) : 0;
+            float hintsShown = awake && state.ritual == RitualRules.Idle ? Mathf.Clamp01((now - awakeAt - 1f) / 1.5f) : 0;
             float beams = rise * (state.ritual switch
             {
                 RitualRules.Chanting => .7f + .12f * state.ritualCount,
@@ -186,11 +170,10 @@ namespace MeowDeep
             float miss = Mathf.Max(0, 1 - (now - missTime) / .8f);
             float done = Mathf.Max(0, 1 - (now - doneTime) / 2.2f);
             // The altar shines while it is awake, and after the ritual until the last artifact is taken away.
-            bool shining = awake && (state.ritual != RitualRules.Done || KeyRests(state) || practice);
+            bool shining = awake && (state.ritual != RitualRules.Done || KeyRests(state));
             lit = shining ? 1 : Mathf.MoveTowards(lit, 0, Time.deltaTime / DimTime);
             beams = (beams * (1 - .45f * miss) + .7f * flash + 1.6f * done) * lit;
             SetVisible(beams, hintsShown);
-            if (practice) PoseSeats(state, now);
             if (beams <= 0) return;
 
             var tint = Color.Lerp(Gold, Wrong, miss * .8f);
@@ -200,7 +183,7 @@ namespace MeowDeep
             rays.localRotation = Quaternion.Euler(0, now * 18f, 0);
             glow.intensity = (1.2f + .25f * Mathf.Sin(now * 2.3f)) * beams;
             glow.color = tint;
-            PlaceThreads(state, now);
+            PlaceThreads(state);
             AnimateWords(state, now);
         }
 
@@ -341,59 +324,25 @@ namespace MeowDeep
             slot.text.color = Alpha(Color.Lerp(Gold, Color.white, .55f + .2f * Mathf.Sin(now * 2.2f)), a);
         }
 
-        void PlaceThreads(WorldState state, float now)
+        void PlaceThreads(WorldState state)
         {
             var hub = transform.position + Vector3.up * HubHeight;
-            bool practice = RitualRules.Practice(state);
             for (int i = 0; i < threads.Length; i++)
             {
-                Vector3 foot;
-                bool seated;
                 // The threads go when the artifacts leave their sockets for the last artifact.
-                if (practice)
-                {
-                    seated = i < seats.Length && seats[i] && Returned(state, now) >= 1;
-                    foot = seated ? seatFeet[i] : Vector3.zero;
-                }
-                else
-                {
-                    var relic = i < state.items.Length ? System.Array.Find(state.items, item => item.id == i + 1) : null;
-                    seated = relic != null && !relic.active && (state.fusedParts & (1 << i)) != 0 &&
-                        state.ritual != RitualRules.Done;
-                    foot = seated ? relic.position : Vector3.zero;
-                }
+                var relic = i < state.items.Length ? System.Array.Find(state.items, item => item.id == i + 1) : null;
+                bool seated = relic != null && !relic.active && (state.fusedParts & (1 << i)) != 0 &&
+                    state.ritual != RitualRules.Done;
                 threads[i].gameObject.SetActive(seated);
                 if (!seated) continue;
                 Floating(state, i, out float lift, out _);
-                var from = foot + Vector3.up * (lift + .14f);
+                var from = relic.position + Vector3.up * (lift + .14f);
                 var span = hub - from;
                 threads[i].position = from;
                 threads[i].rotation = Quaternion.FromToRotation(Vector3.up, span);
                 threads[i].localScale = new Vector3(1, span.magnitude, 1);
             }
         }
-
-        // The practice altar's own artifacts float and turn like seated ones, merge into the hub when the ritual is
-        // done, and come back to their sockets a little later.
-        void PoseSeats(WorldState state, float now)
-        {
-            float merged = Merged(state), back = Returned(state, now);
-            for (int i = 0; i < seats.Length; i++)
-            {
-                if (!seats[i]) continue;
-                Floating(state, i, out float lift, out float turn);
-                float size = back > 0 ? Mathf.SmoothStep(0, 1, back) : 1 - merged * merged;
-                seats[i].gameObject.SetActive(size > .01f);
-                var rest = seatFeet[i] + Vector3.up * lift;
-                var foot = back > 0 ? rest : Vector3.Lerp(rest, Hub, Mathf.SmoothStep(0, 1, merged));
-                seats[i].SetPositionAndRotation(foot, Quaternion.Euler(0, turn, 0) * seatTurns[i]);
-                seats[i].localScale = seatScales[i] * Mathf.Max(.01f, size);
-            }
-        }
-
-        // 1 while the practice artifacts sit in their sockets, rising from 0 as they come back after the ritual.
-        float Returned(WorldState state, float now) =>
-            state.ritual == RitualRules.Done ? Mathf.Clamp01((now - doneTime - PracticeReturn) / .6f) : 1;
 
         void SetVisible(float beams, float hintsShown)
         {

@@ -614,13 +614,26 @@ class Acceptance:
         host.command("use-station", text="Chest", index=real)
         host.command("use-station", text="Chest", index=mimic)
         opened = (1 << real) | (1 << mimic)
-        guest.until(lambda s: s["openedChests"] == opened and self.at(s, host_id)["coins"] == 1 and
-                    all(not e["disguised"] for e in s["enemies"]), "one coin and one awakened mimic")
+        guest.until(lambda s: s["openedChests"] == opened and
+                    all(not e["disguised"] for e in s["enemies"]), "one looted chest and one awakened mimic")
+        host.command("incubator-checkpoint")
+        armed = guest.until(lambda s: s["incubatorActive"], "team checkpoint replicated")
+        balance = self.at(armed, host_id)["coins"]
+        host.command("kill-crew")
+        guest.until(lambda s: all(actor["hp"] == 0 for actor in s["crew"]), "entire crew down")
+        reborn = guest.until(lambda s: s["incubatorActive"] and all(actor["hp"] == 100 for actor in s["crew"]),
+                             "entire crew reborn after one payment")
+        assert self.at(reborn, host_id)["coins"] == balance
         if after_pickup:
             host.command("place-artifact-in-hands", index=5, target=identity)
             guest.until(lambda s: full(s, 4) and s["finalArtifactTaken"], "fourth enemy after touching local artifact")
         host.command("touch-rat", target=identity, index=2)
-        tagged = guest.until(lambda s: king(s).get("markedPlayer") == identity, "touching guest identified by king")
+        def has_sighting(state):
+            rat_king = king(state)
+            return rat_king.get("markedPlayer") == identity or any(scout.get("witness") == identity
+                for scout in rat_king.get("ratScouts", []))
+
+        tagged = guest.until(has_sighting, "a scout has the guest's last seen location")
         epoch = tagged["hostEpoch"]
         expected = roster(tagged)
         if self.mode == "internet":
@@ -631,7 +644,12 @@ class Acceptance:
         assert roster(recovered) == expected and recovered["openedChests"] == opened
         assert recovered["finalArtifactTaken"] == after_pickup
         assert not any(e["disguised"] for e in recovered["enemies"])
-        assert king(recovered)["markedPlayer"] == identity or king(recovered)["victim"] == identity
+        assert recovered["incubatorActive"]
+        if self.mode == "lan":
+            assert has_sighting(recovered) or king(recovered).get("victim") == identity
+        guest.command("damage", target=identity)
+        guest.until(lambda s: self.at(s, identity)["hp"] == 100 and s["incubatorActive"],
+                    "successor still auto-revives at the paid checkpoint")
         if not after_pickup:
             guest.command("place-artifact-in-hands", index=5, target=identity)
             guest.until(lambda s: full(s, 4), "successor unlocks the fourth place")

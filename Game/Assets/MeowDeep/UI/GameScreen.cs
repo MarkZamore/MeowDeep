@@ -25,7 +25,7 @@ namespace MeowDeep
         static Color Paper => Theme.ivory;
         static Color Brass => Theme.gold;
         static Color Muted => Theme.muted;
-        static readonly string[] Homes = {"Создать игру","Присоединиться к игре","Играть одному","Проверка голоса","Настройки","Выход"};
+        static readonly string[] Homes = {"Создать игру","Присоединиться к игре","Играть одному","Настройки","Выход"};
         readonly List<Control> controls = new List<Control>();
         ScreenPage page, settingsFrom, quitFrom, connectionFrom;
         string scene, focused, pendingField, capture, notice = "", chatDraft = "";
@@ -476,9 +476,10 @@ namespace MeowDeep
             }
             if (home)
             {
-                float marker = Mathf.Min(rect.height * .31f, 24);
-                var markerBounds = new Rect(rect.x + rect.width * .077f - marker * .5f,
-                    rect.center.y - marker / 2, marker, marker);
+                // The diamond in the selected frame is slightly below its vertical midpoint.
+                float marker = rect.height * .46f;
+                var markerBounds = new Rect(rect.x + rect.width * .0816f - marker * .5f,
+                    rect.y + rect.height * .525f - marker * .5f, marker, marker);
                 if (active) GuildInterface.Draw(markerBounds, Theme.focusMarker, ScaleMode.ScaleToFit);
                 inside.xMin = rect.x + rect.width * .18f;
                 inside.xMax -= rect.width * .04f;
@@ -545,9 +546,8 @@ namespace MeowDeep
             {
                 case 0: case 1: guest=index==1; Show(ScreenPage.Transport); break;
                 case 2: Expedition.I.Solo(); break;
-                case 3: Expedition.I.EnterVoiceRoom(); break;
-                case 4: OpenSettings(); break;
-                case 5: quitFrom=page; Show(ScreenPage.Quit); break;
+                case 3: OpenSettings(); break;
+                case 4: quitFrom=page; Show(ScreenPage.Quit); break;
             }
         }
         void OpenSettings() { settingsFrom=page; tab=0; Show(ScreenPage.Settings); }

@@ -29,9 +29,6 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/MeowDeep/Scenes/Floor5.unity
     guid: 568fd340e13e934459c8e33597670e22
-  - enabled: 1
-    path: Assets/MeowDeep/Scenes/VoiceRoom.unity
-    guid: 82da10e96a2a2b24ea35fac6334a9637
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

@@ -3442,7 +3442,7 @@ MonoBehaviour:
   motion: {fileID: 1590646843109373251}
   leaf: {fileID: 5583308096735986569}
   gate: 1
-  index: 0
+  index: 31
 --- !u!65 &2758252366108479428 stripped
 BoxCollider:
   m_CorrespondingSourceObject: {fileID: 670511338233736548, guid: 791cfa97e6e0f58499b1a2b26ea837a4, type: 3}
