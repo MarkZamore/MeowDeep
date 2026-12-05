@@ -93,7 +93,7 @@ namespace MeowDeep.EditorTools
             {
                 var mesh = renderer.GetComponent<MeshFilter>().sharedMesh;
                 var part = parts[renderer.name];
-                if (part.useOriginal)
+                if (part.useOriginal || obsolete.Contains(renderer.name))
                 {
                     renderer.gameObject.SetActive(false);
                     PrefabUtility.RecordPrefabInstancePropertyModifications(renderer.gameObject);

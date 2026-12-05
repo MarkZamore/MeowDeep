@@ -10422,7 +10422,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -13235,7 +13235,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -20125,7 +20125,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -32370,7 +32370,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -42811,7 +42811,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -49627,7 +49627,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -52775,7 +52775,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -65798,7 +65798,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -71458,7 +71458,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -74630,7 +74630,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -82528,7 +82528,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -85521,7 +85521,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
@@ -87258,7 +87258,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.36
+    m_Strength: 1
     m_Bias: 0.025
     m_NormalBias: 0.12
     m_NearPlane: 0.07
