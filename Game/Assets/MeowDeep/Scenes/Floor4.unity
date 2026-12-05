@@ -1310,14 +1310,6 @@ PrefabInstance:
       propertyPath: m_Intensity
       value: 1.6800001
       objectReference: {fileID: 0}
-    - target: {fileID: 3771370269288412274, guid: 2b67cb42e2b44b043a6b4040e3cc631f, type: 3}
-      propertyPath: m_Range
-      value: 1.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 3771370269288412274, guid: 2b67cb42e2b44b043a6b4040e3cc631f, type: 3}
-      propertyPath: m_Intensity
-      value: 15.7894745
-      objectReference: {fileID: 0}
     - target: {fileID: 3978013184811331063, guid: 2b67cb42e2b44b043a6b4040e3cc631f, type: 3}
       propertyPath: m_Range
       value: 10.6875

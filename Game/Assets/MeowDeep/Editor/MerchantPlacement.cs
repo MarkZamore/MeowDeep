@@ -24,15 +24,15 @@ namespace MeowDeep.EditorTools
             float halfDepth = Mathf.Abs(Vector3.Dot(counter.bounds.extents, forward));
             // The rat's apron and paws reach 0.57 m ahead of its feet during idle.
             var seller = Place(layout, counter, forward, "MouseSeller", 1.82f, halfDepth + .64f);
-            var lamp = seller.Find("Counter lamp").GetComponent<Light>();
+            var lamp = seller.Find("Counter lamp");
             if (floor == 4)
+                Object.DestroyImmediate(lamp.gameObject);
+            else
             {
-                // Floor authoring expands this to 1.5 m. The adjacent wall is 1.63 m away.
-                lamp.range = .8f;
-                lamp.shadows = LightShadows.Hard;
+                var light = lamp.GetComponent<Light>();
+                light.enabled = false;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(light);
             }
-            else lamp.enabled = false;
-            PrefabUtility.RecordPrefabInstancePropertyModifications(lamp);
         }
 
         internal static MeshRenderer AlignFloorSign(Transform art, int floor)
