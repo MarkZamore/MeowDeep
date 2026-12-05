@@ -10,17 +10,20 @@ namespace MeowDeep.EditorTools
             Physics.SyncTransforms();
             var counter = lobby.Find("Colliders/Furniture_55").GetComponent<BoxCollider>();
             var customer = lobby.Find("InteractionPoints/Interact_Shop");
-            Place(lobby, counter, customer.position - counter.bounds.center, "CatSeller", 2f);
+            Place(lobby, counter, Facing(customer.position - counter.bounds.center), "CatSeller", 2f, 1.10f);
         }
 
         internal static void PlaceFloor(Transform layout, Transform art, int floor)
         {
             Physics.SyncTransforms();
-            var counter = art.Find($"Geometry/F{floor:00}_edit_{(floor == 4 ? 6 : 2):000}")
+            var counter = layout.Find($"Artist interior/Floor{floor:00}_interior_{(floor == 2 ? 286 : 1):0000}")
                 .GetComponent<MeshCollider>();
             var sign = AlignFloorSign(art, floor);
             counter.gameObject.AddComponent<Station>().kind = StationKind.Shop;
-            var seller = Place(layout, counter, sign.bounds.center - counter.bounds.center, "MouseSeller", 1.82f);
+            var forward = Facing(sign.bounds.center - counter.bounds.center);
+            float halfDepth = Mathf.Abs(Vector3.Dot(counter.bounds.extents, forward));
+            // The rat's apron and paws reach 0.57 m ahead of its feet during idle.
+            var seller = Place(layout, counter, forward, "MouseSeller", 1.82f, halfDepth + .64f);
             if (floor >= 1 && floor <= 3)
             {
                 var lamp = seller.Find("Counter lamp").GetComponent<Light>();
@@ -57,12 +60,13 @@ namespace MeowDeep.EditorTools
             PrefabUtility.RecordPrefabInstancePropertyModifications(part);
         }
 
-        static Transform Place(Transform parent, Collider counter, Vector3 toCustomer, string prefab, float height)
+        // The sign can be slightly off-centre. All five desks face a cardinal direction.
+        static Vector3 Facing(Vector3 toCustomer) => Mathf.Abs(toCustomer.x) > Mathf.Abs(toCustomer.z)
+            ? Vector3.right * Mathf.Sign(toCustomer.x) : Vector3.forward * Mathf.Sign(toCustomer.z);
+
+        static Transform Place(Transform parent, Collider counter, Vector3 forward, string prefab, float height, float offset)
         {
-            // The sign can be slightly off-centre. All five desks face a cardinal direction.
-            var forward = Mathf.Abs(toCustomer.x) > Mathf.Abs(toCustomer.z)
-                ? Vector3.right * Mathf.Sign(toCustomer.x) : Vector3.forward * Mathf.Sign(toCustomer.z);
-            var feet = counter.bounds.center - forward * 1.10f;
+            var feet = counter.bounds.center - forward * offset;
             feet.y = 0;
             var seller = JamAssets.Place($"Assets/MeowdeepMerchants/{prefab}.prefab", feet, parent).transform;
             seller.SetPositionAndRotation(feet, Quaternion.LookRotation(forward));

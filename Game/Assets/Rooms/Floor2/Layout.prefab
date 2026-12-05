@@ -2610,6 +2610,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 2100000, guid: 283990c7b51645b9b0dc7da681de932a, type: 2}
     - target: {fileID: -3604977019359885271, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3604977019359885271, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 4
       objectReference: {fileID: 0}
@@ -3268,6 +3272,10 @@ PrefabInstance:
     - target: {fileID: 39500677851282523, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 55084942944434404, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 55084942944434404, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -3972,6 +3980,10 @@ PrefabInstance:
     - target: {fileID: 3328447845952544460, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 3361389599013289786, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3361389599013289786, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -5242,6 +5254,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 2100000, guid: 283990c7b51645b9b0dc7da681de932a, type: 2}
     - target: {fileID: 9071341400862366980, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9071341400862366980, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
       propertyPath: m_StaticEditorFlags
       value: 4
       objectReference: {fileID: 0}
@@ -5326,6 +5342,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3908825067599715624, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
       insertIndex: -1
       addedObject: {fileID: 3486796718912643762}
+    - targetCorrespondingSourceObject: {fileID: 3908825067599715624, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3466659240555097443}
+    - targetCorrespondingSourceObject: {fileID: 3908825067599715624, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1833368766147449256}
     - targetCorrespondingSourceObject: {fileID: 8950079155288998114, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5501786687361954189}
@@ -5773,6 +5795,41 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -8508914902826185226, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
+--- !u!114 &3466659240555097443
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3103611915427147216}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c14f767eca89a445b645992b53076a3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: MeowDeep::MeowDeep.Station
+  kind: 1
+  index: 0
+--- !u!65 &1833368766147449256
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3103611915427147216}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.71999997, y: 1.001, z: 0.90000015}
+  m_Center: {x: -18.708666, y: 1.274, z: -2.89941}
 --- !u!1 &3155074351080448966 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 3955781429740213054, guid: 74bb549995516df4bbe796dcc30bd644, type: 3}
@@ -6501,7 +6558,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 400001, guid: 151fd87eb4bd49dd84487d17ab602379, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -18.257153
+      value: -18.868666
       objectReference: {fileID: 0}
     - target: {fileID: 400001, guid: 151fd87eb4bd49dd84487d17ab602379, type: 3}
       propertyPath: m_LocalPosition.y
@@ -7542,12 +7599,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 3891926504516455052, guid: 6b3512348edeaa645ac7fc8509d0da41, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7321529930361249362}
-    - targetCorrespondingSourceObject: {fileID: 1273656242803447783, guid: 6b3512348edeaa645ac7fc8509d0da41, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2063677024937677351}
-    - targetCorrespondingSourceObject: {fileID: 1273656242803447783, guid: 6b3512348edeaa645ac7fc8509d0da41, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2218843461471228030}
   m_SourcePrefab: {fileID: 100100000, guid: 6b3512348edeaa645ac7fc8509d0da41, type: 3}
 --- !u!114 &67288641679723770 stripped
 MonoBehaviour:
@@ -7798,46 +7849,6 @@ BoxCollider:
   m_CorrespondingSourceObject: {fileID: 1266719199159748639, guid: 6b3512348edeaa645ac7fc8509d0da41, type: 3}
   m_PrefabInstance: {fileID: 5680977801506439643}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &6879825317224633916 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 1273656242803447783, guid: 6b3512348edeaa645ac7fc8509d0da41, type: 3}
-  m_PrefabInstance: {fileID: 5680977801506439643}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &2063677024937677351
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6879825317224633916}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8c14f767eca89a445b645992b53076a3, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: MeowDeep::MeowDeep.Station
-  kind: 1
-  index: 0
---- !u!65 &2218843461471228030
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6879825317224633916}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 1
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.4455447, y: 0.49315062, z: 0.96250004}
-  m_Center: {x: -0.000000059014504, y: 0.6438358, z: 1.2450114}
 --- !u!4 &7862141957973903999 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2579739338041543588, guid: 6b3512348edeaa645ac7fc8509d0da41, type: 3}
