@@ -8,14 +8,17 @@ if ($PrereleaseTag -and $Task -ne 'Windows') { throw '-PrereleaseTag requires th
 $repo = (Resolve-Path "$PSScriptRoot/..").Path
 $project = Join-Path $repo 'Game'
 if (Test-Path -LiteralPath (Join-Path $project 'Assets/Photon/MeowDeepBridge')) {
-    python (Join-Path $project 'Assets/KittenFall/Network/Photon/InstallBridge.py') --project $project
+    python (Join-Path $project 'Assets/MeowDeep/Network/Photon/InstallBridge.py') --project $project
     if ($LASTEXITCODE -ne 0) { throw 'Could not synchronize the installed Fusion bridge.' }
 }
 $checks = [IO.Directory]::CreateDirectory((Join-Path $repo 'Build/Checks')).FullName
 $arguments = @('-projectPath', ('"'+$repo+'/Game"'), '-logFile', ('"'+$checks+'/'+$Task+'.log"'))
 switch ($Task) {
     Author { $arguments += @('-batchmode','-nographics','-quit','-executeMethod','MeowDeep.EditorTools.JamProject.Generate') }
-    Windows { $arguments += @('-batchmode','-quit','-executeMethod','MeowDeep.EditorTools.JamProject.BuildWindows') }
+    Windows {
+        $arguments += @('-batchmode','-quit','-activeBuildProfile','"Assets/MeowDeep/Windows x64.asset"',
+                        '-executeMethod','MeowDeep.EditorTools.JamProject.BuildWindows')
+    }
     EditTests { $arguments += @('-batchmode','-runTests','-testPlatform','EditMode','-testFilter','MeowDeep.Tests','-testResults',('"'+$checks+'/edit.xml"')) }
     PlayTests { $arguments += @('-runTests','-testPlatform','PlayMode','-testFilter','MeowDeep.Tests','-testResults',('"'+$checks+'/play.xml"')) }
 }

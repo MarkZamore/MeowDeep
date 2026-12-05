@@ -14,12 +14,12 @@ foreach ($name in 'Assets','Packages','ProjectSettings') {
     & robocopy (Join-Path $repo "Game/$name") (Join-Path $project $name) /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -gt 7) { throw "Копирование $name прервано." }
 }
-$probe = Join-Path $project 'Assets/KittenFall/LanAcceptance'
+$probe = Join-Path $project 'Assets/MeowDeep/LanAcceptance'
 [IO.Directory]::CreateDirectory($probe) | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LanAcceptanceDriver.cs') -Destination $probe
 $fusion = Join-Path $project 'Assets/Photon/MeowDeepBridge'
 if ($Performance -or (Test-Path -LiteralPath $fusion)) {
-    python (Join-Path $project 'Assets/KittenFall/Network/Photon/InstallBridge.py') --project $project
+    python (Join-Path $project 'Assets/MeowDeep/Network/Photon/InstallBridge.py') --project $project
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось обновить адаптер Fusion в тестовом проекте.' }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'FusionAcceptanceAudio.cs') -Destination $fusion
 }

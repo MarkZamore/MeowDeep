@@ -132,7 +132,7 @@ def place(path, data, changed):
 
 
 def install(project, source, cache):
-    if not (project / "Assets/KittenFall/Voice/VoskNative.cs").is_file():
+    if not (project / "Assets/MeowDeep/Voice/VoskNative.cs").is_file():
         raise ValueError(f"Expected the MeowDeep Unity project at {project}")
     plugins = project / "Assets/Vosk/Plugins/x86_64"
     models = project / "Assets/StreamingAssets/Vosk"

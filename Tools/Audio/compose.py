@@ -7,7 +7,7 @@ import uuid
 import wave
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[2] / 'Game/Assets/KittenFall/Audio/Resources/MeowAudio'
+ROOT = Path(__file__).resolve().parents[2] / 'Game/Assets/MeowDeep/Audio/Resources/MeowAudio'
 RATE = 32000
 
 
@@ -92,6 +92,52 @@ def ritual():
     wav('sfx/ritual-done', done * (.9 / np.abs(done).max()))
 
 
+def lift():
+    # The lift that carries the squad to the next floor: the start, the ride that loops while the floor loads,
+    # and the stop. Its own generator keeps the other clips exactly as before.
+    rng = np.random.default_rng(31877)
+    # The latch lets go with a heavy clank and the motor spins up.
+    t = clock(1.4)
+    latch = np.convolve(rng.normal(0, 1, len(t)) * np.exp(-t * 45), np.ones(12) / 12, mode='same')
+    knock = np.sin(phase(62, t) + 1.5 * np.exp(-t * 10) * np.sin(phase(31, t))) * np.exp(-t * 7)
+    spin = 55 * (.62 + .38 * np.minimum(1, t / 1.2))
+    turn = 2 * np.pi * np.cumsum(spin) / RATE
+    motor = (.5 * np.sin(turn) + .25 * np.sin(2 * turn) + .12 * np.sin(3 * turn)) * np.minimum(1, t / .5)
+    start = (1 - np.exp(-t * 900)) * (.7 * latch + .8 * knock) + .55 * motor * np.minimum(1, (1.4 - t) / .15)
+    wav('sfx/lift-start', start * (.85 / np.abs(start).max()))
+    # The ride: the motor's hum, the cables and a knock at each rail joint. Every part repeats within the
+    # four seconds, so the clip loops without a seam.
+    t = clock(4)
+    hum = (.5 * np.sin(phase(55, t)) + .25 * np.sin(phase(110, t)) + .12 * np.sin(phase(165, t))
+           + .06 * np.sin(phase(220, t))) * (1 + .12 * np.sin(phase(.5, t)))
+    spectrum = np.fft.rfft(rng.normal(0, 1, len(t)))
+    band = np.fft.rfftfreq(len(t), 1 / RATE)
+    spectrum *= np.exp(-((np.log(np.maximum(band, 1)) - np.log(900)) ** 2) / .5)
+    cables = np.fft.irfft(spectrum, len(t))
+    cables *= (1 + .5 * np.sin(phase(3, t))) / np.abs(cables).max()
+    joints = np.zeros(len(t))
+    for at in (.25, 1.25, 2.25, 3.25):
+        i = int(at * RATE)
+        k = clock(.3)
+        joints[i:i + len(k)] += np.sin(phase(70, k) + np.exp(-k * 12) * np.sin(phase(35, k))) * np.exp(-k * 16)
+    ride = .6 * hum + .16 * cables + .35 * joints
+    wav('sfx/lift-ride', ride * (.7 / np.abs(ride).max()))
+    # The stop: the brake grinds down, the car settles with a thud and a bell rings once.
+    t = clock(2.2)
+    grind = np.convolve(rng.normal(0, 1, len(t)), np.ones(6) / 6, mode='same')
+    grind *= np.sin(phase(380, t) * (1 - .25 * t)) * np.exp(-t * 4) * np.minimum(1, t / .05)
+    lag = int(.45 * RATE)
+    thud = np.zeros(len(t))
+    k = clock(1)
+    thud[lag:lag + len(k)] = (np.sin(phase(52, k) + 1.8 * np.exp(-k * 9) * np.sin(phase(26, k))) * np.exp(-k * 6)
+                              * (1 - np.exp(-k * 900)))
+    ring = int(.8 * RATE)
+    bell = np.zeros(len(t))
+    bell[ring:] = .5 * motif(88, 2.2 - .8, 'tine')[:len(t) - ring]
+    stop = .35 * grind + .9 * thud + bell
+    wav('sfx/lift-stop', stop * (.85 / np.abs(stop).max()))
+
+
 def mixer():
     groups = ['Master','Music','World','Voice','Interface']
     guid = lambda value: uuid.uuid5(uuid.NAMESPACE_DNS,'meowdeep.audio.'+value).hex
@@ -129,4 +175,5 @@ if __name__ == '__main__':
           [[None,None,24,None,None,None,None,None],[None,19,None,None,None,None,25,None],
            [None,None,None,None,28,None,None,None],[24,None,None,None,None,None,17,None]], True)
     ritual()
+    lift()
     mixer()

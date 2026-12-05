@@ -1,4 +1,4 @@
-"""Render the two ending illustrations using the original MeowDeep art library."""
+"""Render the two legacy ending illustrations to the artist archive."""
 import bpy
 import math
 import random
@@ -11,7 +11,7 @@ from art_paths import artist_root
 from geometry import Mesh,ROOT,clear,material,save_source
 
 SRC=artist_root(ROOT)/"Meowdeep"
-OUT=ROOT/"Game/Assets/MeowArt/Resources/MeowCinema"
+OUT=SRC/"Archive/Cinema"
 OUT.mkdir(parents=True,exist_ok=True)
 
 def load_set(stem):

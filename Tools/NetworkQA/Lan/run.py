@@ -45,7 +45,7 @@ class Player:
                    "-meowLanProbe", str(self.directory), name, "-logFile", str(self.directory / "player.log")]
         if suite.mode == "internet":
             command.append("-meowInternetProbe")
-        visual_guest = suite.check_group == "navigation" and name == "Guest"
+        visual_guest = suite.check_group in ("navigation", "barracks", "barracks-migration") and name == "Guest"
         if visual_guest:
             command.remove("-batchmode")
             command.remove("-nographics")
@@ -388,7 +388,67 @@ class Acceptance:
         self.record("guest-only trail follows replicated key progress", guest=self_id, players=2,
                     initial=first["navigationThought"], afterKeys=second["navigationThought"], screenshots=str(guest.directory))
 
+    def barracks(self, migrate=False):
+        host, guest = self.launch("Host"), self.launch("Guest")
+        for player in (host, guest):
+            opened = player.until(lambda s: s["scene"] in ("Intro", "Menu"), "Barracks QA startup", 90)
+            if opened["scene"] == "Intro":
+                player.command("close-wardrobe")
+        host.menu(160)
+        host.command("host")
+        host.roster(1)
+        guest.menu(160)
+        guest.command("join")
+        guest_id = guest.roster(2)["id"]
+        host_id = host.roster(2)["id"]
+        host.command("encounter-checkpoint")
+        for player in (host, guest):
+            player.until(lambda s: s["scene"] == "Floor5" and not s["movingMap"] and not s["cinema"], "Barracks", 90)
+        host.command("protect-migration-actors")
+        host.command("barracks-leave-lift")
+        host.until(lambda s: any(e["deployed"] and len(e.get("ratPositions") or []) == 3
+                                 for e in s.get("enemies", [])), "Rat King and his swarm", 60)
+        host.command("barracks-approach", target=guest_id)
+        locked = guest.until(lambda s: s.get("barracksThought") == "Кажется мне пока сюда рано...", "locked door thought")
+        assert locked["barracksDoor"] == 0 and locked["barracksScene"] == 0
+
+        host.command("barracks-ritual")
+        guest.until(lambda s: any(r["id"] == 6 and r["active"] for r in s["relics"]), "combined relic appears")
+        assert guest.state()["barracksScene"] == 0, "Completing the ritual cannot open the door"
+        host.command("barracks-take", target=guest_id)
+        opened = guest.until(lambda s: s["barracksScene"] == 1 and s["barracksDoor"] >= .999,
+                             "relic pickup opens the door")
+        assert not any(e["deployed"] and len(e.get("ratPositions") or []) == 3 for e in opened["enemies"])
+        host.command("barracks-approach", target=guest_id)
+        first_video = guest.until(lambda s: s["barracksScene"] == 2 and s["barracksVideoFrame"] > 2,
+                                  "guest plays the shared video")
+        first_host = host.until(lambda s: s["barracksScene"] == 2 and s["barracksWitness"] == guest_id,
+                               "host sees the same cutscene start")
+        assert first_video["barracksWitness"] == guest_id
+        host_position = self.at(first_host, host_id)["position"]
+        guest_position = self.at(first_video, guest_id)["position"]
+        witness_epoch = first_video["hostEpoch"]
+        if migrate:
+            host.proc.kill()
+            host.proc.wait(8)
+            guest.until(lambda s: s["host"] and s["hostEpoch"] > witness_epoch, "successor continues cutscene", 75)
+        else:
+            time.sleep(1.5)
+            assert distance(self.at(host.state(), host_id)["position"], host_position) < .03
+            assert distance(self.at(guest.state(), guest_id)["position"], guest_position) < .03
+        final = guest.until(lambda s: s["barracksScene"] == 3 and not s["cinema"], "cutscene finishes", 48)
+        assert self.at(final, guest_id)["position"]["x"] > 40
+        assert self.at(final, guest_id)["held"] == 6
+        if not migrate:
+            assert distance(self.at(final, host_id)["position"], host_position) < .03
+        self.record("Barracks cutscene with " + ("host migration" if migrate else "a guest witness"),
+                    players=2, witness=guest_id, videoFrame=first_video["barracksVideoFrame"],
+                    before=guest_position, after=self.at(final, guest_id)["position"], migrated=migrate)
+
     def run(self):
+        if self.check_group in ("barracks", "barracks-migration"):
+            self.barracks(migrate=self.check_group == "barracks-migration")
+            return
         if self.check_group == "navigation":
             self.navigation()
             return
@@ -985,7 +1045,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("player",type=Path)
     parser.add_argument("--mode",choices=("lan","internet"),default="lan")
-    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters","cats","lobby","compatibility","navigation"),default="network")
+    parser.add_argument("--checks",choices=("network","admission","migration","voice","encounters","cats","lobby","compatibility","navigation","barracks","barracks-migration"),default="network")
     parser.add_argument("--lan-ip",default="127.0.0.1",help="IPv4 for addressed LAN lookup, e.g. the host Radmin address")
     parser.add_argument("--full-route",action="store_true",help="also run the complete five-floor legacy gameplay route")
     parser.add_argument("--other-player", type=Path, help="QA Player with a different build version for compatibility checks")

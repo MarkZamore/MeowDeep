@@ -43,7 +43,7 @@ for path in floors + artifacts + carry + sorted(models.glob("*.fbx")):
         assert all(bpy.data.objects[part].data.materials[0].name == "F01_A11_Opaque"
                    for part in ("ChestBody", "ChestLid"))
     elif path.stem == "Plank":
-        assert set(facts) == {"Plank32", "Plank52", "Plank68"}, sorted(facts)
+        assert set(facts) == {"Plank32", "Plank52", "Plank60", "Plank68"}, sorted(facts)
         for plank in meshes:
             length = int(plank.name[5:]) / 10
             width, along, height = plank.dimensions
