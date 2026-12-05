@@ -119,10 +119,7 @@ namespace MeowDeep.EditorTools
             }
             shot.lead = Cat(1, spawn.position, ActorTuning.CatScale, spawn.eulerAngles.y + 7).transform;
             shot.left = Cat(2, spawn.position + new Vector3(-1.68f, 0, .12f), 1.68f, 165);
-            // The right kitten stands on an existing cushion at the back of the hall.
-            var cushion = hall.Find("Colliders/Cushion_01").GetComponent<BoxCollider>();
-            var top = cushion.transform.TransformPoint(cushion.center + Vector3.up * (cushion.size.y * .5f));
-            shot.right = Cat(3, top, 1.85f, 202);
+            shot.right = Cat(3, spawn.position + new Vector3(1.68f, 0, .12f), 1.85f, 202);
             shot.portraitLight = Lamp("Guild portrait light", LightType.Spot,
                 spawn.position + new Vector3(-.8f, 3.35f, -2.8f), new Color(1, .91f, .80f), 18f, 11f);
             shot.portraitLight.transform.LookAt(spawn.position + new Vector3(.1f, .85f, .7f));

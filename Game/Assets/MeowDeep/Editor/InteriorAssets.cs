@@ -36,6 +36,7 @@ namespace MeowDeep.EditorTools
             public string source;
             public bool collider, useOriginal, meshCollider;
             public float x, y, z;
+            public Vector3 placementOffset;
         }
 
         [Serializable] sealed class Surface
@@ -111,6 +112,11 @@ namespace MeowDeep.EditorTools
                 var expected = new Vector3(part.x, part.y, part.z);
                 if (Vector3.Distance(renderer.bounds.center, expected) > .18f)
                     throw new InvalidOperationException($"{stem}: {part.source} centre {renderer.bounds.center} != {expected}");
+                if (part.placementOffset != Vector3.zero)
+                {
+                    renderer.transform.position += part.placementOffset;
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(renderer.transform);
+                }
                 if (housings.Contains(renderer.name))
                     renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 renderer.sharedMaterials = renderer.sharedMaterials.Select(material => surfaces[material.name]).ToArray();

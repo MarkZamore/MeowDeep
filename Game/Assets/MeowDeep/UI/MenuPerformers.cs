@@ -8,7 +8,6 @@ namespace MeowDeep
         // Lead, left, right: the same coat indices used by the guild wardrobe.
         static readonly int[] MenuCoats = { 0, 4, 5 };
         readonly Transform[] cats=new Transform[3];
-        readonly Vector3[] origins=new Vector3[3];
         readonly Quaternion[] facing=new Quaternion[3];
         readonly Animator leadAnimator;
         readonly Transform head, chest, leftEye, rightEye;
@@ -25,7 +24,7 @@ namespace MeowDeep
                 if(!cats[i]) continue;
                 var appearance = cats[i].GetComponent<CatAppearance>();
                 if (appearance) appearance.SetCoat(MenuCoats[i], cats[i].GetComponentsInChildren<Renderer>(true), null);
-                origins[i]=cats[i].localPosition; facing[i]=cats[i].localRotation;
+                facing[i]=cats[i].localRotation;
             }
             if (!cats[0]) return;
             leadAnimator = cats[0].GetComponentInChildren<Animator>();
@@ -62,9 +61,8 @@ namespace MeowDeep
             {
                 var cat=cats[i]; if(!cat) continue;
                 float sway=Mathf.Sin(phase*(.85f+i*.19f)+2.1f*i);
-                Vector3 p=origins[i]+Vector3.up*(sway*.025f);
-                Quaternion rotation=Quaternion.Euler(0,sway*(2.2f+i),sway*(1.4f+i*.6f));
-                cat.localPosition=p; cat.localRotation=facing[i]*rotation;
+                Quaternion rotation=Quaternion.Euler(0,sway*(2.2f+i),0);
+                cat.localRotation=facing[i]*rotation;
             }
         }
         public void Aim(bool active)
