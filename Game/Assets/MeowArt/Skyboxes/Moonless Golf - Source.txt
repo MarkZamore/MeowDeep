@@ -1,0 +1,8 @@
+Moonless Golf by Greg Zaal
+https://polyhaven.com/a/moonless_golf
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Original Poly Haven 1K Radiance HDR (1024 × 512)
+https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/moonless_golf_1k.hdr
+MD5: da9edde9ad39465900a7935dc15ab8d7
