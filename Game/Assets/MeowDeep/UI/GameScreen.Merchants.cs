@@ -57,14 +57,27 @@ namespace MeowDeep
         string merchantLine;
         internal static string MerchantSubtitle => instance ? instance.merchantLine : null;
         float lineStart, lineEnd, doorLineStart, doorLineEnd;
+        string floorThought;
+        float floorThoughtStart, floorThoughtEnd;
         bool nearBarracksDoor;
         const string DoorThought = "Кажется мне пока сюда рано...";
         internal static string BarracksSubtitle => instance && Time.unscaledTime < instance.doorLineEnd ? DoorThought : null;
+        internal static string LiftSubtitle => instance && Time.unscaledTime < instance.floorThoughtEnd ? instance.floorThought : null;
         const float RevealTime = .7f, BounceTime = .24f, FadeTime = .18f;
+
+        internal static void ShowLiftThought(int floor)
+        {
+            if (!instance || FloorCutscene.Thought(floor) is not { } line) return;
+            instance.floorThought = line;
+            instance.floorThoughtStart = Time.unscaledTime;
+            instance.floorThoughtEnd = Time.unscaledTime + RevealTime + Mathf.Max(2f, line.Length / 16f) + FadeTime;
+        }
 
         void EnterMerchantScene()
         {
             merchantLine = null;
+            floorThought = null;
+            floorThoughtEnd = 0f;
             doorLineStart = doorLineEnd = 0f;
             nearBarracksDoor = false;
             merchantLeftEye = merchantRightEye = null;
@@ -200,18 +213,29 @@ namespace MeowDeep
             subtitleHeight = y;
         }
 
-        void DrawMerchantSubtitle()
+        void DrawDialogueSubtitle()
         {
-            bool thought = page == ScreenPage.Play && Time.unscaledTime < doorLineEnd;
-            string line = thought ? DoorThought : merchantLine;
-            if (Event.current.type != EventType.Repaint || line == null || DirectorConsole.HideHud ||
+            if (Event.current.type != EventType.Repaint || DirectorConsole.HideHud ||
                 (page != ScreenPage.Play && page != ScreenPage.Shop)) return;
+            float now = Time.unscaledTime;
+            if (page == ScreenPage.Play && now < floorThoughtEnd)
+                DrawSubtitle(floorThought, floorThoughtStart, floorThoughtEnd);
+            else if (page == ScreenPage.Play && now < doorLineEnd)
+                DrawSubtitle(DoorThought, doorLineStart, doorLineEnd);
+            else if (merchantLine != null && now < lineEnd)
+                DrawSubtitle(merchantLine, lineStart, lineEnd);
+            else if (page == ScreenPage.Play && navigation.Thought is { } trail)
+                DrawSubtitle(trail, navigation.ThoughtStart, navigation.ThoughtEnd);
+        }
+
+        void DrawSubtitle(string line, float start, float end)
+        {
             float width = Mathf.Min(canvas.width - 64, 760);
             if (layoutText != line || layoutWidth != width) LayoutSubtitle(line, width);
             float bottom = QuickSlotCaptionTop(canvas.height) - 12;
             float top = bottom - subtitleHeight;
-            float age = Time.unscaledTime - (thought ? doorLineStart : lineStart);
-            float opacity = Mathf.Clamp01(((thought ? doorLineEnd : lineEnd) - Time.unscaledTime) / FadeTime);
+            float age = Time.unscaledTime - start;
+            float opacity = Mathf.Clamp01((end - Time.unscaledTime) / FadeTime);
             for (int i = 0; i < letters.Count; i++)
             {
                 float delay = (RevealTime - BounceTime) * i / Mathf.Max(1, letters.Count - 1);

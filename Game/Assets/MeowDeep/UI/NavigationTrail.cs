@@ -54,12 +54,13 @@ namespace MeowDeep
         internal static bool Available(WorldMap world, WorldState state) =>
             world && state != null && state.phase == "Dungeon" && state.floor is >= 1 and <= 5 &&
             state.floor == world.floor && state.scene == world.gameObject.scene.name && !state.transitioning &&
-            !BarracksFinale.Playing(state);
+            !FloorCutscene.Playing(state);
 
         internal static float Recharge(float remaining) => 1 - Mathf.Clamp01(remaining / Cooldown);
         internal float Charge => Recharge(readyAt - Time.unscaledTime);
-        internal float ThoughtAlpha => Mathf.Clamp01((subtitleUntil - Time.unscaledTime) / .45f);
-        internal string Thought => ThoughtAlpha > 0f ? thought : null;
+        internal float ThoughtStart => started;
+        internal float ThoughtEnd => subtitleUntil;
+        internal string Thought => Time.unscaledTime < subtitleUntil ? thought : null;
 
         internal void Tick(WorldMap world, WorldState state, CrewMember actor)
         {

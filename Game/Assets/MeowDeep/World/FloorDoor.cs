@@ -71,9 +71,9 @@ namespace MeowDeep
             if (!motion || !leaf) return;
             doorway = leaf.bounds;
             closedCentre = doorway.center;
+            navigationOpening = doorway;
             if (gate || StoryLock)
             {
-                navigationOpening = doorway;
                 foreach (var part in motion.GetComponentsInChildren<Collider>())
                     if (part.enabled && !part.isTrigger) navigationOpening.Encapsulate(part.bounds);
             }
@@ -706,7 +706,7 @@ namespace MeowDeep
             {
                 angle = BarracksFinale.Armed(state) ? Stored(state, index) : 0f;
                 shown = primed ? Mathf.Lerp(shown, angle, 1f - Mathf.Exp(-24f * Time.deltaTime)) : angle;
-                if (Mathf.Abs(shown - angle) < .002f || BarracksFinale.Playing(state) || state.barracksScene == BarracksScene.Seen)
+                if (Mathf.Abs(shown - angle) < .002f || FloorCutscene.Playing(state) || state.cutscenePhase == FloorCutscenePhase.Seen)
                     shown = angle;
                 storyBlocker.enabled = shown < .999f;
                 primed = true;

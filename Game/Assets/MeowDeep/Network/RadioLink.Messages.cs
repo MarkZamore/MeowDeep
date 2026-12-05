@@ -118,6 +118,9 @@ namespace MeowDeep
             if (!Current(packet, Expedition.I.State) || packet.text == null) return;
             switch (packet.op)
             {
+                case RadioOp.CutsceneViewer:
+                    if (packet.text is "ready" or "vote") Expedition.I.CutsceneViewer(id, packet.text == "vote");
+                    break;
                 case RadioOp.Input:
                     if (packet.text.Length > 1024) return;
                     try
@@ -182,6 +185,14 @@ namespace MeowDeep
         {
             if (!IsConnected || self.host) return;
             self.wire.ToServer(Message(RadioOp.Input, JsonUtility.ToJson(input)), input.HasAction);
+        }
+
+        internal static void SendCutsceneViewer(bool vote)
+        {
+            var game = Expedition.I;
+            if (!game || !CanAdvance) return;
+            if (game.IsHost) game.CutsceneViewer(game.LocalId, vote);
+            else if (IsConnected) self.wire.ToServer(Message(RadioOp.CutsceneViewer, vote ? "vote" : "ready"), true);
         }
 
         public static void SendConsoleCommand(string command)

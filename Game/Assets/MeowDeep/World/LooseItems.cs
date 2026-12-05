@@ -86,6 +86,7 @@ namespace MeowDeep
 
         void FixedUpdate()
         {
+            if (FloorCutscene.Playing(Expedition.I?.State)) return;
             if (!Hosting(out var game))
             {
                 ClearBodies();
@@ -273,6 +274,7 @@ namespace MeowDeep
                 return;
             }
             var state = game.State;
+            if (FloorCutscene.Playing(state)) return;
             if (soundEpoch != state.sceneEpoch)
             {
                 heard.Clear();

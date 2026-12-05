@@ -146,7 +146,8 @@ namespace MeowDeep
         void Update()
         {
             var session = Expedition.I;
-            if (!session || session.IsHost || session.State.transitioning || session.State.scene != gameObject.scene.name) return;
+            if (!session || session.IsHost || session.State.transitioning || session.State.scene != gameObject.scene.name ||
+                FloorCutscene.Playing(session.State)) return;
             if (ReferenceEquals(displayedSnapshot, session.State)) return;
             displayedSnapshot = session.State;
             Sync(displayedSnapshot, false);

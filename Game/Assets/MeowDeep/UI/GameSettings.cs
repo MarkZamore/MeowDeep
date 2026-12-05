@@ -24,6 +24,8 @@ namespace MeowDeep
         public string microphone = "", speakers = "", speakersName = "";
         public string[] bindings;
         public int controlsVersion; // CrewControls.Version of the saved bindings; 0 in files from before it existed.
+        public string barracksFirstRun = "", barracksSecondRun = "";
+        public string floor1FirstViewing = "", floor1SecondViewing = "", floor3FirstViewing = "", floor3SecondViewing = "";
     }
 
     public static class GameSettings
@@ -52,6 +54,54 @@ namespace MeowDeep
         static string Filename => Path.Combine(UserData, "settings.json");
         public static Preferences Data => data ?? Load();
         public static string Language => VoiceLexicon.Resolve(Data.language);
+
+        internal static bool SawBarracksInAnotherRun(string runId) => SawCutsceneInAnotherRun(5, runId);
+
+        internal static bool SawCutsceneInAnotherRun(int floor, string runId)
+        {
+            if (!Guid.TryParseExact(runId, "N", out _)) return false;
+            var prefs = Data;
+            var (first, second) = floor switch
+            {
+                1 => (prefs.floor1FirstViewing, prefs.floor1SecondViewing),
+                3 => (prefs.floor3FirstViewing, prefs.floor3SecondViewing),
+                5 => (prefs.barracksFirstRun, prefs.barracksSecondRun),
+                _ => ("", "")
+            };
+            return DifferentRun(first, runId) || DifferentRun(second, runId);
+        }
+
+        static bool DifferentRun(string watched, string current) =>
+            watched != current && Guid.TryParseExact(watched, "N", out _);
+
+        internal static void RememberBarracksViewing(string runId) => RememberCutsceneViewing(5, runId);
+
+        internal static void RememberCutsceneViewing(int floor, string runId)
+        {
+            var prefs = Data;
+            switch (floor)
+            {
+                case 1: SaveViewing(runId, ref prefs.floor1FirstViewing, ref prefs.floor1SecondViewing); break;
+                case 3: SaveViewing(runId, ref prefs.floor3FirstViewing, ref prefs.floor3SecondViewing); break;
+                case 5: SaveViewing(runId, ref prefs.barracksFirstRun, ref prefs.barracksSecondRun); break;
+            }
+        }
+
+        static void SaveViewing(string runId, ref string first, ref string second)
+        {
+            if (!Guid.TryParseExact(runId, "N", out _)) return;
+            if (first == runId || second == runId || Guid.TryParseExact(second, "N", out _)) return;
+            string previousFirst = first, previousSecond = second;
+            if (Guid.TryParseExact(first, "N", out _)) second = runId;
+            else first = runId;
+            try { Save(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                first = previousFirst;
+                second = previousSecond;
+                Debug.LogWarning("Не удалось сохранить просмотр катсцены. " + error.Message);
+            }
+        }
 
         public static bool TryPlayerName(string raw, out string name)
         {

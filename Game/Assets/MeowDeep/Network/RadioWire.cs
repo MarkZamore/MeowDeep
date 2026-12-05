@@ -17,7 +17,7 @@ namespace MeowDeep
 
     public enum RadioOp : byte
     {
-        Challenge = 1, Hello, Welcome, Refused, Snapshot, Input, Chat, Command, Output, Rename
+        Challenge = 1, Hello, Welcome, Refused, Snapshot, Input, Chat, Command, Output, Rename, CutsceneViewer
     }
 
     public struct RadioPacket : IBroadcast

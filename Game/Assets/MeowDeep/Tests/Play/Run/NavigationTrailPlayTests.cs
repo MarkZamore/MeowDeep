@@ -135,8 +135,8 @@ namespace MeowDeep.Tests
                 {
                     Assert.True(BarracksFinale.BeginPickup(state, relic));
                     Find(TrailTarget.BarracksDoor, world.spawns[0]);
-                    state.barracksWitness = actor.id;
-                    state.barracksScene = BarracksScene.Seen;
+                    state.cutsceneWitness = actor.id;
+                    state.cutscenePhase = FloorCutscenePhase.Seen;
                     yield return new WaitForSeconds(.75f);
                     Assert.True(BarracksFinale.FindLanding(FloorDoor.BarracksDoor(world.gameObject.scene), world, out finishFrom));
                     Find(TrailTarget.FinalLevers, finishFrom);

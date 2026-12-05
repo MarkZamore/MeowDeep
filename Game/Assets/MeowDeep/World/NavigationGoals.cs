@@ -78,7 +78,7 @@ namespace MeowDeep
                 if (gate && carried > 0) AddGate(gate, goals, 1);
                 return;
             }
-            if (state.barracksScene == BarracksScene.Ready &&
+            if (state.cutscenePhase == FloorCutscenePhase.Ready &&
                 FloorDoor.BarracksDoor(map.gameObject.scene) is { } entrance)
             {
                 goals.Add(new TrailGoal(TrailTarget.BarracksDoor, 0, BarracksFinale.Approach(entrance)));
