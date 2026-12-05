@@ -52,7 +52,7 @@ namespace MeowDeep.EditorTools
                     }
                 }
                 if (door > 31 || socket != (floor == 5 ? 5 : 0)) throw new InvalidOperationException(art.name);
-                InteriorAssets.Place(root.transform, art.transform, floor);
+                var replaced = InteriorAssets.Place(root.transform, art.transform, floor);
                 PlaceIncubator(root.transform, floor);
                 if (floor <= 4) MerchantPlacement.PlaceFloor(root.transform, art.transform, floor);
                 if (floor <= 4) PuzzleAssets.PlaceInRoom(root.transform, art.transform, floor);
@@ -60,6 +60,7 @@ namespace MeowDeep.EditorTools
                 if (floor == 5) AltarAssets.PlaceInLayout(root.transform, art.transform);
                 if (floor <= 4) PlaceElevatorReceiver(root.transform, floor);
                 else PlaceFinalReceiver(root.transform, art.GetComponent<DungeonFloor>());
+                FloorGeometryPacking.Apply(root, art.GetComponent<DungeonFloor>(), replaced);
                 foreach (var component in art.GetComponentsInChildren<Component>(true))
                     if (component) PrefabUtility.RecordPrefabInstancePropertyModifications(component);
                 return PrefabUtility.SaveAsPrefabAsset(root, $"Assets/Rooms/Floor{floor}/Layout.prefab");

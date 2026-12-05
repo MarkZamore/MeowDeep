@@ -4,9 +4,8 @@ Vosk API 0.3.45 (libvosk.dll)
   Copyright 2019-2022 Alpha Cephei Inc. Licensed under the Apache License, Version 2.0 (text below).
   https://github.com/alphacep/vosk-api
 
-Vosk models vosk-model-small-ru-0.22, vosk-model-small-en-us-0.15, vosk-model-small-kz-0.42
+Vosk model vosk-model-small-ru-0.22
   Copyright Alpha Cephei Inc. Distributed under the Apache License, Version 2.0 (text below).
-  The Kazakh model was trained with the Kazakh Speech Corpus (Khassanov et al., https://arxiv.org/abs/2009.10334).
   https://alphacephei.com/vosk/models
 
 MinGW-w64 runtime shipped with Vosk

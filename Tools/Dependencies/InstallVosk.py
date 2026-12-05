@@ -1,4 +1,4 @@
-"""Install the Vosk speech runtime and the small Russian, English and Kazakh models for voice commands."""
+"""Install the Vosk speech runtime and the small Russian model for voice commands."""
 
 import argparse
 import hashlib
@@ -16,8 +16,6 @@ RUNTIME_ARCHIVE = f"vosk-win64-{VERSION}.zip"
 RUNTIME = ("libvosk.dll", "libstdc++-6.dll", "libgcc_s_seh-1.dll", "libwinpthread-1.dll")
 MODELS = {
     "ru": "vosk-model-small-ru-0.22",
-    "en": "vosk-model-small-en-us-0.15",
-    "kk": "vosk-model-small-kz-0.42",
 }
 ARCHIVES = {
     RUNTIME_ARCHIVE: (
@@ -27,14 +25,6 @@ ARCHIVES = {
     "vosk-model-small-ru-0.22.zip": (
         "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip",
         "961d5ff98a17f4aa6de69864d0aa71fa5bac682301d2b5d17a3f24c5c99a46d4",
-    ),
-    "vosk-model-small-en-us-0.15.zip": (
-        "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
-        "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
-    ),
-    "vosk-model-small-kz-0.42.zip": (
-        "https://alphacephei.com/vosk/models/vosk-model-small-kz-0.42.zip",
-        "b6d6bfe6195c866805bd18b1f56723e4d2ba4866e81df1481006d0c5704fda4f",
     ),
 }
 NOTICE = Path(__file__).with_name("Vosk-NOTICE.txt")
@@ -174,7 +164,7 @@ if __name__ == "__main__":
     root = Path(__file__).resolve().parents[2]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, default=root / "Game")
-    parser.add_argument("--source", type=Path, help="Folder with the four official archives already downloaded (offline install)")
+    parser.add_argument("--source", type=Path, help="Folder containing the Vosk runtime and Russian model archives (offline install)")
     parser.add_argument("--cache", type=Path, default=root / "Build/Downloads/Vosk", help="Where downloaded archives are kept")
     args = parser.parse_args()
     try:

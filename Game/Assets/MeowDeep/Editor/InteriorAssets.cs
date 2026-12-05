@@ -44,12 +44,21 @@ namespace MeowDeep.EditorTools
             public float r, g, b, smooth, metal;
         }
 
-        internal static void Place(Transform layout, Transform art, int floor)
+        static Manifest ReadManifest(int floor)
+        {
+            var asset = JamAssets.Asset<TextAsset>($"{Root}/Data/Interiors/Floor{floor:00}.json");
+            return JsonUtility.FromJson<Manifest>(asset.text);
+        }
+
+        internal static HashSet<string> ReadReplacedNames(int floor) => ReplacedNames(ReadManifest(floor));
+
+        static HashSet<string> ReplacedNames(Manifest data) => new(data.hide, StringComparer.Ordinal);
+
+        internal static HashSet<string> Place(Transform layout, Transform art, int floor)
         {
             string stem = $"Floor{floor:00}";
-            var asset = JamAssets.Asset<TextAsset>($"{Root}/Data/Interiors/{stem}.json");
-            var data = JsonUtility.FromJson<Manifest>(asset.text);
-            var obsolete = new HashSet<string>(data.hide, StringComparer.Ordinal);
+            var data = ReadManifest(floor);
+            var obsolete = ReplacedNames(data);
             foreach (var node in art.GetComponentsInChildren<Transform>(true))
             {
                 if (!obsolete.Contains(node.name) || node.GetComponent<LocationAnchor>()) continue;
@@ -119,6 +128,7 @@ namespace MeowDeep.EditorTools
                 collider.center = mesh.bounds.center;
                 collider.size = mesh.bounds.size;
             }
+            return obsolete;
         }
 
         static Material MaterialFor(string stem, Surface surface)

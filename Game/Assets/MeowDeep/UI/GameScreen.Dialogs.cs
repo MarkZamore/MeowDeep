@@ -381,8 +381,7 @@ namespace MeowDeep
             {
                 Note("Имя игрока   "+GameSettings.Data.playerName);
                 ActionRow("rename","Сменить имя",OpenName);
-                ActionRow("language","Язык     "+VoiceLexicon.LanguageName(GameSettings.Language),()=>p.language=VoiceLexicon.Next(p.language));
-                Note("Язык голосовых команд. Перевод интерфейса появится позже.");
+                Note("Язык голосовых команд   Русский");
                 Note("Победы   "+profileWins);
                 Note("Открытая сложность   "+profileDifficulty);
             }

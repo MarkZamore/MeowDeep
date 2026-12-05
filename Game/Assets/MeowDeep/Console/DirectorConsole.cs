@@ -16,7 +16,7 @@ namespace MeowDeep
         public const string CameraHelp = "cam free|stop|exit|list|replay\ncam mark|unmark|go|save|load <имя>\ncam fly A B <сек> | path A,B,C <сек>\ncam follow <id> <behind|side|front> | orbit <id> <угол> <сек>\ncam fov <10-140> | hud on|off | record <имя|status|save|stop>";
         const string ArtifactHelp = "artifact spawn <all|hot|noisy|voice|heavy|flash> | take <вид>\nartifact drop|fuse|exit|unlock|status|clear";
         const string AiHelp = "ai vision|proximity|noise|all <on|off>\nai status";
-        const string VoiceHelp = "voice status | say <фраза> | lang <ru|en|kk> | commands";
+        const string VoiceHelp = "voice status | say <фраза> | commands";
         const string FloorHelp = "floor <1-5|next|prev|restart|list>";
         const string NoclipHelp = "noclip [on|off|status]";
         const string GodmodeHelp = "godmode [on|off|status]";
@@ -481,10 +481,6 @@ namespace MeowDeep
                     var heard = VoiceEar.Simulate(phrase);
                     return heard == VoiceCommand.None ? "Не команда: " + phrase
                         : VoiceLexicon.Caption(heard, language) + " (" + VoiceEar.LastPhrase + ")";
-                case "lang" when a.Length == 3 && VoiceLexicon.Known(a[2].ToLowerInvariant()):
-                    GameSettings.Data.language = a[2].ToLowerInvariant();
-                    GameSettings.Save();
-                    return "Язык " + VoiceLexicon.LanguageName(GameSettings.Language);
                 case "commands" when a.Length == 2:
                     return string.Join("\n", VoiceLexicon.All().Select(c =>
                         VoiceLexicon.Caption(c, language) + ": " + string.Join(", ", VoiceLexicon.Phrases(c, language))));
