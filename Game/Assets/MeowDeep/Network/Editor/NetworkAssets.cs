@@ -49,15 +49,13 @@ namespace MeowDeep
         {
             if (report.summary.platform != BuildTarget.StandaloneWindows64) return;
             string executable = report.summary.outputPath;
-            string notices = Path.Combine(Path.GetDirectoryName(executable),
-                Path.GetFileNameWithoutExtension(executable) + "_Data", "ThirdParty");
+            string data = Path.Combine(Path.GetDirectoryName(executable), Path.GetFileNameWithoutExtension(executable) + "_Data");
+            string notices = Path.Combine(data, "ThirdParty");
             Directory.CreateDirectory(notices);
             const string voice = "Assets/MetaVoiceChat/Runtime";
             File.Copy(Path.Combine(voice, "LICENSE"), Path.Combine(notices, "MetaVoiceChat-LICENSE.txt"), true);
             File.Copy(Path.Combine(voice, "Concentus.2.2.2/LICENSE"), Path.Combine(notices, "Concentus-LICENSE.txt"), true);
-            // Speech recognition: Vosk, its MinGW runtime and the models (Tools/Dependencies/InstallVosk.py).
-            const string speech = "Assets/StreamingAssets/Vosk/NOTICE.txt";
-            if (File.Exists(speech)) File.Copy(speech, Path.Combine(notices, "Vosk-NOTICE.txt"), true);
+            PackageSpeech(data, notices);
             const string photon = "Assets/Photon";
             if (!Directory.Exists(photon)) return;
             foreach (string name in new[] { "libnanosockets_LICENSE.txt", "opus-COPYING", "WebRTC-LICENSE.txt" })
@@ -68,6 +66,31 @@ namespace MeowDeep
                     break;
                 }
             }
+        }
+
+        static void PackageSpeech(string data, string notices)
+        {
+            string speech = Path.Combine(data, "StreamingAssets", "Vosk");
+            if (!Directory.Exists(speech)) return;
+
+            // Unity copies StreamingAssets verbatim, including models from older local installations.
+            foreach (var directory in Directory.GetDirectories(speech))
+            {
+                if (Path.GetFileName(directory).Equals(VoiceLexicon.Russian, System.StringComparison.OrdinalIgnoreCase))
+                    continue;
+                bool link = (File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0;
+                Directory.Delete(directory, !link);
+            }
+            string version = Path.Combine(speech, "VERSION.txt");
+            if (File.Exists(version))
+                File.WriteAllLines(version, System.Array.FindAll(File.ReadAllLines(version),
+                    line => line.StartsWith("vosk-api ", System.StringComparison.Ordinal) ||
+                        line.StartsWith(VoiceLexicon.Russian + " ", System.StringComparison.Ordinal)));
+            string project = Directory.GetParent(Application.dataPath).Parent.FullName;
+            string notice = Path.Combine(project, "Tools", "Dependencies", "Vosk-NOTICE.txt");
+            string shippedNotice = Path.Combine(speech, "NOTICE.txt");
+            if (File.Exists(notice)) File.Copy(notice, shippedNotice, true);
+            if (File.Exists(shippedNotice)) File.Copy(shippedNotice, Path.Combine(notices, "Vosk-NOTICE.txt"), true);
         }
     }
 }

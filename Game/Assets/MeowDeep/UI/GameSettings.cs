@@ -22,7 +22,7 @@ namespace MeowDeep
         // FirstRunSetup.Version once the player has gone through the first-run setup.
         public int setupVersion;
         public int radioMode = 2;
-        public string language = VoiceLexicon.Russian; // Interface language; for now it selects the voice command model.
+        public string language = VoiceLexicon.Russian; // Saved by older builds for the voice command model.
         public bool voiceCommands = true;
         // Unity's microphone name and the WASAPI endpoint ID of the speakers; empty follows Windows.
         public string microphone = "", speakers = "", speakersName = "";
@@ -57,7 +57,7 @@ namespace MeowDeep
 #endif
         static string Filename => Path.Combine(UserData, "settings.json");
         public static Preferences Data => data ?? Load();
-        public static string Language => VoiceLexicon.Resolve(Data.language);
+        public static string Language => VoiceLexicon.Russian;
 
         internal static bool SawBarracksInAnotherRun(string runId) => SawCutsceneInAnotherRun(5, runId);
 
@@ -200,7 +200,7 @@ namespace MeowDeep
                 data.sensitivity = Mathf.Clamp(data.sensitivity, .1f, 3f);
                 data.brightness = Mathf.Clamp(data.brightness, .5f, 1.5f);
                 data.radioMode = Mathf.Clamp(data.radioMode, 0, 2);
-                data.language = VoiceLexicon.Resolve(data.language);
+                data.language = Language;
                 data.microphone = Device(data.microphone);
                 data.speakers = Device(data.speakers);
                 data.speakersName = Device(data.speakersName);

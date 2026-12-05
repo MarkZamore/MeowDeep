@@ -238,9 +238,6 @@ namespace MeowDeep
             name.y += lift;
             Shadowed(number, label, cardNumber, new Color(.96f, .91f, .8f, alpha), alpha);
             Shadowed(name, place, cardName, new Color(.86f, .78f, .62f, alpha), alpha);
-            float width = Mathf.Min(Screen.width * .32f, cardNumber.fontSize * 5f);
-            GUI.color = new Color(.86f, .7f, .45f, alpha * .85f);
-            GUI.DrawTexture(new Rect((Screen.width - width) / 2, middle + cardName.fontSize * .1f, width, 2f), Texture2D.whiteTexture);
         }
 
         static void Shadowed(Rect rect, string text, GUIStyle style, Color color, float alpha)

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using System;
+using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -9,6 +10,29 @@ namespace MeowDeep.Tests
 {
     public sealed class InterfaceAssetsTests
     {
+        [TestCase("en")]
+        [TestCase("kk")]
+        public void OlderVoiceLanguagePreferencesLoadWithTheRussianModel(string language)
+        {
+            string profile = Path.Combine(Application.temporaryCachePath, "VoiceLocale", Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(profile);
+            string path = Path.Combine(profile, "settings.json");
+            try
+            {
+                File.WriteAllText(path, JsonUtility.ToJson(new Preferences { language = language, showFps = true }));
+                GameSettings.UseTestDirectory(profile);
+                Assert.AreEqual(VoiceLexicon.Russian, GameSettings.Language);
+                Assert.AreEqual(VoiceLexicon.Russian, GameSettings.Data.language);
+                Assert.IsTrue(GameSettings.Data.showFps);
+            }
+            finally
+            {
+                GameSettings.UseTestDirectory(null);
+                File.Delete(path);
+                Directory.Delete(profile);
+            }
+        }
+
         [Test]
         public void NamesCountVisibleCharactersAndNormalizeBeforeSaving()
         {

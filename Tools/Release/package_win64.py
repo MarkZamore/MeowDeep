@@ -48,7 +48,7 @@ EXPECTED = ROOT_FILES | {
         "MetaVoiceChat-LICENSE.txt", "Concentus-LICENSE.txt", "libnanosockets_LICENSE.txt",
         "opus-COPYING", "WebRTC-LICENSE.txt", "Vosk-NOTICE.txt"
     )),
-    *(f"{DATA}/StreamingAssets/Vosk/{language}/am/final.mdl" for language in ("ru", "en", "kk")),
+    f"{DATA}/StreamingAssets/Vosk/ru/am/final.mdl",
 }
 
 
@@ -61,7 +61,7 @@ def diagnostics(name):
     )
 
 
-def validate_names(names):
+def validate_names(names, *, russian_only=False):
     if len(names) != len({name.casefold() for name in names}):
         raise ValueError("Duplicate file in release.")
     for name in names:
@@ -75,6 +75,10 @@ def validate_names(names):
         obsolete_steam = "steam" in p.name.casefold() and name not in STEAM_AUDIO_FILES
         if obsolete_steam or p.name.casefold() == "photon3unity3d.dll":
             raise ValueError(f"Obsolete network component in release: {name}")
+        # Keep old prereleases verifiable while requiring new exports to ship one model.
+        vosk = (DATA, "StreamingAssets", "Vosk")
+        if russian_only and p.parts[:3] == vosk and len(p.parts) > 4 and p.parts[3] != "ru":
+            raise ValueError(f"Only the Russian Vosk model is included in new releases: {name}")
     if missing := EXPECTED.difference(names):
         raise ValueError("Missing release files: " + ", ".join(sorted(missing)))
 
@@ -332,12 +336,12 @@ def package(player, target):
     files = {p.relative_to(player).as_posix(): p for p in player.rglob("*") if p.is_file()}
     files.pop(FISHNET_BUILD_MARKER, None)
     files = {name: path for name, path in files.items() if not diagnostics(name)}
-    validate_names(files)
+    validate_names(files, russian_only=True)
     with tempfile.TemporaryDirectory(prefix="meowdeep-release-", dir=target.parent) as scratch:
         work = Path(scratch)
         files[PLAYER] = build_entry(files[PLAYER], work)
         archive = work / "candidate.zip"
-        with ZipFile(archive, "x", compression=ZIP_DEFLATED, compresslevel=5) as bundle:
+        with ZipFile(archive, "x", compression=ZIP_DEFLATED, compresslevel=9) as bundle:
             for name, file in sorted(files.items()):
                 bundle.write(file, name)
         validate_zip(archive, tag)
