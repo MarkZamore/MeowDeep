@@ -94,7 +94,8 @@ namespace MeowDeep.EditorTools
             var receiver = JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab",
                 new Vector3(46.0f, 0f, 15.2f), layout);
             receiver.name = "Final receiver";
-            var glow = receiver.transform.Find("Halo").gameObject;
+            var glow = PrepareOfferingStand(receiver.transform).gameObject;
+            PlaceOfferingPedestal(receiver.transform);
             glow.SetActive(false);
             var panel = Vector3.Lerp(controls[2].transform.position, controls[3].transform.position, .5f);
             receiver.AddComponent<FinalReceiver>().Bind(controls, new Vector3(panel.x - 1.3f, .04f, panel.z), glow, portal);
@@ -111,8 +112,8 @@ namespace MeowDeep.EditorTools
                 new Vector3(47.54f, 2.05f, 16.97f), new Vector3(5.70f, 4.46f, .22f), "Slate");
         }
 
-        static Vector3 ReceiverPoint(Transform layout) =>
-            layout.Find("Receiver/Halo").position + Vector3.up * .06f;
+        static Vector3 ReceiverPoint(Transform stand) =>
+            stand.Find("Halo").position + Vector3.up * .06f;
 
         static void PlaceElevatorReceiver(Transform layout, int floor)
         {
@@ -144,35 +145,44 @@ namespace MeowDeep.EditorTools
                 _ => throw new ArgumentOutOfRangeException(nameof(floor))
             };
             var stand = JamAssets.Place(JamAssets.Fixtures + "/Receiver.prefab", position, layout);
-            if (floor <= 4)
+            var halo = PrepareOfferingStand(stand.transform);
+            var glowRenderer = halo.GetComponent<MeshRenderer>();
+            glowRenderer.enabled = false;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(glowRenderer);
+            if (floor <= 3)
             {
-                foreach (string part in new[] { "Shoe", "Stem", "Plinth" })
-                    HidePanelPart(stand.transform.Find(part).gameObject);
-                var halo = stand.transform.Find("Halo");
-                halo.localPosition = Vector3.up * .94f;
-                halo.GetComponent<MeshRenderer>().enabled = false;
-                PrefabUtility.RecordPrefabInstancePropertyModifications(halo);
-                PrefabUtility.RecordPrefabInstancePropertyModifications(halo.GetComponent<MeshRenderer>());
-                if (floor <= 3)
+                // The lift stand is part of the artist interior. Bind its interaction to the bowl.
+                if (floor == 1)
                 {
-                    // The lift stand is part of the artist interior. Bind its interaction to the bowl.
-                    if (floor == 1)
-                    {
-                        stand.transform.localRotation = Quaternion.Euler(0, 180f, 0);
-                        PrefabUtility.RecordPrefabInstancePropertyModifications(stand.transform);
-                    }
-                    var box = stand.AddComponent<BoxCollider>();
-                    box.center = new Vector3(.075f, .72f, 0);
-                    box.size = new Vector3(1.1835f, 1.4394f, 1.0335f);
-                    return;
+                    stand.transform.localRotation = Quaternion.Euler(0, 180f, 0);
+                    PrefabUtility.RecordPrefabInstancePropertyModifications(stand.transform);
                 }
-                stand.transform.localRotation = Quaternion.Euler(0, 90f, 0);
-                PrefabUtility.RecordPrefabInstancePropertyModifications(stand.transform);
-                var artistStand = JamAssets.Place("Assets/MeowdeepLocations/Models/Interiors/LiftOfferingPedestal.fbx",
-                    Vector3.zero, stand.transform);
-                var shape = artistStand.GetComponentInChildren<MeshFilter>();
-                shape.gameObject.AddComponent<MeshCollider>().sharedMesh = shape.sharedMesh;
+                var box = stand.AddComponent<BoxCollider>();
+                box.center = new Vector3(.075f, .72f, 0);
+                box.size = new Vector3(1.1835f, 1.4394f, 1.0335f);
+                return;
             }
+            stand.transform.localRotation = Quaternion.Euler(0, 90f, 0);
+            PrefabUtility.RecordPrefabInstancePropertyModifications(stand.transform);
+            PlaceOfferingPedestal(stand.transform);
+        }
+
+        static Transform PrepareOfferingStand(Transform stand)
+        {
+            foreach (string part in new[] { "Shoe", "Stem", "Plinth" })
+                HidePanelPart(stand.Find(part).gameObject);
+            var halo = stand.Find("Halo");
+            halo.localPosition = Vector3.up * .94f;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(halo);
+            return halo;
+        }
+
+        static void PlaceOfferingPedestal(Transform stand)
+        {
+            var pedestal = JamAssets.Place("Assets/MeowdeepLocations/Models/Interiors/LiftOfferingPedestal.fbx",
+                Vector3.zero, stand);
+            var shape = pedestal.GetComponentInChildren<MeshFilter>();
+            shape.gameObject.AddComponent<MeshCollider>().sharedMesh = shape.sharedMesh;
         }
 
         static void HidePanelPart(GameObject part)
@@ -202,7 +212,7 @@ namespace MeowDeep.EditorTools
 
                 var scene = EditorSceneManager.OpenScene(JamProject.ScenePath("Floor" + floor), OpenSceneMode.Single);
                 var map = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<WorldMap>()).Single();
-                map.handIn = ReceiverPoint(map.transform.Find("Layout"));
+                map.handIn = ReceiverPoint(map.transform.Find("Layout/Receiver"));
                 EditorUtility.SetDirty(map);
                 if (!EditorSceneManager.SaveScene(scene))
                     throw new InvalidOperationException("Could not save " + scene.path);
@@ -342,8 +352,7 @@ namespace MeowDeep.EditorTools
             map.enemy = map.enemySpawns[0];
             map.patrol = map.enemySpawns;
             map.finalReceiver = layout.GetComponentInChildren<FinalReceiver>();
-            map.handIn = map.finalReceiver ? map.finalReceiver.transform.position + Vector3.up * .85f :
-                ReceiverPoint(layout.transform);
+            map.handIn = ReceiverPoint(map.finalReceiver ? map.finalReceiver.transform : layout.transform.Find("Receiver"));
             var exitAnchor = map.floor == 5 ? map.handIn : At("elevator");
             map.exit = Ground(exitAnchor,4);
             if (map.floor == 5 || !Reachable(map.exit))
