@@ -26,7 +26,7 @@ namespace MeowDeep.EditorTools
         {
             Directory.CreateDirectory(Path.GetDirectoryName(CratePrefab));
             var root = new GameObject("Crate");
-            root.AddComponent<BoxCollider>().size = Vector3.one * CrateSize;
+            root.AddComponent<BoxCollider>().size = new Vector3(1.05f, 1f, 1.05f) * CrateSize;
             var body = root.AddComponent<Rigidbody>();
             body.angularDamping = 1.2f;
             body.interpolation = RigidbodyInterpolation.Interpolate;

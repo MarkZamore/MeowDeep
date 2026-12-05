@@ -30,7 +30,7 @@ namespace MeowDeep
         [SerializeField, Min(1f)] float stiffness = 320f;
         [Tooltip("Доля критического демпфирования пружины.")]
         [SerializeField, Range(0f, 2f)] float damping = .8f;
-        [Tooltip("Пока лапа держит, кот не отходит от точки хвата дальше длины руки. Хват срывается, только если сама точка уехала дальше armLength * stretchLimit от плеча.")]
+        [Tooltip("Пока лапа держит, кот не отходит от точки хвата дальше длины руки. Короткий рывок переносимого груза за пределом armLength * stretchLimit не срывает хват.")]
         [SerializeField, Min(1f)] float stretchLimit = 1.4f;
         [Tooltip("Ближайшее расстояние от глаз, на котором держится предмет, м.")]
         [SerializeField, Min(.1f)] float minHoldDistance = .5f;
@@ -59,6 +59,7 @@ namespace MeowDeep
             public Vector3 normal;    // Outward normal of the gripped face in that frame.
             public int target;
             public FloorDoor door;    // The door whose leaf this paw holds.
+            public float overstretchTime;
 
             public void Clear()
             {
@@ -67,6 +68,7 @@ namespace MeowDeep
                 body = null;
                 target = 0;
                 door = null;
+                overstretchTime = 0f;
             }
         }
 
@@ -84,6 +86,8 @@ namespace MeowDeep
         }
 
         const float FaceSlope = .05f;
+        const float PropGripGrace = .12f;
+        const float PropGripExtraReach = .6f;
 
         static readonly List<ReachArms> all = new List<ReachArms>();
         readonly Dictionary<Rigidbody, Hold> holds = new Dictionary<Rigidbody, Hold>();
@@ -219,6 +223,9 @@ namespace MeowDeep
             actor.leftArm = Step(actor, frame, true, free && input.reachLeft, actor.leftArm, leftGrip, settings, stroke, dt, doorWalk);
             actor.rightArm = Step(actor, frame, false, free && input.reachRight, actor.rightArm, rightGrip, settings, stroke, dt, doorWalk);
             ForgetReleasedHolds();
+            // Resolve both paws first so neither pulls using last step's grip or weight share.
+            Haul(actor, frame, leftGrip, settings);
+            Haul(actor, frame, rightGrip, settings);
             Steady(frame, settings, dt);
             PlaceHitboxes(actor, frame, settings);
         }
@@ -380,12 +387,11 @@ namespace MeowDeep
                 var anchor = grip.body ? grip.body.position + grip.body.rotation * grip.local :
                     grip.frame ? ArmRules.FromFrame(grip.frame, grip.local) : shoulder;
                 // Out of stamina, the paws let their loads go.
-                if (!grip.frame || !grip.frame.gameObject.activeInHierarchy || ArmRules.Overstretched(shoulder, anchor, s) ||
+                if (!grip.frame || !grip.frame.gameObject.activeInHierarchy || GripSlipped(grip, shoulder, anchor, s, dt) ||
                     grip.kind == ArmGrip.Prop && actor.stamina <= 0f)
                     grip.Clear();
                 else
                 {
-                    if (grip.kind == ArmGrip.Prop) Haul(actor, frame, grip, anchor, s);
                     if (grip.door && dt > 0f) grip.door.Drive(anchor, frame.eye, stroke, dt, doorWalk);
                     state.extend = 1f;
                     state.grip = grip.kind;
@@ -404,6 +410,20 @@ namespace MeowDeep
             if (reaching && touched && Take(frame, contact, grip, s, actor.stamina >= ActorTuning.CarryMinStamina))
                 return Step(actor, frame, leftPaw, true, state, grip, s, stroke, 0f, doorWalk);
             return state;
+        }
+
+        bool GripSlipped(Grip grip, Vector3 shoulder, Vector3 anchor, in ArmSettings s, float dt)
+        {
+            if (!ArmRules.Overstretched(shoulder, anchor, s))
+            {
+                grip.overstretchTime = 0f;
+                return false;
+            }
+            if (!grip.body || !holds.TryGetValue(grip.body, out var hold) || hold.jointed) return true;
+            // Let the spring catch a brief kick from the solver, while still releasing a load that moves away.
+            float maximum = s.length * (s.stretchLimit + PropGripExtraReach);
+            grip.overstretchTime += dt;
+            return grip.overstretchTime >= PropGripGrace || (anchor - shoulder).sqrMagnitude > maximum * maximum;
         }
 
         internal static FloorDoor DoorLeaf(Collider shape)
@@ -492,11 +512,11 @@ namespace MeowDeep
         // The pull acts at the gripped point, so a crate swings under the paw. Both paws of one cat on a beam pull
         // its centre of mass to where the hold pose puts it instead: the plank rides level in front of the cat,
         // even when it was taken by one end, and Brake turns it with the view.
-        void Haul(CrewMember actor, in ArmFrame frame, Grip grip, Vector3 anchor, in ArmSettings s)
+        void Haul(CrewMember actor, in ArmFrame frame, Grip grip, in ArmSettings s)
         {
             var body = grip.body;
-            if (body.isKinematic) return;
-            if (!holds.TryGetValue(body, out var hold)) return;
+            if (!body || body.isKinematic || !holds.TryGetValue(body, out var hold)) return;
+            var anchor = body.position + body.rotation * grip.local;
             var turn = Quaternion.Euler(0, frame.yaw, 0) * hold.rotation;
             var target = HoldCentre(body, hold, frame, s) + turn * grip.local;
             if (ArmRules.Carries(hold.beam, Paws(body)))

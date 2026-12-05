@@ -9,7 +9,8 @@ namespace MeowDeep
         public const int Count = 3;
         const float RoamSpeed = 2f, ReturnSpeed = 3.8f, SightingRadius = 1.35f, ReportDistance = .95f;
         const float Retry = .35f, GiveUpAfter = 4f;
-        static readonly int Cover = Physics.DefaultRaycastLayers & ~LayerMask.GetMask("Crew");
+        static readonly int Crew = LayerMask.GetMask("Crew");
+        static readonly int Cover = Physics.DefaultRaycastLayers & ~Crew;
 
         sealed class Scout
         {
@@ -44,6 +45,14 @@ namespace MeowDeep
                 hitbox.height = .40f / scale.y;
                 hitbox.center = Vector3.up * (.17f / scale.y);
                 hitbox.isTrigger = true;
+                // Keep the club hitbox in sight queries and give only player movement a solid body.
+                var collision = new GameObject("Scout body") { layer = LayerMask.NameToLayer("Ignore Raycast") };
+                collision.transform.SetParent(body, false);
+                var solid = collision.AddComponent<CapsuleCollider>();
+                solid.radius = hitbox.radius;
+                solid.height = hitbox.height;
+                solid.center = hitbox.center;
+                solid.excludeLayers = ~Crew;
                 scouts[i] = new Scout { body = body, animator = animator, hitbox = hitbox };
             }
         }
@@ -218,7 +227,7 @@ namespace MeowDeep
             var step = next - origin;
             if (step.sqrMagnitude > .000001f &&
                 Physics.SphereCast(origin + Vector3.up * .17f, .11f, step.normalized, out var hit,
-                    step.magnitude, Cover, QueryTriggerInteraction.Ignore))
+                    step.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 next = origin + step.normalized * Mathf.Max(0f, hit.distance - .01f);
             Move(scout, next, (next - origin).sqrMagnitude > .000001f ? speed == ReturnSpeed ? 2f : 1f : 0f);
         }

@@ -141,7 +141,7 @@ namespace MeowDeep
         public const float ArrivalDistance = .24f;
         public const float SearchTime = 3.5f;
         public const float AttentionLoss = 1.35f;
-        public const float AttackRange = .90f;
+        public const float AttackRange = .945f;
         public const float AttackWindup = .26f;
         public const float AttackDuration = .72f;
         // After a strike the enemy waits this long before the next one. A knocked-down cat is never bitten: the pause
