@@ -52,9 +52,68 @@ namespace MeowDeep
         {
             if (!Playing(state)) return false;
             state.barracksTime = Mathf.Max(0f, state.barracksTime - elapsed);
-            if (state.barracksTime > .001f) return false;
+            bool skipped = CanVote(state) && CountVotes(state) == state.crew.Length;
+            if (!skipped && state.barracksTime > .001f) return false;
+            state.barracksSkipped = skipped;
             state.barracksTime = 0f;
             state.barracksScene = BarracksScene.Seen;
+            state.barracksReturning = state.barracksVotes = Array.Empty<string>();
+            return true;
+        }
+
+        internal static bool KnowsViewer(WorldState state, string id) => Array.IndexOf(state.barracksReturning, id) >= 0;
+        internal static bool HasVote(WorldState state, string id) => Array.IndexOf(state.barracksVotes, id) >= 0;
+
+        internal static bool CanVote(WorldState state)
+        {
+            if (!Playing(state) || state.crew.Length == 0) return false;
+            foreach (var viewer in state.crew)
+                if (!KnowsViewer(state, viewer.id)) return false;
+            return true;
+        }
+
+        internal static int CountVotes(WorldState state)
+        {
+            int count = 0;
+            foreach (var viewer in state.crew)
+                if (HasVote(state, viewer.id)) count++;
+            return count;
+        }
+
+        internal static bool RegisterViewer(WorldState state, string id, bool vote)
+        {
+            if (!Playing(state) || state.Find(id) == null) return false;
+            if (vote)
+            {
+                if (!CanVote(state) || HasVote(state, id)) return false;
+                Append(ref state.barracksVotes, id);
+            }
+            else
+            {
+                if (KnowsViewer(state, id)) return false;
+                Append(ref state.barracksReturning, id);
+            }
+            return true;
+        }
+
+        static void Append(ref string[] viewers, string id)
+        {
+            Array.Resize(ref viewers, viewers.Length + 1);
+            viewers[viewers.Length - 1] = id;
+        }
+
+        internal static void RemoveViewer(WorldState state, string id)
+        {
+            if (KnowsViewer(state, id)) state.barracksReturning = Array.FindAll(state.barracksReturning, item => item != id);
+            if (HasVote(state, id)) state.barracksVotes = Array.FindAll(state.barracksVotes, item => item != id);
+        }
+
+        static bool ValidViewers(string[] viewers)
+        {
+            if (viewers == null || viewers.Length > 6) return false;
+            for (int i = 0; i < viewers.Length; i++)
+                if (string.IsNullOrEmpty(viewers[i]) || viewers[i].Length > 128 ||
+                    Array.IndexOf(viewers, viewers[i]) != i) return false;
             return true;
         }
 
@@ -63,12 +122,19 @@ namespace MeowDeep
             state.barracksScene = BarracksScene.Locked;
             state.barracksTime = 0f;
             state.barracksWitness = "";
+            state.barracksReturning = state.barracksVotes = Array.Empty<string>();
+            state.barracksSkipped = false;
         }
 
         internal static bool Valid(WorldState state)
         {
             if (!float.IsFinite(state.barracksTime) || state.barracksTime < 0f || state.barracksTime > Duration ||
-                state.barracksWitness == null || state.barracksWitness.Length > 128) return false;
+                state.barracksWitness == null || state.barracksWitness.Length > 128 ||
+                !ValidViewers(state.barracksReturning) || !ValidViewers(state.barracksVotes)) return false;
+            if (!Playing(state) && (state.barracksReturning.Length > 0 || state.barracksVotes.Length > 0) ||
+                state.barracksSkipped && state.barracksScene != BarracksScene.Seen) return false;
+            foreach (var voter in state.barracksVotes)
+                if (!KnowsViewer(state, voter)) return false;
             return state.barracksScene switch
             {
                 BarracksScene.Locked => state.barracksTime == 0f && state.barracksWitness.Length == 0,
@@ -107,6 +173,12 @@ namespace MeowDeep
 
     public sealed partial class Expedition
     {
+        internal void BarracksViewer(string id, bool vote)
+        {
+            if (IsHost && RadioLink.CanAdvance && BarracksFinale.RegisterViewer(State, id, vote))
+                BroadcastSoon();
+        }
+
         bool SimulateBarracksScreen(WorldMap map, float dt)
         {
             if (!BarracksFinale.Playing(State)) return false;

@@ -24,6 +24,7 @@ namespace MeowDeep
         public string microphone = "", speakers = "", speakersName = "";
         public string[] bindings;
         public int controlsVersion; // CrewControls.Version of the saved bindings; 0 in files from before it existed.
+        public string barracksFirstRun = "", barracksSecondRun = "";
     }
 
     public static class GameSettings
@@ -52,6 +53,31 @@ namespace MeowDeep
         static string Filename => Path.Combine(UserData, "settings.json");
         public static Preferences Data => data ?? Load();
         public static string Language => VoiceLexicon.Resolve(Data.language);
+
+        internal static bool SawBarracksInAnotherRun(string runId) =>
+            Guid.TryParseExact(runId, "N", out _) &&
+            (DifferentRun(Data.barracksFirstRun, runId) || DifferentRun(Data.barracksSecondRun, runId));
+
+        static bool DifferentRun(string watched, string current) =>
+            watched != current && Guid.TryParseExact(watched, "N", out _);
+
+        internal static void RememberBarracksViewing(string runId)
+        {
+            if (!Guid.TryParseExact(runId, "N", out _)) return;
+            var prefs = Data;
+            if (prefs.barracksFirstRun == runId || prefs.barracksSecondRun == runId ||
+                Guid.TryParseExact(prefs.barracksSecondRun, "N", out _)) return;
+            string previousFirst = prefs.barracksFirstRun, previousSecond = prefs.barracksSecondRun;
+            if (Guid.TryParseExact(prefs.barracksFirstRun, "N", out _)) prefs.barracksSecondRun = runId;
+            else prefs.barracksFirstRun = runId;
+            try { Save(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                prefs.barracksFirstRun = previousFirst;
+                prefs.barracksSecondRun = previousSecond;
+                Debug.LogWarning("Не удалось сохранить просмотр катсцены Казарм. " + error.Message);
+            }
+        }
 
         public static bool TryPlayerName(string raw, out string name)
         {

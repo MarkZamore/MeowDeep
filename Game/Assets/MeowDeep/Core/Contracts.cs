@@ -283,6 +283,8 @@ namespace MeowDeep
         public BarracksScene barracksScene;
         public string barracksWitness = "";
         public float barracksTime;
+        public string[] barracksReturning = Array.Empty<string>(), barracksVotes = Array.Empty<string>();
+        public bool barracksSkipped;
         public int keyChests, openDoors, reversedDoors;
         // Door leaves by FloorDoor.index: the angle as a share of the authored open turn, signed by the side it is open
         // to, and the doors broken off their hinges with the poses of their leaves. openDoors and reversedDoors follow

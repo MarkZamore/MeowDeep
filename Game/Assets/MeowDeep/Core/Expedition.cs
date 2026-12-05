@@ -200,6 +200,7 @@ namespace MeowDeep
             var crew = new List<CrewMember>(State.crew);
             crew.RemoveAll(actor => actor.id == id);
             State.crew = crew.ToArray();
+            BarracksFinale.RemoveViewer(State, id);
             controls.Remove(id);
             if (State.phase == "Dungeon" && !waitingForMap && !State.transitioning)
             {

@@ -37,6 +37,8 @@ namespace MeowDeep.Acceptance
             public bool finalArtifactTaken;
             public string navigationThought, barracksThought, barracksWitness;
             public int barracksScene;
+            public int barracksVotes;
+            public bool barracksCanVote, barracksSkipped;
             public float barracksDoor;
             public long barracksVideoFrame;
             public float navigationCharge;
@@ -297,6 +299,10 @@ namespace MeowDeep.Acceptance
                     witness.grounded = true;
                     session.BroadcastSoon();
                     break;
+                case "barracks-prior-viewing":
+                    GameSettings.RememberBarracksViewing(Guid.NewGuid().ToString("N"));
+                    break;
+                case "barracks-vote": Tap(Key.Escape); break;
                 case "touch-rat":
                     RequireHost();
                     var king = session.State.watchers.Single(e => e.kind == EnemyKind.RatKing);
@@ -437,6 +443,8 @@ namespace MeowDeep.Acceptance
                 barracksThought=GameScreen.BarracksSubtitle, barracksScene=(int)state.barracksScene,
                 barracksWitness=state.barracksWitness, barracksDoor=barracksDoor ? barracksDoor.Angle : 0f,
                 barracksVideoFrame=film ? film.frame : -1,
+                barracksVotes=BarracksFinale.CountVotes(state), barracksCanVote=BarracksFinale.CanVote(state),
+                barracksSkipped=state.barracksSkipped,
                 host=game.IsHost,solo=game.IsSolo,connected=RadioLink.IsConnected,busy=RadioLink.Busy,test=state.test,
                 status=RadioLink.Status,message=game.Message,error=error,movingMap=state.transitioning,cinema=ScreenCinema.BlocksInput,
                 transport=net && net.TransportManager.Transport ? net.TransportManager.Transport.GetType().Name :

@@ -26,7 +26,7 @@ namespace MeowDeep.EditorTools
         const string King = "Assets/MeowdeepEnemies/Resources/EnemyArt/Enemy_king_rat.prefab";
         const string Model = "Assets/MeowdeepEnemies/king_rat/king_rat.fbx";
         const int Width = 1920, Height = 1080, Rate = 30;
-        static string Checks => Path.GetFullPath("../Build/Checks/RatKing");
+        static string Checks => Path.GetFullPath("../Build/Checks/RatKing-v2");
 
         [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern IntPtr LoadLibrary(string path);
@@ -178,6 +178,12 @@ namespace MeowDeep.EditorTools
             Directory.CreateDirectory(Checks);
             var scene = OpenOrCreate();
             var shot = scene.GetRootGameObjects().Select(root => root.GetComponent<RatKingShot>()).Single(set => set);
+            if (movie)
+            {
+                shot.FrameView(0f);
+                EditorSceneManager.MarkSceneDirty(scene);
+                if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save the recorded camera framing.");
+            }
             var director = shot.GetComponent<PlayableDirector>();
             var target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
             var pixels = new Texture2D(Width, Height, TextureFormat.RGBA32, false);
@@ -203,7 +209,27 @@ namespace MeowDeep.EditorTools
                 }
                 if (!movie)
                 {
-                    foreach (float time in new[] { .2f, 2.6f, 5.8f, 8.2f, 10.4f, 12.5f, 19.4f, 21.65f, 23.4f })
+                    var foot = shot.model.GetComponentsInChildren<Transform>(true).Single(bone => bone.name == "DEF-foot.L");
+                    shot.Sample(2.06f);
+                    var firstFoot = shot.king.InverseTransformPoint(foot.position);
+                    var cameraPosition = shot.cameraView.transform.position;
+                    var cameraRotation = shot.cameraView.transform.rotation;
+                    shot.Sample(2.34f);
+                    float stride = Vector3.Distance(firstFoot, shot.king.InverseTransformPoint(foot.position));
+                    var skin = shot.model.GetComponentInChildren<SkinnedMeshRenderer>();
+                    var baked = skin.transform.Find("Sampled skin").GetComponent<MeshFilter>().sharedMesh;
+                    float meshScale = baked.bounds.size.magnitude / skin.sharedMesh.bounds.size.magnitude;
+                    shot.Sample(12.02f);
+                    float level = shot.head.position.y;
+                    shot.Sample(13.04f);
+                    float bow = level - shot.head.position.y;
+                    if (stride < .035f || bow < .055f || meshScale is < .65f or > 1.5f ||
+                        shot.cameraView.transform.position != cameraPosition ||
+                        Quaternion.Angle(shot.cameraView.transform.rotation, cameraRotation) > .01f)
+                        throw new InvalidOperationException($"Invalid shot. Stride {stride:F3}, bow {bow:F3}, mesh scale {meshScale:F2}.");
+                    Debug.Log($"Rat King pose validation: stride {stride:F3} m, bow {bow:F3} m, mesh scale {meshScale:F2}, camera fixed.");
+                    foreach (float time in new[] { .2f, 2.06f, 2.34f, 4.52f, 6.51f, 8.55f, 10.2f, 12.02f, 13.04f,
+                        15.57f, 18.3f, 21.05f, 22.5f, 23.4f })
                     {
                         Frame(time);
                         File.WriteAllBytes(Path.Combine(Checks, $"frame-{Mathf.RoundToInt(time * 100):0000}.png"),

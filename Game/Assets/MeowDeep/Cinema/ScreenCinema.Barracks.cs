@@ -1,6 +1,7 @@
 
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.Video;
 
@@ -9,8 +10,12 @@ namespace MeowDeep
     public sealed partial class ScreenCinema
     {
         VideoPlayer barracksVideo;
+        GUIStyle barracksSkipStyle;
         bool barracksRequested, barracksFailed, barracksStarted;
-        double barracksCorrection;
+        bool barracksWantsSkip, barracksNearEnd;
+        string barracksWatchedRun;
+        int barracksWatchedEpoch;
+        double barracksCorrection, barracksNextReport;
 
         void UpdateBarracks()
         {
@@ -19,10 +24,17 @@ namespace MeowDeep
                 SceneManager.GetActiveScene().name != state.scene ||
                 state.barracksScene is BarracksScene.Locked or BarracksScene.Seen)
             {
-                if (barracksRequested) ReleaseBarracks();
+                if (barracksRequested)
+                {
+                    if (state?.barracksScene == BarracksScene.Seen && !state.barracksSkipped && !barracksFailed &&
+                        barracksNearEnd && barracksWatchedRun == state.runId && barracksWatchedEpoch == state.sceneEpoch)
+                        GameSettings.RememberBarracksViewing(state.runId);
+                    ReleaseBarracks();
+                }
                 return;
             }
 
+            if (BarracksFinale.Playing(state)) UpdateBarracksVote(state);
             if (!barracksRequested)
             {
                 barracksRequested = true;
@@ -61,6 +73,35 @@ namespace MeowDeep
                 barracksCorrection = now + .85;
             }
             if (!barracksVideo.isPlaying && state.barracksTime > .15f) barracksVideo.Play();
+            if (barracksStarted && barracksVideo.texture && barracksVideo.frame >= 0 && barracksVideo.frameRate > 0)
+            {
+                double shown = barracksVideo.frame / barracksVideo.frameRate;
+                if (elapsed <= 1 && shown <= 1)
+                {
+                    barracksWatchedRun = state.runId;
+                    barracksWatchedEpoch = state.sceneEpoch;
+                }
+                if (shown >= BarracksFinale.Duration - .8f) barracksNearEnd = true;
+            }
+        }
+
+        void UpdateBarracksVote(WorldState state)
+        {
+            if (!RadioLink.CanAdvance || !GameSettings.SawBarracksInAnotherRun(state.runId)) return;
+            if (BarracksFinale.CanVote(state) && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            {
+                barracksWantsSkip = true;
+                consumedFrame = Time.frameCount;
+                barracksNextReport = 0;
+            }
+            double now = Time.unscaledTimeAsDouble;
+            if (now < barracksNextReport) return;
+            string id = Expedition.I.LocalId;
+            if (!BarracksFinale.KnowsViewer(state, id)) RadioLink.SendBarracksViewer(false);
+            else if (barracksWantsSkip && BarracksFinale.CanVote(state) && !BarracksFinale.HasVote(state, id))
+                RadioLink.SendBarracksViewer(true);
+            else return;
+            barracksNextReport = now + .45;
         }
 
         void BarracksVideoError(VideoPlayer source, string message)
@@ -87,6 +128,24 @@ namespace MeowDeep
                 GUI.color = new Color(1f, 1f, 1f, fade);
                 GUI.DrawTexture(screen, barracksVideo.texture, ScaleMode.ScaleToFit);
             }
+            if (BarracksFinale.CanVote(state) && GameSettings.SawBarracksInAnotherRun(state.runId))
+            {
+                barracksSkipStyle ??= new GUIStyle(GUI.skin.label)
+                {
+                    alignment = TextAnchor.MiddleRight, wordWrap = false, font = GameTypography.Font
+                };
+                barracksSkipStyle.fontSize = Mathf.Max(14, Screen.height / 42);
+                barracksSkipStyle.normal.textColor = Color.white;
+                int pad = barracksSkipStyle.fontSize;
+                string action = BarracksFinale.HasVote(state, Expedition.I.LocalId)
+                    ? "Голос учтён" : "Esc — пропустить";
+                string label = $"{action} ({BarracksFinale.CountVotes(state)}/{state.crew.Length})";
+                float width = barracksSkipStyle.CalcSize(new GUIContent(label)).x + pad;
+                var box = new Rect(screen.width - pad - width, pad, width, pad * 1.9f);
+                GUI.color = new Color(0f, 0f, 0f, .72f);
+                GUI.DrawTexture(box, Texture2D.whiteTexture);
+                DrawStoryLabel(new Rect(box.x, box.y, box.width - pad * .45f, box.height), label, barracksSkipStyle);
+            }
             GUI.depth = depth;
             GUI.color = tint;
             return true;
@@ -102,7 +161,9 @@ namespace MeowDeep
             }
             barracksVideo = null;
             barracksRequested = barracksStarted = barracksFailed = false;
-            barracksCorrection = 0;
+            barracksWantsSkip = barracksNearEnd = false;
+            barracksWatchedRun = null;
+            barracksCorrection = barracksNextReport = 0;
         }
     }
 }
