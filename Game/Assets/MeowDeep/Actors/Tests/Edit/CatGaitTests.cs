@@ -80,13 +80,13 @@ namespace MeowDeep.Tests
         [Test]
         public void RestartAtTheEndOfSwingUsesOnlyTheNewDistance()
         {
-            Tick(Vector3.forward * .087f, 0, 1f / 60);
+            Tick(Vector3.forward * (CatGait.WalkStep * .5f - .003f), 0, 1f / 60);
             float paused = gait.ClipPhase;
             for (int i = 0; i < 60; i++) Tick(Vector3.zero, 0, 1f / 60);
             var left = rig.left.foot.position;
             var right = rig.right.foot.position;
             Tick(Vector3.forward * .002f, 0, 1f / 60);
-            Assert.That(gait.ClipPhase, Is.EqualTo(paused + .002f / .36f).Within(.0001f));
+            Assert.That(gait.ClipPhase, Is.EqualTo(paused + .002f / (2f * CatGait.WalkStep)).Within(.0001f));
             Assert.That(Vector3.Distance(left, rig.left.foot.position), Is.LessThan(.015f));
             Assert.That(Vector3.Distance(right, rig.right.foot.position), Is.LessThan(.015f));
         }
@@ -123,6 +123,45 @@ namespace MeowDeep.Tests
             float stopped = gait.ClipPhase;
             for (int i = 0; i < 60; i++) Tick(Vector3.zero, 0, 1f / 60, sprint, crouch);
             Assert.AreEqual(stopped, gait.ClipPhase, "Settling at rest must not advance the clip.");
+        }
+
+        [TestCase(false, false, .42f)]
+        [TestCase(true, false, .52f)]
+        [TestCase(false, true, .28f)]
+        public void FeetArmsAndTailShareOneLongerCycle(bool sprint, bool crouch, float step)
+        {
+            var tail = rig.hips.GetComponentsInChildren<Transform>().First(t => t.name == "Tail.04");
+            var clip = crouch ? crouchWalk : sprint ? run : walk;
+            float phase = gait.ClipPhase;
+            float maxTailAngle = 0, maxShoulderAngle = 0, maxShoulderAccent = 0, maxTailAccent = 0;
+            var tailRoot = rig.hips.GetComponentsInChildren<Transform>().First(t => t.name == "Tail.01");
+            Quaternion initialTail = tail.localRotation, initialShoulder = rig.left.upperArm.localRotation;
+            int footfalls = 0;
+            for (int i = 0; i < 64; i++)
+            {
+                var support = Support;
+                Tick(Vector3.forward * (2 * step / 64), 0, 1f / 60, sprint, crouch);
+                if (Support != support) footfalls++;
+                float expected = Mathf.Repeat(phase + (i + 1) / 64f, 1f);
+                Assert.Less(Mathf.Abs(Mathf.DeltaAngle(expected * 360, gait.ClipPhase * 360)), .02f);
+                var shoulderPose = rig.left.upperArm.localRotation;
+                var tailPose = tail.localRotation;
+                clip.SampleAnimation(animator.gameObject, clip.length * expected);
+                Assert.Less(Quaternion.Angle(shoulderPose, rig.left.upperArm.localRotation), .08f);
+                Assert.Less(Quaternion.Angle(tailPose, tail.localRotation), .08f);
+                var tailBase = tailRoot.localRotation;
+                gait.WidenSwing(true);
+                maxShoulderAccent = Mathf.Max(maxShoulderAccent, Quaternion.Angle(shoulderPose, rig.left.upperArm.localRotation));
+                maxTailAccent = Mathf.Max(maxTailAccent, Quaternion.Angle(tailBase, tailRoot.localRotation));
+                if (i == 0) { initialTail = tailPose; initialShoulder = shoulderPose; }
+                maxShoulderAngle = Mathf.Max(maxShoulderAngle, Quaternion.Angle(initialShoulder, shoulderPose));
+                maxTailAngle = Mathf.Max(maxTailAngle, Quaternion.Angle(initialTail, tailPose));
+            }
+            Assert.AreEqual(2, footfalls);
+            Assert.Greater(maxShoulderAngle, 3f);
+            Assert.Greater(maxTailAngle, 1f);
+            Assert.That(maxShoulderAccent, Is.InRange(1f, 11.1f));
+            Assert.That(maxTailAccent, Is.InRange(.5f, 6.1f));
         }
 
         [TestCase(30)]

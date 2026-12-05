@@ -466,7 +466,11 @@ namespace MeowDeep
                     else animator.CrossFadeInFixedTime(hash, .10f);
                 }
                 lastAnimation = hash;
-                if (plantFeet) animator.Update(0f);
+                if (plantFeet)
+                {
+                    animator.Update(0f);
+                    gait.WidenSwing(actor.held <= 0);
+                }
             }
             if (head && animator) head.localRotation = headRest * Quaternion.AngleAxis(DrawnPose.pitch * .37f, Vector3.right);
             Pose(actor);
