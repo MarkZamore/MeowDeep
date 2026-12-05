@@ -263,31 +263,24 @@ namespace MeowDeep.Tests
         }
 
         [Test]
-        public void RatContactTracksTheOffenderBeyondSightUntilRecognizedAgain()
+        public void TheKingInvestigatesTheReportedPositionAfterTheScoutHasReturned()
         {
             var brain = Add(EnemyKind.RatKing);
-            var follower = brain.Capture().ratPositions[2];
-            var actor = new CrewMember { id = "intruder", position = follower };
+            var initial = brain.Capture();
+            var witness = brain.transform.position + Vector3.right * 3f;
+            initial.ratPositions[2] = witness;
+            brain.Restore(initial);
+            brain.Hear(brain.transform.position, 4f, false);
+            var actor = new CrewMember { id = "intruder", position = witness };
             var state = new WorldState { crew = new[] { actor } };
             brain.Step(state, .02f);
-            Assert.AreEqual(actor.id, brain.Capture().markedPlayer);
-            actor.position = Field + Vector3.right * 16f;
-            brain.Step(state, .02f);
-            var saved = brain.Capture();
-            Assert.AreEqual("Chase", saved.mode);
-            Assert.AreEqual(actor.id, saved.victim);
-            Assert.AreEqual(actor.position, saved.clue);
-
-            actor.position = brain.transform.position + brain.transform.forward * 3f;
-            for (int i = 0; i < 12; ++i)
-            {
-                actor.position = brain.transform.position + brain.transform.forward * 3f;
-                brain.Step(state, .1f);
-            }
+            Assert.AreEqual(actor.id, brain.Capture().ratScouts[2].witness);
             Assert.That(brain.Capture().markedPlayer, Is.Empty);
-            state.crew = System.Array.Empty<CrewMember>();
-            brain.Step(state, .02f);
-            Assert.AreEqual("Investigate", brain.Mode);
+            actor.position = Field + Vector3.right * 16f;
+            for (int i = 0; i < 100 && string.IsNullOrEmpty(brain.Capture().markedPlayer); i++) brain.Step(state, .04f);
+            var saved = brain.Capture();
+            Assert.AreEqual(actor.id, saved.markedPlayer);
+            Assert.AreEqual(witness, saved.clue, "The king checks the point the rat saw.");
         }
 
         // Runs a cat straight away from the enemy at `speed` and returns the seconds until the enemy strikes, or
@@ -398,23 +391,6 @@ namespace MeowDeep.Tests
             Assert.AreEqual("Patrol", brain.Mode);
             brain.Hear(Field + Vector3.left * 9f, 30f, false);
             Assert.AreEqual("Investigate", brain.Mode);
-        }
-
-        [Test]
-        public void TheKingForgetsARatReportAfterItsMarkTime()
-        {
-            var brain = Add(EnemyKind.RatKing);
-            var follower = brain.Capture().ratPositions[2];
-            var actor = new CrewMember { id = "intruder", position = follower };
-            var state = new WorldState { crew = new[] { actor } };
-            brain.Step(state, .02f);
-            Assert.AreEqual(actor.id, brain.Capture().markedPlayer);
-            // Out of sight and out of the rats' reach.
-            actor.position = Field + Vector3.right * 40f + Vector3.up * 30f;
-            for (float time = 0f; time < ActorTuning.KingMarkTime - 1f; time += .1f) brain.Step(state, .1f);
-            Assert.AreEqual(actor.id, brain.Capture().markedPlayer);
-            for (float time = 0f; time < 1.5f; time += .1f) brain.Step(state, .1f);
-            Assert.IsEmpty(brain.Capture().markedPlayer);
         }
 
         [Test]

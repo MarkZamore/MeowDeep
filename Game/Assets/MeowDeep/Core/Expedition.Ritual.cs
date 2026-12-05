@@ -3,15 +3,14 @@ using UnityEngine;
 namespace MeowDeep
 {
     // The altar ritual of the fifth floor on the host. Any living cat in the altar hall answers it: by voice, which
-    // reaches the host as a command in PilotInput, or with a chat line of one word. The speech test room has the same
-    // altar for practice.
+    // reaches the host as a command in PilotInput, or with a chat line of one word.
     public sealed partial class Expedition
     {
         static int RollRitualWord(int count) => Random.Range(0, count);
 
         internal void HearRitual(CrewMember actor, VoiceCommand command)
         {
-            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || State.phase != "Dungeon" && !RitualRules.Practice(State) ||
+            if (!IsHost || !RadioLink.CanAdvance || State.transitioning || State.phase != "Dungeon" ||
                 actor == null || actor.hp <= 0 || !VoiceLexicon.IsRitual(command) || !InScene) return;
             var map = WorldMap.Current;
             if (!RitualRules.Hears(actor.position, Home(map, 6))) return;

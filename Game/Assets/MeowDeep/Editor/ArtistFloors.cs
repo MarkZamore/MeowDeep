@@ -38,7 +38,7 @@ namespace MeowDeep.EditorTools
                             var station = StationAt(a, gate ? StationKind.Gate : StationKind.Door, gate ? 0 : door++);
                             var leaf = a.gameObject.AddComponent<FloorDoor>();
                             leaf.gate = gate;
-                            leaf.index = station.index;
+                            leaf.index = gate ? FloorDoor.GateDoorIndex : station.index;
                             leaf.motion = a.GetComponentInChildren<LocationMotion>();
                             leaf.leaf = a.GetComponentInChildren<Collider>();
                             foreach (var obstacle in a.GetComponentsInChildren<NavMeshObstacle>())

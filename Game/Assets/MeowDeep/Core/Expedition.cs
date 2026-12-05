@@ -171,6 +171,7 @@ namespace MeowDeep
                 newcomer.ImportCoins(coins, coinRevision);
                 var crew = new List<CrewMember>(State.crew) { newcomer };
                 State.crew = crew.ToArray();
+                if (newcomer.hp <= 0 && newcomer.participated) ScheduleRebirth(newcomer);
                 if (newcomer.hp > 0) State.defeatRemaining = -1;
                 reason = "";
                 BroadcastSoon();
@@ -346,7 +347,7 @@ namespace MeowDeep
             State.enemyYaw = 90;
             State.enemyMode = State.floor == 0 ? "" : "Patrol";
             EncounterDirector.For(map)?.FillRoster(State);
-            ChestRules.Layout(State, map.chests.Length);
+            ChestRules.Layout(State, map);
             CreateItems(map);
             RestoreIncubator(map);
             State.props = PhysicsProp.Collect(map.gameObject.scene);
@@ -579,7 +580,6 @@ namespace MeowDeep
             }
             if (State.phase == "Dungeon") CheckExit();
             if (!State.transitioning) EncounterDirector.For(map)?.Tick(this, dt);
-            if (!State.transitioning && State.phase == VoiceRoom.Phase) VoiceRoom.Tick(this, dt);
         }
 
         void LateUpdate()

@@ -93,6 +93,7 @@ namespace MeowDeep.Tests
             float speed = ActorTuning.Enemy(kind).patrol;
             var trail = new List<Vector3>();
             var stalls = new List<Vector3>();
+            var rubs = new Dictionary<Vector2Int, float>();
             int stalled = 0;
             for (float time = 0f; time < Simulated; time += Step)
             {
@@ -123,7 +124,12 @@ namespace MeowDeep.Tests
                 if (state.mode == "Patrol" && state.pause <= 0f)
                 {
                     moving += Step;
-                    if (moved < speed * Step * .25f) rubbing += Step;
+                    if (moved < speed * Step * .25f)
+                    {
+                        rubbing += Step;
+                        var spot = new Vector2Int(Mathf.FloorToInt(here.x / 2f), Mathf.FloorToInt(here.z / 2f));
+                        rubs[spot] = rubs.TryGetValue(spot, out float rubbed) ? rubbed + Step : Step;
+                    }
                 }
             }
             float busiest = cells.Values.Max() / Simulated;
@@ -135,6 +141,14 @@ namespace MeowDeep.Tests
             Object.Destroy(body);
             for (int i = 0; i < points.Length; i++)
                 if (!reached.Contains(i)) log.AppendLine($"  never reached point {i} {V(points[i])}");
+            // Where the walking enemy made no headway, and the door there, if any.
+            foreach (var rub in rubs.OrderByDescending(pair => pair.Value).Take(6))
+            {
+                var spot = new Vector3(rub.Key.x * 2f + 1f, points[0].y, rub.Key.y * 2f + 1f);
+                var door = FloorDoor.Nearest(map.gameObject.scene, spot, 3f);
+                log.AppendLine(string.Format(CultureInfo.InvariantCulture, "  rubbed {0:0.0} s near {1}{2}", rub.Value, V(spot),
+                    door ? $" by door {door.name}{(door.gate ? " (gate)" : "")}" : ""));
+            }
             Draw(map, floor, points, trail, stalls);
             Directory.CreateDirectory(Path.GetDirectoryName(Report));
             File.AppendAllText(Report, log.ToString());

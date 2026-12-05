@@ -7,7 +7,6 @@ namespace MeowDeep
     // the start word. Then it shows one of ten words at a time in a random order; three words named in a row bring the
     // last artifact onto the central pedestal. A wrong or stumbled word starts the row again with a new word, as many
     // times as it takes. Every player can answer, by voice or in the text chat; the host judges.
-    // The speech test room has a practice altar: always awake, with no artifact to bring, and ready to begin again.
     public static class RitualRules
     {
         public const int Idle = 0, Chanting = 1, Done = 2;
@@ -19,11 +18,8 @@ namespace MeowDeep
 
         public enum Answer { Ignored, Began, Correct, Missed, Completed }
 
-        // All five artifacts sit in the altar, or this is the practice altar of the speech test room.
         public static bool Awake(WorldState world) =>
-            world != null && (Practice(world) || world.floor == 5 && world.sockets == 31 && world.fusedParts == 31);
-
-        public static bool Practice(WorldState world) => world != null && world.phase == VoiceRoom.Phase;
+            world != null && world.floor == 5 && world.sockets == 31 && world.fusedParts == 31;
 
         public static bool Hears(Vector3 speaker, Vector3 altar)
         {
@@ -32,11 +28,10 @@ namespace MeowDeep
         }
 
         // The start word: the altar shows its first word. Said during the ritual it is just another wrong word.
-        // The practice altar begins again after it is done.
         public static Answer Begin(WorldState world, Func<int, int> roll)
         {
             if (world != null && world.ritual == Chanting) return Hear(world, Stumble, roll);
-            if (!Awake(world) || world.ritual == Done && !Practice(world)) return Answer.Ignored;
+            if (!Awake(world) || world.ritual == Done) return Answer.Ignored;
             world.ritual = Chanting;
             world.ritualCount = world.ritualShown = 0;
             Show(world, roll, -1);
@@ -110,6 +105,6 @@ namespace MeowDeep
         internal static bool Valid(WorldState world) =>
             world.ritual is >= Idle and <= Done && world.ritualWord is >= 0 and < WordCount &&
             world.ritualCount is >= 0 and <= Needed && (world.ritualShown & ~((1 << WordCount) - 1)) == 0 &&
-            world.ritualPulse >= 0 && world.ritualMisses >= 0 && (world.ritual == Idle || world.floor == 5 || Practice(world));
+            world.ritualPulse >= 0 && world.ritualMisses >= 0 && (world.ritual == Idle || world.floor == 5);
     }
 }

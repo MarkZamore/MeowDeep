@@ -154,8 +154,7 @@ namespace MeowDeep
                 try
                 {
                     var first = Disk.Read(1);
-                    if (first.status == SlotCondition.Empty && Disk.Read(2).status == SlotCondition.Empty &&
-                        Disk.Read(3).status == SlotCondition.Empty)
+                    if (first.Available && Disk.Read(2).Available && Disk.Read(3).Available)
                         return ApplySelection(first, 1, false, false, null, true);
                 }
                 catch (Exception error) when (StorageFailure(error))
@@ -189,7 +188,7 @@ namespace MeowDeep
                     Message = "Этот забег нельзя продолжить.";
                     return false;
                 }
-                if (!resume && current.status != SlotCondition.Empty && !replace)
+                if (!resume && !current.Available && !replace)
                 {
                     Message = "Подтвердите замену сохранения.";
                     return false;
@@ -358,7 +357,7 @@ namespace MeowDeep
             }
         }
 
-        // A solo cat that paid the incubator is not out of the run while it waits to come back.
+        // A cat waiting at a paid incubator is still in the run.
         bool NoSurvivors() => Array.TrueForAll(State.crew, member => member.hp == 0 && member.rebirthIn <= 0);
 
         internal void FallIntoPit(CrewMember actor, Vector3 safeFeet)
@@ -386,8 +385,7 @@ namespace MeowDeep
                 if (item.id > lastLoot) ReturnFromPit(item, safeFeet);
             RemoveSouls(actor.id);
             actor.hp = 0;
-            actor.rebirthPaid = false;
-            actor.rebirthIn = 0;
+            ScheduleRebirth(actor);
             controls.Remove(actor.id);
             ActorStage.Body(actor)?.StartDeath(actor, Vector3.zero);
             if (NoSurvivors()) BeginDefeat();
@@ -511,6 +509,8 @@ namespace MeowDeep
             {
                 try
                 {
+                    bookmark.incubatorActive = true;
+                    bookmark.soloIncubatorEntry = JsonUtility.ToJson(bookmark);
                     if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, bookmark);
                     RestoreFloorEntry(bookmark);
                     return;

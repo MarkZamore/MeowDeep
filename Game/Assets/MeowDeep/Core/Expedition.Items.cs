@@ -344,13 +344,11 @@ namespace MeowDeep
             BroadcastSoon();
         }
 
-        // E at the gate: the cat puts in the keys it carries, and the gate opens once both are in.
         void UseGate(CrewMember actor, Station target)
         {
-            bool changed = KeyRules.Insert(State, actor) > 0;
-            if (changed) Soundscape.Pickup(target.transform.position);
-            if (KeyRules.Unlocked(State) && !State.gateOpen) State.gateOpen = changed = true;
-            if (changed) BroadcastSoon();
+            if (KeyRules.Unlocked(State) || KeyRules.Insert(State, actor) == 0) return;
+            Soundscape.Pickup(target.transform.position);
+            BroadcastSoon();
         }
 
         // The host sends a lost item back: an artifact to its cradle, a soul to the body it came from,
@@ -438,14 +436,6 @@ namespace MeowDeep
                 return;
             }
             // Doors are not used with the key: the paws push and pull their leaves (ReachArms).
-            if (State.phase == VoiceRoom.Phase && target.kind == StationKind.Gate)
-            {
-                // The test room has no keys: the gate obeys the same words as by voice.
-                if (target.GetComponent<FloorDoor>() is FloorDoor fixture)
-                    fixture.Obey(State, State.gateOpen ? VoiceCommand.Lower : VoiceCommand.Raise, actor);
-                BroadcastSoon();
-                return;
-            }
             if (State.phase != "Dungeon") return;
             switch (target.kind)
             {

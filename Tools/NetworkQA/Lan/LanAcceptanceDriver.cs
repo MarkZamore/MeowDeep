@@ -32,7 +32,8 @@ namespace MeowDeep.Acceptance
             public Relic[] relics;
             public WatcherState[] enemies;
             public int openedChests, mimicChestIndex, keyChests, openDoors;
-            public bool gateOpen;
+            public bool gateOpen, incubatorActive;
+            public Vector3 incubatorPoint;
             public bool finalArtifactTaken;
             public string navigationThought, barracksThought, barracksWitness;
             public int barracksScene;
@@ -96,20 +97,21 @@ namespace MeowDeep.Acceptance
             mouse=InputSystem.AddDevice<Mouse>();
         }
 
-        // Give the real rat contact a full physics tick. Then move the marked QA actor
-        // to a remote room so the cloud checkpoint can capture the long-distance hunt.
+        // Move the witness away after a scout has recorded the sighting, before it delivers its report.
         void FixedUpdate()
         {
             var session = Expedition.I;
             if (string.IsNullOrEmpty(touchedRatPlayer) || !session || !session.IsHost) return;
             var king = Array.Find(session.State.watchers, enemy => enemy.kind == EnemyKind.RatKing);
-            if (king?.markedPlayer != touchedRatPlayer) return;
+            if (king?.ratScouts?.Any(scout => scout.witness == touchedRatPlayer) != true) return;
             var target = session.State.Find(touchedRatPlayer);
-            if (target != null && Vector3.Distance(target.position, king.position) < 14f)
+            if (target != null)
             {
-                target.position = WorldMap.Current.patrol.OrderByDescending(p => (p - king.position).sqrMagnitude).First();
+                var sighting = target.position;
+                target.position = WorldMap.Current.patrol.OrderByDescending(p => (p - sighting).sqrMagnitude).First();
                 target.velocity = Vector3.zero;
             }
+            touchedRatPlayer = null;
         }
 
         void Update()
@@ -226,6 +228,18 @@ namespace MeowDeep.Acceptance
                 case "close-wardrobe": Tap(Key.Escape); break;
                 case "knockdown": RequireHost(); session.Damage(c.target, 8, Vector3.forward, 1.45f); break;
                 case "damage": RequireHost(); session.Damage(c.target,100); break;
+                case "incubator-checkpoint":
+                    RequireHost();
+                    session.State.Find(session.LocalId).SetCoins(10);
+                    UseStation(StationKind.Incubator,0,session.LocalId,true);
+                    if (!session.State.incubatorActive) throw new InvalidOperationException("The checkpoint did not activate");
+                    break;
+                case "kill-crew":
+                    RequireHost();
+                    foreach (var member in session.State.crew) session.Damage(member.id,100);
+                    if (session.State.crew.Any(member => member.hp > 0))
+                        throw new InvalidOperationException("The entire crew must be down");
+                    break;
                 case "protect-migration-actors":
                     RequireHost();
                     if(session.State.phase!="Dungeon") throw new InvalidOperationException("Expected an active floor");
@@ -287,7 +301,8 @@ namespace MeowDeep.Acceptance
                     RequireHost();
                     var king = session.State.watchers.Single(e => e.kind == EnemyKind.RatKing);
                     var toucher = session.State.Find(c.target);
-                    toucher.position = king.ratPositions[c.index] + Vector3.up*.02f;
+                    var scoutPoint = king.ratPositions.OrderByDescending(point => (point - king.position).sqrMagnitude).First();
+                    toucher.position = scoutPoint + Vector3.up * .02f;
                     toucher.velocity = Vector3.zero;
                     touchedRatPlayer = toucher.id;
                     break;
@@ -433,7 +448,7 @@ namespace MeowDeep.Acceptance
                     hips=v.GetComponentInChildren<ActorRagdollRig>(true).hips.position,
                     coat=v.GetComponentInChildren<CatAppearance>(true).leftArm.sharedMaterial.name }).ToArray(),
                 crew=state.crew,relics=state.items,chat=RadioLink.Chat.ToArray(),voices=voice.ToArray(),floor=state.floor,
-                enemies=state.watchers, keyChests=state.keyChests, openDoors=state.openDoors, gateOpen=state.gateOpen, openedChests=state.openedChests, mimicChestIndex=state.mimicChestIndex,
+                enemies=state.watchers, keyChests=state.keyChests, openDoors=state.openDoors, gateOpen=state.gateOpen, incubatorActive=state.incubatorActive, incubatorPoint=state.incubatorPoint, openedChests=state.openedChests, mimicChestIndex=state.mimicChestIndex,
                 finalArtifactTaken=state.finalArtifactTaken,
                 slot=state.slot,difficulty=state.difficulty,sockets=state.sockets,delivered=state.delivered,
                 exitOpen=state.exitOpen,victory=state.victory,microphone=Array.Exists(devices,Microphone.IsRecording),

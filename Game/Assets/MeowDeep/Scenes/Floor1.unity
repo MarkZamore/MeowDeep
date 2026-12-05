@@ -438,6 +438,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 401100996}
+  - component: {fileID: 1820404201}
   - component: {fileID: 401100995}
   - component: {fileID: 401100994}
   - component: {fileID: 401100993}
@@ -449,6 +450,22 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1820404201
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 401100991}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 384f7a80cf7d47d8bae622b33dede218, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: MeowDeep::MeowDeep.FloorAtmosphere
+  useGroundMist: 1
+  fogDensity: 0.064
+  mistHeight: 1.1
+  mistColor: {r: 0.242991269, g: 0.298993558, b: 0.3160377, a: 1}
 --- !u!114 &401100992
 MonoBehaviour:
   m_ObjectHideFlags: 0

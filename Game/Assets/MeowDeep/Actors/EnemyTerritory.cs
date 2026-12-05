@@ -63,7 +63,7 @@ namespace MeowDeep
 
         static Vector3[] Plan(WorldMap map, Vector3 start, float relax)
         {
-            var gateDoor = FloorDoor.Gate(map.gameObject.scene);
+            var gateDoor = FloorDoor.KeyGate(map);
             var gate = gateDoor ? gateDoor.NavigationOpening : default;
             if (gateDoor) gate.Expand(new Vector3(.6f, 0f, .6f));
             var path = new NavMeshPath();

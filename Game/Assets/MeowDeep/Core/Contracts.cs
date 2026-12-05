@@ -73,7 +73,7 @@ namespace MeowDeep
         public float reactionTime, reactionDuration;
         public bool fallForward;
         public ArmState leftArm, rightArm;
-        // Solo only: the incubator was paid on this floor, so the next death returns the cat at rebirthPoint.
+        // An active floor checkpoint schedules the next return here.
         public bool rebirthPaid;
         public Vector3 rebirthPoint;
         public float rebirthYaw, rebirthIn;
@@ -193,6 +193,31 @@ namespace MeowDeep
     }
 
     [Serializable]
+    public sealed class RatScoutState
+    {
+        public string witness, contact;
+        public Vector3 sighting;
+        public float stunned, yaw, speed;
+        public int patrol;
+
+        internal void CopyFrom(RatScoutState source)
+        {
+            witness = source.witness;
+            contact = source.contact;
+            sighting = source.sighting;
+            stunned = source.stunned;
+            yaw = source.yaw;
+            speed = source.speed;
+            patrol = source.patrol;
+        }
+
+        internal bool Valid() => (witness?.Length ?? 0) <= 128 && (contact?.Length ?? 0) <= 128 &&
+            float.IsFinite(sighting.x) && float.IsFinite(sighting.y) && float.IsFinite(sighting.z) &&
+            float.IsFinite(yaw) && stunned >= 0f && stunned <= ActorTuning.ClubStun && speed >= 0f && speed <= 2f &&
+            patrol is >= -1 and <= 1024;
+    }
+
+    [Serializable]
     public sealed class WatcherState
     {
         public int id;
@@ -202,6 +227,10 @@ namespace MeowDeep
         public string mode, markedPlayer;
         public bool disguised;
         public Vector3[] ratPositions = Array.Empty<Vector3>();
+        public RatScoutState[] ratScouts = Array.Empty<RatScoutState>();
+        public Vector3 ratReportPoint;
+        public bool ratReportPending;
+        public float moveAnimation;
         public bool deployed, struck, inspectedCover, forcefulStrike;
         public string victim;
         public Vector3 clue, destination, lastProgress;
@@ -222,6 +251,10 @@ namespace MeowDeep
                 (revealIn >= 0 && revealIn <= .5f && (revealIn == 0 || kind == EnemyKind.Mimic && deployed && !disguised)) &&
                 (markedPlayer == null || markedPlayer.Length <= 128) &&
                 (ratPositions == null || ratPositions.Length <= 3 && Array.TrueForAll(ratPositions, Finite)) &&
+                (ratScouts == null || ratScouts.Length == 0 || kind == EnemyKind.RatKing && deployed &&
+                    ratScouts.Length == RatSwarm.Count && Array.TrueForAll(ratScouts, rat => rat != null && rat.Valid())) &&
+                Finite(ratReportPoint) && (!ratReportPending || kind == EnemyKind.RatKing && deployed) &&
+                moveAnimation >= 0f && moveAnimation <= 2f &&
                 noticed != null && attention != null && noticed.Length == attention.Length &&
                 Array.TrueForAll(noticed, id => !string.IsNullOrEmpty(id)) &&
                 Array.TrueForAll(attention, value => value >= 0 && value <= 1) &&
@@ -273,6 +306,9 @@ namespace MeowDeep
         public float defeatRemaining = -1f;
         public string[] elevatorVisitors = Array.Empty<string>();
         public bool exitOpen, transitioning, test, runPrepared;
+        public bool incubatorActive;
+        public Vector3 incubatorPoint;
+        public float incubatorYaw;
         public CrewMember[] crew = Array.Empty<CrewMember>();
         public Relic[] items = Array.Empty<Relic>();
         public PropState[] props = Array.Empty<PropState>();
@@ -295,7 +331,8 @@ namespace MeowDeep
         {
             if (crew == null || absent == null || Array.Exists(crew, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
                 Array.Exists(absent, actor => actor == null || !actor.ValidEquipmentAndReaction()) ||
-                float.IsNaN(defeatRemaining) || float.IsInfinity(defeatRemaining)) return false;
+                !Finite(defeatRemaining) || !Finite(incubatorPoint) || !Finite(incubatorYaw) ||
+                incubatorActive && phase != "Dungeon") return false;
             if (watcher != null && !watcher.Valid() || !EncounterRules.Valid(this) || !ChestRules.Valid(this) || !RitualRules.Valid(this) ||
                 winners == null || winners.Length > 6) return false;
             if (!BarracksFinale.Valid(this) || items == null || Array.Exists(items, item => item == null || !item.ValidMotion()))

@@ -6,11 +6,11 @@ namespace MeowDeep
     // (kind Incubator) makes it a target for the interact key. The host reads the price and the cradle.
     public sealed class Incubator : MonoBehaviour
     {
-        [Tooltip("Coins a cat pays: per return of a teammate in a crew, or in advance for one return when alone.")]
+        [Tooltip("Coins to activate this floor's checkpoint for the whole crew.")]
         [Min(0)] public int price = 1;
         [Tooltip("Where the returned cat stands, in the capsule's local space (feet).")]
         public Vector3 cradle = new Vector3(0, .02f, 0);
-        [Tooltip("Optional light that pulses while the local solo cat has paid this capsule.")]
+        [Tooltip("Optional light that pulses while the checkpoint is active.")]
         public Light glow;
 
         public int Price => Mathf.Max(0, price);
@@ -22,9 +22,8 @@ namespace MeowDeep
         {
             if (!glow) return;
             var game = Expedition.I;
-            var local = game ? game.State.Find(game.LocalId) : null;
-            bool armed = local != null && (local.rebirthPaid || local.rebirthIn > 0) &&
-                (local.rebirthPoint - Cradle).sqrMagnitude < .01f;
+            bool armed = game && game.State.incubatorActive &&
+                (game.State.incubatorPoint - Cradle).sqrMagnitude < .01f;
             glow.enabled = armed;
             if (armed) glow.intensity = 1.2f + .5f * Mathf.Sin(Time.time * 3f);
         }

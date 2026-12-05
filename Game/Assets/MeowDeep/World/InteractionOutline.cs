@@ -143,8 +143,7 @@ namespace MeowDeep
                 StationKind.Chest => !ChestRules.Opened(state, index) || Hotbar.FreeSlot(actor) != 0 &&
                     (KeyRules.KeyShown(state, ChestRules.KeyAt(state, index), true) || ChestRules.AvailableGear(state, index) != null),
                 StationKind.Part or StationKind.Key => actor.held == 0,
-                StationKind.Gate => state.phase == VoiceRoom.Phase || !state.gateOpen &&
-                    (KeyRules.Unlocked(state) || KeyRules.Carried(actor) > 0),
+                StationKind.Gate => !KeyRules.Unlocked(state) && KeyRules.Carried(actor) > 0,
                 StationKind.Socket => state.floor == 5 && actor.held is >= 1 and <= 5 &&
                     (state.sockets & (1 << index)) == 0 && (state.fusedParts & (1 << (actor.held - 1))) == 0,
                 StationKind.FinalLever => state.floor == 5 && !state.exitOpen,
@@ -158,8 +157,7 @@ namespace MeowDeep
         static bool CanUseIncubator(Expedition game, CrewMember actor, Station station)
         {
             var incubator = station.GetComponentInParent<Incubator>();
-            if (!incubator || actor.coins < incubator.Price) return false;
-            return game.IsSolo ? !actor.rebirthPaid : game.SoulInPaws(actor) is { hp: <= 0 };
+            return incubator && !game.State.incubatorActive && actor.coins >= incubator.Price;
         }
 
         static Transform Visual(Station station)

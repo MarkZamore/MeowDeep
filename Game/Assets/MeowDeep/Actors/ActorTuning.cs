@@ -78,6 +78,7 @@ namespace MeowDeep
         public const float ItemMoveLag = .006f;          // and trails the walk by these metres per m/s.
         public const float ItemBlend = .09f;             // Seconds the item takes to catch up.
         public const float JumpHeight = .42f;
+        internal const float ScratchPostJumpHeight = 1.12f, ScratchPostApproach = 1.85f;
         // The highest ledge a standing cat gets onto with a jump and the step offset: .64 m measured against a box,
         // less a margin. The crates and step crates on the floors keep every rise within it.
         public const float ClimbHeight = .6f;
@@ -162,8 +163,6 @@ namespace MeowDeep
         // An enemy keeps to the rooms of its patrol: a chase or a noise that draws it further than its leash from every
         // patrol point is given up, and for EnemyCalmTime it walks back deaf to noise and blind beyond arm's length.
         public const float EnemyCalmTime = 4f;
-        // The rat king knows where a cat its rats touched is for this long, then needs to see it again.
-        public const float KingMarkTime = 8f;
 
         // How one kind of enemy moves and strikes. Each floor has one kind: the rat on the first, the blind rat in the
         // Library, the golem on the third, the mimic on the fourth and the rat king in the Barracks.

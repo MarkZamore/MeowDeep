@@ -56,6 +56,9 @@ namespace MeowDeep.Tests
             state.openedChests = 3;
             state.keyChests = 3;
             state.gateOpen = true;
+            state.incubatorActive = state.entry.incubatorActive = true;
+            state.incubatorPoint = Vector();
+            state.incubatorYaw = 165f;
             state.openDoors = 5;
             state.reversedDoors = 4;
             state.brokenDoors = 2;
@@ -79,6 +82,15 @@ namespace MeowDeep.Tests
                 {
                     watcher.ratPositions = new[] { Vector(), Vector(), Vector() };
                     watcher.markedPlayer = state.crew[i].id;
+                    watcher.moveAnimation = 2f;
+                    watcher.ratReportPoint = Vector();
+                    watcher.ratReportPending = true;
+                    watcher.ratScouts = new[]
+                    {
+                        new RatScoutState { witness = state.crew[1].id, contact = state.crew[1].id, sighting = Vector(), speed = 2f },
+                        new RatScoutState { stunned = 1.8f, yaw = 32f },
+                        new RatScoutState { patrol = 14, speed = 1f }
+                    };
                 }
                 state.watchers[i] = watcher;
             }

@@ -3,7 +3,7 @@ namespace MeowDeep
     // The two key chests of a floor and the gate they unlock. The first use of a closed chest lifts its lid
     // and shows the key inside; the next use puts the key into a free quick slot of that cat. Keys can be
     // dropped, thrown and handed over like any other item. A cat at the gate puts in every key it carries,
-    // and the gate opens once it has enough keys for the difficulty. A lost key returns to its chest.
+    // and the lock releases once it has enough keys for the difficulty. A lost key returns to its chest.
     public static class KeyRules
     {
         public const int Chests = 2, Both = (1 << Chests) - 1;
@@ -63,7 +63,6 @@ namespace MeowDeep
                 state.gateKeys |= 1 << chest;
                 count++;
             }
-            if (count > 0 && Unlocked(state)) state.gateOpen = true;
             return count;
         }
 
