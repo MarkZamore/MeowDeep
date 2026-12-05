@@ -119,7 +119,61 @@ namespace MeowDeep.Tests
                 Assert.NotNull(mesh.sharedMesh);
                 Assert.IsNotEmpty(mesh.bones);
                 Assert.NotNull(mesh.sharedMaterial.GetTexture("_BaseMap"));
+                var thigh = System.Array.Find(mesh.bones, bone => bone.name.EndsWith(".L") &&
+                    (bone.name.ToLowerInvariant().Contains("thigh") || bone.name.Contains("FrontUpper")));
+                Assert.NotNull(thigh);
+                // This fixture sits outside the game camera's frustum.
+                rig.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                rig.Rebind();
+                rig.Update(0f);
+                foreach (string state in new[] { "Walk", "Run" })
+                {
+                    rig.SetFloat("Speed", state == "Run" ? 2f : 1f);
+                    rig.SetFloat(EnemyGait.Phase, .1f);
+                    rig.Play("Base Layer." + state, 0, 0f);
+                    rig.Update(0f);
+                    var held = thigh.localRotation;
+                    rig.Update(.23f);
+                    Assert.Less(Quaternion.Angle(held, thigh.localRotation), .1f, state + " at rest");
+                    rig.SetFloat(EnemyGait.Phase, .6f);
+                    rig.Update(0f);
+                    Assert.Greater(Quaternion.Angle(held, thigh.localRotation), 2f, state + " after half a cycle");
+                }
             }
+        }
+
+        [TestCase(EnemyKind.Possessed)]
+        [TestCase(EnemyKind.Blind)]
+        [TestCase(EnemyKind.Mimic)]
+        [TestCase(EnemyKind.Golem)]
+        [TestCase(EnemyKind.RatKing)]
+        public void PatrolPhaseFollowsTravelAndRestoresWithTheEnemy(EnemyKind kind)
+        {
+            var brain = Add(kind);
+            var state = brain.Capture();
+            state.disguised = false;
+            state.pause = 0f;
+            state.gaitPhase = .83f;
+            brain.Restore(state);
+            var empty = new WorldState();
+            var gait = EnemyGait.For(kind);
+            float distance = 0f;
+            for (int i = 0; i < 80; i++)
+            {
+                var before = brain.transform.position;
+                brain.Step(empty, i % 2 == 0 ? .025f : .05f);
+                distance += ActorTuning.Horizontal(brain.transform.position - before).magnitude;
+            }
+            Assert.Greater(distance, 1f);
+            var saved = brain.Capture();
+            Assert.That(saved.gaitPhase, Is.EqualTo(gait.Advance(.83f, distance, false)).Within(.0001f));
+            for (int i = 0; i < saved.ratPositions.Length; i++)
+                Assert.Less(Vector3.Distance(saved.ratPositions[i], brain.transform.Find("Крыса " + (i + 1)).position), .001f);
+            saved.position += Vector3.right * 4f;
+            brain.RenderReplica(saved);
+            Assert.AreEqual(saved.gaitPhase, brain.Capture().gaitPhase);
+            brain.Restore(saved);
+            Assert.AreEqual(saved.gaitPhase, brain.Capture().gaitPhase);
         }
 
         [Test]

@@ -197,7 +197,7 @@ namespace MeowDeep
     {
         public string witness, contact;
         public Vector3 sighting;
-        public float stunned, yaw, speed;
+        public float stunned, yaw, speed, gaitPhase;
         public int patrol;
 
         internal void CopyFrom(RatScoutState source)
@@ -208,13 +208,14 @@ namespace MeowDeep
             stunned = source.stunned;
             yaw = source.yaw;
             speed = source.speed;
+            gaitPhase = source.gaitPhase;
             patrol = source.patrol;
         }
 
         internal bool Valid() => (witness?.Length ?? 0) <= 128 && (contact?.Length ?? 0) <= 128 &&
             float.IsFinite(sighting.x) && float.IsFinite(sighting.y) && float.IsFinite(sighting.z) &&
             float.IsFinite(yaw) && stunned >= 0f && stunned <= ActorTuning.ClubStun && speed >= 0f && speed <= 2f &&
-            patrol is >= -1 and <= 1024;
+            gaitPhase is >= 0f and < 1f && patrol is >= -1 and <= 1024;
     }
 
     [Serializable]
@@ -230,7 +231,7 @@ namespace MeowDeep
         public RatScoutState[] ratScouts = Array.Empty<RatScoutState>();
         public Vector3 ratReportPoint;
         public bool ratReportPending;
-        public float moveAnimation;
+        public float moveAnimation, gaitPhase;
         public bool deployed, struck, inspectedCover, forcefulStrike;
         public string victim;
         public Vector3 clue, destination, lastProgress;
@@ -254,7 +255,7 @@ namespace MeowDeep
                 (ratScouts == null || ratScouts.Length == 0 || kind == EnemyKind.RatKing && deployed &&
                     ratScouts.Length == RatSwarm.Count && Array.TrueForAll(ratScouts, rat => rat != null && rat.Valid())) &&
                 Finite(ratReportPoint) && (!ratReportPending || kind == EnemyKind.RatKing && deployed) &&
-                moveAnimation >= 0f && moveAnimation <= 2f &&
+                moveAnimation >= 0f && moveAnimation <= 2f && gaitPhase is >= 0f and < 1f &&
                 noticed != null && attention != null && noticed.Length == attention.Length &&
                 Array.TrueForAll(noticed, id => !string.IsNullOrEmpty(id)) &&
                 Array.TrueForAll(attention, value => value >= 0 && value <= 1) &&

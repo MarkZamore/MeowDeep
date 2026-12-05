@@ -225,6 +225,12 @@ AnimatorController:
   m_Name: AC_stupid_rat
   serializedVersion: 5
   m_AnimatorParameters:
+  - m_Name: GaitPhase
+    m_Type: 1
+    m_DefaultFloat: 0
+    m_DefaultInt: 0
+    m_DefaultBool: 0
+    m_Controller: {fileID: 9100000}
   - m_Name: Speed
     m_Type: 1
     m_DefaultFloat: 0
@@ -351,13 +357,13 @@ AnimatorState:
   m_SpeedParameterActive: 0
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
-  m_TimeParameterActive: 0
+  m_TimeParameterActive: 1
   m_Motion: {fileID: 224802876785476837, guid: 193e12278ded3324292e31c1832dbd5b, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
-  m_TimeParameter: 
+  m_TimeParameter: GaitPhase
 --- !u!1101 &6263248581791955347
 AnimatorStateTransition:
   m_ObjectHideFlags: 1
@@ -426,13 +432,13 @@ AnimatorState:
   m_SpeedParameterActive: 0
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
-  m_TimeParameterActive: 0
+  m_TimeParameterActive: 1
   m_Motion: {fileID: 1473664779095469666, guid: 193e12278ded3324292e31c1832dbd5b, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
-  m_TimeParameter: 
+  m_TimeParameter: GaitPhase
 --- !u!1101 &9027299018163794135
 AnimatorStateTransition:
   m_ObjectHideFlags: 1

@@ -77,6 +77,7 @@ namespace MeowDeep
                 scout.state.stunned = 0f;
                 ResumePatrol(scout);
                 scout.heading = king.rotation;
+                scout.state.gaitPhase = 0f;
                 Move(scout, point, 0f);
             }
         }
@@ -235,9 +236,14 @@ namespace MeowDeep
         static void Move(Scout scout, Vector3 point, float animationSpeed)
         {
             var direction = ActorTuning.Horizontal(point - scout.position);
-            if (direction.sqrMagnitude > .000001f && animationSpeed > 0f) scout.heading = Quaternion.LookRotation(direction);
+            if (animationSpeed > 0f)
+            {
+                scout.state.gaitPhase = EnemyGait.Scout.Advance(scout.state.gaitPhase, direction.magnitude, animationSpeed > 1.5f);
+                if (direction.sqrMagnitude > .000001f) scout.heading = Quaternion.LookRotation(direction);
+            }
             scout.position = point;
             scout.body.SetPositionAndRotation(point, scout.heading);
+            scout.animator.SetFloat(EnemyGait.Phase, scout.state.gaitPhase);
             scout.animator.SetFloat("Speed", animationSpeed);
         }
 
@@ -269,9 +275,16 @@ namespace MeowDeep
                     ResumePatrol(scout);
                     if (state != null) scout.state.CopyFrom(state);
                 }
+                scout.state.gaitPhase = state?.gaitPhase ?? 0f;
                 scout.position = saved.ratPositions[i];
                 Move(scout, scout.position, state?.speed ?? 0f);
             }
+        }
+
+        // Keep the hitboxes parented to the king for club hits, but the scouts walk in world space.
+        public void RestoreWorldPoses()
+        {
+            foreach (var scout in scouts) scout.body.SetPositionAndRotation(scout.position, scout.heading);
         }
 
         public void SetVisible(bool visible)

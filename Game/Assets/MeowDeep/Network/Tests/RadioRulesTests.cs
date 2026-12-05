@@ -83,13 +83,14 @@ namespace MeowDeep.Tests
                     watcher.ratPositions = new[] { Vector(), Vector(), Vector() };
                     watcher.markedPlayer = state.crew[i].id;
                     watcher.moveAnimation = 2f;
+                    watcher.gaitPhase = .73f;
                     watcher.ratReportPoint = Vector();
                     watcher.ratReportPending = true;
                     watcher.ratScouts = new[]
                     {
                         new RatScoutState { witness = state.crew[1].id, contact = state.crew[1].id, sighting = Vector(), speed = 2f },
                         new RatScoutState { stunned = 1.8f, yaw = 32f },
-                        new RatScoutState { patrol = 14, speed = 1f }
+                        new RatScoutState { patrol = 14, speed = 1f, gaitPhase = .42f }
                     };
                 }
                 state.watchers[i] = watcher;

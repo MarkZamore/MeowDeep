@@ -87,6 +87,28 @@ namespace MeowDeep.Tests
         }
 
         [Test]
+        public void EachScoutKeepsItsOwnDistancePhaseWhenTheKingMoves()
+        {
+            var previous = Checkpoint();
+            for (int tick = 0; tick < 48; tick++)
+            {
+                king.transform.rotation = Quaternion.Euler(0, tick * 3f, 0);
+                swarm.Tick(Array.Empty<CrewMember>(), .04f, out _);
+                var current = Checkpoint();
+                for (int i = 0; i < RatSwarm.Count; i++)
+                {
+                    float distance = ActorTuning.Horizontal(current.ratPositions[i] - previous.ratPositions[i]).magnitude;
+                    float expected = EnemyGait.Scout.Advance(previous.ratScouts[i].gaitPhase, distance, false);
+                    Assert.That(current.ratScouts[i].gaitPhase, Is.EqualTo(expected).Within(.0001f));
+                }
+                previous = current;
+            }
+            swarm.Apply(previous, false);
+            for (int i = 0; i < RatSwarm.Count; i++)
+                Assert.AreEqual(previous.ratScouts[i].gaitPhase, king.transform.GetChild(i).GetComponent<Animator>().GetFloat("GaitPhase"));
+        }
+
+        [Test]
         public void StunClearsTheReportAndSurvivesHostRestoration()
         {
             var checkpoint = Checkpoint();
@@ -100,12 +122,14 @@ namespace MeowDeep.Tests
             var hit = king.transform.GetChild(0).GetComponent<Collider>();
             Assert.True(swarm.TryStun(hit));
             var stunned = Checkpoint();
+            Assert.AreEqual(pending.ratScouts[0].gaitPhase, stunned.ratScouts[0].gaitPhase);
             Assert.IsNull(stunned.ratScouts[0].witness);
             Assert.That(stunned.ratScouts[0].stunned, Is.EqualTo(ActorTuning.ClubStun));
             swarm.Apply(stunned, true);
             for (int i = 0; i < 60; i++) swarm.Tick(crew, .04f, out _);
             Assert.IsNull(Checkpoint().ratScouts[0].witness);
             Assert.AreEqual(stunned.ratPositions[0], Checkpoint().ratPositions[0]);
+            Assert.AreEqual(stunned.ratScouts[0].gaitPhase, Checkpoint().ratScouts[0].gaitPhase);
             swarm.Tick(crew, .2f, out _);
             Assert.IsNull(Checkpoint().ratScouts[0].witness);
             crew[0].position = field + new Vector3(-6, 0, 0);

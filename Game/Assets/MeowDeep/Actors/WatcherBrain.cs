@@ -65,7 +65,8 @@ namespace MeowDeep
         string markedPlayer = "";
         bool ratReportPending;
         Vector3 ratReportPoint;
-        float moveAnimation;
+        float moveAnimation, gaitPhase;
+        EnemyGait gait;
         // Host only: the cat this enemy struck last and the time left before it may strike again
         // (ActorTuning.AttackCooldown).
         string bitten = "";
@@ -133,6 +134,7 @@ namespace MeowDeep
             Kind = kind;
             Disguised = kind == EnemyKind.Mimic && disguised;
             profile = ActorTuning.Enemy(kind);
+            gait = EnemyGait.For(kind);
             scale = ActorTuning.VisualScale(kind);
             if (kind == EnemyKind.Mimic)
             {
@@ -267,6 +269,7 @@ namespace MeowDeep
             ratReportPending = false;
             ratReportPoint = default;
             moveAnimation = 0f;
+            gaitPhase = 0f;
             if (Kind == EnemyKind.RatKing) rats.Place();
             rats?.SetVisible(Kind == EnemyKind.RatKing);
             attention.Clear();
@@ -376,6 +379,7 @@ namespace MeowDeep
                 return;
             }
             Decide(state, dt);
+            rats?.RestoreWorldPoses();
         }
 
         internal void CopyPresentationTo(WatcherState state)
@@ -395,6 +399,7 @@ namespace MeowDeep
             state.ratReportPending = ratReportPending;
             state.ratReportPoint = ratReportPoint;
             state.moveAnimation = moveAnimation;
+            state.gaitPhase = gaitPhase;
             if (rats != null) rats.Capture(state);
         }
 
@@ -458,6 +463,7 @@ namespace MeowDeep
             ratReportPoint = saved.ratReportPoint;
             ratReportPending = saved.ratReportPending;
             moveAnimation = saved.moveAnimation;
+            gaitPhase = saved.gaitPhase;
             if (rats != null)
             {
                 rats.Apply(saved, false);
@@ -858,7 +864,9 @@ namespace MeowDeep
                 Face(forward, 420 * dt);
                 var before = transform.position;
                 capsule.Move((forward * speed + Vector3.down * 1.5f) * dt);
-                if (FlatDistance(before, transform.position) > dt * .12f)
+                float travelled = FlatDistance(before, transform.position);
+                gaitPhase = gait.Advance(gaitPhase, travelled, mode == Chase);
+                if (travelled > dt * .12f)
                     moveAnimation = mode == Chase ? 2f : 1f;
             }
             // Only real ground covered counts as progress. Shoving a leaf that turns gives a little more time, but a
@@ -1029,10 +1037,7 @@ namespace MeowDeep
             if (lastVisualMode != displayed)
             {
                 if (displayed == Stunned) animator.ResetTrigger("Attack");
-                // A quicker kind plays its walk and run faster, so that its feet keep up with the ground.
-                var pace = ActorTuning.Enemy(Kind);
-                animator.speed = displayed == Stunned ? 0f : displayed == Chase ? pace.pursuit / ActorTuning.PursuitSpeed
-                    : displayed == Patrol ? pace.patrol / ActorTuning.PatrolSpeed : 1f;
+                animator.speed = displayed == Stunned ? 0f : 1f;
                 // The sting marks a fresh sighting: not a chase resumed after a bite, and not again within the cooldown.
                 if (displayed == Chase && lastVisualMode != Attack && Time.time >= alertAfter)
                 {
@@ -1057,6 +1062,7 @@ namespace MeowDeep
                 lastVisualMode = displayed;
             }
             float speed = displayed is Patrol or Chase or Investigate ? moveAnimation : 0f;
+            animator.SetFloat(EnemyGait.Phase, gaitPhase);
             animator.SetFloat("Speed", speed);
             Vector3 position = transform.position;
             float moved = FlatDistance(position, lastFootPosition);
