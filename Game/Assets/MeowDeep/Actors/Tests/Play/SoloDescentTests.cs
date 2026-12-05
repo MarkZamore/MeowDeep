@@ -45,6 +45,7 @@ namespace MeowDeep.Tests
             GameSettings.UseTestDirectory(storage);
             GameSettings.Data.playerName = "Рысь";
             GameSettings.Data.nameConfirmed = true;
+            GameSettings.Data.setupVersion = GameScreen.SetupVersion;
             originalBindings = GameSettings.Data.bindings;
             originalSensitivity = GameSettings.Data.sensitivity;
             GameSettings.Data.bindings = CrewControls.Repair(null);

@@ -35,6 +35,12 @@ Shader "MeowDeep/Low mist"
                 o.clip=TransformWorldToHClip(o.position);
                 return o;
             }
+            // The integral of smoothstep(e0, e1, h) over h, so a segment's mean density needs no samples in height.
+            float Rise(float h, float e0, float e1)
+            {
+                float w=e1-e0, x=saturate((h-e0)/w);
+                return w*x*x*x*(1-.5*x)+max(0,h-e1);
+            }
             half4 Frag(Varyings i):SV_Target
             {
                 float3 eye=GetCameraPositionWS();
@@ -49,6 +55,8 @@ Shader "MeowDeep/Low mist"
                 float3 enter=min(a,b), leave=max(a,b);
                 float nearPlane=max(0,max(enter.x,max(enter.y,enter.z)));
                 float farPlane=min(leave.x,min(leave.y,leave.z));
+                // Rays that miss the layer leave before reading the depth.
+                if (farPlane-nearPlane < .003) discard;
                 float2 uv=GetNormalizedScreenSpaceUV(i.clip);
                 float depth=SampleSceneDepth(uv);
                 #if !UNITY_REVERSED_Z
@@ -58,19 +66,26 @@ Shader "MeowDeep/Low mist"
                 farPlane=min(farPlane,dot(surface-eye,ray));
                 float span=max(0,farPlane-nearPlane);
                 if(span < .003) discard;
-                float stepLength=span/8.0, fog=0;
+                // The height profile is integrated exactly within each segment and the slow drifting folds are read
+                // at its middle, so short rays need two or three segments for the accuracy of eight point samples.
+                int segments=(int)clamp(ceil(span/.75),2,8);
+                float segment=span/segments, thickness=max(.01,_BoundsHigh.y-_BoundsLow.y);
+                float heightStep=ray.y*segment/thickness;
+                float h0=(eye.y+ray.y*nearPlane-_BoundsLow.y)/thickness;
                 float2 drift=float2(_Time.y*.09+_Seed,_Time.y*-.056);
-                [unroll] for(int s=0;s<8;s++)
+                float2 q=eye.xz+ray.xz*(nearPlane+.5*segment)+drift, qStep=ray.xz*segment;
+                float fog=0;
+                [loop] for(int s=0;s<segments;s++)
                 {
-                    float3 p=eye+ray*(nearPlane+(s+.5)*stepLength);
-                    float2 q=p.xz+drift;
                     float folds=sin(q.x*.64+sin(q.y*.63))*.13+sin(q.y*.83-q.x*.31)*.1;
-                    float h=saturate((p.y-_BoundsLow.y)/max(.01,_BoundsHigh.y-_BoundsLow.y));
-                    float layer=1-smoothstep(.08+folds,.88+folds,h);
                     float patches=.50+.24*sin(q.x*.42+q.y*.16)+.16*sin(q.y*.53+q.x*.11);
-                    fog+=layer*patches;
+                    float e0=.08+folds, e1=.88+folds, h1=h0+heightStep;
+                    float risen=abs(heightStep) < .001 ? smoothstep(e0,e1,h0+.5*heightStep)
+                        : (Rise(h1,e0,e1)-Rise(h0,e0,e1))/heightStep;
+                    fog+=(1-risen)*patches;
+                    h0=h1; q+=qStep;
                 }
-                half alpha=min(.39,1-exp(-fog*stepLength*_Density));
+                half alpha=min(.39,1-exp(-fog*segment*_Density));
                 return half4(_MistColor.rgb,alpha);
             }
             ENDHLSL

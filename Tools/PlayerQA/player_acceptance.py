@@ -375,6 +375,15 @@ class Session:
         else:
             self.click(MENU[index])
 
+    def first_setup(self):
+        # The first-run setup follows the name: graphics and sound, the microphone check, the camera sway.
+        self.until("first-setup", ("Графика и звук", "Далее"), 20)
+        self.click("Далее")
+        self.until("microphone-check", ("Проверка микрофона", "Далее"), 10)
+        self.click("Далее")
+        self.until("camera-sway", ("Покачивание камеры", "Готово"), 10)
+        self.click("Готово")
+
     def menu(self, *, icons=True):
         profile = self.exe.parent / "UserData/settings.json"
         prefs = json.loads(profile.read_text(encoding="utf-8-sig")) if profile.is_file() else {}
@@ -383,6 +392,7 @@ class Session:
             if not prefs.get("playerName"):
                 self.text("MeowQA")
             self.click("Продолжить")
+            self.first_setup()
             self.until("menu", ("MeowDeep", *MENU), 20)
             prefs = json.loads(profile.read_text(encoding="utf-8-sig"))
             self.check("first-name-saved", prefs.get("nameConfirmed") and bool(prefs.get("playerName")))
@@ -544,6 +554,7 @@ class Session:
             time.sleep(1)
             self.text("MeowOfflineQA")
             self.click("Продолжить")
+            self.first_setup()
             self.until("menu", ("MeowDeep", *MENU))
             sampler.phase = "menu"
             time.sleep(1)

@@ -17,6 +17,10 @@ namespace MeowDeep
         public float sensitivity = 1f, brightness = 1f;
         public float masterVolume = .85f, musicVolume = .55f, worldVolume = .85f, voiceVolume = 1f, uiVolume = .8f;
         public bool disableBinaural;
+        // The low mist on the floors and the head bob of the first-person camera.
+        public bool groundMist = true, cameraSway = true;
+        // FirstRunSetup.Version once the player has gone through the first-run setup.
+        public int setupVersion;
         public int radioMode = 2;
         public string language = VoiceLexicon.Russian; // Saved by older builds for the voice command model.
         public bool voiceCommands = true;

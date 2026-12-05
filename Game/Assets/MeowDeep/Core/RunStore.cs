@@ -36,6 +36,7 @@ namespace MeowDeep
         public string savedUtc, runId, soloIncubatorEntry;
         public bool finished, chestGearFound, incubatorActive;
         public EntryHealth[] health;
+        public RunTally tally; // Empty in checkpoints saved before the tally existed.
 
         public int HealthFor(string id)
         {
@@ -70,7 +71,7 @@ namespace MeowDeep
             if ((version != 1 && version != 2) || (!string.IsNullOrEmpty(runId) && !Guid.TryParseExact(runId, "N", out _)) ||
                 floor < 1 || floor > 5 || difficulty < 1 || difficulty == int.MaxValue ||
                 delivered != (1 << (floor - 1)) - 1 || (finished && floor != 5) ||
-                health == null || health.Length == 0 || health.Length > 256 ||
+                health == null || health.Length == 0 || health.Length > 256 || tally != null && !tally.Valid() ||
                 !DateTimeOffset.TryParseExact(savedUtc, "o", CultureInfo.InvariantCulture,
                     DateTimeStyles.RoundtripKind, out _))
                 return false;

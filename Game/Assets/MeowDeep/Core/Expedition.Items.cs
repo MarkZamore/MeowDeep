@@ -87,7 +87,11 @@ namespace MeowDeep
                     return;
                 }
                 actor.clubRecovery = ActorTuning.ClubRecovery;
-                if (WatcherBrain.StunInFrontOf(actor)) LootKinds.WearInPaws(actor, kind, hits - 1);
+                if (WatcherBrain.StunInFrontOf(actor))
+                {
+                    LootKinds.WearInPaws(actor, kind, hits - 1);
+                    State.tally.stuns++;
+                }
                 CrewMotion.Noise(actor.position, 3f);
                 BroadcastSoon();
             }
@@ -329,8 +333,11 @@ namespace MeowDeep
             int index = target.index;
             if (!ChestRules.Opened(State, index))
             {
+                int coins = actor.coins;
                 if (ChestRules.Open(State, actor, index, EncounterDirector.WakeMimic))
                 {
+                    if (index != State.mimicChestIndex) State.tally.chests++;
+                    State.tally.coins += Mathf.Max(0, actor.coins - coins);
                     if (index == State.mimicChestIndex && WorldMap.Current.chests[index])
                         WorldMap.Current.chests[index].RevealMimic();
                     BroadcastSoon();

@@ -45,7 +45,9 @@ namespace MeowDeep
                     return;
                 }
                 RadioLink.RenameLocal();
-                Show(rename ? ScreenPage.Settings : ScreenPage.Main);
+                if (rename) Show(ScreenPage.Settings);
+                else if (NeedsSetup) OpenSetup(true);
+                else Show(ScreenPage.Main);
             });
             ActionRow("back", rename ? "Отмена" : "Выход", Back);
         }

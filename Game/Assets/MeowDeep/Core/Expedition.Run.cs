@@ -239,6 +239,7 @@ namespace MeowDeep
                 State.chestGearFound = entry.chestGearFound;
                 State.difficulty = entry.difficulty;
                 State.delivered = entry.delivered;
+                State.tally = entry.tally?.Copy() ?? new RunTally();
                 foreach (var actor in State.crew)
                 {
                     entry.Restore(actor, restoreCoins: false);
@@ -330,6 +331,7 @@ namespace MeowDeep
                     State.lastWinDifficulty = State.difficulty;
                     RecordLocalVictory();
                     State.victory++;
+                    ReportRun(true);
                     BackToLobby(true);
                     return;
                 }
@@ -338,6 +340,7 @@ namespace MeowDeep
                 members.AddRange(State.absent);
                 var entry = RunCheckpoint.AtEntry(nextFloor, State.difficulty, State.delivered, members.ToArray(), State.runId);
                 entry.chestGearFound = State.chestGearFound;
+                entry.tally = State.tally.Copy();
                 entry.soloIncubatorEntry = State.entry?.soloIncubatorEntry;
                 foreach (var survivor in entry.health) if (survivor.hp == 0) survivor.hp = 100;
                 if (entryOnDisk != null) entryOnDisk = SaveEntry(entryOnDisk, entry);
@@ -385,6 +388,7 @@ namespace MeowDeep
                 if (item.id > lastLoot) ReturnFromPit(item, safeFeet);
             RemoveSouls(actor.id);
             actor.hp = 0;
+            State.tally.falls++;
             ScheduleRebirth(actor);
             controls.Remove(actor.id);
             ActorStage.Body(actor)?.StartDeath(actor, Vector3.zero);
@@ -461,6 +465,7 @@ namespace MeowDeep
             controls.Remove(id);
             if (impact && launch == Vector3.zero) actor.velocity.y = Mathf.Max(actor.velocity.y, lift);
             ActorStage.Body(actor)?.StartDeath(actor, launch);
+            State.tally.falls++;
             Fallen(actor, launch);
             if (NoSurvivors()) BeginDefeat();
             else if (State.phase == "Dungeon") CheckExit();
@@ -519,7 +524,19 @@ namespace MeowDeep
             }
             try { if (entryOnDisk != null) runDisk.LoseAtFloor(entryOnDisk, State.floor); }
             catch (Exception error) when (StorageFailure(error)) { StorageMessage(error); }
+            ReportRun(false);
             BackToLobby();
+        }
+
+        // Closes the tally of the run into the report every cat opens in the lobby.
+        void ReportRun(bool won)
+        {
+            State.report = new RunReport
+            {
+                number = (State.report?.number ?? 0) + 1, won = won, difficulty = State.difficulty, floor = State.floor,
+                tally = State.tally?.Copy() ?? new RunTally()
+            };
+            State.tally = new RunTally();
         }
 
         void BackToLobby(bool finale = false)

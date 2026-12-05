@@ -48,6 +48,8 @@ namespace MeowDeep
                     ActionRow("back","Назад",Back); break;
                 case ScreenPage.Shop: Shop(); break;
                 case ScreenPage.Settings: SettingsPanel(); break;
+                case ScreenPage.Setup: SetupPanel(); break;
+                case ScreenPage.Report: ReportPanel(); break;
                 case ScreenPage.Quit:
                     Panel("Выйти из игры?",207);
                     ActionRow("cancel","Остаться",Back);
@@ -312,7 +314,7 @@ namespace MeowDeep
         void SettingsPanel()
         {
             var p=GameSettings.Data;
-            Panel("Настройки",tab==2?(scene=="Menu"?747:575):tab==1?700:580);
+            Panel("Настройки",tab==2?(scene=="Menu"?747:575):tab==1?700:662);
             string[] titles={"Графика","Звук","Управление","Профиль"};
             int columns = inMenuColumn && panel.width < 500 ? 2 : titles.Length;
             Rect tabs = default;
@@ -340,6 +342,8 @@ namespace MeowDeep
                 Toggle("fps","Частота кадров",p.showFps,v=>p.showFps=v);
                 Toggle("ping","Пинг",p.showPing,v=>p.showPing=v);
                 Toggle("noise","Помехи на экране",p.signalNoise,v=>p.signalNoise=v);
+                Toggle("mist","Дымка на этажах",p.groundMist,v=>{p.groundMist=v;FloorAtmosphere.ApplySetting();});
+                Toggle("sway","Покачивание камеры",p.cameraSway,v=>p.cameraSway=v);
             }
             else if(tab==1)
             {
@@ -381,6 +385,7 @@ namespace MeowDeep
             {
                 Note("Имя игрока   "+GameSettings.Data.playerName);
                 ActionRow("rename","Сменить имя",OpenName);
+                if (scene=="Menu") ActionRow("setup","Пройти первичную настройку",()=>OpenSetup(false));
                 Note("Язык голосовых команд   Русский");
                 Note("Победы   "+profileWins);
                 Note("Открытая сложность   "+profileDifficulty);

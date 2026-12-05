@@ -36,6 +36,10 @@ namespace MeowDeep
 
         internal void Bind(AudioSource source, float gain)
         {
+            // A pooled one-shot emitter is bound again for every sound it plays.
+            Emitter bound = null;
+            foreach (var emitter in emitters)
+                if (emitter.source == source) bound = emitter;
             if (!lowPass)
             {
                 if (!TryGetComponent(out lowPass))
@@ -47,7 +51,12 @@ namespace MeowDeep
                 clearCutoff = Mathf.Min(ClearCutoff, lowPass.cutoffFrequency);
             }
             source.spatializePostEffects = true;
-            emitters.Add(new Emitter { source = source, gain = gain, appliedGain = source.volume });
+            if (bound == null) emitters.Add(new Emitter { source = source, gain = gain, appliedGain = source.volume });
+            else
+            {
+                bound.gain = gain;
+                bound.appliedGain = source.volume;
+            }
             Probe(SpeakerRoute.Listener);
             nextProbe = Time.unscaledTime + .12f;
             Apply(1f);
@@ -79,7 +88,13 @@ namespace MeowDeep
                 source.volume = emitter.appliedGain = Mathf.Lerp(source.volume, target, blend);
             }
             float cutoff = Mathf.Lerp(clearCutoff, Mathf.Min(clearCutoff, 1250f), obstruction);
-            lowPass.cutoffFrequency = Mathf.Lerp(lowPass.cutoffFrequency, cutoff, blend);
+            float current = Mathf.Lerp(lowPass.cutoffFrequency, cutoff, blend);
+            // With a clear path the filter would pass everything up to 22 kHz: it is switched off instead of
+            // running on the mixer thread for every voice, and comes back as soon as a wall muffles the sound.
+            bool clear = obstruction <= 0f && clearCutoff >= ClearCutoff && current >= ClearCutoff - 50f;
+            if (clear) current = clearCutoff;
+            if (!Mathf.Approximately(lowPass.cutoffFrequency, current)) lowPass.cutoffFrequency = current;
+            if (lowPass.enabled == clear) lowPass.enabled = !clear;
         }
 
         void Probe(AudioListener listener)

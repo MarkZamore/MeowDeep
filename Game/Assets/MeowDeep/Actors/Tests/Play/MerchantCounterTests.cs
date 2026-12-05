@@ -46,6 +46,7 @@ namespace MeowDeep.Tests
             GameSettings.UseTestDirectory(profile);
             GameSettings.Data.playerName = "Рысь";
             GameSettings.Data.nameConfirmed = true;
+            GameSettings.Data.setupVersion = GameScreen.SetupVersion;
             previousEncountersDisabled = EncounterRules.TestDisabled;
             EncounterRules.TestDisabled = true;
             background = InputSystem.settings.backgroundBehavior;
